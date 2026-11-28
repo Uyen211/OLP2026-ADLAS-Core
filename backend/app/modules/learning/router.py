@@ -16,6 +16,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import AsyncSessionLocal, get_db
 from app.core.exceptions import ADLASException
+from app.modules.examination.public_api import ExaminationPublicService
 from app.modules.identity.dependencies import CurrentUser, get_current_user
 from app.modules.learning.schemas import (
     BatchCheckpointCreateRequest,
@@ -146,20 +147,31 @@ def _socratic_event(name: str, data: dict) -> str:
     return f"event: {name}\ndata: {json.dumps(jsonable_encoder(data), ensure_ascii=False)}\n\n"
 
 
-async def _stream_socratic_events(scope, session_id, turn_id, should_evaluate):
+async def _socratic_stream_guard(db, scope, epoch):
+    await SocraticService(db, *scope).assert_exam_allowed()
+    if await ExaminationPublicService(db).tutor_epoch(scope[2]) != epoch:
+        from app.modules.examination.exceptions import ExamAiLockedException
+
+        raise ExamAiLockedException()
+
+
+async def _stream_socratic_events(scope, session_id, turn_id, should_evaluate, epoch):
     try:
         async with AsyncSessionLocal() as db:
             service = SocraticService(db, *scope)
+            await _socratic_stream_guard(db, scope, epoch)
             turn, payload = await service.prepare_feedback(session_id, turn_id)
         yield _socratic_event("accepted", {"turn_id": turn_id, "submitted_at": turn["submitted_at"]})
 
         if should_evaluate and payload is not None:
             async with AsyncSessionLocal() as db:
-                await SocraticService(db, *scope).assert_exam_allowed()
+                await _socratic_stream_guard(db, scope, epoch)
             result = await SocraticService.evaluate_feedback(payload)
         else:
             result = None
         async with AsyncSessionLocal.begin() as db:
+            await ExaminationPublicService(db).lock_tutor_actor(scope[2])
+            await _socratic_stream_guard(db, scope, epoch)
             turn, state = await SocraticService(db, *scope).complete_feedback(session_id, turn_id, result)
 
         # Stream only the stored, approved hint. Keep buffers small so the exam guard
@@ -167,12 +179,12 @@ async def _stream_socratic_events(scope, session_id, turn_id, should_evaluate):
         message = turn["response_text"] or ""
         for offset in range(0, len(message), 48):
             async with AsyncSessionLocal() as db:
-                await SocraticService(db, *scope).assert_exam_allowed()
+                await _socratic_stream_guard(db, scope, epoch)
             yield _socratic_event("delta", {"text": message[offset:offset + 48]})
             await asyncio.sleep(0)
 
         async with AsyncSessionLocal() as db:
-            await SocraticService(db, *scope).assert_exam_allowed()
+            await _socratic_stream_guard(db, scope, epoch)
         yield _socratic_event("done", {
             "feedback_status": turn["feedback_status"], "state": state,
             "can_follow_up": state == AWAITING_FOLLOW_UP,
@@ -190,10 +202,11 @@ async def stream_socratic_turn(
     session_id: uuid.UUID, payload: SocraticTurnInput, service: SocraticService = Depends(_socratic_request),
 ):
     turn_id, should_evaluate = await service.accept_turn(session_id, payload)
+    epoch = await ExaminationPublicService(service.db).tutor_epoch(service.user_id)
     await service.db.commit()
     scope = service.course_id, service.material_id, service.user_id
     return StreamingResponse(
-        _stream_socratic_events(scope, session_id, turn_id, should_evaluate),
+        _stream_socratic_events(scope, session_id, turn_id, should_evaluate, epoch),
         media_type="text/event-stream",
         headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
     )
@@ -702,6 +715,7 @@ async def generate_checkpoint_suggestions(
     current_user: CurrentUser = Depends(get_current_user),
 ):
     """Generate grounded MCQ checkpoint suggestions from selected sections."""
+    await ExaminationPublicService(db).assert_socratic_allowed(current_user.user.id)
     service = LearningCheckpointService(db)
     return await service.generate_checkpoint_suggestions(
         course_id=course_id,
@@ -725,6 +739,7 @@ async def suggest_page_checkpoint(
     current_user: CurrentUser = Depends(get_current_user),
 ):
     """Generate 1 grounded MCQ suggestion for the exact page/slide currently viewed in Studio."""
+    await ExaminationPublicService(db).assert_socratic_allowed(current_user.user.id)
     service = LearningCheckpointService(db)
     return await service.suggest_page_checkpoint(
         course_id=course_id,

@@ -34,10 +34,21 @@ from app.modules.examination.schemas import (
     SubmitAttemptRequest,
     SubmitAttemptResponse,
 )
+from app.modules.examination.public_api import ExaminationPublicService
 from app.modules.examination.service import ExaminationService
 from app.modules.identity.dependencies import CurrentUser, get_current_user
 
 router = APIRouter(prefix="/api/v1/examinations", tags=["Examination & CBT Engine"])
+
+
+@router.get("/ai-lock-status")
+async def get_ai_lock_status(
+    response: Response,
+    current: CurrentUser = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, bool]:
+    response.headers["Cache-Control"] = "no-store"
+    return {"is_ai_locked": await ExaminationPublicService(db).tutor_locked(current.user.id)}
 
 
 def _extract_client_ip(request: Request) -> Optional[str]:
