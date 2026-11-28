@@ -26,6 +26,7 @@ from fastapi import APIRouter, Depends, Response
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 CurrentActor = Annotated[CurrentUser, Depends(get_current_user)]
@@ -289,6 +290,9 @@ def review_guidance(sources, selected):
         if not isinstance(item, dict):
             return fallback
         index, quote, explanation = (item.get(key) for key in ("index", "quote", "explanation"))
+        if type(index) is int and index == -1 and _tutor_text(explanation):
+            lines.append(f"{_REVIEW_LABELS[topic]} ({_GENERAL_LABEL}): {explanation.strip()}")
+            continue
         if type(index) is not int or not 0 <= index < len(sources):
             return fallback
         ref, content = sources[index]
@@ -301,8 +305,18 @@ def review_guidance(sources, selected):
         citation = {key: ref[key] for key in ("id", "position", "title")}
         if citation not in citations:
             citations.append(citation)
-    return {"text": "\n\n".join([*lines, follow_up.strip()]), "source": citations[0],
-            "sources": citations}
+    result = {"text": "\n\n".join([*lines, follow_up.strip()]), "sources": citations}
+    if citations:
+        result["source"] = citations[0]
+    return result
+
+
+_GENERAL_LABEL = "Kiến thức bổ sung ngoài học liệu"
+_NO_SOURCE_NOTE = "Mình chưa tìm thấy nội dung này trong học liệu của môn. Phần dưới đây dựa trên kiến thức chung."
+
+
+def _tutor_text(value):
+    return value.strip() if isinstance(value, str) and 0 < len(value.strip()) <= 500 and "```" not in value else ""
 
 
 def guidance(question, sources, selected):
@@ -310,33 +324,43 @@ def guidance(question, sources, selected):
                  "".join(c for c in unicodedata.normalize("NFD", question.lower().replace("đ", "d"))
                          if not unicodedata.combining(c))):
         return _REFUSAL
-    if not sources:
-        return _DEFAULT
-    if selected and selected.get("asks_for_solution") is True:
+    if not selected:
+        result = {"text": "Gia sư chưa nhận được phản hồi từ Gemini. Bạn có thể thử lại sau."}
+        if sources:
+            result["source"] = {key: sources[0][0][key] for key in ("id", "position", "title")}
+        return result
+    if selected.get("asks_for_solution") is True:
         return _REFUSAL
-    if selected and (type(selected.get("index")) is not int or not 0 <= selected["index"] < len(sources)):
-        return _DEFAULT
-    index = selected["index"] if selected else 0
-    ref, content = sources[index]
-    quote = selected.get("quote") if selected else None
-    if not isinstance(quote, str) or not quote.strip() or len(quote.split()) > 35 or quote not in content:
-        return {
-            "text": "Mình đã tìm thấy học liệu liên quan, nhưng hiện chưa tạo được lời giải thích từ nguồn này. Bạn có thể thử gửi lại.",
-            "source": {key: ref[key] for key in ("id", "position", "title")},
-        }
-    fields = [selected.get(name) for name in ("explanation", "example", "follow_up")]
-    if not all(isinstance(part, str) and 0 < len(part.strip()) <= 500 and "```" not in part
-               for part in fields):
-        return {"text": "Mình chưa tạo được lời giải thích đáng tin cậy từ nguồn này. Bạn có thể thử gửi lại.",
-                "source": {key: ref[key] for key in ("id", "position", "title")}}
-    explanation, example, follow_up = (part.strip() for part in fields)
+    index = selected.get("index")
+    general = _tutor_text(selected.get("general_explanation"))
+    example = _tutor_text(selected.get("example"))
+    follow_up = _tutor_text(selected.get("follow_up"))
     if not follow_up.endswith("?"):
         return _DEFAULT
-    return {
-        "text": f"{explanation}\n\nVí dụ: {example}\n\n{follow_up}",
-        "source": {key: ref[key] for key in ("id", "position", "title")},
-    }
-
+    parts = []
+    if type(index) is int and 0 <= index < len(sources):
+        ref, content = sources[index]
+        quote = _tutor_text(selected.get("quote"))
+        explanation = _tutor_text(selected.get("explanation"))
+        if quote and len(quote.split()) <= 35 and " ".join(quote.split()) in " ".join(content.split()) and explanation:
+            citation = {key: ref[key] for key in ("id", "position", "title")}
+            parts.append({"kind": "grounded", "text": explanation, "source": citation})
+    if general:
+        parts.append({"kind": "general", "text": general})
+    if not parts:
+        return {"text": "Gia sư chưa xác minh được căn cứ cho lời giải thích. Bạn có thể hỏi cụ thể hơn hoặc thử lại."}
+    lines = []
+    for part in parts:
+        if part["kind"] == "general":
+            lines.append(_GENERAL_LABEL if len(parts) > 1 else _NO_SOURCE_NOTE)
+        lines.append(part["text"])
+    if example:
+        lines.append(f"Ví dụ minh họa: {example}")
+    lines.append(follow_up)
+    result = {"text": "\n\n".join(lines), "parts": parts}
+    if parts[0]["kind"] == "grounded":
+        result["source"] = parts[0]["source"]
+    return result
 
 
 @router.post("/open")
@@ -439,39 +463,55 @@ async def send_tutor(course_id: UUID, data: TutorQuestion, current: CurrentActor
                     use_provider = os.environ.get("TUTOR_EXTERNAL_AI") == "1"
                     demo_questions = os.environ.get("TUTOR_DEMO_QUESTIONS")
                     demo_sources = os.environ.get("TUTOR_DEMO_SOURCES")
-                    if demo_questions is not None or demo_sources is not None:
-                        approved_questions = set(json.loads(demo_questions or "[]"))
+                    demo_restricted = demo_questions is not None or demo_sources is not None
+                    if demo_restricted:
                         approved_sources = set(json.loads(demo_sources or "[]"))
-                        use_provider = use_provider and question in approved_questions and bool(approved_sources)
-                        prior = [item for item in prior if item in approved_questions]
-                        query = " ".join([question, *prior]) if follow_up else question
+                        use_provider = use_provider and bool(approved_sources)
+                        if demo_questions is not None:
+                            approved_questions = set(json.loads(demo_questions or "[]"))
+                            use_provider = use_provider and question in approved_questions
+                            prior = [item for item in prior if item in approved_questions]
+                            query = " ".join([question, *prior]) if follow_up else question
                     else:
                         approved_sources = None
                     vector = await gateway.tutor_embedding(query) if use_provider else None
                     await worker.check_epoch(epoch)
                     review = requested_review(question)
-                    sources = await worker.rank(
-                        query + " chunking embedding pgvector" if review else query,
-                        data, vector, approved_sources if use_provider else None, review=review,
-                    )
-                    refs = [ref for ref, _ in sources]
-                    allowed, _, syllabus_rev, _ = await worker.sources()
-                    if not all(worker.visible(ref, allowed, syllabus_rev) for ref in refs):
+                    try:
+                        sources = await worker.rank(
+                            query + " chunking embedding pgvector" if review else query,
+                            data, vector, approved_sources if use_provider else None, review=review,
+                        )
+                        refs = [ref for ref, _ in sources]
+                        allowed, _, syllabus_rev, _ = await worker.sources()
+                    except SQLAlchemyError:
+                        raise ADLASException(
+                            "E-TUTOR-RETRIEVAL", "Gia sư chưa thể tra cứu học liệu. Bạn có thể thử lại sau.", 503,
+                        ) from None
+                    sources_changed = not all(worker.visible(ref, allowed, syllabus_rev) for ref in refs)
+                    if sources_changed:
                         sources, refs = [], []
                     await worker.check_epoch(epoch)
                     selected = None
-                    if use_provider and sources:
+                    if use_provider and not sources_changed:
                         passages = [part for _, part in sources]
                         if review:
                             selected = await gateway.tutor_select_evidence(question, passages, review=True)
                         else:
                             selected = await gateway.tutor_select_evidence(question, passages, list(reversed(prior)))
-                    answer = review_guidance(sources, selected) if review else guidance(question, sources, selected)
+                    if sources_changed:
+                        answer = {"text": "Quyền hoặc phiên bản học liệu đã thay đổi. Bạn có thể gửi lại câu hỏi."}
+                    elif not use_provider and demo_restricted:
+                        answer = {"text": "Demo chỉ gửi câu hỏi giả lập đã duyệt tới Gemini. Hãy chọn một câu thử đã được duyệt."}
+                    elif review and selected and "review" in selected:
+                        answer = review_guidance(sources, selected)
+                    else:
+                        answer = guidance(question, sources, selected)
                     await worker.exam.lock_tutor_actor(worker.user_id)
                     await worker.check_epoch(epoch)
                     allowed, _, syllabus_rev, _ = await worker.sources()
                     if not all(worker.visible(ref, allowed, syllabus_rev) for ref in refs):
-                        answer, refs = _DEFAULT, []
+                        answer, refs = {"text": "Quyền hoặc phiên bản học liệu đã thay đổi. Bạn có thể gửi lại câu hỏi."}, []
                     await worker.execute("""
                         UPDATE learning.tutor_turns SET status='ready', answer=CAST(:answer AS jsonb),
                             dependencies=CAST(:refs AS jsonb)
