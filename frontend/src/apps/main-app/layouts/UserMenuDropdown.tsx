@@ -8,10 +8,9 @@ import { Link, useNavigate } from "react-router-dom";
 import {
   ChevronDown,
   LogOut,
-  Shield,
-  ShieldCheck,
   User,
   BookOpen,
+  Sparkles,
 } from "lucide-react";
 import { authService } from "../../../services/authService";
 import { useAuthStore } from "../../../stores/authStore";
@@ -68,10 +67,9 @@ export const UserMenuDropdown: React.FC = () => {
         <div className="text-left leading-tight hidden sm:block">
           <p className="font-mm-ui text-xs font-bold text-[#0F2236] flex items-center gap-1.5">
             {me.full_name}
-            {me.mfa_enabled && <ShieldCheck className="h-3 w-3 text-[#15803D]" />}
           </p>
           <p className="font-mm-data text-[11px] font-semibold text-[#F58B05]">
-            {me.user_code ? `${isStudent ? "MSSV" : "MÃ"}: ${me.user_code}` : me.email}
+            {me.user_code ? `${isStudent ? "MSSV" : "Mã"}: ${me.user_code}` : me.email}
           </p>
         </div>
         <ChevronDown className={`h-4 w-4 text-[#7FBBDD] transition-transform duration-200 ${open ? "rotate-180 text-[#F58B05]" : ""}`} />
@@ -81,12 +79,12 @@ export const UserMenuDropdown: React.FC = () => {
       {open && (
         <div className="animate-edu-slide-down absolute right-0 mt-2 w-80 rounded-2xl border-2 border-[rgba(127,187,221,0.6)] bg-white p-3 shadow-2xl z-50">
           {/* Header Solar Banner */}
-          <div className="relative rounded-xl bg-gradient-to-br from-[#F5FBFD] to-[#EAF6FA] p-3.5 border border-[#C4E9F2] mb-2">
+          <div className="relative rounded-xl bg-gradient-to-br from-[#FFFBEB] to-[#EAF6FA] p-3.5 border border-[#C4E9F2] mb-2">
             <div className="flex items-center gap-3">
               <div className="relative flex h-12 w-12 items-center justify-center rounded-full bg-[#F58B05] text-[#1A1000] font-black text-xl shadow-md border-2 border-[#FFC22F]">
                 {me.full_name.charAt(0).toUpperCase()}
-                <span className="absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-[#FFC22F] text-[9px] font-black text-[#1A1400]">
-                  ★
+                <span className="absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-[#FFC22F] text-[#1A1400] shadow">
+                  <Sparkles className="h-3 w-3" />
                 </span>
               </div>
               <div className="overflow-hidden">
@@ -99,7 +97,7 @@ export const UserMenuDropdown: React.FC = () => {
                     {me.user_code ? `${me.user_code}` : "Chưa cập nhật mã"}
                   </span>
                   <span className="rounded-full bg-[#C4E9F2] px-2 py-0.5 text-[10px] font-bold text-[#0F2236] uppercase">
-                    {me.system_role}
+                    {me.system_role === "TEACHER" ? "Giảng viên" : me.system_role === "ADMIN" ? "Quản trị" : "Sinh viên"}
                   </span>
                 </div>
               </div>
@@ -117,29 +115,8 @@ export const UserMenuDropdown: React.FC = () => {
                 <User className="h-4 w-4 text-[#0F2236]" />
               </div>
               <div>
-                <p className="leading-tight">Hồ Sơ Cá Nhân & MSSV</p>
-                <span className="text-[10px] font-normal text-[#4A5F75]">Cập nhật mã sinh viên, họ tên</span>
-              </div>
-            </Link>
-
-            <Link
-              to="/profile?tab=mfa"
-              onClick={() => setOpen(false)}
-              className="btn-tactile flex items-center gap-2.5 rounded-xl px-3 py-2.5 font-mm-ui text-xs font-bold text-[#0F2236] hover:bg-[#F5FBFD] hover:text-[#F58B05] transition-colors border border-transparent hover:border-[#C4E9F2]"
-            >
-              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#FFFBEB] text-[#F58B05]">
-                <Shield className="h-4 w-4 text-[#F58B05]" />
-              </div>
-              <div className="flex-1">
-                <div className="flex items-center justify-between">
-                  <p className="leading-tight">Bảo Mật 2 Lớp (MFA)</p>
-                  {me.mfa_enabled ? (
-                    <span className="text-[10px] font-bold text-[#15803D]">Đang bật</span>
-                  ) : (
-                    <span className="text-[10px] font-bold text-[#F58B05]">Chưa bật</span>
-                  )}
-                </div>
-                <span className="text-[10px] font-normal text-[#4A5F75]">Xác thực OTP qua điện thoại</span>
+                <p className="leading-tight">Hồ Sơ Cá Nhân &amp; Định Danh</p>
+                <span className="text-[10px] font-normal text-[#4A5F75]">Cập nhật MSSV / Mã GV, họ tên</span>
               </div>
             </Link>
 

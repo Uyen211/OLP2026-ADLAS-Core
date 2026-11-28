@@ -161,14 +161,16 @@ export const CourseListPage: React.FC = () => {
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5">
-              <button
-                type="button"
-                onClick={() => setJoinOpen(true)}
-                className="btn-tactile inline-flex items-center gap-2 rounded-full bg-[#0F2236] text-white px-5 py-2.5 font-mm-ui text-sm font-bold shadow-lg hover:bg-black"
-              >
-                <KeyRound className="h-4 w-4 text-[#FFC22F]" />
-                <span>Nhập mã vào lớp</span>
-              </button>
+              {!canCreateCourse && (
+                <button
+                  type="button"
+                  onClick={() => setJoinOpen(true)}
+                  className="btn-tactile inline-flex items-center gap-2 rounded-full bg-[#0F2236] text-white px-5 py-2.5 font-mm-ui text-sm font-bold shadow-lg hover:bg-black"
+                >
+                  <KeyRound className="h-4 w-4 text-[#FFC22F]" />
+                  <span>Nhập mã vào lớp</span>
+                </button>
+              )}
 
               {canCreateCourse && (
                 <>
@@ -217,7 +219,9 @@ export const CourseListPage: React.FC = () => {
           </div>
         </div>
 
-        <JoinByCodeBanner onSuccess={() => loadCourses()} className="mb-6" />
+        {!canCreateCourse && (
+          <JoinByCodeBanner onSuccess={() => loadCourses()} className="mb-6" />
+        )}
 
         {loading ? (
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
@@ -255,16 +259,23 @@ export const CourseListPage: React.FC = () => {
           </MmCard>
         ) : (
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {filteredCourses.map((course) => {
+            {filteredCourses.map((course, idx) => {
               const statusMeta = STATUS_LABELS[course.status];
+              const isTemplate = course.is_template;
+              const tintClass = isTemplate
+                ? "card-solar-tint"
+                : idx % 2 === 0
+                ? "card-sky-tint"
+                : "bg-gradient-to-br from-white via-[#F5FBFD] to-[#FFFBEB] border-2 border-[rgba(127,187,221,0.6)]";
               return (
                 <div
                   key={course.id}
                   onClick={() => handleOpenCourse(course)}
-                  className="btn-tactile group relative flex flex-col justify-between overflow-hidden rounded-[20px] border-2 border-[rgba(127,187,221,0.55)] bg-white p-5 shadow-md hover:border-[#F58B05] hover:shadow-xl hover:-translate-y-1 transition-all cursor-pointer min-h-[220px]"
+                  className={`btn-tactile group relative flex flex-col justify-between overflow-hidden rounded-[22px] p-5 shadow-md hover:border-[#F58B05] hover:shadow-xl hover:-translate-y-1 transition-all cursor-pointer min-h-[225px] ${tintClass}`}
                 >
+                  <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-[#7FBBDD] via-[#FFC22F] to-[#F58B05] opacity-85" />
                   <div>
-                    <div className="flex items-start justify-between gap-2 mb-3">
+                    <div className="flex items-start justify-between gap-2 mb-3 mt-1">
                       <span className="rounded-full bg-[#C4E9F2] px-3 py-1 font-mm-data text-xs font-black text-[#0F2236] border border-[#7FBBDD]">
                         {course.course_code} · {course.section_code}
                       </span>
@@ -285,18 +296,17 @@ export const CourseListPage: React.FC = () => {
 
                   <div>
                     <div className="mt-4 flex items-center justify-between border-t border-[rgba(15,34,54,0.08)] pt-3 font-mm-data text-xs font-semibold text-[#4A5F75]">
-                      <span className="inline-flex items-center gap-1.5">
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-white/80 px-2.5 py-1 border border-[#C4E9F2]">
                         <Users className="h-3.5 w-3.5 text-[#F58B05]" />
                         {course.student_count} SV
                       </span>
-                      <span className="inline-flex items-center gap-1.5">
-                        <Target className="h-3.5 w-3.5 text-[#7FBBDD]" />
-                        {course.lo_count} Chuẩn đầu ra
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-white/80 px-2.5 py-1 border border-[#C4E9F2]">
+                        <Target className="h-3.5 w-3.5 text-[#0F2236]" />
+                        {course.lo_count} LO
                       </span>
                     </div>
 
-                    {/* Progress bar gradient */}
-                    <div className="mt-3 h-1.5 w-full rounded-full bg-[#F5FBFD] border border-[rgba(127,187,221,0.4)] overflow-hidden">
+                    <div className="mt-3 h-1.5 w-full rounded-full bg-white/90 border border-[rgba(127,187,221,0.45)] overflow-hidden">
                       <div className="h-full bg-gradient-to-r from-[#7FBBDD] via-[#FFC22F] to-[#F58B05] rounded-full w-2/3" />
                     </div>
                   </div>

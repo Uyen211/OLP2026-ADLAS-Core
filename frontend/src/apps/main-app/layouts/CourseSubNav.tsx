@@ -65,7 +65,7 @@ export const CourseSubNav: React.FC<CourseSubNavProps> = ({
     {
       id: "exams",
       label: isInstructor ? "Khảo thí & Đề thi" : "Phòng thi & Kiểm tra",
-      path: `/courses/${courseId}?tab=exams`,
+      path: `/courses/${courseId}/exams`,
       icon: Calendar,
       show: true,
     },
@@ -79,7 +79,7 @@ export const CourseSubNav: React.FC<CourseSubNavProps> = ({
     {
       id: "gradebook",
       label: isInstructor ? "Sổ điểm tổng hợp" : "Bảng điểm cá nhân",
-      path: `/courses/${courseId}/grades`,
+      path: `/courses/${courseId}/reports`,
       icon: GraduationCap,
       show: true,
     },
@@ -122,9 +122,12 @@ export const CourseSubNav: React.FC<CourseSubNavProps> = ({
             .map((item) => {
               const Icon = item.icon;
               const isActive =
-                activeSegment === item.id ||
+                (activeSegment === item.id && !location.search.includes("tab=")) ||
+                (item.id === "assignments" && location.search.includes("tab=assignments")) ||
                 (item.id === "question-bank" && location.pathname.includes("/question-bank")) ||
-                (item.id === "roster" && location.pathname.includes("/roster"));
+                (item.id === "exams" && location.pathname.includes("/exams")) ||
+                (item.id === "roster" && location.pathname.includes("/roster")) ||
+                (item.id === "gradebook" && (location.pathname.includes("/reports") || location.pathname.includes("/grades")));
 
               return (
                 <Link

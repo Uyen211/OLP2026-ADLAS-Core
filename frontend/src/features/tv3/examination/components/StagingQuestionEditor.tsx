@@ -40,12 +40,18 @@ export const StagingQuestionEditor: React.FC<StagingQuestionEditorProps> = ({
     const opts = [...next[qIndex].options];
     opts[optIndex] = { ...opts[optIndex], [field]: value };
 
-    // Nếu đánh dấu là đáp án đúng
-    if (field === "is_correct" && value === true) {
-      opts.forEach((o, i) => {
-        if (i !== optIndex) o.is_correct = false;
-      });
-      next[qIndex].correct_key = opts[optIndex].key;
+    if (field === "is_correct") {
+      const isMulti = next[qIndex].question_type === "MULTI_CHOICE";
+      if (isMulti) {
+        opts[optIndex] = { ...opts[optIndex], is_correct: Boolean(value) };
+      } else {
+        opts.forEach((o, i) => {
+          o.is_correct = i === optIndex ? Boolean(value) : false;
+        });
+      }
+      const correctKeys = opts.filter((o) => o.is_correct).map((o) => o.key);
+      next[qIndex].correct_keys = correctKeys;
+      next[qIndex].correct_key = correctKeys[0] || "";
     }
 
     next[qIndex].options = opts;
@@ -112,6 +118,16 @@ export const StagingQuestionEditor: React.FC<StagingQuestionEditorProps> = ({
 
             <div className="flex items-center gap-2">
               <select
+                value={q.question_type || "SINGLE_CHOICE"}
+                onChange={(e) => handleUpdateField(qIdx, "question_type", e.target.value)}
+                className="text-xs rounded-lg border border-[rgba(15,34,54,0.15)] px-2 py-1 bg-[#EAF6FA] font-semibold text-[#0f2236]"
+              >
+                <option value="SINGLE_CHOICE">1 đáp án</option>
+                <option value="MULTI_CHOICE">Nhiều đáp án</option>
+                <option value="ESSAY">Tự luận</option>
+              </select>
+
+              <select
                 value={q.difficulty}
                 onChange={(e) => handleUpdateField(qIdx, "difficulty", e.target.value)}
                 className="text-xs rounded-lg border border-[rgba(15,34,54,0.15)] px-2 py-1 bg-white text-[#0f2236]"
@@ -143,11 +159,28 @@ export const StagingQuestionEditor: React.FC<StagingQuestionEditorProps> = ({
             />
           </div>
 
-          {/* Danh sách phương án trả lời */}
+          {/* Danh sách phương án trả lời hoặc Gợi ý Tự luận */}
+          {q.question_type === "ESSAY" ? (
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-[#7A4100]">Gợi ý đáp án / Thang chấm Tự luận:</label>
+              <textarea
+                rows={2}
+                value={q.sample_answer || ""}
+                onChange={(e) => handleUpdateField(qIdx, "sample_answer", e.target.value)}
+                placeholder="Nhập đáp án mẫu hoặc các ý chính để chấm bài tự luận..."
+                className="w-full rounded-xl border border-[#FFC22F]/60 px-3 py-2 text-xs text-[#0f2236] bg-[#FFFBEB]"
+              />
+            </div>
+          ) : (
           <div className="space-y-2">
-            <div className="text-xs font-bold text-[#0f2236]">Các phương án trả lời:</div>
+            <div className="text-xs font-bold text-[#0f2236]">
+              Các phương án trả lời ({q.question_type === "MULTI_CHOICE" ? "Có thể chọn nhiều đáp án đúng" : "Chọn 1 đáp án đúng"}):
+            </div>
             {q.options.map((opt, oIdx) => {
-              const isCorrect = opt.key === q.correct_key || opt.is_correct;
+              const isCorrect =
+                opt.is_correct ||
+                opt.key === q.correct_key ||
+                Boolean(q.correct_keys?.includes(opt.key));
 
               return (
                 <div
@@ -160,13 +193,13 @@ export const StagingQuestionEditor: React.FC<StagingQuestionEditorProps> = ({
                 >
                   <button
                     type="button"
-                    onClick={() => handleUpdateOption(qIdx, oIdx, "is_correct", true)}
+                    onClick={() => handleUpdateOption(qIdx, oIdx, "is_correct", !isCorrect)}
                     className={`w-6 h-6 rounded-full text-xs font-bold flex items-center justify-center shrink-0 transition-colors ${
                       isCorrect
                         ? "bg-[#15803d] text-white"
                         : "bg-[#eaf6fa] text-[#006699] hover:bg-[#7fbbdd]/40"
                     }`}
-                    title={isCorrect ? "Đáp án đúng" : "Bấm để chọn làm đáp án đúng"}
+                    title={isCorrect ? "Đang là đáp án đúng" : "Bấm để chọn đáp án đúng"}
                   >
                     {isCorrect ? <CheckCircle2 className="w-4 h-4" /> : opt.key}
                   </button>
@@ -203,6 +236,7 @@ export const StagingQuestionEditor: React.FC<StagingQuestionEditorProps> = ({
               </button>
             </div>
           </div>
+          )}
 
           {/* Giải thích chi tiết */}
           <div>

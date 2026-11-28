@@ -166,6 +166,14 @@ export const MainApp: React.FC = () => {
           }
         />
         <Route
+          path="/courses/:courseId/grades"
+          element={
+            <ProtectedRoute>
+              <GradeReportPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
           path="/assignments/:assignmentId"
           element={
             <ProtectedRoute>

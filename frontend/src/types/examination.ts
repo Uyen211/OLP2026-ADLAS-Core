@@ -7,7 +7,7 @@ import type { BloomLevel } from "./course";
 
 export type DecimalValue = number | string;
 
-export type QuestionType = "MULTIPLE_CHOICE" | "MULTI_SELECT";
+export type QuestionType = "MULTIPLE_CHOICE" | "MULTI_SELECT" | "ESSAY";
 
 export type QuizStatus = "DRAFT" | "PUBLISHED" | "CLOSED";
 
@@ -405,16 +405,21 @@ export interface QuestionFolderStatsResponse {
 
 export interface ExtractedQuestionDraft {
   prompt: string;
+  question_type?: "SINGLE_CHOICE" | "MULTI_CHOICE" | "ESSAY" | string;
   options: QuestionOption[];
-  correct_key: string;
+  correct_key?: string | null;
+  correct_keys?: string[];
+  sample_answer?: string | null;
   explanation?: string | null;
   difficulty: string;
+  bloom_level?: string;
   confidence_score: number;
 }
 
 export interface ExtractionPreviewResponse {
   filename: string;
   total_extracted: number;
+  extraction_mode?: string;
   questions: ExtractedQuestionDraft[];
 }
 

@@ -4,7 +4,7 @@
  */
 
 import React, { useCallback, useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import {
   Archive,
   ArrowDown,
@@ -73,13 +73,34 @@ const STATUS_BADGE: Record<CourseStatus, { label: string; className: string }> =
 
 export const CourseDetailPage: React.FC = () => {
   const { courseId = "" } = useParams<{ courseId: string }>();
+  const [searchParams, setSearchParams] = useSearchParams();
   const me = useAuthStore((s) => s.me);
   const setActiveCourse = useCourseContextStore((s) => s.setActiveCourse);
 
   const [course, setCourse] = useState<CourseDetail | null>(null);
   const [assignments, setAssignments] = useState<AssignmentSummaryItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<DetailTab>("syllabus");
+  const tabParam = searchParams.get("tab") as DetailTab | null;
+  const [activeTab, setActiveTabState] = useState<DetailTab>(
+    tabParam && ["syllabus", "los", "assignments", "roster"].includes(tabParam)
+      ? tabParam
+      : "syllabus"
+  );
+
+  useEffect(() => {
+    if (tabParam && ["syllabus", "los", "assignments", "roster"].includes(tabParam)) {
+      setActiveTabState(tabParam);
+    }
+  }, [tabParam]);
+
+  const setActiveTab = (next: DetailTab) => {
+    setActiveTabState(next);
+    if (next === "syllabus") {
+      setSearchParams({});
+    } else {
+      setSearchParams({ tab: next });
+    }
+  };
 
   // Syllabus state
   const [name, setName] = useState("");
@@ -693,6 +714,12 @@ export const CourseDetailPage: React.FC = () => {
                         </div>
 
                         <div className="flex flex-wrap items-center gap-2">
+                          <Link to={`/courses/${course.id}/assignments/${item.id}/groups`}>
+                            <MmButton variant="secondary" size="sm">
+                              <Users className="h-3.5 w-3.5 text-[#F58B05]" />
+                              <span>Nhóm &amp; Đề tài</span>
+                            </MmButton>
+                          </Link>
                           {canEdit && isDraft && (
                             <MmButton
                               variant="brand"

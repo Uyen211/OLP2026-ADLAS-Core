@@ -257,13 +257,14 @@ class CourseService:
         raise InvalidCourseStateException("Khong the sinh ma vao lop duy nhat, vui long thu lai.")
 
     async def _assert_can_create_course(self, actor: User) -> None:
-        """Plan Q3: System ADMIN or user who is an active INSTRUCTOR in at least one course."""
-        if actor.system_role.upper() == "ADMIN":
+        """System ADMIN, registered TEACHER, or active INSTRUCTOR in at least one course."""
+        if actor.system_role.upper() in ("ADMIN", "TEACHER"):
             return
-        if not await self.repo.is_user_instructor_anywhere(actor.id):
-            raise CourseForbiddenException(
-                "Chi giang vien hoac quan tri vien moi co quyen tao mon hoc moi."
-            )
+        if await self.repo.is_user_instructor_anywhere(actor.id):
+            return
+        raise CourseForbiddenException(
+            "Chi giang vien hoac quan tri vien moi co quyen tao mon hoc moi."
+        )
 
     async def _assert_instructor(self, course_id: uuid.UUID, actor: User) -> Course:
         course = await self.repo.get_course_by_id(course_id)

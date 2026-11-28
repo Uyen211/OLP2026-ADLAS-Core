@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import React, { useState } from "react";
-import { Copy, Check, UserPlus, KeyRound, ArrowRight } from "lucide-react";
+import { Copy, Check, UserPlus, KeyRound, ArrowRight, Users, Crown, BookOpen } from "lucide-react";
 import { EduButton, EduCard, EduInput } from "../../../../design-system";
 import type { StudentGroupResponse } from "../../../../types/assessment";
 import { assessmentService } from "../../../../services/assessmentService";
@@ -10,6 +10,7 @@ import { assessmentService } from "../../../../services/assessmentService";
 export interface GroupFormationPanelProps {
   assignmentId: string;
   currentGroup?: StudentGroupResponse | null;
+  allGroups?: StudentGroupResponse[];
   userId?: string;
   onGroupUpdated?: () => void;
 }
@@ -17,12 +18,14 @@ export interface GroupFormationPanelProps {
 export const GroupFormationPanel: React.FC<GroupFormationPanelProps> = ({
   assignmentId,
   currentGroup,
+  allGroups = [],
   userId,
   onGroupUpdated,
 }) => {
   const [groupName, setGroupName] = useState("");
   const [joinCode, setJoinCode] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [joiningGroupId, setJoiningGroupId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
@@ -66,6 +69,19 @@ export const GroupFormationPanel: React.FC<GroupFormationPanelProps> = ({
     }
   };
 
+  const handleDirectJoin = async (groupId: string) => {
+    setJoiningGroupId(groupId);
+    setErrorMsg(null);
+    try {
+      await assessmentService.joinGroupById(groupId);
+      if (onGroupUpdated) onGroupUpdated();
+    } catch (err: any) {
+      setErrorMsg(err?.message || "Không thể gia nhập nhóm này. Nhóm có thể đã đủ người hoặc đã chốt.");
+    } finally {
+      setJoiningGroupId(null);
+    }
+  };
+
   const handleCopyCode = (code: string) => {
     navigator.clipboard.writeText(code);
     setCopied(true);
@@ -76,160 +92,285 @@ export const GroupFormationPanel: React.FC<GroupFormationPanelProps> = ({
     const isLeader = currentGroup.leader_student_id === userId;
 
     return (
-      <EduCard variant="surface" padding="lg" className="w-full">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[rgba(15,34,54,0.08)]">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-semibold uppercase tracking-wider text-[#4a5f75]">
-                Nhóm của bạn
-              </span>
-              {isLeader && (
-                <span className="px-2 py-0.5 text-xs font-semibold rounded-full bg-[rgba(245,139,5,0.12)] text-[#F58B05]">
-                  Trưởng nhóm
+      <div className="space-y-6">
+        <EduCard variant="surface" padding="lg" className="w-full card-solar-tint">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[rgba(245,139,5,0.2)]">
+            <div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-xs font-bold uppercase tracking-wider text-[#7A4100]">
+                  Nhóm của bạn
                 </span>
-              )}
-              {currentGroup.is_finalized && (
-                <span className="px-2 py-0.5 text-xs font-semibold rounded-full bg-[#ecfdf5] text-[#15803d]">
-                  Đã chốt danh sách
+                {isLeader && (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 text-xs font-bold rounded-full bg-[#F58B05] text-[#1A1000]">
+                    <Crown className="w-3 h-3" /> Trưởng nhóm (Leader)
+                  </span>
+                )}
+                {currentGroup.is_finalized && (
+                  <span className="px-2.5 py-0.5 text-xs font-bold rounded-full bg-[#ecfdf5] text-[#15803d]">
+                    Đã chốt danh sách
+                  </span>
+                )}
+              </div>
+              <h3 className="text-2xl font-black text-[#0f2236] mt-1 font-mm-display">
+                {currentGroup.group_name}
+              </h3>
+              <p className="text-sm text-[#4a5f75] mt-1 flex items-center gap-1.5">
+                <BookOpen className="w-4 h-4 text-[#F58B05]" />
+                <span>
+                  Đề tài:{" "}
+                  <strong className="text-[#0f2236]">
+                    {currentGroup.topic_title
+                      ? currentGroup.topic_title
+                      : "Chưa đăng ký đề tài (Chuyển sang tab Đề tài đồ án để chọn)"}
+                  </strong>
                 </span>
-              )}
+              </p>
             </div>
-            <h3 className="text-xl font-bold text-[#0f2236] mt-0.5">
-              {currentGroup.group_name}
-            </h3>
-          </div>
 
-          <div className="flex items-center gap-3 bg-[#f5fbfd] p-2.5 rounded-xl border border-[rgba(127,187,221,0.55)]">
-            <div className="text-left">
-              <span className="text-[10px] font-semibold text-[#4a5f75] block uppercase">
-                Mã mời nhóm
-              </span>
-              <span className="text-base font-mono font-bold tracking-widest text-[#0f2236]">
-                {currentGroup.join_code}
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={() => handleCopyCode(currentGroup.join_code)}
-              aria-label="Sao chép mã mời"
-              className="p-2 rounded-lg bg-white border border-[rgba(15,34,54,0.12)] text-[#0f2236] hover:bg-[#eaf6fa] transition-colors"
-            >
-              {copied ? (
-                <Check className="w-4 h-4 text-[#15803d]" aria-hidden="true" />
-              ) : (
-                <Copy className="w-4 h-4 text-[#4a5f75]" aria-hidden="true" />
-              )}
-            </button>
-          </div>
-        </div>
-
-        <div className="mt-5">
-          <h4 className="text-sm font-bold text-[#0f2236] mb-3">
-            Thành viên nhóm ({currentGroup.members?.length || 0})
-          </h4>
-          <div className="flex flex-col gap-2">
-            {currentGroup.members?.map((m) => (
-              <div
-                key={m.id}
-                className="flex items-center justify-between p-3 rounded-xl bg-[#f5fbfd] border border-[rgba(15,34,54,0.06)]"
-              >
-                <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-full bg-[#c4e9f2] text-[#0f2236] font-bold text-xs flex items-center justify-center">
-                    {(m.student_name || "S").charAt(0)}
-                  </div>
-                  <div>
-                    <span className="text-sm font-semibold text-[#0f2236] block">
-                      {m.student_name || "Sinh viên"}
-                    </span>
-                    <span className="text-xs text-[#4a5f75]">
-                      {m.student_email || ""}
-                    </span>
-                  </div>
-                </div>
-
-                <span
-                  className={`text-xs font-semibold px-2 py-0.5 rounded-full ${
-                    m.role === "LEADER"
-                      ? "bg-[#fff8e1] text-[#7a4100] border border-[#ffc22f]/50"
-                      : "bg-white text-[#4a5f75] border border-[rgba(15,34,54,0.1)]"
-                  }`}
-                >
-                  {m.role === "LEADER" ? "Nhóm trưởng" : "Thành viên"}
+            <div className="flex items-center gap-3 bg-white p-3 rounded-2xl border-2 border-[#7FBBDD] shadow-sm">
+              <div className="text-left">
+                <span className="text-[10px] font-bold text-[#4a5f75] block uppercase">
+                  Mã mời nhóm
+                </span>
+                <span className="text-lg font-mono font-black tracking-widest text-[#0f2236]">
+                  {currentGroup.join_code}
                 </span>
               </div>
-            ))}
+              <button
+                type="button"
+                onClick={() => handleCopyCode(currentGroup.join_code)}
+                aria-label="Sao chép mã mời"
+                className="btn-tactile p-2 rounded-xl bg-[#EAF6FA] border border-[#7FBBDD] text-[#0f2236] hover:bg-[#C4E9F2] transition-colors"
+              >
+                {copied ? (
+                  <Check className="w-4 h-4 text-[#15803d]" aria-hidden="true" />
+                ) : (
+                  <Copy className="w-4 h-4 text-[#0f2236]" aria-hidden="true" />
+                )}
+              </button>
+            </div>
           </div>
-        </div>
-      </EduCard>
+
+          <div className="mt-5">
+            <h4 className="text-sm font-bold text-[#0f2236] mb-3">
+              Thành viên nhóm ({currentGroup.members?.length || 0})
+            </h4>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {currentGroup.members?.map((m) => (
+                <div
+                  key={m.id}
+                  className="flex items-center justify-between p-3.5 rounded-xl bg-white border border-[rgba(127,187,221,0.5)] shadow-sm"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-[#C4E9F2] to-[#7FBBDD] text-[#0f2236] font-black text-xs flex items-center justify-center">
+                      {(m.student_name || "S").charAt(0).toUpperCase()}
+                    </div>
+                    <div>
+                      <span className="text-sm font-bold text-[#0f2236] block">
+                        {m.student_name || "Sinh viên"}
+                      </span>
+                      <span className="text-xs text-[#4a5f75] font-mono">
+                        {m.student_email || ""}
+                      </span>
+                    </div>
+                  </div>
+
+                  <span
+                    className={`text-xs font-bold px-2.5 py-1 rounded-full ${
+                      m.role === "LEADER"
+                        ? "bg-[#FFC22F] text-[#1A1400]"
+                        : "bg-[#EAF6FA] text-[#0f2236]"
+                    }`}
+                  >
+                    {m.role === "LEADER" ? "Trưởng nhóm" : "Thành viên"}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </EduCard>
+      </div>
     );
   }
 
   return (
-    <div className="w-full grid grid-cols-1 md:grid-cols-2 gap-6">
-      {/* Create Group Box */}
-      <EduCard variant="surface" padding="md" className="flex flex-col justify-between">
-        <div>
-          <div className="w-10 h-10 rounded-xl bg-[#c4e9f2] flex items-center justify-center text-[#0f2236] mb-3">
-            <UserPlus className="w-5 h-5" aria-hidden="true" />
-          </div>
-          <h3 className="text-base font-bold text-[#0f2236]">Tạo nhóm mới</h3>
-          <p className="text-xs text-[#4a5f75] mt-1">
-            Khởi tạo nhóm đồ án, bạn sẽ trở thành nhóm trưởng và nhận mã mời 6 ký tự để chia sẻ.
-          </p>
+    <div className="w-full space-y-6">
+      {errorMsg && (
+        <div className="p-3.5 text-sm font-semibold text-[#b91c1c] bg-[#fef2f2] rounded-xl border border-[#b91c1c]/30">
+          {errorMsg}
+        </div>
+      )}
 
-          <form onSubmit={handleCreateGroup} className="mt-4 flex flex-col gap-3">
+      {/* Top Row: Create Group & Join By Code */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <EduCard variant="surface" padding="lg" className="card-solar-tint flex flex-col justify-between">
+          <div>
+            <div className="flex items-center gap-2.5 mb-2">
+              <div className="w-9 h-9 rounded-xl bg-[#F58B05] flex items-center justify-center text-[#1A1000] shadow-sm">
+                <UserPlus className="w-4 h-4" aria-hidden="true" />
+              </div>
+              <h3 className="text-base font-bold text-[#0f2236]">Tạo nhóm làm bài mới</h3>
+            </div>
+            <p className="text-xs sm:text-sm text-[#4a5f75] mb-4">
+              Bạn sẽ trở thành <strong>Trưởng nhóm (Leader)</strong> và nhận mã mời 6 ký tự để chia sẻ cho các thành viên khác.
+            </p>
+          </div>
+
+          <form onSubmit={handleCreateGroup} className="space-y-3">
             <EduInput
-              placeholder="Nhập tên nhóm (VD: Nhóm 1 - AI Lab)..."
+              label="Tên nhóm của bạn"
+              placeholder="VD: Nhóm Alpha - Kỹ thuật Phần mềm"
               value={groupName}
               onChange={(e) => setGroupName(e.target.value)}
               disabled={isLoading}
             />
-            <EduButton type="submit" variant="primary" size="md" isLoading={isLoading}>
-              Khởi tạo nhóm
-            </EduButton>
-          </form>
-        </div>
-      </EduCard>
-
-      {/* Join Group By Code Box */}
-      <EduCard variant="tint" padding="md" className="flex flex-col justify-between">
-        <div>
-          <div className="w-10 h-10 rounded-xl bg-[#f58b05]/20 flex items-center justify-center text-[#f58b05] mb-3">
-            <KeyRound className="w-5 h-5" aria-hidden="true" />
-          </div>
-          <h3 className="text-base font-bold text-[#0f2236]">Gia nhập bằng mã mời</h3>
-          <p className="text-xs text-[#4a5f75] mt-1">
-            Nhập mã mời 6 ký tự do nhóm trưởng cung cấp để tham gia nhóm đồ án.
-          </p>
-
-          <form onSubmit={handleJoinByCode} className="mt-4 flex flex-col gap-3">
-            <input
-              type="text"
-              maxLength={6}
-              placeholder="VD: H8K92X"
-              value={joinCode}
-              onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
-              disabled={isLoading}
-              className="w-full px-3.5 py-2.5 text-center text-sm font-bold font-mono tracking-widest uppercase rounded-xl border border-[rgba(15,34,54,0.18)] bg-white text-[#0f2236] outline-none focus:ring-2 focus:ring-[#7fbbdd]"
-            />
             <EduButton
               type="submit"
               variant="amber"
-              size="md"
+              className="w-full"
               isLoading={isLoading}
               rightIcon={<ArrowRight className="w-4 h-4" aria-hidden="true" />}
             >
-              Gia nhập nhóm
+              Tạo nhóm &amp; Làm Trưởng nhóm
             </EduButton>
           </form>
-        </div>
-      </EduCard>
+        </EduCard>
 
-      {errorMsg && (
-        <div className="md:col-span-2 p-3 text-xs font-semibold text-[#b91c1c] bg-[#fef2f2] rounded-xl border border-[#b91c1c]/20">
-          {errorMsg}
+        <EduCard variant="surface" padding="lg" className="card-sky-tint flex flex-col justify-between">
+          <div>
+            <div className="flex items-center gap-2.5 mb-2">
+              <div className="w-9 h-9 rounded-xl bg-[#0F2236] flex items-center justify-center text-[#FFC22F] shadow-sm">
+                <KeyRound className="w-4 h-4" aria-hidden="true" />
+              </div>
+              <h3 className="text-base font-bold text-[#0f2236]">Gia nhập nhóm bằng mã mời</h3>
+            </div>
+            <p className="text-xs sm:text-sm text-[#4a5f75] mb-4">
+              Nhập mã mời 6 ký tự được Trưởng nhóm cung cấp để gia nhập nhóm ngay lập tức.
+            </p>
+          </div>
+
+          <form onSubmit={handleJoinByCode} className="space-y-3">
+            <EduInput
+              label="Mã mời nhóm (6 ký tự)"
+              placeholder="VD: X9A2B4"
+              maxLength={6}
+              value={joinCode}
+              onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
+              className="font-mono uppercase tracking-widest font-bold"
+              disabled={isLoading}
+            />
+            <EduButton
+              type="submit"
+              variant="primary"
+              className="w-full"
+              isLoading={isLoading}
+              rightIcon={<ArrowRight className="w-4 h-4" aria-hidden="true" />}
+            >
+              Gia nhập bằng mã mời
+            </EduButton>
+          </form>
+        </EduCard>
+      </div>
+
+      {/* Bottom Directory: Existing Groups in Class */}
+      <div className="rounded-[22px] bg-white border-2 border-[rgba(127,187,221,0.55)] p-6 shadow-md space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[rgba(15,34,54,0.08)] pb-3">
+          <div>
+            <h3 className="font-mm-display text-lg font-black text-[#0f2236] flex items-center gap-2">
+              <Users className="w-5 h-5 text-[#F58B05]" />
+              <span>Danh sách Các Nhóm Đang Hoạt Động ({allGroups.length})</span>
+            </h3>
+            <p className="text-xs text-[#4a5f75] mt-0.5">
+              Xem thông tin Trưởng nhóm, thành viên hiện tại và bấm Xin gia nhập nếu nhóm còn chỗ trống.
+            </p>
+          </div>
         </div>
-      )}
+
+        {allGroups.length === 0 ? (
+          <div className="py-10 text-center rounded-xl bg-[#F5FBFD] border border-dashed border-[#7FBBDD]">
+            <p className="text-sm font-semibold text-[#0f2236]">
+              Chưa có nhóm nào được thành lập cho đồ án này.
+            </p>
+            <p className="text-xs text-[#4a5f75] mt-1">
+              Bạn có thể tạo nhóm đầu tiên ở khung bên trên để làm Trưởng nhóm!
+            </p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {allGroups.map((grp) => {
+              const leader = grp.members?.find((m) => m.role === "LEADER");
+              const memberCount = grp.members?.length || 0;
+              return (
+                <div
+                  key={grp.id}
+                  className="card-sky-tint rounded-2xl p-4 flex flex-col justify-between gap-3 shadow-sm hover:border-[#F58B05] transition-colors"
+                >
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="rounded-full bg-white px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#0f2236] border border-[#7FBBDD]">
+                        {memberCount} thành viên
+                      </span>
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                          grp.is_finalized
+                            ? "bg-slate-200 text-slate-700"
+                            : "bg-[#ecfdf5] text-[#15803d]"
+                        }`}
+                      >
+                        {grp.is_finalized ? "Đã chốt" : "Đang mở"}
+                      </span>
+                    </div>
+
+                    <h4 className="font-mm-display text-base font-black text-[#0f2236]">
+                      {grp.group_name}
+                    </h4>
+
+                    <div className="flex items-center gap-1.5 text-xs text-[#7A4100] font-semibold bg-[#FFFBEB] px-2.5 py-1.5 rounded-lg border border-[#FFC22F]/50">
+                      <Crown className="w-3.5 h-3.5 text-[#F58B05] shrink-0" />
+                      <span className="truncate">
+                        Leader: {leader?.student_name || "Chưa xác định"}
+                      </span>
+                    </div>
+
+                    <p className="text-xs text-[#4a5f75] line-clamp-2">
+                      Đề tài:{" "}
+                      <span className="font-semibold text-[#0f2236]">
+                        {grp.topic_title ? grp.topic_title : "Chưa đăng ký đề tài"}
+                      </span>
+                    </p>
+
+                    {grp.members && grp.members.length > 0 && (
+                      <div className="pt-1 flex flex-wrap gap-1">
+                        {grp.members.map((m) => (
+                          <span
+                            key={m.id}
+                            className="rounded-md bg-white/80 px-2 py-0.5 text-[11px] font-medium text-[#0f2236] border border-[#C4E9F2]"
+                          >
+                            {m.student_name}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={grp.is_finalized || joiningGroupId === grp.id}
+                    onClick={() => handleDirectJoin(grp.id)}
+                    className="btn-tactile btn-amber-solar w-full rounded-xl py-2 text-xs font-black disabled:opacity-50"
+                  >
+                    {joiningGroupId === grp.id
+                      ? "Đang gửi yêu cầu..."
+                      : grp.is_finalized
+                      ? "Nhóm đã chốt"
+                      : "Xin gia nhập nhóm"}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
     </div>
   );
 };

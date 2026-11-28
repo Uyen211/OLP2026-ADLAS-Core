@@ -195,6 +195,60 @@ async def list_topics(
     return await GroupService(db).list_topics(assignment_id)
 
 
+def _to_student_group_response(group) -> StudentGroupResponse:
+    return StudentGroupResponse(
+        id=group.id,
+        assignment_id=group.assignment_id,
+        group_name=group.group_name,
+        join_code=group.join_code,
+        topic_id=group.topic_id,
+        topic_code=group.topic.topic_code if group.topic else None,
+        topic_title=group.topic.title if group.topic else None,
+        leader_student_id=group.leader_student_id,
+        is_finalized=group.is_finalized,
+        created_at=group.created_at,
+        updated_at=group.updated_at,
+        members=[
+            {
+                "id": m.id,
+                "group_id": m.group_id,
+                "student_id": m.student_id,
+                "student_name": m.student.full_name if m.student else None,
+                "student_email": m.student.email if m.student else None,
+                "role": m.role,
+                "joined_at": m.joined_at,
+            }
+            for m in group.members
+        ],
+    )
+
+
+@router.get(
+    "/assignments/{assignment_id}/groups",
+    response_model=list[StudentGroupResponse],
+)
+async def list_groups(
+    assignment_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    current_user: CurrentUser = Depends(get_current_user),
+):
+    groups = await GroupService(db).list_groups(assignment_id)
+    return [_to_student_group_response(g) for g in groups]
+
+
+@router.get(
+    "/assignments/{assignment_id}/groups/my-group",
+    response_model=Optional[StudentGroupResponse],
+)
+async def get_my_group(
+    assignment_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    current_user: CurrentUser = Depends(get_current_user),
+):
+    group = await GroupService(db).get_my_group(assignment_id, current_user.user)
+    return _to_student_group_response(group) if group else None
+
+
 @router.post(
     "/assignments/{assignment_id}/groups",
     response_model=StudentGroupResponse,
@@ -213,31 +267,7 @@ async def create_group(
         member_ids=payload.member_ids,
         topic_id=payload.topic_id,
     )
-    return StudentGroupResponse(
-        id=group.id,
-        assignment_id=group.assignment_id,
-        group_name=group.group_name,
-        join_code=group.join_code,
-        topic_id=group.topic_id,
-        topic_code=group.topic.topic_code if group.topic else None,
-        topic_title=group.topic.title if group.topic else None,
-        leader_student_id=group.leader_student_id,
-        is_finalized=group.is_finalized,
-        created_at=group.created_at,
-        updated_at=group.updated_at,
-        members=[
-            {
-                "id": m.id,
-                "group_id": m.group_id,
-                "student_id": m.student_id,
-                "student_name": f"{m.student.first_name} {m.student.last_name}" if m.student else None,
-                "student_email": m.student.email if m.student else None,
-                "role": m.role,
-                "joined_at": m.joined_at,
-            }
-            for m in group.members
-        ],
-    )
+    return _to_student_group_response(group)
 
 
 @router.post(
@@ -255,31 +285,23 @@ async def join_group_by_code(
         user=current_user.user,
         join_code=payload.join_code,
     )
-    return StudentGroupResponse(
-        id=group.id,
-        assignment_id=group.assignment_id,
-        group_name=group.group_name,
-        join_code=group.join_code,
-        topic_id=group.topic_id,
-        topic_code=group.topic.topic_code if group.topic else None,
-        topic_title=group.topic.title if group.topic else None,
-        leader_student_id=group.leader_student_id,
-        is_finalized=group.is_finalized,
-        created_at=group.created_at,
-        updated_at=group.updated_at,
-        members=[
-            {
-                "id": m.id,
-                "group_id": m.group_id,
-                "student_id": m.student_id,
-                "student_name": f"{m.student.first_name} {m.student.last_name}" if m.student else None,
-                "student_email": m.student.email if m.student else None,
-                "role": m.role,
-                "joined_at": m.joined_at,
-            }
-            for m in group.members
-        ],
+    return _to_student_group_response(group)
+
+
+@router.post(
+    "/groups/{group_id}/join",
+    response_model=StudentGroupResponse,
+)
+async def join_group_by_id(
+    group_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    current_user: CurrentUser = Depends(get_current_user),
+):
+    group = await GroupService(db).join_group_by_id(
+        group_id=group_id,
+        user=current_user.user,
     )
+    return _to_student_group_response(group)
 
 
 @router.post(
@@ -297,31 +319,7 @@ async def select_group_topic(
         user=current_user.user,
         topic_id=payload.topic_id,
     )
-    return StudentGroupResponse(
-        id=group.id,
-        assignment_id=group.assignment_id,
-        group_name=group.group_name,
-        join_code=group.join_code,
-        topic_id=group.topic_id,
-        topic_code=group.topic.topic_code if group.topic else None,
-        topic_title=group.topic.title if group.topic else None,
-        leader_student_id=group.leader_student_id,
-        is_finalized=group.is_finalized,
-        created_at=group.created_at,
-        updated_at=group.updated_at,
-        members=[
-            {
-                "id": m.id,
-                "group_id": m.group_id,
-                "student_id": m.student_id,
-                "student_name": f"{m.student.first_name} {m.student.last_name}" if m.student else None,
-                "student_email": m.student.email if m.student else None,
-                "role": m.role,
-                "joined_at": m.joined_at,
-            }
-            for m in group.members
-        ],
-    )
+    return _to_student_group_response(group)
 
 
 @router.post(
@@ -337,33 +335,7 @@ async def auto_assign_groups(
         assignment_id=assignment_id,
         instructor=current_user.user,
     )
-    return [
-        StudentGroupResponse(
-            id=g.id,
-            assignment_id=g.assignment_id,
-            group_name=g.group_name,
-            topic_id=g.topic_id,
-            topic_code=g.topic.topic_code if g.topic else None,
-            topic_title=g.topic.title if g.topic else None,
-            leader_student_id=g.leader_student_id,
-            is_finalized=g.is_finalized,
-            created_at=g.created_at,
-            updated_at=g.updated_at,
-            members=[
-                {
-                    "id": m.id,
-                    "group_id": m.group_id,
-                    "student_id": m.student_id,
-                    "student_name": f"{m.student.first_name} {m.student.last_name}" if m.student else None,
-                    "student_email": m.student.email if m.student else None,
-                    "role": m.role,
-                    "joined_at": m.joined_at,
-                }
-                for m in g.members
-            ],
-        )
-        for g in groups
-    ]
+    return [_to_student_group_response(g) for g in groups]
 
 
 # ----------------------------------------------------------------------

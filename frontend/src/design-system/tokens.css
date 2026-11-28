@@ -50,8 +50,26 @@
   /* Typography metrics */
   --edu-font-display: "Space Grotesk", "Outfit", -apple-system, sans-serif;
   --edu-font-body: "Be Vietnam Pro", "DM Sans", -apple-system, sans-serif;
-  --edu-font-script: "Caveat", cursive;
+  --edu-font-script: "Patrick Hand", cursive;
   --edu-font-mono: "JetBrains Mono", monospace;
+}
+
+/* Harmonized Tinted Surfaces (Crisp Sky & Solar Academy) */
+.card-sky-tint {
+  background: linear-gradient(145deg, #ffffff 0%, #eaf6fa 100%);
+  border: 1.5px solid rgba(127, 187, 221, 0.65);
+}
+
+.card-solar-tint {
+  background: linear-gradient(145deg, #ffffff 0%, #fffbeb 100%);
+  border: 1.5px solid rgba(245, 139, 5, 0.35);
+}
+
+.sidebar-active-solar {
+  background: linear-gradient(90deg, rgba(255, 194, 47, 0.25) 0%, rgba(196, 233, 242, 0.35) 100%);
+  border-left: 4px solid #f58b05;
+  color: #0f2236;
+  font-weight: 700;
 }
 
 /* =========================================================

@@ -4,7 +4,7 @@
 import React, { useState } from "react";
 import { KeyRound, ArrowRight, CheckCircle2 } from "lucide-react";
 import { EduButton, EduCard } from "../../../../design-system";
-import { httpRequest } from "../../../../services/httpClient";
+import { courseService } from "../../../../services/courseService";
 
 export interface JoinByCodeBannerProps {
   onSuccess?: (courseId: string) => void;
@@ -33,14 +33,11 @@ export const JoinByCodeBanner: React.FC<JoinByCodeBannerProps> = ({
     setSuccessMsg(null);
 
     try {
-      const res = await httpRequest<{ course_id: string; message?: string }>("/courses/join-by-code", {
-        method: "POST",
-        body: { join_code: cleanCode },
-      });
-      setSuccessMsg("Ghi danh vào lớp học thành công!");
+      const joined = await courseService.joinByCode(cleanCode);
+      setSuccessMsg(`Ghi danh vào lớp ${joined.course_code} - ${joined.name} thành công!`);
       setCode("");
-      if (onSuccess && res.course_id) {
-        onSuccess(res.course_id);
+      if (onSuccess && joined.id) {
+        onSuccess(joined.id);
       }
     } catch (err: any) {
       const code = err?.code;

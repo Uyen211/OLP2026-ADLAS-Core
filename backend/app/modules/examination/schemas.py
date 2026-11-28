@@ -191,13 +191,17 @@ class QuestionResponse(BaseModel):
 # 1-Click Extraction & Draw Rules (TV3 Feature)
 # ------------------------------------------------------------------
 class ExtractedQuestionDraft(BaseModel):
-    """Draft question extracted from DOCX/PDF awaiting instructor confirmation."""
+    """Draft question extracted from DOCX/PDF/text awaiting instructor confirmation."""
 
     prompt: str = Field(..., min_length=3)
-    options: List[QuestionOptionSchema] = Field(..., min_length=2)
-    correct_key: str
+    question_type: str = "SINGLE_CHOICE"  # SINGLE_CHOICE, MULTI_CHOICE, ESSAY
+    options: List[QuestionOptionSchema] = Field(default_factory=list)
+    correct_key: Optional[str] = None
+    correct_keys: List[str] = Field(default_factory=list)
+    sample_answer: Optional[str] = None
     explanation: Optional[str] = None
     difficulty: str = "medium"
+    bloom_level: str = "UNDERSTAND"
     confidence_score: float = 1.0
 
 
@@ -206,6 +210,7 @@ class ExtractionPreviewResponse(BaseModel):
 
     filename: str
     total_extracted: int
+    extraction_mode: str = "gemini_ai"
     questions: List[ExtractedQuestionDraft]
 
 

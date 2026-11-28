@@ -76,10 +76,10 @@ export const AppTopNav: React.FC = () => {
         </div>
 
         <div className="hidden items-center gap-3 md:flex">
-          {/* Solar Streak Badge */}
+          {/* Solar Academy Badge */}
           <div className="streak-pill-solar cursor-default">
             <Flame className="h-4 w-4 text-[#F58B05] fill-[#F58B05]" />
-            <span>OLP 2026 Core</span>
+            <span>ADLAS Edu</span>
           </div>
 
           {/* User Popover Menu */}

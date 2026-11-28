@@ -242,6 +242,60 @@ class GroupService:
         await self.db.commit()
         return await self.get_group(group.id)
 
+    async def get_my_group(self, assignment_id: uuid.UUID, user: User) -> Optional[StudentGroup]:
+        """Fetch the current student's group for an assignment, or None if not in any group."""
+        await self._get_assignment(assignment_id)
+        stmt = (
+            select(StudentGroup)
+            .join(GroupMember, GroupMember.group_id == StudentGroup.id)
+            .options(
+                selectinload(StudentGroup.members).selectinload(GroupMember.student),
+                selectinload(StudentGroup.topic),
+            )
+            .where(
+                StudentGroup.assignment_id == assignment_id,
+                GroupMember.student_id == user.id,
+            )
+        )
+        result = await self.db.execute(stmt)
+        return result.scalar_one_or_none()
+
+    async def join_group_by_id(self, group_id: uuid.UUID, user: User) -> StudentGroup:
+        """Allow a student to directly join an existing group if slots are available."""
+        group = await self.get_group(group_id)
+        assignment = await self._get_assignment(group.assignment_id)
+        now = datetime.now(timezone.utc)
+
+        if assignment.group_formation_deadline and now > assignment.group_formation_deadline:
+            raise GroupFormationDeadlinePassedException()
+
+        if group.is_finalized:
+            raise AssessmentAccessDeniedException("Nhom nay da chot danh sach, khong the tham gia them.")
+
+        check_stmt = (
+            select(GroupMember)
+            .join(StudentGroup, StudentGroup.id == GroupMember.group_id)
+            .where(
+                StudentGroup.assignment_id == assignment.id,
+                GroupMember.student_id == user.id,
+            )
+        )
+        existing_membership = (await self.db.execute(check_stmt)).scalar_one_or_none()
+        if existing_membership:
+            raise StudentAlreadyInGroupException()
+
+        if assignment.group_max_size and len(group.members) >= assignment.group_max_size:
+            raise GroupFullException()
+
+        member = GroupMember(
+            group_id=group.id,
+            student_id=user.id,
+            role="MEMBER",
+        )
+        self.db.add(member)
+        await self.db.commit()
+        return await self.get_group(group.id)
+
     async def list_groups(self, assignment_id: uuid.UUID) -> List[StudentGroup]:
         """List all groups for an assignment."""
         await self._get_assignment(assignment_id)

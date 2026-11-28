@@ -310,6 +310,12 @@ export const assessmentService = {
     });
   },
 
+  joinGroupById(groupId: string): Promise<StudentGroupResponse> {
+    return httpRequest<StudentGroupResponse>(`/assessments/groups/${groupId}/join`, {
+      method: "POST",
+    });
+  },
+
   selectGroupTopic(groupId: string, topicId: string): Promise<StudentGroupResponse> {
     return httpRequest<StudentGroupResponse>(`/assessments/groups/${groupId}/topic`, {
       method: "POST",

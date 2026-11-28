@@ -460,17 +460,17 @@ class ExaminationService:
     # ------------------------------------------------------------------
     # 1-Click Extraction & Batch Save (TV3 Feature)
     # ------------------------------------------------------------------
-    def preview_extract_from_text(self, text: str, filename: str = "document.txt") -> ExtractionPreviewResponse:
-        return QuestionExtractorService().extract_from_text(text, filename=filename)
+    async def preview_extract_from_text(self, text: str, filename: str = "document.txt") -> ExtractionPreviewResponse:
+        return await QuestionExtractorService().extract_from_text_ai(text, filename=filename)
 
-    def preview_extract_from_bytes(self, content_bytes: bytes, filename: str) -> ExtractionPreviewResponse:
+    async def preview_extract_from_bytes(self, content_bytes: bytes, filename: str) -> ExtractionPreviewResponse:
         service = QuestionExtractorService()
         if filename.lower().endswith(".docx"):
-            return service.extract_from_docx_bytes(content_bytes, filename=filename)
+            return await service.extract_from_docx_bytes_ai(content_bytes, filename=filename)
         elif filename.lower().endswith(".pdf"):
-            return service.extract_from_pdf_bytes(content_bytes, filename=filename)
+            return await service.extract_from_pdf_bytes_ai(content_bytes, filename=filename)
         else:
-            return service.extract_from_text(content_bytes.decode("utf-8", errors="ignore"), filename=filename)
+            return await service.extract_from_text_ai(content_bytes.decode("utf-8", errors="ignore"), filename=filename)
 
     async def batch_save_extracted_questions(
         self,
@@ -486,18 +486,24 @@ class ExaminationService:
         now = datetime.now(timezone.utc)
         created_questions: List[Question] = []
         for draft in payload.questions:
-            serialized_options = _serialize_options(draft.options)
+            raw_type = (draft.question_type or "SINGLE_CHOICE").upper()
+            db_type = "ESSAY" if raw_type == "ESSAY" else ("MULTI_SELECT" if raw_type == "MULTI_CHOICE" else "MULTIPLE_CHOICE")
+            serialized_options = _serialize_options(draft.options) if db_type != "ESSAY" else []
+            bloom = (draft.bloom_level or "UNDERSTAND").upper()
+            if bloom not in ("REMEMBER", "UNDERSTAND", "APPLY", "ANALYZE", "EVALUATE", "CREATE"):
+                bloom = "UNDERSTAND"
+
             q = Question(
                 bank_id=payload.bank_id,
                 folder_id=payload.folder_id,
-                bloom_level="UNDERSTAND",
+                bloom_level=bloom,
                 difficulty=draft.difficulty,
-                source_ref="1-Click Extract",
+                source_ref="1-Click Extract AI",
                 question_text=draft.prompt,
-                question_type="MULTIPLE_CHOICE",
+                question_type=db_type,
                 default_points=Decimal("1.00"),
                 options=serialized_options,
-                explanation=draft.explanation,
+                explanation=draft.explanation or draft.sample_answer,
                 is_active=True,
                 created_at=now,
                 updated_at=now,
