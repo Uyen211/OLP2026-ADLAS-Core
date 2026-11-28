@@ -76,20 +76,24 @@ export const AppTopNav: React.FC = () => {
 
         <div className="hidden items-center gap-3 md:flex">
           {me && (
-            <div className="flex items-center gap-2.5 rounded-full border border-mm-border bg-mm-bg py-1 pl-1.5 pr-3">
+            <Link
+              to="/profile"
+              title="Cài đặt tài khoản & Bảo mật"
+              className="flex items-center gap-2.5 rounded-full border border-mm-border bg-mm-bg py-1 pl-1.5 pr-3 transition-colors hover:border-[#F58B05] hover:bg-[#F5FBFD]"
+            >
               <div className="flex h-7 w-7 items-center justify-center rounded-full bg-mm-blue-light text-mm-blue-deep">
                 <User className="h-4 w-4" />
               </div>
               <div className="text-left leading-tight">
-                <p className="font-mm-ui text-xs font-medium text-mm-heading">
+                <p className="font-mm-ui text-xs font-semibold text-mm-heading">
                   {me.full_name}
                 </p>
-                <p className="font-mm-data text-[11px] text-mm-text-muted">
-                  {me.user_code || me.email}
+                <p className="font-mm-data text-[11px] text-[#4A5F75]">
+                  {me.user_code ? `MSSV: ${me.user_code}` : me.email}
                 </p>
               </div>
               {me.system_role === "ADMIN" && <RoleBadge role="ADMIN" />}
-            </div>
+            </Link>
           )}
 
           <button
@@ -116,17 +120,21 @@ export const AppTopNav: React.FC = () => {
         <div className="border-t border-mm-divider bg-mm-bg px-4 py-4 md:hidden">
           <div className="space-y-3">
             {me && (
-              <div className="flex items-center justify-between rounded-mm-panel border border-mm-border p-3">
+              <Link
+                to="/profile"
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex items-center justify-between rounded-mm-panel border border-mm-border p-3 transition-colors hover:border-[#F58B05] hover:bg-[#F5FBFD]"
+              >
                 <div>
-                  <p className="font-mm-ui text-sm font-medium text-mm-heading">
+                  <p className="font-mm-ui text-sm font-semibold text-mm-heading">
                     {me.full_name}
                   </p>
-                  <p className="font-mm-data text-xs text-mm-text-muted">
-                    {me.user_code || me.email}
+                  <p className="font-mm-data text-xs text-[#4A5F75]">
+                    {me.user_code ? `MSSV: ${me.user_code}` : me.email} (Cài đặt tài khoản)
                   </p>
                 </div>
                 {me.system_role === "ADMIN" && <RoleBadge role="ADMIN" />}
-              </div>
+              </Link>
             )}
 
             <CourseContextSwitcher />

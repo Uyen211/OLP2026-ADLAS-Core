@@ -14,6 +14,8 @@ import {
 } from "../../../../design-system";
 import { QuestionFolderTree } from "../components/QuestionFolderTree";
 import { OneClickExtractorWizard } from "../components/OneClickExtractorWizard";
+import { AppTopNav } from "../../../../apps/main-app/layouts/AppTopNav";
+import { CourseSubNav } from "../../../../apps/main-app/layouts/CourseSubNav";
 import { examinationService } from "../../../../services/examinationService";
 import type {
   QuestionBankResponse,
@@ -83,7 +85,10 @@ export const QuestionBankPage: React.FC = () => {
     : questions;
 
   return (
-    <div className="w-full max-w-7xl mx-auto p-4 sm:p-6 lg:p-8">
+    <div className="min-h-screen bg-[#F5FBFD] text-[#0F2236]">
+      <AppTopNav />
+      <CourseSubNav courseId={courseId || ""} activeSegment="question-bank" />
+      <div className="w-full max-w-7xl mx-auto p-4 sm:p-6 lg:p-8">
       <PageHeader
         breadcrumbs={[
           { label: "Môn học", href: "/courses" },
@@ -219,6 +224,7 @@ export const QuestionBankPage: React.FC = () => {
           }
         />
       )}
+      </div>
     </div>
   );
 };

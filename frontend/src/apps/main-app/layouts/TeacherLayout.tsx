@@ -4,16 +4,21 @@
  */
 
 import React from "react";
+import { useParams } from "react-router-dom";
 import { AppTopNav } from "./AppTopNav";
+import { CourseSubNav } from "./CourseSubNav";
 
 export interface TeacherLayoutProps {
   children: React.ReactNode;
 }
 
 export const TeacherLayout: React.FC<TeacherLayoutProps> = ({ children }) => {
+  const { courseId } = useParams<{ courseId?: string }>();
+
   return (
-    <div className="min-h-screen bg-mm-bg text-mm-text">
+    <div className="min-h-screen bg-[#F5FBFD] text-[#0F2236]">
       <AppTopNav />
+      {courseId && <CourseSubNav courseId={courseId} activeSegment="roster" />}
       <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">{children}</main>
     </div>
   );

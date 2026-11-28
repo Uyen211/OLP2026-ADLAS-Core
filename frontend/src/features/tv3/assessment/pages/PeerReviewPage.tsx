@@ -4,6 +4,8 @@
 import React, { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { PageHeader, EduTabs } from "../../../../design-system";
+import { AppTopNav } from "../../../../apps/main-app/layouts/AppTopNav";
+import { CourseSubNav } from "../../../../apps/main-app/layouts/CourseSubNav";
 import { PeerReviewMatrix } from "../components/PeerReviewMatrix";
 import { PeerReviewFactorTable } from "../components/PeerReviewFactorTable";
 import { assessmentService } from "../../../../services/assessmentService";
@@ -14,7 +16,7 @@ import type {
 } from "../../../../types/assessment";
 
 export const PeerReviewPage: React.FC = () => {
-  const { assignmentId } = useParams<{ assignmentId: string }>();
+  const { courseId, assignmentId } = useParams<{ courseId?: string; assignmentId: string }>();
   const me = useAuthStore((s) => s.me);
   const isInstructor = me?.system_role === "TEACHER" || me?.system_role === "ADMIN";
 
@@ -53,7 +55,10 @@ export const PeerReviewPage: React.FC = () => {
   ];
 
   return (
-    <div className="w-full max-w-5xl mx-auto p-4 sm:p-6 lg:p-8">
+    <div className="min-h-screen bg-[#F5FBFD] text-[#0F2236]">
+      <AppTopNav />
+      {courseId && <CourseSubNav courseId={courseId} activeSegment="assignments" />}
+      <div className="w-full max-w-5xl mx-auto p-4 sm:p-6 lg:p-8">
       <PageHeader
         breadcrumbs={[
           { label: "Môn học", href: "/courses" },
@@ -93,6 +98,7 @@ export const PeerReviewPage: React.FC = () => {
           )}
         </>
       )}
+      </div>
     </div>
   );
 };

@@ -12,8 +12,6 @@ import {
   Search,
   Shuffle,
   Trash2,
-  Upload,
-  UserPlus,
   Users,
 } from "lucide-react";
 import { courseService } from "../../../../services/courseService";
@@ -29,9 +27,7 @@ import { MmButton } from "../../components/MmButton";
 import { MmCard } from "../../components/MmCard";
 import { showToast } from "../../components/Toast";
 import { TeacherLayout } from "../../layouts/TeacherLayout";
-import { AddStudentModal } from "./AddStudentModal";
 import { GroupPartitionModal } from "./GroupPartitionModal";
-import { RosterImportModal } from "./RosterImportModal";
 import { RosterExportButton } from "../../../../features/tv3/course/components/RosterExportButton";
 
 export interface StudentRosterPageProps {
@@ -66,8 +62,6 @@ export const StudentRosterPage: React.FC<StudentRosterPageProps> = ({
   const [groupSets, setGroupSets] = useState<GroupSetResponse[]>([]);
   const [loadingGroups, setLoadingGroups] = useState(false);
 
-  const [addStudentOpen, setAddStudentOpen] = useState(false);
-  const [importOpen, setImportOpen] = useState(false);
   const [partitionOpen, setPartitionOpen] = useState(false);
 
   const [confirmRegenerate, setConfirmRegenerate] = useState(false);
@@ -322,33 +316,20 @@ export const StudentRosterPage: React.FC<StudentRosterPageProps> = ({
           >
             <div>
               <h3 className="font-mm-mid text-lg font-medium text-mm-heading">
-                Thao tác danh sách lớp
+                Quản trị sĩ số & Dữ liệu lớp
               </h3>
               <p className="mt-1 font-mm-ui text-sm text-mm-text-secondary">
-                Tổng số:{" "}
-                <span className="font-mm-data font-medium text-mm-heading">
+                Sinh viên tự đăng ký tài khoản và nhập mã Join Code để vào lớp.
+              </p>
+              <p className="mt-2 font-mm-ui text-sm text-mm-text-secondary">
+                Tổng số đã ghi danh:{" "}
+                <span className="font-mm-data font-bold text-mm-heading">
                   {totalStudents} sinh viên
                 </span>
               </p>
             </div>
 
             <div className="mt-5 flex flex-wrap gap-2.5">
-              <MmButton
-                variant="brand"
-                disabled={isReadOnly}
-                onClick={() => setImportOpen(true)}
-              >
-                <Upload className="h-4 w-4" />
-                <span>Nhập Excel / CSV</span>
-              </MmButton>
-              <MmButton
-                variant="secondary"
-                disabled={isReadOnly}
-                onClick={() => setAddStudentOpen(true)}
-              >
-                <UserPlus className="h-4 w-4" />
-                <span>Thêm sinh viên lẻ</span>
-              </MmButton>
               <RosterExportButton courseId={courseId} courseCode={course?.course_code} />
               <MmButton
                 variant="secondary"
@@ -356,7 +337,7 @@ export const StudentRosterPage: React.FC<StudentRosterPageProps> = ({
                 onClick={() => setPartitionOpen(true)}
               >
                 <Shuffle className="h-4 w-4" />
-                <span>Phân nhóm</span>
+                <span>Phân nhóm ngẫu nhiên</span>
               </MmButton>
             </div>
           </MmCard>
@@ -560,20 +541,6 @@ export const StudentRosterPage: React.FC<StudentRosterPageProps> = ({
           </div>
         )}
       </MmCard>
-
-      <AddStudentModal
-        open={addStudentOpen}
-        courseId={courseId}
-        onClose={() => setAddStudentOpen(false)}
-        onAdded={() => void loadRoster()}
-      />
-
-      <RosterImportModal
-        open={importOpen}
-        courseId={courseId}
-        onClose={() => setImportOpen(false)}
-        onImported={() => void loadRoster()}
-      />
 
       <GroupPartitionModal
         open={partitionOpen}

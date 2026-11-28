@@ -461,3 +461,23 @@ class AuthService:
 
         await self.repo.update_password_hash(user.id, hash_password(new_password))
         revoke_token(token)
+
+    async def update_profile(
+        self,
+        user: User,
+        full_name: Optional[str] = None,
+        user_code: Optional[str] = None,
+        avatar_url: Optional[str] = None,
+    ) -> MeResponse:
+        """Update user profile info (T2-P-M1-01 A-2)."""
+        if full_name is not None and full_name.strip():
+            user.full_name = full_name.strip()
+        if user_code is not None:
+            user.user_code = user_code.strip() if user_code.strip() else None
+        if avatar_url is not None:
+            user.avatar_url = avatar_url.strip() if avatar_url.strip() else None
+
+        self.db.add(user)
+        await self.db.commit()
+        await self.db.refresh(user)
+        return await self.get_me(user)

@@ -58,6 +58,13 @@ export const authService = {
     return httpRequest<MeResponse>("/auth/me", { method: "GET" });
   },
 
+  updateProfile(payload: { full_name?: string; user_code?: string; avatar_url?: string }): Promise<MeResponse> {
+    return httpRequest<MeResponse>("/auth/profile", {
+      method: "PATCH",
+      body: payload,
+    });
+  },
+
   logout(): Promise<void> {
     return httpRequest<void>("/auth/logout", {
       method: "POST",

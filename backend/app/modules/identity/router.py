@@ -21,6 +21,7 @@ from app.modules.identity.schemas import (
     RegisterResponse,
     ResetPasswordRequest,
     TokenResponse,
+    UpdateProfileRequest,
 )
 from app.modules.identity.service import AuthService
 
@@ -93,6 +94,22 @@ async def get_me(
     """Return authenticated user profile, contextual course roles, and landing route."""
     service = AuthService(db)
     return await service.get_me(current.user)
+
+
+@router.patch("/profile", response_model=MeResponse)
+async def update_profile(
+    payload: UpdateProfileRequest,
+    current: CurrentUser = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> MeResponse:
+    """Update profile attributes including student code (MSSV) and full name (T2-P-M1-01)."""
+    service = AuthService(db)
+    return await service.update_profile(
+        user=current.user,
+        full_name=payload.full_name,
+        user_code=payload.user_code,
+        avatar_url=payload.avatar_url,
+    )
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)

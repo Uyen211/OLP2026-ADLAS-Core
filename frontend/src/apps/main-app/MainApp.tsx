@@ -24,6 +24,7 @@ import { useAuthStore } from "../../stores/authStore";
 import { ToastContainer } from "./components/Toast";
 import { ForgotPasswordPage } from "./pages/auth/ForgotPasswordPage";
 import { LoginPage } from "./pages/auth/LoginPage";
+import { ProfileSettingsPage } from "./pages/auth/ProfileSettingsPage";
 import { RegisterPage } from "../../features/tv3/auth/pages/RegisterPage";
 import { ProjectGroupWorkspacePage } from "../../features/tv3/assessment/pages/ProjectGroupWorkspacePage";
 import { PeerReviewPage } from "../../features/tv3/assessment/pages/PeerReviewPage";
@@ -75,6 +76,14 @@ export const MainApp: React.FC = () => {
         <Route path="/mfa-verify" element={<MfaVerifyPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
+        <Route
+          path="/profile"
+          element={
+            <ProtectedRoute>
+              <ProfileSettingsPage />
+            </ProtectedRoute>
+          }
+        />
 
         <Route
           path="/courses"

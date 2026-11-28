@@ -62,6 +62,14 @@ class MeResponse(BaseModel):
     landing: Literal["ADMIN_CONSOLE", "TEACHING", "LEARNING"]
 
 
+class UpdateProfileRequest(BaseModel):
+    """Payload to update personal profile information (T2-P-M1-01 A-2)."""
+
+    full_name: Optional[str] = Field(None, min_length=2, max_length=150)
+    user_code: Optional[str] = Field(None, max_length=50)
+    avatar_url: Optional[str] = Field(None, max_length=500)
+
+
 class LoginRequest(BaseModel):
     """Credentials payload accepting either email or user_code (MSSV / Ma GV)."""
 
