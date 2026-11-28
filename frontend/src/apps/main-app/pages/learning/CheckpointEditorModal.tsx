@@ -40,12 +40,14 @@ import { showToast } from "../../components/Toast";
 import { DocumentFilmstripTrack } from "./DocumentFilmstripTrack";
 import { DocumentSectionsStage } from "./DocumentSectionsStage";
 import { SlidePdfStage } from "./SlidePdfStage";
+import { SocraticExerciseEditor } from "./SocraticExerciseEditor";
 import { VideoTimelineTrack, formatTimecode } from "./VideoTimelineTrack";
 
 export interface CheckpointEditorModalProps {
   open: boolean;
   courseId: string;
   material: LearningMaterial | null;
+  enableSocratic?: boolean;
   availableLos?: LOResponse[];
   onClose: () => void;
 }
@@ -54,6 +56,7 @@ export const CheckpointEditorModal: React.FC<CheckpointEditorModalProps> = ({
   open,
   courseId,
   material,
+  enableSocratic = false,
   availableLos = [],
   onClose,
 }) => {
@@ -1472,6 +1475,8 @@ export const CheckpointEditorModal: React.FC<CheckpointEditorModalProps> = ({
                   checkpoints={sortedCheckpoints}
                   editable
                   selectedCheckpointId={selectedId}
+                  currentIndex={currentPageIndex}
+                  onSelectSection={setCurrentPageIndex}
                   onAddAtSection={handleOpenAddAtSection}
                   onSelectCheckpoint={handleSelectCheckpoint}
                   onEditCheckpoint={handleEdit}
@@ -1489,8 +1494,19 @@ export const CheckpointEditorModal: React.FC<CheckpointEditorModalProps> = ({
               )}
             </div>
 
-            {/* Right 5 Cols: High-contrast Question List / Editor Form / AI Distribute */}
             <div className="flex flex-col overflow-y-auto border-t border-mm-border bg-mm-surface p-4 sm:p-5 lg:col-span-5 lg:border-l lg:border-t-0">
+              {enableSocratic && panelMode === "list" &&
+                /\.(pdf|pptx|docx|md)$/i.test(material.file_url ?? "") &&
+                structuredContent?.items.some((item) => item.index === currentPageIndex) && (
+                  <SocraticExerciseEditor
+                    key={`${material.id}/${currentPageIndex}`}
+                    courseId={courseId}
+                    materialId={material.id}
+                    sectionIndex={currentPageIndex}
+                    defaultLoId={material.lo_id}
+                    availableLos={availableLos}
+                  />
+                )}
               {panelMode === "form"
                 ? renderForm()
                 : panelMode === "ai_distribute"

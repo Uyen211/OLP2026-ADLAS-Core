@@ -14,6 +14,8 @@ export interface DocumentSectionsStageProps {
   editable?: boolean;
   selectedCheckpointId?: string | null;
   lockedFromIndex?: number; // Student gate: sections > lockedFromIndex are blurred/locked
+  currentIndex?: number;
+  onSelectSection?: (sectionIndex: number) => void;
   onAddAtSection?: (sectionIndex: number) => void;
   onSelectCheckpoint?: (checkpoint: MaterialCheckpoint) => void;
   onEditCheckpoint?: (checkpoint: MaterialCheckpoint) => void;
@@ -26,6 +28,8 @@ export const DocumentSectionsStage: React.FC<DocumentSectionsStageProps> = ({
   editable = false,
   selectedCheckpointId,
   lockedFromIndex,
+  currentIndex,
+  onSelectSection,
   onAddAtSection,
   onSelectCheckpoint,
   onEditCheckpoint,
@@ -46,7 +50,9 @@ export const DocumentSectionsStage: React.FC<DocumentSectionsStageProps> = ({
               className={`relative rounded-xl border p-5 transition-all ${
                 isLocked
                   ? "border-slate-200 bg-slate-100/80"
-                  : "border-slate-200 bg-white shadow-sm hover:border-slate-300"
+                  : currentIndex === sec.index
+                    ? "border-indigo-300 bg-white shadow-sm"
+                    : "border-slate-200 bg-white shadow-sm hover:border-slate-300"
               }`}
             >
               <div className="mb-3 flex items-center justify-between gap-2">
@@ -54,7 +60,15 @@ export const DocumentSectionsStage: React.FC<DocumentSectionsStageProps> = ({
                   <span className="rounded-md bg-blue-50 border border-blue-100 px-2 py-0.5 font-mono text-xs font-bold text-blue-600">
                     Mục {sec.index}
                   </span>
-                  <h4 className="text-sm font-bold text-slate-900">{displayTitle}</h4>
+                  <h4 className="text-sm font-bold text-slate-900">
+                    {onSelectSection && !isLocked ? (
+                      <button type="button" aria-current={currentIndex === sec.index ? "location" : undefined}
+                        className="text-left underline-offset-4 hover:underline"
+                        onClick={() => onSelectSection(sec.index)}>
+                        {displayTitle}
+                      </button>
+                    ) : displayTitle}
+                  </h4>
                 </div>
                 {isLocked && (
                   <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-700">

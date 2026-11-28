@@ -608,6 +608,7 @@ export const CourseDetailPage: React.FC = () => {
             <CourseMaterialsTab
               courseId={course.id}
               canEdit={canEdit}
+              socraticRole={course.my_role}
               availableLos={course.learning_objectives}
             />
           )}

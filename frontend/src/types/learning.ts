@@ -5,6 +5,86 @@
 
 export type MaterialType = "SLIDE" | "PDF" | "VIDEO" | "DOCUMENT";
 
+export interface SocraticCriterion {
+  id: string;
+  label: string;
+  description: string;
+  hint: string;
+}
+
+export interface SocraticExerciseInput {
+  section_index: number;
+  lo_id: string;
+  question_text: string;
+  criteria: SocraticCriterion[];
+}
+
+export interface SocraticExercise {
+  id: string;
+  section_index: number;
+  lo_id: string | null;
+  question_text: string;
+  revision: number;
+  criteria?: SocraticCriterion[];
+  archived_at?: string | null;
+  session_id?: string | null;
+  submitted?: boolean;
+}
+
+export type SocraticConfidence = "GUESSING" | "FAIRLY_CONFIDENT" | "VERY_CONFIDENT";
+export type SocraticState = "AWAITING_INITIAL" | "FEEDBACK_PENDING" | "AWAITING_FOLLOW_UP" | "CLOSED";
+export type SocraticFeedbackStatus = "pending" | "ready" | "unavailable";
+
+export interface SocraticObservation {
+  criterion_id: string;
+  status: "demonstrated" | "partial" | "not_demonstrated";
+  quote?: string | null;
+}
+
+export interface SocraticTurn {
+  id: string;
+  turn_index: number;
+  student_message: string;
+  submitted_at: string;
+  response_text: string | null;
+  responded_at: string | null;
+  feedback_status: SocraticFeedbackStatus;
+  criterion_observations?: SocraticObservation[] | null;
+}
+
+export interface SocraticSession {
+  id: string;
+  exercise_revision: number | null;
+  source_revision: string;
+  opening_text: string;
+  selected_text: string | null;
+  state: SocraticState;
+  confidence_level: SocraticConfidence | null;
+  turns: SocraticTurn[];
+}
+
+export interface SocraticSubmissionPage {
+  items: { session_id: string; user_id: string | null; full_name: string | null; turns: SocraticTurn[] }[];
+  total_submissions: number;
+  active_students: number;
+  active_submissions: number;
+  next_cursor: string | null;
+}
+
+export interface SocraticTurnInput {
+  request_id: string;
+  turn_index: number;
+  message: string;
+  exercise_revision: number | null;
+  source_revision: string;
+}
+
+export type SocraticEvent =
+  | { event: "accepted"; data: { turn_id: string; submitted_at: string } }
+  | { event: "delta"; data: { text: string } }
+  | { event: "done"; data: { feedback_status: SocraticFeedbackStatus; state: SocraticState; can_follow_up: boolean } }
+  | { event: "error"; data: { code?: string; message: string } };
+
 export interface LearningMaterial {
   id: string;
   module_id: string;

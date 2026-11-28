@@ -25,7 +25,7 @@ import {
 } from "lucide-react";
 import { learningService } from "../../../../services/learningService";
 import { ApiError } from "../../../../services/httpClient";
-import type { LOResponse } from "../../../../types/course";
+import type { ContextualRole, LOResponse } from "../../../../types/course";
 import type { LearningMaterial, LearningModule, MaterialType } from "../../../../types/learning";
 import { BloomBadge } from "../../components/BloomBadge";
 import { ConfirmModal } from "../../components/ConfirmModal";
@@ -58,12 +58,14 @@ const formatDateTime = (isoStr: string) => {
 export interface CourseMaterialsTabProps {
   courseId: string;
   canEdit: boolean;
+  socraticRole?: ContextualRole | null;
   availableLos: LOResponse[];
 }
 
 export const CourseMaterialsTab: React.FC<CourseMaterialsTabProps> = ({
   courseId,
   canEdit,
+  socraticRole,
   availableLos,
 }) => {
   const [modules, setModules] = useState<LearningModule[]>([]);
@@ -670,6 +672,7 @@ export const CourseMaterialsTab: React.FC<CourseMaterialsTabProps> = ({
         open={Boolean(checkpointMaterial)}
         courseId={courseId}
         material={checkpointMaterial}
+        enableSocratic={socraticRole === "INSTRUCTOR"}
         availableLos={availableLos}
         onClose={() => setCheckpointMaterial(null)}
       />
@@ -678,6 +681,7 @@ export const CourseMaterialsTab: React.FC<CourseMaterialsTabProps> = ({
         open={Boolean(viewingMaterial)}
         courseId={courseId}
         material={viewingMaterial}
+        enableSocratic={socraticRole === "STUDENT"}
         matchingLo={availableLos.find((lo) => lo.id === viewingMaterial?.lo_id)}
         onClose={() => {
           setViewingMaterial(null);

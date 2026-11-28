@@ -15,14 +15,16 @@ import {
   Presentation,
   X,
 } from "lucide-react";
-import { learningService } from "../../../../services/learningService";
+import { learningService, socraticService } from "../../../../services/learningService";
 import { ApiError } from "../../../../services/httpClient";
+import { useAuthStore } from "../../../../stores/authStore";
 import type { LOResponse } from "../../../../types/course";
 import type {
   LearningMaterial,
   MaterialCheckpoint,
   MaterialStructuredContent,
   MaterialType,
+  SocraticExercise,
 } from "../../../../types/learning";
 import { BloomBadge } from "../../components/BloomBadge";
 import { MmButton } from "../../components/MmButton";
@@ -32,12 +34,14 @@ import { DocumentFilmstripTrack } from "./DocumentFilmstripTrack";
 import { DocumentSectionsStage } from "./DocumentSectionsStage";
 import { InteractiveVideoPlayer } from "./InteractiveVideoPlayer";
 import { SlidePdfStage } from "./SlidePdfStage";
+import { SocraticExerciseCard, SocraticSelection } from "./SocraticExerciseCard";
 
 export interface MaterialViewerModalProps {
   open: boolean;
   courseId: string;
   material: LearningMaterial | null;
   matchingLo?: LOResponse;
+  enableSocratic?: boolean;
   onClose: () => void;
   onDownload: (material: LearningMaterial) => void;
 }
@@ -72,6 +76,7 @@ export const MaterialViewerModal: React.FC<MaterialViewerModalProps> = ({
   courseId,
   material,
   matchingLo,
+  enableSocratic = false,
   onClose,
   onDownload,
 }) => {
@@ -85,11 +90,62 @@ export const MaterialViewerModal: React.FC<MaterialViewerModalProps> = ({
   const [currentPageIndex, setCurrentPageIndex] = useState(1);
   const [isCompleted, setIsCompleted] = useState(false);
   const [completing, setCompleting] = useState(false);
+  const [socraticExercises, setSocraticExercises] = useState<SocraticExercise[]>([]);
+  const [socraticError, setSocraticError] = useState<string | null>(null);
+  const [socraticReload, setSocraticReload] = useState(0);
+  const [selectedSession, setSelectedSession] = useState<{ key: string; id: string } | null>(null);
+  const userId = useAuthStore((state) => state.me?.id);
 
   const isExternalUrl = Boolean(
     material?.file_url &&
       (material.file_url.startsWith("http://") || material.file_url.startsWith("https://"))
   );
+  const materialId = material?.id;
+  const hasSocratic = Boolean(
+    enableSocratic && !isExternalUrl && /\.(pdf|pptx|docx|md)$/i.test(material?.file_url ?? "")
+  );
+  const selectionKey = userId && materialId
+    ? `adlas:socratic:${userId}:${courseId}:${materialId}:${currentPageIndex}`
+    : "";
+  const selectedId = selectedSession?.key === selectionKey ? selectedSession.id : null;
+
+  useEffect(() => {
+    if (!open || !hasSocratic || !materialId) return;
+    const controller = new AbortController();
+    setSocraticExercises([]);
+    setSocraticError(null);
+    socraticService.listExercises(courseId, materialId, controller.signal)
+      .then((items) => {
+        if (!controller.signal.aborted) setSocraticExercises(items);
+      })
+      .catch((problem: unknown) => {
+        if (!controller.signal.aborted) {
+          setSocraticError(problem instanceof Error ? problem.message : "Chưa tải được câu hỏi vận dụng.");
+        }
+      });
+    return () => controller.abort();
+  }, [open, hasSocratic, materialId, courseId, socraticReload, checkpoints]);
+
+  useEffect(() => {
+    if (!open || !hasSocratic || !selectionKey) return;
+    try {
+      const id = sessionStorage.getItem(selectionKey);
+      if (id) setSelectedSession({ key: selectionKey, id });
+    } catch {
+      // A blocked browser storage policy does not prevent a new session.
+    }
+  }, [open, hasSocratic, selectionKey]);
+
+  function setReaderSession(id: string | null) {
+    setSelectedSession(id ? { key: selectionKey, id } : null);
+    if (!selectionKey) return;
+    try {
+      if (id) sessionStorage.setItem(selectionKey, id);
+      else sessionStorage.removeItem(selectionKey);
+    } catch {
+      // Keep the current in-memory session if browser storage is unavailable.
+    }
+  }
 
   const handleCheckpointPassed = useCallback((checkpointId: string) => {
     setCheckpoints((prev) =>
@@ -229,6 +285,12 @@ export const MaterialViewerModal: React.FC<MaterialViewerModalProps> = ({
     .map((c) => c.section_index ?? 1);
   const lockedFromIndex =
     unpassedBlockingSections.length > 0 ? Math.min(...unpassedBlockingSections) : undefined;
+  const canUseSocratic = hasSocratic && Boolean(
+    structuredContent?.items.some((item) => item.index === currentPageIndex)
+  ) && (lockedFromIndex === undefined || currentPageIndex <= lockedFromIndex);
+  const assignedExercise = socraticExercises.find((exercise) =>
+    exercise.section_index === currentPageIndex && !exercise.archived_at
+  );
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
@@ -362,6 +424,8 @@ export const MaterialViewerModal: React.FC<MaterialViewerModalProps> = ({
                       items={structuredContent.items}
                       checkpoints={checkpoints}
                       lockedFromIndex={lockedFromIndex}
+                      currentIndex={canUseSocratic ? currentPageIndex : undefined}
+                      onSelectSection={hasSocratic ? setCurrentPageIndex : undefined}
                     />
                   </div>
                 ) : textContent !== null ? (
@@ -401,10 +465,17 @@ export const MaterialViewerModal: React.FC<MaterialViewerModalProps> = ({
                     </MmButton>
                   </div>
                 )}
+                {canUseSocratic && !socraticError && (
+                  <SocraticSelection
+                    key={`${material.id}/${currentPageIndex}`}
+                    courseId={courseId} materialId={material.id} sectionIndex={currentPageIndex}
+                    onSession={setReaderSession}
+                  />
+                )}
               </div>
 
               <div className="lg:col-span-5">
-                <div className="max-h-[65vh] overflow-y-auto">
+                <div className="max-h-[65vh] space-y-3 overflow-y-auto">
                   <DocumentCheckpointsPanel
                     courseId={courseId}
                     checkpoints={checkpoints}
@@ -413,6 +484,22 @@ export const MaterialViewerModal: React.FC<MaterialViewerModalProps> = ({
                     onCheckpointPassed={handleCheckpointPassed}
                     onCompleteMaterial={handleCompleteMaterial}
                   />
+                  {canUseSocratic && socraticError && (
+                    <div className="space-y-2 rounded-lg border border-slate-200 bg-white p-3 text-sm">
+                      <p role="alert" className="text-slate-700">{socraticError}</p>
+                      <MmButton size="sm" variant="secondary" onClick={() => setSocraticReload((value) => value + 1)}>
+                        Tải lại câu hỏi vận dụng
+                      </MmButton>
+                    </div>
+                  )}
+                  {canUseSocratic && assignedExercise && (
+                    <SocraticExerciseCard key={assignedExercise.id} courseId={courseId}
+                      materialId={material.id} exercise={assignedExercise} />
+                  )}
+                  {canUseSocratic && !socraticError && selectedId && (
+                    <SocraticExerciseCard key={selectedId} courseId={courseId}
+                      materialId={material.id} sessionId={selectedId} onDiscard={() => setReaderSession(null)} />
+                  )}
                 </div>
               </div>
             </div>
