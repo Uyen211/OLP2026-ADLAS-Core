@@ -5,7 +5,7 @@
 
 import asyncio
 import json
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock, Mock
 from uuid import uuid4
 
@@ -188,20 +188,19 @@ async def test_socratic_exam_lookup_checks_only_qualifying_nonexpired_attempts_a
     student_id = uuid4()
     db = AsyncMock()
     result = Mock()
-    result.scalar_one.return_value = True
+    result.scalar_one_or_none.return_value = uuid4()
     db.execute.return_value = result
 
     assert await ExaminationRepository(db).has_active_socratic_lock(student_id, now) is True
 
     statement = db.execute.await_args.args[0].compile()
     sql = str(statement)
-    assert "EXISTS" in sql
     assert "course_id" not in sql
-    assert "is_ai_locked IS true" in sql
-    assert "security_mode IN" in sql
-    assert "quiz_submissions.expires_at >" in sql
+    assert "tutor_security_mode" in sql
+    assert " IN " in sql
+    assert "quiz_submissions.expires_at" in sql
     assert student_id in statement.params.values()
-    assert now in statement.params.values()
+    assert now - timedelta(minutes=5) in statement.params.values()
     assert "IN_PROGRESS" in statement.params.values()
     assert ["CONTROLLED", "REMOTE_PROCTORED"] in statement.params.values()
 

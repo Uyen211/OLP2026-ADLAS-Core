@@ -43,8 +43,8 @@ def auth(user_id):
 @pytest_asyncio.fixture
 async def socratic_api(socratic_database, tmp_path, monkeypatch):
     connection, dsn, name = socratic_database
-    scripts = sorted(INIT_SCRIPTS.glob("0[1-8]-*.sql"))
-    assert len(scripts) == 8
+    scripts = sorted(INIT_SCRIPTS.glob("0[1-9]-*.sql"))
+    assert len(scripts) == 9
     for script in scripts:
         await connection.execute(script.read_text(encoding="utf-8"))
 
@@ -140,7 +140,8 @@ async def tcp_client(socratic_api):
     try:
         proxy = os.environ.get("SOCRATIC_PROXY_TEST_URL")
         listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        listener.bind(("0.0.0.0", 8080) if proxy else ("127.0.0.1", 0))
+        listener.bind(("127.0.0.1", int(os.environ["SOCRATIC_PROXY_TEST_UPSTREAM_PORT"]))
+                      if proxy else ("127.0.0.1", 0))
         listener.listen()
         port = listener.getsockname()[1]
         server = uvicorn.Server(uvicorn.Config(app, access_log=False, lifespan="off", log_level="error"))
@@ -152,7 +153,7 @@ async def tcp_client(socratic_api):
                         await task
                         pytest.fail("The Uvicorn fixture exited before accepting HTTP connections.")
                     await asyncio.sleep(0.01)
-            async with AsyncClient(base_url=f"http://127.0.0.1:{port}", timeout=5, trust_env=False) as client:
+            async with AsyncClient(base_url=proxy or f"http://127.0.0.1:{port}", timeout=5, trust_env=False) as client:
                 yield client
         finally:
             server.should_exit = True
@@ -352,7 +353,7 @@ async def expire_fixture_exam(sessions, attempt_id):
     async with sessions.begin() as db:
         await db.execute(
             update(QuizSubmission).where(QuizSubmission.id == attempt_id).values(
-                expires_at=datetime.now(UTC) - timedelta(seconds=1),
+                expires_at=datetime.now(UTC) - timedelta(minutes=6),
             )
         )
 

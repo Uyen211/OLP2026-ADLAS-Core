@@ -545,6 +545,7 @@ class TestExamTakingAndRegradeRules:
         db = MagicMock()
         repo = MagicMock()
         repo.get_quiz_by_id = AsyncMock(return_value=quiz)
+        repo.lock_tutor_actor = AsyncMock()
         repo.get_in_progress_submission = AsyncMock(return_value=existing_sub)
         repo.list_attempt_questions = AsyncMock(return_value=[aq])
         course_public = MagicMock()
