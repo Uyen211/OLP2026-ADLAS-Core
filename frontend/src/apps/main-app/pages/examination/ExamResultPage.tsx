@@ -253,12 +253,16 @@ export const ExamResultPage: React.FC = () => {
                         </span>
                         <span
                           className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-mm-ui text-xs font-medium ${
-                            q.is_correct
-                              ? "bg-mm-success-bg text-mm-success"
-                              : "bg-mm-danger-bg text-mm-danger"
+                            q.question_type === "ESSAY"
+                              ? "bg-mm-info-bg text-mm-info"
+                              : q.is_correct
+                                ? "bg-mm-success-bg text-mm-success"
+                                : "bg-mm-danger-bg text-mm-danger"
                           }`}
                         >
-                          {q.is_correct ? (
+                          {q.question_type === "ESSAY" ? (
+                            <span>Chờ giảng viên chấm</span>
+                          ) : q.is_correct ? (
                             <>
                               <CheckCircle2 className="h-3.5 w-3.5" />
                               <span>Chính xác</span>
@@ -320,8 +324,18 @@ export const ExamResultPage: React.FC = () => {
                       />
                     </div>
 
-                    <div className="mt-4 space-y-2">
-                      {q.options_snapshot.map((opt) => {
+                    {q.question_type === "ESSAY" ? (
+                      <div className="mt-4 rounded-mm-panel border border-mm-divider bg-mm-bg p-3.5 text-sm text-mm-heading">
+                        <div className="mb-1 font-mm-ui text-xs font-medium text-mm-text-secondary">
+                          Bài làm tự luận của bạn:
+                        </div>
+                        <div className="whitespace-pre-wrap font-mm-ui text-sm text-mm-heading">
+                          {q.essay_answer || "Bạn chưa nhập câu trả lời."}
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="mt-4 space-y-2">
+                        {q.options_snapshot.map((opt) => {
                         const isSelected = q.selected_keys.includes(opt.key);
                         const isCorrectOpt = q.correct_keys.includes(opt.key);
 
@@ -369,7 +383,8 @@ export const ExamResultPage: React.FC = () => {
                           </div>
                         );
                       })}
-                    </div>
+                      </div>
+                    )}
 
                     {q.explanation_snapshot && (
                       <div className="mt-4 rounded-mm-panel border border-mm-border bg-mm-divider/30 p-3.5">

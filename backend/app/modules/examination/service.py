@@ -1108,8 +1108,46 @@ class ExaminationService:
 
         for aq in attempt_questions:
             raw_ans = student_answers.get(str(aq.id))
-            selected_keys = _normalize_selected_keys(raw_ans)
             options_snapshot = list(aq.options_snapshot or [])
+
+            if aq.question_type == QuestionType.ESSAY.value:
+                if isinstance(raw_ans, str):
+                    essay_text = raw_ans.strip() or None
+                elif isinstance(raw_ans, list) and raw_ans:
+                    essay_text = str(raw_ans[0]).strip() or None
+                else:
+                    essay_text = None
+
+                analyses.append(
+                    ResultQuestionAnalysis(
+                        attempt_question_id=aq.id,
+                        question_order=aq.question_order,
+                        question_type=QuestionType(aq.question_type),
+                        question_text=aq.question_text,
+                        default_points=aq.default_points,
+                        earned_points=Decimal("0"),
+                        is_correct=False,
+                        selected_keys=[],
+                        correct_keys=[],
+                        essay_answer=essay_text,
+                        options_snapshot=options_snapshot,
+                        explanation_snapshot=aq.explanation_snapshot,
+                    )
+                )
+                outcomes.append(
+                    {
+                        "attempt_question_id": str(aq.id),
+                        "question_id": str(aq.question_id) if aq.question_id else None,
+                        "lo_id": str(aq.lo_id) if aq.lo_id else None,
+                        "earned_points": 0.0,
+                        "max_points": float(aq.default_points),
+                        "is_correct": False,
+                        "pending_manual_grading": True,
+                    }
+                )
+                continue
+
+            selected_keys = _normalize_selected_keys(raw_ans)
             correct_keys = [
                 str(o.get("key") or o.get("id") or "").strip().upper()
                 for o in options_snapshot
@@ -1136,6 +1174,7 @@ class ExaminationService:
                     is_correct=is_full,
                     selected_keys=selected_keys,
                     correct_keys=correct_keys,
+                    essay_answer=None,
                     options_snapshot=options_snapshot,
                     explanation_snapshot=aq.explanation_snapshot,
                 )
@@ -2044,7 +2083,7 @@ class ExaminationService:
         u_stmt = select(User).where(User.id == submission.user_id)
         u_res = await self.db.execute(u_stmt)
         u = u_res.scalar_one_or_none()
-        full_name = f"{u.first_name} {u.last_name}".strip() if u else None
+        full_name = u.full_name.strip() if u and u.full_name else None
 
         return AttemptReviewSummaryResponse(
             id=submission.id,

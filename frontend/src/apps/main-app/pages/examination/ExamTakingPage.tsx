@@ -550,6 +550,12 @@ export const ExamTakingPage: React.FC = () => {
     persistAndScheduleSync(nextAnswers, flagged);
   };
 
+  const handleEssayChange = (questionId: string, text: string) => {
+    const nextAnswers: StudentAnswersMap = { ...answers, [questionId]: text };
+    setAnswers(nextAnswers);
+    persistAndScheduleSync(nextAnswers, flagged);
+  };
+
   const handleToggleMulti = (questionId: string, optionKey: string) => {
     const existing = answers[questionId];
     const currentList = Array.isArray(existing)
@@ -881,48 +887,69 @@ export const ExamTakingPage: React.FC = () => {
                 />
               </div>
 
-              <div className="space-y-3">
-                {currentQuestion.options_snapshot.map((opt) => {
-                  const key = opt.key;
-                  const ans = answers[currentQuestion.id];
-                  const isSelected =
-                    currentQuestion.question_type === "MULTI_SELECT"
-                      ? Array.isArray(ans) && ans.includes(key)
-                      : ans === key;
+              {currentQuestion.question_type === "ESSAY" ? (
+                <div className="space-y-2">
+                  <label className="block font-mm-ui text-xs font-medium text-mm-text-secondary">
+                    Bài làm tự luận (điểm tự luận sẽ được giảng viên chấm thủ công; điểm tự động tạm tính theo phần trắc nghiệm)
+                  </label>
+                  <textarea
+                    rows={7}
+                    value={
+                      typeof answers[currentQuestion.id] === "string"
+                        ? (answers[currentQuestion.id] as string)
+                        : Array.isArray(answers[currentQuestion.id])
+                          ? String((answers[currentQuestion.id] as string[])[0] ?? "")
+                          : ""
+                    }
+                    onChange={(e) => handleEssayChange(currentQuestion.id, e.target.value)}
+                    placeholder="Nhập câu trả lời tự luận của bạn tại đây..."
+                    className="w-full rounded-mm-panel border border-mm-border bg-mm-bg p-4 font-mm-ui text-sm text-mm-heading placeholder:text-mm-text-muted focus:border-mm-blue-hover focus:outline-none focus:ring-2 focus:ring-mm-blue-hover/20"
+                  />
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {currentQuestion.options_snapshot.map((opt) => {
+                    const key = opt.key;
+                    const ans = answers[currentQuestion.id];
+                    const isSelected =
+                      currentQuestion.question_type === "MULTI_SELECT"
+                        ? Array.isArray(ans) && ans.includes(key)
+                        : ans === key;
 
-                  return (
-                    <button
-                      key={key}
-                      type="button"
-                      onClick={() =>
-                        currentQuestion.question_type === "MULTI_SELECT"
-                          ? handleToggleMulti(currentQuestion.id, key)
-                          : handleSelectSingle(currentQuestion.id, key)
-                      }
-                      className={`flex w-full items-start gap-3 rounded-mm-panel border p-4 text-left transition-all ${
-                        isSelected
-                          ? "border-mm-blue-hover bg-mm-blue-light/20 ring-1 ring-mm-blue-hover/30"
-                          : "border-mm-border bg-mm-bg hover:border-mm-blue-400 hover:bg-mm-divider/20"
-                      }`}
-                    >
-                      <span
-                        className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full font-mm-mono text-xs font-medium ${
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() =>
+                          currentQuestion.question_type === "MULTI_SELECT"
+                            ? handleToggleMulti(currentQuestion.id, key)
+                            : handleSelectSingle(currentQuestion.id, key)
+                        }
+                        className={`flex w-full items-start gap-3 rounded-mm-panel border p-4 text-left transition-all ${
                           isSelected
-                            ? "bg-mm-blue-hover text-white"
-                            : "bg-mm-divider text-mm-heading"
+                            ? "border-mm-blue-hover bg-mm-blue-light/20 ring-1 ring-mm-blue-hover/30"
+                            : "border-mm-border bg-mm-bg hover:border-mm-blue-400 hover:bg-mm-divider/20"
                         }`}
                       >
-                        {key}
-                      </span>
-                      <MathCodeContent
-                        content={opt.text}
-                        inline
-                        className="pt-0.5 text-sm text-mm-heading"
-                      />
-                    </button>
-                  );
-                })}
-              </div>
+                        <span
+                          className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full font-mm-mono text-xs font-medium ${
+                            isSelected
+                              ? "bg-mm-blue-hover text-white"
+                              : "bg-mm-divider text-mm-heading"
+                          }`}
+                        >
+                          {key}
+                        </span>
+                        <MathCodeContent
+                          content={opt.text}
+                          inline
+                          className="pt-0.5 text-sm text-mm-heading"
+                        />
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
 
               <div className="mt-6 flex items-center justify-between border-t border-mm-divider pt-4">
                 <MmButton

@@ -489,6 +489,7 @@ class ResultQuestionAnalysis(BaseModel):
     is_correct: bool
     selected_keys: List[str] = Field(default_factory=list)
     correct_keys: List[str] = Field(default_factory=list)
+    essay_answer: Optional[str] = None
     options_snapshot: List[Dict[str, Any]] = Field(default_factory=list)
     explanation_snapshot: Optional[str] = None
 

@@ -312,6 +312,7 @@ export interface ResultQuestionAnalysis {
   is_correct: boolean;
   selected_keys: string[];
   correct_keys: string[];
+  essay_answer?: string | null;
   options_snapshot: QuestionOption[];
   explanation_snapshot?: string | null;
 }

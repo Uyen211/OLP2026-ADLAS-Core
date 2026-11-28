@@ -224,38 +224,71 @@ export const StrictExamTakingPage: React.FC = () => {
                 {currentQ.question_text}
               </div>
 
-              {/* Danh sách phương án trả lời */}
-              <div className="space-y-3 pt-2">
-                {currentQ.options_snapshot?.map((opt) => {
-                  const currentSelected = answers[currentQ.id] || [];
-                  const isSelected = Array.isArray(currentSelected)
-                    ? currentSelected.includes(opt.key)
-                    : currentSelected === opt.key;
+              {/* Danh sách phương án trả lời hoặc ô nhập Tự luận */}
+              {currentQ.question_type === "ESSAY" ? (
+                <div className="space-y-2 pt-2">
+                  <label className="block text-xs font-semibold text-[#4a5f75]">
+                    Bài làm tự luận (điểm tự luận sẽ do giảng viên chấm thủ công)
+                  </label>
+                  <textarea
+                    rows={7}
+                    value={
+                      typeof answers[currentQ.id] === "string"
+                        ? (answers[currentQ.id] as string)
+                        : Array.isArray(answers[currentQ.id])
+                          ? String((answers[currentQ.id] as string[])[0] ?? "")
+                          : ""
+                    }
+                    onChange={(e) => updateAnswer(currentQ.id, e.target.value)}
+                    placeholder="Nhập câu trả lời tự luận của bạn tại đây..."
+                    className="w-full rounded-xl border border-[rgba(15,34,54,0.18)] bg-white p-3.5 text-sm text-[#0f2236] placeholder:text-[#7c93aa] focus:border-[#006699] focus:outline-none focus:ring-2 focus:ring-[#006699]/20"
+                  />
+                </div>
+              ) : (
+                <div className="space-y-3 pt-2">
+                  {currentQ.options_snapshot?.map((opt) => {
+                    const currentSelected = answers[currentQ.id] || [];
+                    const isSelected = Array.isArray(currentSelected)
+                      ? currentSelected.includes(opt.key)
+                      : currentSelected === opt.key;
 
-                  return (
-                    <div
-                      key={opt.key}
-                      onClick={() => updateAnswer(currentQ.id, [opt.key])}
-                      className={`p-3.5 rounded-xl border-2 flex items-center gap-3 cursor-pointer transition-all ${
-                        isSelected
-                          ? "border-[#006699] bg-[#eaf6fa] shadow-sm font-semibold"
-                          : "border-[rgba(15,34,54,0.1)] bg-white hover:border-[rgba(15,34,54,0.25)] hover:bg-[#f5fbfd]"
-                      }`}
-                    >
+                    const handleSelect = () => {
+                      if (currentQ.question_type === "MULTI_SELECT") {
+                        const prev = Array.isArray(currentSelected) ? currentSelected : [];
+                        const next = prev.includes(opt.key)
+                          ? prev.filter((k) => k !== opt.key)
+                          : [...prev, opt.key];
+                        updateAnswer(currentQ.id, next);
+                      } else {
+                        updateAnswer(currentQ.id, [opt.key]);
+                      }
+                    };
+
+                    return (
                       <div
-                        className={`w-7 h-7 rounded-full text-xs font-mono font-bold flex items-center justify-center shrink-0 transition-colors ${
+                        key={opt.key}
+                        onClick={handleSelect}
+                        className={`p-3.5 rounded-xl border-2 flex items-center gap-3 cursor-pointer transition-all ${
                           isSelected
-                            ? "bg-[#006699] text-white"
-                            : "bg-[#f5fbfd] border border-[rgba(15,34,54,0.15)] text-[#0f2236]"
+                            ? "border-[#006699] bg-[#eaf6fa] shadow-sm font-semibold"
+                            : "border-[rgba(15,34,54,0.1)] bg-white hover:border-[rgba(15,34,54,0.25)] hover:bg-[#f5fbfd]"
                         }`}
                       >
-                        {isSelected ? <CheckCircle2 className="w-4 h-4" /> : opt.key}
+                        <div
+                          className={`w-7 h-7 rounded-full text-xs font-mono font-bold flex items-center justify-center shrink-0 transition-colors ${
+                            isSelected
+                              ? "bg-[#006699] text-white"
+                              : "bg-[#f5fbfd] border border-[rgba(15,34,54,0.15)] text-[#0f2236]"
+                          }`}
+                        >
+                          {isSelected ? <CheckCircle2 className="w-4 h-4" /> : opt.key}
+                        </div>
+                        <span className="text-sm text-[#0f2236] flex-1">{opt.text}</span>
                       </div>
-                      <span className="text-sm text-[#0f2236] flex-1">{opt.text}</span>
-                    </div>
-                  );
-                })}
-              </div>
+                    );
+                  })}
+                </div>
+              )}
 
               {/* Nút điều hướng trước / sau */}
               <div className="flex justify-between items-center pt-4 border-t border-[rgba(15,34,54,0.08)]">

@@ -88,7 +88,7 @@ export function useExamAutosave2Tier({
 
   // Hàm chọn hoặc sửa đáp án
   const updateAnswer = useCallback(
-    (questionId: string, selectedOptions: string[]) => {
+    (questionId: string, selectedOptions: string | string[]) => {
       seqNumRef.current += 1;
       const nextAnswers = {
         ...answersRef.current,
