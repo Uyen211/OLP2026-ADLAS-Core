@@ -4,7 +4,6 @@
 """Unit tests for Learning Modules, Materials, BR-STORAGE-02 Quotas, and BR-LO-01 Guard."""
 
 from datetime import datetime, timedelta, timezone
-import io
 from unittest.mock import AsyncMock, MagicMock
 import uuid
 import pytest
@@ -16,10 +15,8 @@ from app.modules.learning.enums import MaterialType
 from app.modules.learning.exceptions import (
     InvalidMaterialFormatException,
     LearningMaterialNotFoundException,
-    LearningModuleNotFoundException,
     MaterialQuotaExceededException,
     ModuleCircularDependencyException,
-    ModuleLockedException,
 )
 from app.modules.learning.models import LearningMaterial, LearningModule
 from app.modules.learning.repository import LearningRepository
@@ -409,8 +406,6 @@ async def test_update_material_clears_lo_id_and_file_url_when_null_sent(
     """Explicitly passing None for lo_id and file_url clears them in DB."""
     from datetime import datetime, timezone
     from app.modules.learning.models import LearningMaterial
-    from app.modules.learning.schemas import MaterialUpdate
-
     mod = LearningModule(id=uuid.uuid4(), course_id=course_id, title="Chương 1", is_published=True)
     mat = LearningMaterial(
         id=uuid.uuid4(),
@@ -427,6 +422,7 @@ async def test_update_material_clears_lo_id_and_file_url_when_null_sent(
     repo = MagicMock(spec=LearningRepository)
     repo.get_material = AsyncMock(return_value=mat)
     repo.get_module = AsyncMock(return_value=mod)
+    repo.has_active_socratic_exercises = AsyncMock(return_value=False)
     repo.update_material = AsyncMock(return_value=mat)
 
     service = LearningMaterialService(mock_db, repo=repo)
