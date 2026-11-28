@@ -4,11 +4,12 @@
 """Public service contract exposed by Examination Context for TV1 (Gradebook) and TV2 (AI Tutor)."""
 
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime, timezone
 from decimal import Decimal
 from typing import Optional
 import uuid
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.exc import SQLAlchemyError
 from app.modules.examination.enums import SecurityMode
 from app.modules.examination.exceptions import ExamAiLockedException
 from app.modules.examination.repository import ExaminationRepository
@@ -78,6 +79,42 @@ class ExaminationPublicService:
         """Raise ExamAiLockedException (E-13) if student has an active AI-locked exam session."""
         session_info = await self.get_active_controlled_session(course_id, user_id, now=now)
         if session_info.has_active_session and session_info.is_ai_locked:
+            raise ExamAiLockedException()
+
+    async def lock_tutor_actor(self, user_id):
+        await self.repo.lock_tutor_actor(user_id)
+
+    async def tutor_epoch(self, user_id):
+        return await self.repo.tutor_epoch(user_id)
+
+    async def tutor_locked(self, user_id):
+        return await self.repo.has_active_socratic_lock(user_id, datetime.now(UTC))
+
+    async def reject_tutor_access(self, user_id, operation, request_id):
+        await self.repo.lock_tutor_actor(user_id)
+        try:
+            attempt = await self.repo.active_tutor_attempt(user_id, datetime.now(UTC))
+            if await self.repo.was_tutor_access_recorded(user_id, operation, request_id):
+                await self.db.commit()
+            elif attempt is not None:
+                await self.repo.record_tutor_access(user_id, operation, request_id, attempt)
+                await self.db.commit()
+            else:
+                return
+        except SQLAlchemyError:
+            await self.db.rollback()
+            raise ExamAiLockedException() from None
+        error = ExamAiLockedException()
+        error.detail["audit_recorded"] = True
+        raise error
+
+    async def assert_socratic_allowed(
+        self,
+        user_id: uuid.UUID,
+        now: datetime | None = None,
+    ) -> None:
+        """Apply E-13 to this account regardless of the material's course."""
+        if await self.repo.has_active_socratic_lock(user_id, now or datetime.now(UTC)):
             raise ExamAiLockedException()
 
     async def get_best_quiz_score(

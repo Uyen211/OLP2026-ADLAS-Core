@@ -8,6 +8,7 @@ import {
   AlertCircle,
   ArrowDown,
   ArrowUp,
+  BookmarkCheck,
   ChevronDown,
   ChevronRight,
   Clock,
@@ -24,14 +25,16 @@ import {
 } from "lucide-react";
 import { learningService } from "../../../../services/learningService";
 import { ApiError } from "../../../../services/httpClient";
-import type { LOResponse } from "../../../../types/course";
+import type { ContextualRole, LOResponse } from "../../../../types/course";
 import type { LearningMaterial, LearningModule, MaterialType } from "../../../../types/learning";
 import { BloomBadge } from "../../components/BloomBadge";
 import { ConfirmModal } from "../../components/ConfirmModal";
 import { MmButton } from "../../components/MmButton";
 import { MmCard } from "../../components/MmCard";
 import { showToast } from "../../components/Toast";
+import { CheckpointEditorModal } from "./CheckpointEditorModal";
 import { MaterialFormModal } from "./MaterialFormModal";
+import { useLocation, useNavigate } from "react-router-dom";
 import { MaterialViewerModal } from "./MaterialViewerModal";
 import { ModuleFormModal } from "./ModuleFormModal";
 
@@ -56,14 +59,21 @@ const formatDateTime = (isoStr: string) => {
 export interface CourseMaterialsTabProps {
   courseId: string;
   canEdit: boolean;
+  socraticRole?: ContextualRole | null;
   availableLos: LOResponse[];
 }
 
 export const CourseMaterialsTab: React.FC<CourseMaterialsTabProps> = ({
   courseId,
   canEdit,
+  socraticRole,
   availableLos,
 }) => {
+  const { search, pathname } = useLocation();
+  const navigate = useNavigate();
+  const sourceParams = new URLSearchParams(search);
+  const sourceId = sourceParams.get("tutorMaterial");
+  const sourcePosition = Number(sourceParams.get("position"));
   const [modules, setModules] = useState<LearningModule[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -76,7 +86,14 @@ export const CourseMaterialsTab: React.FC<CourseMaterialsTabProps> = ({
   const [materialModalOpen, setMaterialModalOpen] = useState(false);
   const [targetModuleId, setTargetModuleId] = useState<string>("");
   const [editingMaterial, setEditingMaterial] = useState<LearningMaterial | null>(null);
+  const [checkpointMaterial, setCheckpointMaterial] = useState<LearningMaterial | null>(null);
   const [viewingMaterial, setViewingMaterial] = useState<LearningMaterial | null>(null);
+
+  useEffect(() => {
+    if (!sourceId) return;
+    const source = modules.flatMap((module) => module.materials).find((item) => item.id === sourceId);
+    if (source) setViewingMaterial(source);
+  }, [modules, sourceId]);
 
   // Deletion confirm modals
   const [deletingModule, setDeletingModule] = useState<LearningModule | null>(null);
@@ -573,6 +590,15 @@ export const CourseMaterialsTab: React.FC<CourseMaterialsTabProps> = ({
                                     <MmButton
                                       variant="ghost"
                                       size="sm"
+                                      onClick={() => setCheckpointMaterial(mat)}
+                                      title="Biên tập điểm dừng & Gợi ý câu hỏi AI"
+                                    >
+                                      <BookmarkCheck className="h-3.5 w-3.5 text-amber-500" />
+                                    </MmButton>
+
+                                    <MmButton
+                                      variant="ghost"
+                                      size="sm"
                                       onClick={() => {
                                         setTargetModuleId(mod.id);
                                         setEditingMaterial(mat);
@@ -654,13 +680,25 @@ export const CourseMaterialsTab: React.FC<CourseMaterialsTabProps> = ({
         onConfirm={handleDeleteMaterial}
       />
 
+      <CheckpointEditorModal
+        open={Boolean(checkpointMaterial)}
+        courseId={courseId}
+        material={checkpointMaterial}
+        enableSocratic={socraticRole === "INSTRUCTOR"}
+        availableLos={availableLos}
+        onClose={() => setCheckpointMaterial(null)}
+      />
+
       <MaterialViewerModal
         open={Boolean(viewingMaterial)}
         courseId={courseId}
         material={viewingMaterial}
+        initialPosition={viewingMaterial?.id === sourceId && Number.isSafeInteger(sourcePosition) ? Math.max(sourcePosition, 1) : 1}
+        enableSocratic={socraticRole === "STUDENT"}
         matchingLo={availableLos.find((lo) => lo.id === viewingMaterial?.lo_id)}
         onClose={() => {
           setViewingMaterial(null);
+          if (sourceId) navigate(pathname, { replace: true });
           if (!canEdit) {
             loadModules();
           }

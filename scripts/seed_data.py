@@ -33,7 +33,7 @@ def _configure_runtime_env() -> str:
     # Rewrite Docker-internal 'postgres' hostname to 'localhost' when running on host OS
     if not os.path.exists("/.dockerenv") and "@postgres:" in db_url:
         db_url = db_url.replace("@postgres:", "@localhost:")
-        os.environ["DATABASE_URL"] = db_url
+    os.environ["DATABASE_URL"] = db_url
 
     return db_url
 
@@ -50,15 +50,17 @@ async def _reset_database(db_url: str) -> None:
 
     conn = await asyncpg.connect(clean_url, timeout=15)
     try:
-        # 1. Apply any pending migration extensions (03, 04, 05)
+        # Apply schema extensions before clearing or inserting any demo rows.
         init_scripts_dir = os.path.join(REPO_ROOT, "infra", "database", "init-scripts")
-        if os.path.exists(init_scripts_dir):
-            for filename in sorted(os.listdir(init_scripts_dir)):
-                if filename.startswith(("03", "04", "05")) and filename.endswith(".sql"):
-                    sql_path = os.path.join(init_scripts_dir, filename)
-                    with open(sql_path, "r", encoding="utf-8") as f:  # noqa: ASYNC230
-                        print(f"  [SCHEMA] Applying extension: {filename}...")
-                        await conn.execute(f.read())
+        socratic_migration = os.path.join(init_scripts_dir, "08-learning-socratic-exercises.sql")
+        if not os.path.isfile(socratic_migration):
+            raise FileNotFoundError(f"Missing required migration: {socratic_migration}")
+        for filename in sorted(os.listdir(init_scripts_dir)):
+            if filename.startswith(("03", "04", "05", "06", "07", "08")) and filename.endswith(".sql"):
+                sql_path = os.path.join(init_scripts_dir, filename)
+                with open(sql_path, "r", encoding="utf-8") as f:  # noqa: ASYNC230
+                    print(f"  [SCHEMA] Applying extension: {filename}...")
+                    await conn.execute(f.read())
 
         # 2. Dynamically find all actual tables in application schemas
         rows = await conn.fetch("""
@@ -105,6 +107,7 @@ def seed_database() -> None:
     print("   1. IT4409 - Phat trien Ung dung Web Nang cao (L01)")
     print("   2. IT3080 - Mang May tinh & An toan Thong tin (L01)")
     print("   3. IT4010 - Kien truc & Thiet ke Phan mem (L01)")
+    print(" Socratic: IT4409 (L01) > Chuong 1 > Huong dan RAG va Vector Database > Trang 1")
     print("=================================================================")
 
 

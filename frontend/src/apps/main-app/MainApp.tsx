@@ -21,6 +21,7 @@ import "./theme/minimax.css";
 
 import { authService } from "../../services/authService";
 import { useAuthStore } from "../../stores/authStore";
+import { TutorWidget } from "./components/TutorWidget";
 import { ToastContainer } from "./components/Toast";
 import { ForgotPasswordPage } from "./pages/auth/ForgotPasswordPage";
 import { LoginPage } from "./pages/auth/LoginPage";
@@ -62,6 +63,7 @@ export const MainApp: React.FC = () => {
   return (
     <div className="mm-root">
       <ToastContainer />
+      <TutorWidget />
       <Routes>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/mfa-verify" element={<MfaVerifyPage />} />

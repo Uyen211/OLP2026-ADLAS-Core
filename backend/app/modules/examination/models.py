@@ -202,6 +202,7 @@ class QuizSubmission(Base):
         default=lambda: datetime.now(timezone.utc),
     )
     expires_at = Column(DateTime(timezone=True), nullable=True)
+    tutor_security_mode = Column(Text, nullable=True)
     submitted_at = Column(DateTime(timezone=True), nullable=True)
     seq_num = Column(Integer, nullable=False, default=0)
     student_answers = Column(JSONB, nullable=False, default=dict)

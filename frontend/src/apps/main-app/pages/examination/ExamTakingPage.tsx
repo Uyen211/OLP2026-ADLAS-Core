@@ -93,6 +93,9 @@ function hasAnswerValue(value: string | string[] | undefined): boolean {
   return false;
 }
 
+import { notifyExamState, rememberExamCourse } from "../../../../stores/examGuard";
+import { useAuthStore } from "../../../../stores/authStore";
+
 export const ExamTakingPage: React.FC = () => {
   const { courseId = "", quizId = "" } = useParams<{
     courseId: string;
@@ -282,6 +285,8 @@ export const ExamTakingPage: React.FC = () => {
     event.preventDefault();
     setGateError(null);
     setStarting(true);
+    const actor = useAuthStore.getState().me?.id;
+    if (actor && quizInfo?.security_mode !== "PRACTICE") notifyExamState(actor, true);
 
     await requestFullscreenSafely();
 
@@ -347,6 +352,7 @@ export const ExamTakingPage: React.FC = () => {
       );
     } finally {
       setStarting(false);
+      if (actor) notifyExamState(actor);
     }
   };
 
@@ -373,6 +379,11 @@ export const ExamTakingPage: React.FC = () => {
           document.exitFullscreen().catch(() => undefined);
         }
 
+        const actor = useAuthStore.getState().me?.id;
+        if (actor && courseId) {
+          rememberExamCourse(actor, courseId);
+          notifyExamState(actor);
+        }
         showToast(
           "success",
           isAutoTimeout

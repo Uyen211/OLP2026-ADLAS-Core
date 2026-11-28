@@ -69,6 +69,8 @@ const STATUS_BADGE: Record<CourseStatus, { label: string; className: string }> =
   },
 };
 
+import { useLocation } from "react-router-dom";
+
 export const CourseDetailPage: React.FC = () => {
   const { courseId = "" } = useParams<{ courseId: string }>();
   const me = useAuthStore((s) => s.me);
@@ -77,7 +79,11 @@ export const CourseDetailPage: React.FC = () => {
   const [course, setCourse] = useState<CourseDetail | null>(null);
   const [assignments, setAssignments] = useState<AssignmentSummaryItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const { search } = useLocation();
   const [activeTab, setActiveTab] = useState<DetailTab>("syllabus");
+  useEffect(() => {
+    if (new URLSearchParams(search).has("tutorMaterial")) setActiveTab("materials");
+  }, [search]);
 
   // Syllabus state
   const [name, setName] = useState("");
@@ -608,6 +614,7 @@ export const CourseDetailPage: React.FC = () => {
             <CourseMaterialsTab
               courseId={course.id}
               canEdit={canEdit}
+              socraticRole={course.my_role}
               availableLos={course.learning_objectives}
             />
           )}
