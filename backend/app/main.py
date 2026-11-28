@@ -5,6 +5,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
 from app.modules.analytics.reporting.router import router as reporting_router
+from app.modules.analytics.student_dashboard import router as student_dashboard_router
 from app.modules.assessment import public_api as _assessment_public_api  # noqa: F401 - registers LO checker
 from app.modules.assessment.authoring_router import router as assessment_authoring_router
 from app.modules.assessment.router import router as assessment_router
@@ -44,6 +45,7 @@ app.include_router(tutor_router)
 app.include_router(assessment_router)
 app.include_router(assessment_authoring_router)
 app.include_router(reporting_router)
+app.include_router(student_dashboard_router)
 app.include_router(examination_router)
 app.include_router(system_router)
 app.include_router(gateway_router)

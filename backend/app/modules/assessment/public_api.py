@@ -8,8 +8,10 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Any, List, Optional, Tuple
 import uuid
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.modules.assessment.exceptions import AssessmentNotFoundException
+from app.modules.assessment.models import Assignment, AssignmentSubmission, VivaTranscript
 from app.modules.assessment.repository import AssessmentRepository
 from app.modules.course.public_api import CoursePublicService
 
@@ -122,3 +124,25 @@ def register_assessment_hooks() -> None:
 
 
 register_assessment_hooks()
+
+
+async def read_dashboard_assignments(db: AsyncSession, course_id: uuid.UUID, student_id: uuid.UUID):
+    latest = (
+        select(AssignmentSubmission.id)
+        .where(AssignmentSubmission.assignment_id == Assignment.id, AssignmentSubmission.user_id == student_id)
+        .order_by(AssignmentSubmission.version.desc())
+        .limit(1)
+        .correlate(Assignment)
+        .scalar_subquery()
+    )
+    result = await db.execute(
+        select(
+            Assignment.id, Assignment.title, Assignment.available_from, Assignment.due_date,
+            Assignment.until_date, AssignmentSubmission.id,
+            func.coalesce(VivaTranscript.status, AssignmentSubmission.status),
+        )
+        .outerjoin(AssignmentSubmission, AssignmentSubmission.id == latest)
+        .outerjoin(VivaTranscript, VivaTranscript.submission_id == AssignmentSubmission.id)
+        .where(Assignment.course_id == course_id, Assignment.is_published.is_(True))
+    )
+    return result.all()

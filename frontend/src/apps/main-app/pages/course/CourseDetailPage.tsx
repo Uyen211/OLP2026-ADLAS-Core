@@ -52,7 +52,7 @@ import { LoFormModal } from "./LoFormModal";
 import { StudentRosterPage } from "./StudentRosterPage";
 import { CourseMaterialsTab } from "../learning/CourseMaterialsTab";
 
-type DetailTab = "syllabus" | "los" | "materials" | "assignments" | "roster";
+type DetailTab = "overview" | "syllabus" | "los" | "materials" | "assignments" | "roster";
 
 const STATUS_BADGE: Record<CourseStatus, { label: string; className: string }> = {
   UNPUBLISHED: {
@@ -73,7 +73,8 @@ const STATUS_BADGE: Record<CourseStatus, { label: string; className: string }> =
   },
 };
 
-import { useLocation } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
+import { StudentDashboard } from "./StudentDashboard";
 
 export const CourseDetailPage: React.FC = () => {
   const { courseId = "" } = useParams<{ courseId: string }>();
@@ -83,11 +84,7 @@ export const CourseDetailPage: React.FC = () => {
   const [course, setCourse] = useState<CourseDetail | null>(null);
   const [assignments, setAssignments] = useState<AssignmentSummaryItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const { search } = useLocation();
-  const [activeTab, setActiveTab] = useState<DetailTab>("syllabus");
-  useEffect(() => {
-    if (new URLSearchParams(search).has("tutorMaterial")) setActiveTab("materials");
-  }, [search]);
+  const [searchParams, setSearchParams] = useSearchParams();
 
   // Syllabus state
   const [name, setName] = useState("");
@@ -289,6 +286,23 @@ export const CourseDetailPage: React.FC = () => {
     },
   ];
 
+  const showOverview = !isInstructor && course?.my_role === "STUDENT";
+  if (showOverview) {
+    tabs.unshift({ value: "overview", label: "Tổng quan" });
+  }
+  const requestedTab = searchParams.get("tab");
+  const activeTab = searchParams.has("tutorMaterial")
+    ? "materials"
+    : tabs.find((tab) => tab.value === requestedTab)?.value ?? (showOverview ? "overview" : "syllabus");
+  const setActiveTab = (tab: DetailTab) => {
+    setSearchParams((params) => {
+      const next = new URLSearchParams(params);
+      next.delete("tutorMaterial");
+      next.set("tab", tab);
+      return next;
+    });
+  };
+
   const statusConfirmCopy: Record<CourseStatus, { title: string; desc: string }> = {
     PUBLISHED: {
       title: "Xuất bản môn học?",
@@ -428,6 +442,10 @@ export const CourseDetailPage: React.FC = () => {
           </div>
 
           <PillTabs items={tabs} value={activeTab} onChange={setActiveTab} />
+
+          {activeTab === "overview" && showOverview && (
+            <StudentDashboard key={course.id} courseId={course.id} />
+          )}
 
           {activeTab === "syllabus" && (
             <MmCard variant="standard" radius="card" padding="lg">

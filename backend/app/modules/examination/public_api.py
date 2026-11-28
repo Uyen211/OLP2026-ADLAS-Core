@@ -4,15 +4,18 @@
 """Public service contract exposed by Examination Context for TV1 (Gradebook) and TV2 (AI Tutor)."""
 
 from dataclasses import dataclass
-from datetime import UTC, datetime, timezone
+from datetime import UTC, datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Optional
 import uuid
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.exc import SQLAlchemyError
-from app.modules.examination.enums import SecurityMode
+from app.modules.examination.enums import QuizStatus, SecurityMode, SubmissionStatus
 from app.modules.examination.exceptions import ExamAiLockedException
+from app.modules.examination.models import Quiz, QuizSubmission
 from app.modules.examination.repository import ExaminationRepository
+from app.modules.examination.security_rules import GRACE_PERIOD_MINUTES
 
 
 @dataclass(frozen=True)
@@ -124,3 +127,25 @@ class ExaminationPublicService:
     ) -> Optional[Decimal]:
         """Return the highest graded `final_score` for a student across all attempts (max_attempts)."""
         return await self.repo.get_best_score_for_user(quiz_id, user_id)
+
+
+async def read_dashboard_quizzes(db: AsyncSession, course_id: uuid.UUID, student_id: uuid.UUID):
+    attempts = select(QuizSubmission.id).where(
+        QuizSubmission.quiz_id == Quiz.id, QuizSubmission.user_id == student_id,
+    ).correlate(Quiz)
+    completed = attempts.where(QuizSubmission.submitted_at.is_not(None)).exists()
+    grace = timedelta(minutes=GRACE_PERIOD_MINUTES)
+    expires = func.coalesce(QuizSubmission.expires_at, Quiz.available_until)
+    active = attempts.where(
+        QuizSubmission.status == SubmissionStatus.IN_PROGRESS.value,
+        (expires > func.now())
+        | ((func.coalesce(QuizSubmission.tutor_security_mode, Quiz.security_mode) != SecurityMode.PRACTICE.value)
+           & (expires + grace >= func.now())),
+    ).exists()
+    result = await db.execute(
+        select(
+            Quiz.id, Quiz.title, Quiz.available_from, Quiz.available_until,
+            Quiz.status == QuizStatus.PUBLISHED.value, completed, active,
+        ).where(Quiz.course_id == course_id, Quiz.status.in_([QuizStatus.PUBLISHED.value, QuizStatus.CLOSED.value]))
+    )
+    return result.all()
