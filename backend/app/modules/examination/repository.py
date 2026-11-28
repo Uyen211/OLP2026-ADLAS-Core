@@ -667,7 +667,7 @@ class ExaminationRepository:
             counts = data_by_folder.get(f.id, {"EASY": 0, "MEDIUM": 0, "HARD": 0, "total": 0})
             results.append({
                 "folder_id": f.id,
-                "name": f.name,
+                "name": f.folder_name,
                 "EASY": counts.get("EASY", 0),
                 "MEDIUM": counts.get("MEDIUM", 0),
                 "HARD": counts.get("HARD", 0),

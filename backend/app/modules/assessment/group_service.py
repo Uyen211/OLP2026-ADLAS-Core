@@ -323,8 +323,8 @@ class GroupService:
             select(CourseEnrollment.user_id)
             .where(
                 CourseEnrollment.course_id == assignment.course_id,
-                CourseEnrollment.role == "STUDENT",
-                CourseEnrollment.status == "ACTIVE",
+                CourseEnrollment.contextual_role == "STUDENT",
+                CourseEnrollment.enrollment_status == "ACTIVE",
             )
         )
         all_enrolled_res = await self.db.execute(enrollments_stmt)
