@@ -9,10 +9,12 @@ from uuid import uuid4
 import pytest
 from app.modules.examination.models import Quiz, QuizQuestion, QuizSubmission
 from app.modules.examination.router import router as exam_router
+from app.modules.examination.security_rules import GRACE_PERIOD_MINUTES
 from app.modules.learning import tutor, tutor_index_cli
 from app.modules.learning.models import MaterialCheckpoint
 from sqlalchemy import select, text, update
 from test_socratic_dialogue_api import auth, socratic_api, socratic_database, tcp_client
+from test_socratic_dialogue_flow import INIT_SCRIPTS
 
 __all__ = ["socratic_api", "socratic_database", "tcp_client"]
 
@@ -155,6 +157,67 @@ async def test_tutor_drops_answer_when_real_exam_starts_and_ends_mid_turn(socrat
     history = (await api.get(f"{path}/conversation", headers=headers)).json()
     assert history["turns"][0]["status"] == "interrupted"
     assert history["turns"][0]["answer"] is None
+
+@pytest.mark.asyncio
+async def test_legacy_exam_locks_dual_role_until_grace_ends(socratic_api):
+    api, sessions, _, ids, users, app = socratic_api
+    app.include_router(tutor.router)
+    app.include_router(exam_router)
+    headers = auth(users["student"])
+    path = f"/api/v1/courses/{ids['course']}/learning/tutor"
+    lock_status = "/api/v1/examinations/ai-lock-status"
+    opened = await api.post(f"{path}/open", headers=headers, json={"request_id": str(uuid4())})
+    assert opened.status_code == 200, opened.text
+    conversation_id = opened.json()["conversation_id"]
+    now = datetime.now(UTC)
+    deadline = now - timedelta(minutes=1)
+    async with sessions.begin() as db:
+        await db.execute(text("""
+            INSERT INTO course.course_enrollments(course_id,user_id,contextual_role,enrollment_status)
+            VALUES (:course,:actor,'INSTRUCTOR','ACTIVE')
+        """), {"course": ids["exam_course"], "actor": users["student"]})
+        quiz = Quiz(course_id=ids["course"], title="Legacy CBT", security_mode="CONTROLLED",
+                    is_ai_locked=False, available_from=now - timedelta(hours=1), available_until=deadline)
+        db.add(quiz)
+        await db.flush()
+        attempt = QuizSubmission(quiz_id=quiz.id, user_id=users["student"], status="IN_PROGRESS")
+        db.add(attempt)
+        await db.flush()
+        assert attempt.tutor_security_mode is None and attempt.expires_at is None
+        attempt_id = attempt.id
+        await db.execute(text("UPDATE learning.modules SET course_id=:course WHERE id=:module"),
+                         {"course": ids["exam_course"], "module": ids["module"]})
+
+    migration = INIT_SCRIPTS / "09-learning-socratic-tutor.sql"
+    async with sessions.begin() as db:
+        connection = await db.connection()
+        raw = await connection.get_raw_connection()
+        await raw.driver_connection.execute(migration.read_text(encoding="utf-8"))
+        attempt = await db.get(QuizSubmission, attempt_id)
+        assert attempt.tutor_security_mode == "CONTROLLED"
+        assert attempt.expires_at == deadline
+
+    assert (await api.get(lock_status, headers=headers)).json()["is_ai_locked"] is True
+    for endpoint in (f"{path}/open", f"{path}/turns/stream"):
+        denied = await api.post(endpoint, headers=headers, json={
+            "request_id": str(uuid4()), "conversation_id": conversation_id, "question": "Ôn tập thế nào?",
+        })
+        assert denied.status_code == 403, denied.text
+        assert denied.json()["detail"]["code"] == "E-13"
+    studio = f"/api/v1/courses/{ids['exam_course']}/learning/materials/{ids['material']}"
+    denied = await api.post(f"{studio}/pages/1/suggest-checkpoint", headers=headers, json={})
+    assert denied.status_code == 403, denied.text
+    assert denied.json()["detail"]["code"] == "E-13"
+
+    async with sessions.begin() as db:
+        attempt = await db.get(QuizSubmission, attempt_id)
+        attempt.expires_at = now - timedelta(minutes=GRACE_PERIOD_MINUTES + 1)
+
+    assert (await api.get(lock_status, headers=headers)).json()["is_ai_locked"] is False
+    reopened = await api.post(f"{path}/open", headers=headers, json={"request_id": str(uuid4())})
+    assert reopened.status_code == 200, reopened.text
+    assert reopened.json()["conversation_id"] == conversation_id
+
 
 @pytest.mark.asyncio
 @pytest.mark.skipif(not os.environ.get("SOCRATIC_PROXY_TEST_URL"), reason="Requires isolated nginx")
