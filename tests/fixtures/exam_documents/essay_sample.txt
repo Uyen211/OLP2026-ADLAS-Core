@@ -1,0 +1,20 @@
+# Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
+# SPDX-License-Identifier: MIT
+
+ĐỀ THI TỰ LUẬN: THIẾT KẾ PHẦN MỀM & KIẾN TRÚC HỆ THỐNG PHÂN TÁN
+Dạng bài: Tự luận / Câu hỏi mở (Essay)
+Mã đề: ES-303
+
+Câu 1: Trình bày sự khác biệt giữa hai mô hình kiến trúc Monolithic và Microservices. Nêu rõ ít nhất hai ưu điểm và hai nhược điểm của từng kiến trúc khi áp dụng vào một hệ thống thương mại điện tử quy mô lớn?
+Đáp án:
+- Monolithic: Toàn bộ module nằm chung trong một codebase và triển khai cùng lúc. Ưu điểm: Đơn giản khi phát triển giai đoạn đầu, dễ debug và kiểm thử cục bộ, không có độ trễ mạng liên dịch vụ. Nhược điểm: Khó scale độc lập từng module, rủi ro sập toàn bộ hệ thống (Single Point of Failure) khi một thành phần lỗi, thời gian build/deploy lớn khi hệ thống mở rộng.
+- Microservices: Hệ thống chia nhỏ thành các dịch vụ độc lập, giao tiếp qua HTTP REST/gRPC/Message Queue. Ưu điểm: Độc lập triển khai, scale linh hoạt theo tải từng dịch vụ, tự do chọn công nghệ phù hợp cho từng service. Nhược điểm: Phức tạp trong điều phối phân tán, khó khăn trong quản lý dữ liệu nhất quán (phải dùng Saga/2PC), chi phí giám sát (observability/distributed tracing) cao.
+Giải thích: Sinh viên cần phân tích đúng bản chất kiến trúc và đối chiếu thực tế với nghiệp vụ thương mại điện tử (giỏ hàng, thanh toán, kho vận).
+
+Câu 2: Hãy giải thích nguyên lý hoạt động của thuật toán bầu chọn Leader Raft Consensus Algorithm trong một cụm phân tán khi nút Leader hiện tại bị ngắt kết nối đột ngột?
+Đáp án:
+1. Khi nút Leader ngừng phát tín hiệu Heartbeat (nhịp tim rỗng) quá thời gian Election Timeout ngẫu nhiên, một Follower sẽ chuyển trạng thái sang Candidate.
+2. Candidate tăng `currentTerm` lên 1, tự bỏ phiếu cho mình và gửi RPC RequestVote tới tất cả các nút khác trong cụm.
+3. Nếu Candidate nhận được đa số phiếu bầu (Quorum = N/2 + 1), nút đó trở thành Leader mới và lập tức gửi thông điệp Heartbeat định kỳ để duy trì quyền điều phối.
+4. Trường hợp phiếu bầu bị phân tán (Split vote), timeout ngẫu nhiên sẽ giúp một Candidate khác khởi động vòng bầu cử mới trong nhiệm kỳ kế tiếp.
+Giải thích: Câu hỏi đánh giá hiểu biết sâu về tính bền vững và sự đồng thuận dữ liệu trong hệ thống phân tán.

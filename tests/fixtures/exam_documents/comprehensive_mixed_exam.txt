@@ -1,0 +1,50 @@
+# Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
+# SPDX-License-Identifier: MIT
+
+BÀI THI TỔNG HỢP CUỐI KỲ: KỸ NGHỆ PHẦN MỀM & AN TOÀN MÃ NGUỒN MỞ
+Học phần: IT4409 - Phát triển Hệ thống Web Hiện đại
+Thời gian: 90 phút (Bao gồm Trắc nghiệm Đơn, Trắc nghiệm Đa lựa chọn và Tự luận)
+Chú thích tài liệu: Đề thi hỗn hợp 3 dạng chuẩn hóa, dùng để kiểm tra tính năng trích xuất AI & Regex Fallback của nền tảng ADLAS.
+
+--- PHẦN 1: TRẮC NGHIỆM ĐƠN (SINGLE CHOICE) ---
+
+Câu 1: Giấy phép nguồn mở nào sau đây mang tính "copyleft mạnh" (strong copyleft), yêu cầu mọi sản phẩm phái sinh (derivative works) phân phối lại cũng phải mở mã nguồn dưới cùng giấy phép?
+A. MIT License
+B. Apache License 2.0
+C. BSD 3-Clause License
+*D. GNU General Public License v3 (GPLv3)
+Giải thích: GPLv3 chứa điều khoản copyleft nghiêm ngặt quy định bất kỳ phần mềm nào liên kết hoặc mở rộng từ mã nguồn GPLv3 khi phát hành ra ngoài đều phải phát hành dưới giấy phép GPLv3.
+
+Câu 2: Trong mô hình quan hệ cơ sở dữ liệu, câu lệnh SQL nào sau đây kích hoạt giao dịch và đảm bảo khóa hàng ngăn chặn hiện tượng Dirty Read và Non-repeatable Read trong PostgreSQL?
+*A. SELECT ... FOR UPDATE
+B. SELECT ... FOR SHARE
+C. SELECT ... NOWAIT
+D. SELECT ... SKIP LOCKED
+Giải thích: `FOR UPDATE` khóa các hàng được chọn như thể thực hiện lệnh UPDATE, ngăn chặn các transaction khác sửa đổi hoặc đọc bản ghi với mức cô lập phù hợp.
+
+--- PHẦN 2: TRẮC NGHIỆM NHIỀU ĐÁP ÁN (MULTI-CHOICE) ---
+
+Câu 3: Những phương pháp nào sau đây là thực hành chuẩn (best practices) khi thiết kế RESTful API an toàn và hiệu năng cao? (Chọn tất cả các đáp án đúng)
+*A. Áp dụng giới hạn tần suất gọi (Rate Limiting) tại API Gateway
+*B. Sử dụng đúng mã trạng thái HTTP (200 OK, 201 Created, 400 Bad Request, 401 Unauthorized, 403 Forbidden)
+C. Lưu mật khẩu người dùng dưới dạng bản rõ (plaintext) trong cơ sở dữ liệu
+*D. Triển khai phân trang dữ liệu (Pagination) cho các danh sách có số lượng bản ghi lớn
+*E. Bắt buộc sử dụng mã hóa đường truyền HTTPS/TLS
+Giải thích: Rate limiting, HTTP status codes, phân trang và TLS là các tiêu chuẩn cốt lõi; lưu mật khẩu plaintext là vi phạm bảo mật nghiêm trọng.
+
+Câu 4: Các framework và công nghệ nào sau đây hỗ trợ lập trình bất đồng bộ (Asynchronous Programming) trong ngăn xếp Python hiện đại? (Chọn nhiều đáp án đúng)
+*A. FastAPI
+*B. asyncio
+C. Curses
+*D. aiohttp
+E. Tkinter cũ
+Giải thích: FastAPI, asyncio và aiohttp được xây dựng chuyên biệt trên Event Loop của Python để xử lý hàng vạn I/O requests đồng thời.
+
+--- PHẦN 3: CÂU HỎI TỰ LUẬN & THIẾT KẾ GIẢI THUẬT (ESSAY) ---
+
+Câu 5: Hãy giải thích cơ chế bảo vệ Poka-yoke khi thực hiện "Khóa sổ điểm" (Gradebook Sealing) trong hệ thống ADLAS. Vì sao hệ thống yêu cầu nhập chính xác chuỗi ký tự "KHOA DIEM" và cài đặt Trigger cấp cơ sở dữ liệu PostgreSQL thay vì chỉ kiểm tra quyền ở tầng Backend API?
+Đáp án:
+1. Rào chắn nhận thức (Cognitive friction): Nhập chính xác cụm từ "KHOA DIEM" ép người dùng (Giảng viên) phải ý thức rõ tính chất không thể đảo ngược của hành động, triệt tiêu hoàn toàn rủi ro bấm nhầm hoặc thao tác vô tình.
+2. Bảo vệ đa tầng (Defense-in-depth): Nếu chỉ kiểm tra ở tầng Backend API, bất kỳ lỗ hổng logic, endpoint bỏ sót, script bảo trì nội bộ hoặc truy cập trực tiếp qua SQL client đều có thể sửa đổi điểm số đã chốt.
+3. Trigger cấp CSDL (PostgreSQL Trigger): Bắt sự kiện `BEFORE UPDATE OR DELETE ON gradebook.grades`. Khi cờ `is_locked = TRUE`, trigger lập tức ném ngoại lệ `RAISE EXCEPTION 'GRADEBOOK_IS_PERMANENTLY_LOCKED'` với mã lỗi SQLSTATE tương ứng (HTTP 423 Locked). Điều này biến trạng thái khóa sổ thành bất biến ở tầng lưu trữ vật lý thấp nhất.
+Giải thích: Câu hỏi đánh giá tư duy kỹ nghệ phần mềm phòng ngừa lỗi sai (Poka-yoke) và kiến trúc an toàn thông tin nhiều tầng (Defense-in-Depth).

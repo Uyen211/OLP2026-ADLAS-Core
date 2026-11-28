@@ -111,11 +111,11 @@ class QuestionExtractorService:
     """Parses text, DOCX and PDF documents into draft question structures via Gemini AI with regex fallback."""
 
     QUESTION_HEADER_PATTERN = re.compile(
-        r"^(?:câu|cau|question|bài|bai)\s*(\d+)[\s.:\-]+",
+        r"^\s*(?:câu|cau|question|bài|bai)\s*(\d+)[\s.:\-]+",
         re.IGNORECASE | re.MULTILINE,
     )
     OPTION_PATTERN = re.compile(
-        r"^([*]?)([A-Ha-h])[\s.):\-]+(.*)$",
+        r"^\s*([*]?)([A-Ha-h])[\s.):\-]+(.*)$",
         re.MULTILINE,
     )
     ANSWER_PATTERN = re.compile(
@@ -173,26 +173,30 @@ class QuestionExtractorService:
 
     def _build_gemini_prompt(self, chunk: str, chunk_index: int, total_chunks: int) -> str:
         return (
-            "Bạn là chuyên gia khảo thí và biên tập ngân hàng câu hỏi học thuật.\n"
-            f"Hãy đọc đoạn tài liệu dưới đây (Phần {chunk_index}/{total_chunks}) và trích xuất TOÀN BỘ các câu hỏi có trong đoạn.\n\n"
-            "YÊU CẦU NGHIÊM NGẶT:\n"
-            "1. Hỗ trợ 3 loại câu hỏi (`question_type`):\n"
-            "   - `SINGLE_CHOICE`: Trắc nghiệm 1 đáp án đúng (hỗ trợ từ 2 đến 10 lựa chọn A, B, C, D, E, F...).\n"
-            "   - `MULTI_CHOICE`: Trắc nghiệm nhiều đáp án đúng (trả về mảng `correct_keys` gồm các chữ cái đúng, vd [\"A\", \"C\"]).\n"
-            "   - `ESSAY`: Câu hỏi tự luận hoặc trả lời ngắn (`options` là mảng rỗng `[]`, đưa gợi ý đáp án/ý chính vào `sample_answer`).\n"
-            "2. Tự động sửa lỗi chính tả nhẹ hoặc lỗi ngắt dòng PDF/DOCX nhưng giữ nguyên thuật ngữ kỹ thuật, công thức toán và đoạn code.\n"
-            "3. Bỏ qua các câu hỏi bị cắt dở dang quá thiếu thông tin ở đầu/cuối đoạn (chúng sẽ được xử lý ở đoạn kế tiếp).\n"
-            "4. Trả về đúng một JSON object có khóa `questions` là mảng các object với cấu trúc:\n"
+            "You are an expert academic psychometrician and examination bank editor.\n"
+            f"Analyze the document text excerpt below (Part {chunk_index}/{total_chunks}) and extract ALL examination questions contained within it.\n\n"
+            "STRICT GUIDELINES:\n"
+            "1. Language Preservation: Preserve the exact original language of the questions, answer options, and explanations as written in the document (do NOT translate between Vietnamese and English). Preserve technical terminology, mathematical notation, and code snippets faithfully.\n"
+            "2. Supported Question Types (`question_type`):\n"
+            "   - `SINGLE_CHOICE`: Single-choice multiple choice question (2 to 10 choices labeled A, B, C, D, E, F...). Set `correct_key` to the single correct letter (e.g. \"A\") and `correct_keys` to an array with that letter [\"A\"].\n"
+            "   - `MULTI_CHOICE`: Multiple-choice question with more than one correct option. Set `correct_keys` to the array of correct option letters (e.g. [\"A\", \"C\"]).\n"
+            "   - `ESSAY`: Open-ended, essay, or short-answer question without predefined options. Set `options` to an empty array `[]`, and provide key grading points or reference answer in `sample_answer`.\n"
+            "3. Boundary Handling: If a question is severely truncated or incomplete at the very beginning or end of this chunk due to document splitting, omit it; it will be fully captured in the neighboring overlapping chunk.\n"
+            "4. Question Prompt Cleaning: Strip out leading prefixes like 'Câu 1:', 'Question 1.', 'Bài 1:' from the `prompt` string.\n"
+            "5. Output Format: Return STRICTLY a valid JSON object matching this schema without any conversational text:\n"
             '{\n'
             '  "questions": [\n'
             '    {\n'
-            '      "prompt": "Nội dung câu hỏi đã làm sạch (không kèm chữ Câu 1:)",\n'
+            '      "prompt": "Clean question prompt without question number prefix",\n'
             '      "question_type": "SINGLE_CHOICE" | "MULTI_CHOICE" | "ESSAY",\n'
-            '      "options": [{"key": "A", "text": "..."}, {"key": "B", "text": "..."}],\n'
+            '      "options": [\n'
+            '        {"key": "A", "text": "Option A text"},\n'
+            '        {"key": "B", "text": "Option B text"}\n'
+            '      ],\n'
             '      "correct_key": "A",\n'
             '      "correct_keys": ["A"],\n'
-            '      "sample_answer": "Đáp án gợi ý nếu là tự luận hoặc null",\n'
-            '      "explanation": "Giải thích ngắn gọn đáp án (hoặc null)",\n'
+            '      "sample_answer": "Reference answer for essay questions or null",\n'
+            '      "explanation": "Brief solution rationale or null",\n'
             '      "difficulty": "easy" | "medium" | "hard",\n'
             '      "bloom_level": "REMEMBER" | "UNDERSTAND" | "APPLY" | "ANALYZE"\n'
             '    }\n'
@@ -307,7 +311,7 @@ class QuestionExtractorService:
 
     def extract_from_text(self, text: str, filename: str = "document.txt") -> ExtractionPreviewResponse:
         """Deterministic regex fallback supporting A-H options, multiple answers, and essay questions."""
-        cleaned_text = text.replace("\r\n", "\n").replace("\r", "\n")
+        cleaned_text = "\n".join(line.strip() for line in text.replace("\r\n", "\n").replace("\r", "\n").splitlines())
         blocks = self._split_into_question_blocks(cleaned_text)
 
         drafts: List[ExtractedQuestionDraft] = []
@@ -335,8 +339,11 @@ class QuestionExtractorService:
     def _split_into_question_blocks(self, text: str) -> List[str]:
         matches = list(self.QUESTION_HEADER_PATTERN.finditer(text))
         if not matches:
-            lines = [line.strip() for line in text.split("\n") if line.strip()]
-            return ["\n".join(lines)] if lines else []
+            has_options = bool(self.OPTION_PATTERN.search(text))
+            if has_options:
+                lines = [line.strip() for line in text.split("\n") if line.strip()]
+                return ["\n".join(lines)] if lines else []
+            return []
 
         blocks = []
         for i, match in enumerate(matches):
@@ -391,23 +398,29 @@ class QuestionExtractorService:
             return None
 
         if len(options) < 2:
-            return ExtractedQuestionDraft(
-                prompt=prompt_text,
-                question_type="ESSAY",
-                options=[],
-                correct_key=None,
-                correct_keys=[],
-                explanation=explanation,
-                difficulty="medium",
-                confidence_score=0.75,
-            )
+            had_header = bool(self.QUESTION_HEADER_PATTERN.search(block))
+            had_answer = bool(self.ANSWER_PATTERN.search(block))
+            if had_header or had_answer or explanation:
+                return ExtractedQuestionDraft(
+                    prompt=prompt_text,
+                    question_type="ESSAY",
+                    options=[],
+                    correct_key=None,
+                    correct_keys=[],
+                    explanation=explanation,
+                    difficulty="medium",
+                    confidence_score=0.75,
+                )
+            return None
 
+        has_explicit_answer = bool(correct_keys)
         if not correct_keys:
             correct_keys = [options[0].key]
         for opt in options:
             opt.is_correct = opt.key in correct_keys
 
         q_type = "MULTI_CHOICE" if len(correct_keys) > 1 else "SINGLE_CHOICE"
+        confidence = 1.0 if has_explicit_answer else 0.85
         return ExtractedQuestionDraft(
             prompt=prompt_text,
             question_type=q_type,
@@ -416,5 +429,5 @@ class QuestionExtractorService:
             correct_keys=correct_keys,
             explanation=explanation,
             difficulty="medium",
-            confidence_score=0.85,
+            confidence_score=confidence,
         )
