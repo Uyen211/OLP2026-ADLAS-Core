@@ -50,6 +50,7 @@ from app.modules.learning.models import (
     LearningMaterial,
     LearningModule,
     MaterialCheckpoint,
+    SocraticExercise,
     StudentCheckpointAttempt,
 )
 from scripts.synthetic_video import generate_synthetic_mp4
@@ -541,6 +542,28 @@ async def _upsert_course_with_data(db, spec: dict, users: dict, file_paths: dict
                     mat_obj.file_url = f_url
             await db.flush()
 
+            exercise = mat_spec.get("socratic_exercise")
+            if exercise:
+                exercise_id = _det_uuid(f"socratic-exercise:{spec['code']}:{mat_spec['key']}")
+                existing = await db.scalar(
+                    select(SocraticExercise.id).where(
+                        (SocraticExercise.id == exercise_id)
+                        | (
+                            (SocraticExercise.material_id == mat_obj.id)
+                            & (SocraticExercise.section_index == exercise["section_index"])
+                            & SocraticExercise.archived_at.is_(None)
+                        )
+                    ).limit(1)
+                )
+                if existing is None:
+                    db.add(SocraticExercise(
+                        id=exercise_id,
+                        material_id=mat_obj.id,
+                        created_by=teacher.id,
+                        lo_id=lo_map[mat_spec["lo"]].id,
+                        **exercise,
+                    ))
+
             # Checkpoints inside material (Phase 2 T2-P-M2-03)
             for chk_idx, chk_spec in enumerate(mat_spec.get("checkpoints", [])):
                 chk_id = _det_uuid(f"checkpoint:{spec['code']}:{mat_spec['key']}:{chk_idx}")
@@ -752,6 +775,28 @@ COURSE_SPECS = [
                         "file": "it4409_ch1_rag_guide.pdf",
                         "lo": "LO-01",
                         "duration": 30,
+                        "socratic_exercise": {
+                            "section_index": 1,
+                            "question_text": (
+                                "Một trợ lý trả lời theo quy chế học vụ cũ dù trường vừa ban hành bản mới. "
+                                "Em sẽ thay đổi luồng xử lý câu hỏi như thế nào? "
+                                "Hãy giải thích vì sao thay đổi đó giúp câu trả lời bám đúng quy chế."
+                            ),
+                            "criteria": [
+                                {
+                                    "id": "luong-xu-ly",
+                                    "label": "Luồng xử lý phù hợp",
+                                    "description": "Nêu được vị trí và vai trò của bước lấy thông tin từ bản quy chế mới.",
+                                    "hint": "Theo em, trợ lý cần có thêm dữ kiện gì trước khi bắt đầu trả lời?",
+                                },
+                                {
+                                    "id": "lap-luan",
+                                    "label": "Giải thích tác dụng",
+                                    "description": "Giải thích được vì sao dùng nguồn cập nhật giúp giảm câu trả lời lỗi thời.",
+                                    "hint": "Nếu hai bản quy chế mâu thuẫn, chi tiết nào giúp em chọn nguồn để dựa vào?",
+                                },
+                            ],
+                        },
                         "checkpoints": [
                             {
                                 "section_index": 1,
