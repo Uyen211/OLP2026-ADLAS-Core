@@ -73,7 +73,7 @@ export const CourseListPage: React.FC = () => {
 
   const canCreateCourse = useMemo(() => {
     if (!me) return false;
-    if (me.system_role === "ADMIN") return true;
+    if (me.system_role === "ADMIN" || me.system_role === "TEACHER") return true;
     return me.course_roles.some((r) => r.role === "INSTRUCTOR");
   }, [me]);
 

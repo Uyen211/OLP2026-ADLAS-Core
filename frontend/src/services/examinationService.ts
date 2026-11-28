@@ -6,12 +6,14 @@
 import type {
   ActiveSessionResponse,
   AttemptResultResponse,
+  AttemptReviewSummaryResponse,
   AttemptStartRequest,
   AttemptStartResponse,
   AutosaveRequest,
   AutosaveResponse,
   ExtractionBatchSaveRequest,
   ExtractionPreviewResponse,
+  FinalizeReviewRequest,
   QuestionFolderCreate,
   QuestionFolderResponse,
   QuestionFolderStatsResponse,
@@ -34,6 +36,8 @@ import type {
   RegradeSummaryResponse,
   SubmitAttemptRequest,
   SubmitAttemptResponse,
+  ViolationRecordRequest,
+  ViolationRecordResponse,
 } from "../types/examination";
 import { httpRequest } from "./httpClient";
 
@@ -352,6 +356,44 @@ export const examinationService = {
   ): Promise<QuestionResponse[]> {
     return httpRequest<QuestionResponse[]>(
       `${BASE}/courses/${courseId}/batch-save-questions`,
+      {
+        method: "POST",
+        body: payload,
+      }
+    );
+  },
+
+  // ------------------------------------------------------------------
+  // Strict Mode Proctoring & Review (TV3 Feature)
+  // ------------------------------------------------------------------
+  recordViolation(
+    submissionId: string,
+    payload: ViolationRecordRequest
+  ): Promise<ViolationRecordResponse> {
+    return httpRequest<ViolationRecordResponse>(
+      `${BASE}/attempts/${submissionId}/violations`,
+      {
+        method: "POST",
+        body: payload,
+      }
+    );
+  },
+
+  listQuizAttempts(
+    quizId: string,
+    flaggedOnly = false
+  ): Promise<AttemptReviewSummaryResponse[]> {
+    return httpRequest<AttemptReviewSummaryResponse[]>(
+      `${BASE}/quizzes/${quizId}/attempts${flaggedOnly ? "?flagged_only=true" : ""}`
+    );
+  },
+
+  finalizeAttemptReview(
+    submissionId: string,
+    payload: FinalizeReviewRequest
+  ): Promise<AttemptReviewSummaryResponse> {
+    return httpRequest<AttemptReviewSummaryResponse>(
+      `${BASE}/attempts/${submissionId}/finalize-review`,
       {
         method: "POST",
         body: payload,

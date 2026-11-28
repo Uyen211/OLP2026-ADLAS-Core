@@ -437,3 +437,37 @@ export interface DrawRuleItem {
   count: number;
   points_per_question: number;
 }
+
+export interface ViolationRecordRequest {
+  violation_type: string;
+  client_ts?: string | null;
+}
+
+export interface ViolationRecordResponse {
+  strike_count: number;
+  max_strikes: number;
+  is_flagged: boolean;
+}
+
+export interface AttemptReviewSummaryResponse {
+  id: string;
+  quiz_id: string;
+  user_id: string;
+  student_name?: string | null;
+  student_email?: string | null;
+  attempt_number: number;
+  strike_count: number;
+  is_flagged: boolean;
+  auto_score?: number | null;
+  final_score?: number | null;
+  violation_logs?: Array<Record<string, unknown>> | null;
+  review_decision?: string | null;
+  instructor_note?: string | null;
+  submitted_at?: string | null;
+}
+
+export interface FinalizeReviewRequest {
+  review_decision: "ACCEPTED" | "INVALIDATED" | string;
+  essay_scores?: Record<string, number>;
+  instructor_note?: string | null;
+}

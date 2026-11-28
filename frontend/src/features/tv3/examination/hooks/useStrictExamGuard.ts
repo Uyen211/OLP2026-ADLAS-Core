@@ -61,12 +61,12 @@ export function useStrictExamGuard({
         details: { strike: nextStrikes, message },
       });
 
-      // Nếu có API ghi nhận vi phạm trên backend
+      // Ghi nhận vi phạm trên backend
       try {
-        if ((examinationService as any).recordViolation) {
-          await (examinationService as any).recordViolation(submissionId, {
+        if (submissionId) {
+          await examinationService.recordViolation(submissionId, {
             violation_type: type,
-            details: { message, strike: nextStrikes },
+            client_ts: event.timestamp,
           });
         }
       } catch {

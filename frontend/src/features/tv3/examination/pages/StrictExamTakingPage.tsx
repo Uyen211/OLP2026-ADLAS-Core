@@ -102,8 +102,11 @@ export const StrictExamTakingPage: React.FC = () => {
     if (!submissionId) return;
     setIsSubmitting(true);
     try {
-      await examinationService.submitAttempt(submissionId);
-      navigate(`/courses/${courseId}/exams/${quizId}/result`);
+      await examinationService.submitAttempt(submissionId, { answers });
+      if (quizId) {
+        localStorage.setItem(`adlas_exam_last_submission_${quizId}`, submissionId);
+      }
+      navigate(`/courses/${courseId}/exams/${quizId}/result?submissionId=${submissionId}`);
     } catch {
       // Non-blocking
     } finally {

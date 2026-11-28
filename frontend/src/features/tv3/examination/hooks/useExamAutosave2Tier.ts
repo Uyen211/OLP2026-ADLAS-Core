@@ -37,8 +37,23 @@ export function useExamAutosave2Tier({
   answersRef.current = answers;
   flaggedRef.current = flaggedQuestions;
 
+  // Đồng bộ lại khi session nạp xong dữ liệu khởi tạo từ backend
+  useEffect(() => {
+    if (initialAnswers && Object.keys(initialAnswers).length > 0) {
+      setAnswers((prev) => ({ ...initialAnswers, ...prev }));
+      answersRef.current = { ...initialAnswers, ...answersRef.current };
+    }
+  }, [initialAnswers]);
+
+  useEffect(() => {
+    if (initialSeqNum > seqNumRef.current) {
+      seqNumRef.current = initialSeqNum;
+    }
+  }, [initialSeqNum]);
+
   // Tier 1: Cập nhật cục bộ vào IndexedDB ngay lập tức
   const saveLocalDraft = useCallback(async () => {
+    if (!submissionId) return;
     const draft: LocalExamDraft = {
       submission_id: submissionId,
       quiz_id: quizId,
@@ -52,7 +67,7 @@ export function useExamAutosave2Tier({
 
   // Tier 2: Đồng bộ lên Server qua API autosaveAttempt
   const syncToServer = useCallback(async () => {
-    if (!navigator.onLine) {
+    if (!submissionId || !navigator.onLine) {
       setSyncStatus("offline_saved");
       return;
     }
