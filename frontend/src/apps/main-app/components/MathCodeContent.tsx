@@ -77,15 +77,16 @@ function parseSegments(source: string): Segment[] {
   return segments;
 }
 
-function renderKatexHtml(expr: string, displayMode: boolean): string {
+function renderKatexHtml(expr: string, displayMode: boolean): string | null {
   try {
     return katex.renderToString(expr, {
       displayMode,
-      throwOnError: false,
+      throwOnError: true,
       strict: false,
+      trust: false,
     });
   } catch {
-    return expr;
+    return null;
   }
 }
 
@@ -146,6 +147,9 @@ export const MathCodeContent: React.FC<MathCodeContentProps> = ({
 
         if (seg.type === "math-block") {
           const html = renderKatexHtml(seg.value, true);
+          if (html === null) {
+            return <pre key={idx} className="whitespace-pre-wrap">{seg.value}</pre>;
+          }
           return (
             <div
               key={idx}
@@ -156,6 +160,7 @@ export const MathCodeContent: React.FC<MathCodeContentProps> = ({
         }
 
         const html = renderKatexHtml(seg.value, false);
+        if (html === null) return <code key={idx}>{seg.value}</code>;
         return (
           <span
             key={idx}

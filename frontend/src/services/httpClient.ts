@@ -177,12 +177,13 @@ export interface RequestOptions {
   headers?: Record<string, string>;
   skipAuth?: boolean;
   skipAuthRefresh?: boolean;
+  signal?: AbortSignal;
 }
 
-export async function httpRequest<T>(
+export async function httpRawRequest(
   path: string,
   options: RequestOptions = {}
-): Promise<T> {
+): Promise<Response> {
   const url = path.startsWith("http")
     ? path
     : `${API_BASE_URL}${path.startsWith("/") ? path : `/${path}`}`;
@@ -204,13 +205,15 @@ export async function httpRequest<T>(
       return await fetch(url, {
         method: options.method ?? "GET",
         headers,
+        signal: options.signal,
         body: options.formData
           ? options.formData
           : options.body !== undefined
             ? JSON.stringify(options.body)
             : undefined,
       });
-    } catch {
+    } catch (error) {
+      if (options.signal?.aborted) throw error;
       throw new ApiError({
         status: 0,
         code: "NETWORK_ERROR",
@@ -237,6 +240,14 @@ export async function httpRequest<T>(
     throw await parseErrorResponse(response);
   }
 
+  return response;
+}
+
+export async function httpRequest<T>(
+  path: string,
+  options: RequestOptions = {}
+): Promise<T> {
+  const response = await httpRawRequest(path, options);
   if (response.status === 204) {
     return undefined as T;
   }
@@ -247,6 +258,29 @@ export async function httpRequest<T>(
   }
 
   return (await response.text()) as unknown as T;
+}
+
+export async function httpFetchBlob(
+  path: string
+): Promise<{ blob: Blob; contentType: string }> {
+  const url = path.startsWith("http")
+    ? path
+    : `${API_BASE_URL}${path.startsWith("/") ? path : `/${path}`}`;
+
+  const headers: Record<string, string> = {};
+  const token = sessionBridge?.getAccessToken();
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+
+  const response = await fetch(url, { method: "GET", headers });
+  if (!response.ok) {
+    throw await parseErrorResponse(response);
+  }
+
+  const blob = await response.blob();
+  const contentType = response.headers.get("content-type") || blob.type || "application/octet-stream";
+  return { blob, contentType };
 }
 
 export async function httpDownloadBlob(path: string, filename: string): Promise<void> {

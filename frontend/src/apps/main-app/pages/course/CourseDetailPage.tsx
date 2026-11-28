@@ -20,6 +20,7 @@ import {
   FileSpreadsheet,
   Lock,
   Plus,
+  Presentation,
   Save,
   Send,
   Target,
@@ -49,8 +50,9 @@ import { AssignmentFormModal } from "../assessment/AssignmentFormModal";
 import { CloneTemplateModal } from "./CloneTemplateModal";
 import { LoFormModal } from "./LoFormModal";
 import { StudentRosterPage } from "./StudentRosterPage";
+import { CourseMaterialsTab } from "../learning/CourseMaterialsTab";
 
-type DetailTab = "syllabus" | "los" | "assignments" | "roster";
+type DetailTab = "syllabus" | "los" | "materials" | "assignments" | "roster";
 
 const STATUS_BADGE: Record<CourseStatus, { label: string; className: string }> = {
   UNPUBLISHED: {
@@ -71,6 +73,8 @@ const STATUS_BADGE: Record<CourseStatus, { label: string; className: string }> =
   },
 };
 
+import { useLocation } from "react-router-dom";
+
 export const CourseDetailPage: React.FC = () => {
   const { courseId = "" } = useParams<{ courseId: string }>();
   const me = useAuthStore((s) => s.me);
@@ -79,7 +83,11 @@ export const CourseDetailPage: React.FC = () => {
   const [course, setCourse] = useState<CourseDetail | null>(null);
   const [assignments, setAssignments] = useState<AssignmentSummaryItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const { search } = useLocation();
   const [activeTab, setActiveTab] = useState<DetailTab>("syllabus");
+  useEffect(() => {
+    if (new URLSearchParams(search).has("tutorMaterial")) setActiveTab("materials");
+  }, [search]);
 
   // Syllabus state
   const [name, setName] = useState("");
@@ -261,6 +269,11 @@ export const CourseDetailPage: React.FC = () => {
       label: "Chuẩn đầu ra",
       count: course?.learning_objectives.length ?? 0,
       icon: <Target className="h-4 w-4" />,
+    },
+    {
+      value: "materials",
+      label: "Học liệu & Bài giảng",
+      icon: <Presentation className="h-4 w-4" />,
     },
     {
       value: "assignments",
@@ -630,6 +643,15 @@ export const CourseDetailPage: React.FC = () => {
                 </div>
               )}
             </MmCard>
+          )}
+
+          {activeTab === "materials" && (
+            <CourseMaterialsTab
+              courseId={course.id}
+              canEdit={canEdit}
+              socraticRole={course.my_role}
+              availableLos={course.learning_objectives}
+            />
           )}
 
           {activeTab === "assignments" && (

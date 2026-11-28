@@ -58,6 +58,11 @@ class CoursePublicService:
         self.db = db
         self.repo = repo or CourseRepository(db)
 
+    async def get_tutor_syllabus(self, course_id: uuid.UUID, user_id: uuid.UUID) -> str:
+        await self.assert_course_role(course_id, user_id, [ContextualRole.STUDENT])
+        course = await self.repo.get_course_by_id(course_id)
+        return course.syllabus_text or "" if course else ""
+
     async def get_learning_objectives(self, course_id: uuid.UUID) -> List[LODTO]:
         los = await self.repo.list_los(course_id)
         return [

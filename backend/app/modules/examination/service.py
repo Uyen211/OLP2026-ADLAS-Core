@@ -81,6 +81,7 @@ from app.modules.examination.scoring import (
 from app.modules.examination.security_rules import (
     assert_ip_allowed,
     assert_within_grace_period,
+    is_within_grace_period,
     compute_effective_deadline,
     generate_passcode,
     validate_cidr_expression,
@@ -291,7 +292,7 @@ def _to_quiz_summary(
         max_attempts=quiz.max_attempts,
         grade_release_policy=GradeReleasePolicy(quiz.grade_release_policy),
         grades_published_at=quiz.grades_published_at,
-        is_ai_locked=quiz.is_ai_locked,
+        is_ai_locked=quiz.security_mode != SecurityMode.PRACTICE.value,
         has_passcode=bool(quiz.passcode),
         passcode=quiz.passcode if include_sensitive else None,
         ip_filter_range=quiz.ip_filter_range if include_sensitive else None,
@@ -1012,6 +1013,8 @@ class ExaminationService:
             if not provided or not secrets.compare_digest(provided, quiz.passcode):
                 raise InvalidPasscodeException()
 
+        await self.repo.lock_tutor_actor(actor.id)
+
         # Check for an existing IN_PROGRESS submission (Idempotent Resume Exam)
         existing = await self.repo.get_in_progress_submission(quiz.id, actor.id)
         if existing is not None:
@@ -1020,7 +1023,11 @@ class ExaminationService:
                 if existing.expires_at is not None
                 else avail_until
             )
-            if current_time < exp_utc:
+            attempt_mode = existing.tutor_security_mode or quiz.security_mode
+            in_grace = attempt_mode != SecurityMode.PRACTICE.value and is_within_grace_period(
+                current_time, exp_utc
+            )
+            if current_time < exp_utc or in_grace:
                 attempt_qs = await self.repo.list_attempt_questions(existing.id)
                 remaining = max(0, int((exp_utc - current_time).total_seconds()))
                 return AttemptStartResponse(
@@ -1035,8 +1042,8 @@ class ExaminationService:
                     seq_num=existing.seq_num,
                     student_answers=dict(existing.student_answers or {}),
                     flagged_questions=list(existing.flagged_questions or []),
-                    security_mode=SecurityMode(quiz.security_mode),
-                    is_ai_locked=quiz.is_ai_locked,
+                    security_mode=SecurityMode(attempt_mode),
+                    is_ai_locked=attempt_mode != SecurityMode.PRACTICE.value,
                     questions=[_to_attempt_question_response(aq) for aq in attempt_qs],
                 )
             # Previous in-progress attempt expired -> auto-grade it before opening a new one
@@ -1077,6 +1084,7 @@ class ExaminationService:
             attempt_number=used_attempts + 1,
             started_at=current_time,
             expires_at=expires_at,
+            tutor_security_mode=quiz.security_mode,
             seq_num=0,
             student_answers={},
             flagged_questions=[],
@@ -1087,6 +1095,8 @@ class ExaminationService:
             status=SubmissionStatus.IN_PROGRESS.value,
         )
         await self.repo.create_submission(submission)
+        if quiz.security_mode != SecurityMode.PRACTICE.value:
+            await self.repo.advance_tutor_epoch(actor.id)
 
         tier2_questions = build_attempt_question_snapshots(
             quiz_questions=tier1_questions,
@@ -1110,7 +1120,7 @@ class ExaminationService:
             student_answers={},
             flagged_questions=[],
             security_mode=SecurityMode(quiz.security_mode),
-            is_ai_locked=quiz.is_ai_locked,
+            is_ai_locked=quiz.security_mode != SecurityMode.PRACTICE.value,
             questions=[_to_attempt_question_response(aq) for aq in tier2_questions],
         )
 
@@ -1141,7 +1151,8 @@ class ExaminationService:
             flagged_questions=payload.flagged_questions,
             tab_blur_delta=payload.tab_blur_delta,
             fullscreen_exit_delta=payload.fullscreen_exit_delta,
-            violation_event=payload.violation_event,
+            violation_event=(payload.violation_event if not payload.violation_event
+                             or payload.violation_event.get("type") != "AI_TUTOR_BLOCKED" else None),
         )
 
         refreshed = await self.repo.get_submission_by_id(submission.id)
@@ -1172,6 +1183,7 @@ class ExaminationService:
         now: Optional[datetime] = None,
     ) -> SubmitAttemptResponse:
         """Finalize attempt, auto-score with scoring.py (BR-13), and emit Outbox event."""
+        await self.repo.lock_tutor_actor(actor.id)
         submission = await self.repo.get_submission_by_id(submission_id)
         if submission is None:
             raise ExaminationNotFoundException("Khong tim thay phien lam bai.")
@@ -1185,8 +1197,7 @@ class ExaminationService:
             raise ExaminationNotFoundException("Khong tim thay ky thi.")
 
         current_time = _ensure_utc(now or datetime.now(timezone.utc))
-        if submission.expires_at is not None:
-            assert_within_grace_period(current_time, submission.expires_at)
+        assert_within_grace_period(current_time, submission.expires_at or quiz.available_until)
 
         if payload is not None:
             if payload.answers is not None:
@@ -1268,20 +1279,15 @@ class ExaminationService:
             if sub.expires_at is not None
             else _ensure_utc(quiz.available_until)
         )
-        if current_time >= exp_utc:
+        locked = (sub.tutor_security_mode or quiz.security_mode) != SecurityMode.PRACTICE.value
+        active = is_within_grace_period(current_time, exp_utc) if locked else current_time < exp_utc
+        if not active:
             return ActiveSessionResponse(
                 has_active_session=False,
                 is_ai_locked=False,
                 quiz_id=quiz.id,
             )
 
-        locked = bool(
-            quiz.is_ai_locked
-            and quiz.security_mode in (
-                SecurityMode.CONTROLLED.value,
-                SecurityMode.REMOTE_PROCTORED.value,
-            )
-        )
         return ActiveSessionResponse(
             has_active_session=True,
             is_ai_locked=locked,
