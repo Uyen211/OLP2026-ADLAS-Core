@@ -34,6 +34,7 @@ import { MmCard } from "../../components/MmCard";
 import { showToast } from "../../components/Toast";
 import { CheckpointEditorModal } from "./CheckpointEditorModal";
 import { MaterialFormModal } from "./MaterialFormModal";
+import { useLocation, useNavigate } from "react-router-dom";
 import { MaterialViewerModal } from "./MaterialViewerModal";
 import { ModuleFormModal } from "./ModuleFormModal";
 
@@ -68,6 +69,11 @@ export const CourseMaterialsTab: React.FC<CourseMaterialsTabProps> = ({
   socraticRole,
   availableLos,
 }) => {
+  const { search, pathname } = useLocation();
+  const navigate = useNavigate();
+  const sourceParams = new URLSearchParams(search);
+  const sourceId = sourceParams.get("tutorMaterial");
+  const sourcePosition = Number(sourceParams.get("position"));
   const [modules, setModules] = useState<LearningModule[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -82,6 +88,12 @@ export const CourseMaterialsTab: React.FC<CourseMaterialsTabProps> = ({
   const [editingMaterial, setEditingMaterial] = useState<LearningMaterial | null>(null);
   const [checkpointMaterial, setCheckpointMaterial] = useState<LearningMaterial | null>(null);
   const [viewingMaterial, setViewingMaterial] = useState<LearningMaterial | null>(null);
+
+  useEffect(() => {
+    if (!sourceId) return;
+    const source = modules.flatMap((module) => module.materials).find((item) => item.id === sourceId);
+    if (source) setViewingMaterial(source);
+  }, [modules, sourceId]);
 
   // Deletion confirm modals
   const [deletingModule, setDeletingModule] = useState<LearningModule | null>(null);
@@ -681,10 +693,12 @@ export const CourseMaterialsTab: React.FC<CourseMaterialsTabProps> = ({
         open={Boolean(viewingMaterial)}
         courseId={courseId}
         material={viewingMaterial}
+        initialPosition={viewingMaterial?.id === sourceId && Number.isSafeInteger(sourcePosition) ? Math.max(sourcePosition, 1) : 1}
         enableSocratic={socraticRole === "STUDENT"}
         matchingLo={availableLos.find((lo) => lo.id === viewingMaterial?.lo_id)}
         onClose={() => {
           setViewingMaterial(null);
+          if (sourceId) navigate(pathname, { replace: true });
           if (!canEdit) {
             loadModules();
           }

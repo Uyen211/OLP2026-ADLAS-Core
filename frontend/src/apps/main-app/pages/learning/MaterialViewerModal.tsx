@@ -36,11 +36,14 @@ import { InteractiveVideoPlayer } from "./InteractiveVideoPlayer";
 import { SlidePdfStage } from "./SlidePdfStage";
 import { SocraticExerciseCard, SocraticSelection } from "./SocraticExerciseCard";
 
+import { useExamGuard } from "../../../../stores/examGuard";
+
 export interface MaterialViewerModalProps {
   open: boolean;
   courseId: string;
   material: LearningMaterial | null;
   matchingLo?: LOResponse;
+  initialPosition?: number;
   enableSocratic?: boolean;
   onClose: () => void;
   onDownload: (material: LearningMaterial) => void;
@@ -77,6 +80,7 @@ export const MaterialViewerModal: React.FC<MaterialViewerModalProps> = ({
   material,
   matchingLo,
   enableSocratic = false,
+  initialPosition = 1,
   onClose,
   onDownload,
 }) => {
@@ -101,8 +105,14 @@ export const MaterialViewerModal: React.FC<MaterialViewerModalProps> = ({
       (material.file_url.startsWith("http://") || material.file_url.startsWith("https://"))
   );
   const materialId = material?.id;
+  const examLocked = useExamGuard((state) => state.locked);
+  useEffect(() => {
+    if (!open || !materialId) return;
+    useExamGuard.setState({ context: { course: courseId, material_id: materialId, section_index: currentPageIndex } });
+    return () => useExamGuard.setState({ context: undefined });
+  }, [open, materialId, courseId, currentPageIndex]);
   const hasSocratic = Boolean(
-    enableSocratic && !isExternalUrl && /\.(pdf|pptx|docx|md)$/i.test(material?.file_url ?? "")
+    enableSocratic && !examLocked && !isExternalUrl && /\.(pdf|pptx|docx|md)$/i.test(material?.file_url ?? "")
   );
   const selectionKey = userId && materialId
     ? `adlas:socratic:${userId}:${courseId}:${materialId}:${currentPageIndex}`
@@ -179,10 +189,11 @@ export const MaterialViewerModal: React.FC<MaterialViewerModalProps> = ({
     setCheckpoints([]);
     setStructuredContent(null);
     setCurrentPageIndex(1);
-    learningService
-      .listCheckpoints(courseId, material.id)
-      .then((list) => setCheckpoints(list))
-      .catch(() => setCheckpoints([]));
+    let cancelled = false;
+    const checkpointRequest = learningService.listCheckpoints(courseId, material.id).then((list) => {
+      if (!cancelled) setCheckpoints(list);
+      return list;
+    }).catch(() => null);
 
     if (!material.file_url) {
       return;
@@ -196,7 +207,6 @@ export const MaterialViewerModal: React.FC<MaterialViewerModalProps> = ({
       return;
     }
 
-    let cancelled = false;
     let createdUrl: string | null = null;
     const isVideoMat =
       material.material_type === "VIDEO" ||
@@ -216,6 +226,14 @@ export const MaterialViewerModal: React.FC<MaterialViewerModalProps> = ({
           );
           if (cancelled) return;
           if (structured.content_kind !== "UNSUPPORTED" && structured.items.length > 0) {
+            const knownCheckpoints = await checkpointRequest;
+            if (cancelled) return;
+            if (knownCheckpoints && structured.items.some((item) => item.index === initialPosition)) {
+              const cutoff = Math.min(...knownCheckpoints
+                .filter((item) => item.is_blocking && !item.is_passed)
+                .map((item) => item.section_index ?? 1));
+              setCurrentPageIndex(Math.min(initialPosition, cutoff));
+            }
             setStructuredContent(structured);
             return;
           }
@@ -262,7 +280,7 @@ export const MaterialViewerModal: React.FC<MaterialViewerModalProps> = ({
         URL.revokeObjectURL(createdUrl);
       }
     };
-  }, [open, courseId, material, isExternalUrl]);
+  }, [open, courseId, material, isExternalUrl, initialPosition]);
 
   if (!open || !material) return null;
 

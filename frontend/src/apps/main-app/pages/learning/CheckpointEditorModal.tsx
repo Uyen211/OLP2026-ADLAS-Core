@@ -40,6 +40,7 @@ import { showToast } from "../../components/Toast";
 import { DocumentFilmstripTrack } from "./DocumentFilmstripTrack";
 import { DocumentSectionsStage } from "./DocumentSectionsStage";
 import { SlidePdfStage } from "./SlidePdfStage";
+import { useExamGuard } from "../../../../stores/examGuard";
 import { SocraticExerciseEditor } from "./SocraticExerciseEditor";
 import { VideoTimelineTrack, formatTimecode } from "./VideoTimelineTrack";
 
@@ -61,6 +62,7 @@ export const CheckpointEditorModal: React.FC<CheckpointEditorModalProps> = ({
   onClose,
 }) => {
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const examLocked = useExamGuard((state) => state.locked);
   const [checkpoints, setCheckpoints] = useState<MaterialCheckpoint[]>([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -628,7 +630,7 @@ export const CheckpointEditorModal: React.FC<CheckpointEditorModalProps> = ({
                 {supportsAiDoc && (
                   <button
                     type="button"
-                    disabled={suggestingPage}
+                    disabled={suggestingPage || examLocked}
                     onClick={handleSuggestCurrentPage}
                     aria-label={`AI gợi ý câu hỏi cho Trang ${sectionIndex}`}
                     className="inline-flex items-center gap-1.5 rounded-lg border border-mm-blue-primary/30 bg-mm-blue-light/40 px-2.5 py-1 text-xs font-semibold text-mm-blue-active transition-all duration-150 hover:bg-mm-blue-light/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mm-blue-primary disabled:opacity-50"
@@ -994,7 +996,7 @@ export const CheckpointEditorModal: React.FC<CheckpointEditorModalProps> = ({
                   type="button"
                   variant="brand"
                   size="sm"
-                  disabled={generatingAi || selectedSectionIds.length === 0 || totalRequested < 1}
+                  disabled={examLocked || generatingAi || selectedSectionIds.length === 0 || totalRequested < 1}
                   onClick={handleGenerateBatch}
                 >
                   {generatingAi ? (
