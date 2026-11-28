@@ -3,9 +3,22 @@
 
 """Domain exceptions for Learning bounded context inheriting core ADLASException."""
 
-from typing import Optional
 from fastapi import status
 from app.core.exceptions import ADLASException
+
+
+class SocraticConflict(ADLASException):
+    def __init__(self, detail: str, **context):
+        super().__init__("E-SOC-CONFLICT", detail, status.HTTP_409_CONFLICT)
+        self.detail.update(context)
+
+
+class SocraticRateLimit(ADLASException):
+    def __init__(self):
+        super().__init__(
+            "E-SOC-QUOTA", "Bạn đã mở đủ số phiên theo đoạn trích trong một giờ.",
+            status.HTTP_429_TOO_MANY_REQUESTS,
+        )
 
 
 class LearningModuleNotFoundException(ADLASException):

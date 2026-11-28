@@ -13,6 +13,9 @@ from app.modules.learning.models import (
     LearningMaterial,
     LearningModule,
     MaterialCheckpoint,
+    SocraticExercise,
+    SocraticSession,
+    SocraticTurn,
     StudentCheckpointAttempt,
 )
 
@@ -30,11 +33,15 @@ class LearningRepository:
         self,
         module_id: uuid.UUID,
         include_materials: bool = True,
+        *,
+        for_update: bool = False,
     ) -> Optional[LearningModule]:
         """Fetch module by id with optional eager loading of materials."""
         stmt = select(LearningModule).where(LearningModule.id == module_id)
         if include_materials:
             stmt = stmt.options(selectinload(LearningModule.materials))
+        if for_update:
+            stmt = stmt.with_for_update().execution_options(populate_existing=True)
         result = await self.db.execute(stmt)
         return result.scalar_one_or_none()
 
@@ -102,11 +109,40 @@ class LearningRepository:
     # -------------------------------------------------------------------------
     # Learning Materials
     # -------------------------------------------------------------------------
-    async def get_material(self, material_id: uuid.UUID) -> Optional[LearningMaterial]:
+    async def get_material(
+        self, material_id: uuid.UUID, *, for_update: bool = False
+    ) -> Optional[LearningMaterial]:
         """Fetch learning material by id."""
         stmt = select(LearningMaterial).where(LearningMaterial.id == material_id)
+        if for_update:
+            stmt = stmt.with_for_update().execution_options(populate_existing=True)
         result = await self.db.execute(stmt)
         return result.scalar_one_or_none()
+
+    async def lock_module_materials(self, module_id: uuid.UUID) -> list[uuid.UUID]:
+        """Lock all material rows in a stable order before deleting their module."""
+        stmt = (
+            select(LearningMaterial.id)
+            .where(LearningMaterial.module_id == module_id)
+            .order_by(LearningMaterial.id)
+            .with_for_update()
+        )
+        return list((await self.db.scalars(stmt)).all())
+
+    async def has_socratic_evidence(self, material_ids: list[uuid.UUID]) -> bool:
+        submitted = (
+            select(SocraticTurn.id)
+            .join(SocraticSession, SocraticSession.id == SocraticTurn.session_id)
+            .where(SocraticSession.material_id.in_(material_ids))
+        )
+        return bool(await self.db.scalar(select(submitted.exists())))
+
+    async def has_active_socratic_exercises(self, material_id: uuid.UUID) -> bool:
+        active = select(SocraticExercise.id).where(
+            SocraticExercise.material_id == material_id,
+            SocraticExercise.archived_at.is_(None),
+        )
+        return bool(await self.db.scalar(select(active.exists())))
 
     async def list_materials(
         self,
@@ -144,9 +180,13 @@ class LearningRepository:
     # Cross-Context Reference Check (BR-LO-01)
     # -------------------------------------------------------------------------
     async def is_lo_referenced(self, lo_id: uuid.UUID) -> bool:
-        """Check if an LO is linked to any learning material (BR-LO-01 guard)."""
-        stmt = select(LearningMaterial.id).where(LearningMaterial.lo_id == lo_id).limit(1)
-        result = await self.db.execute(stmt)
+        """Protect LOs used by learning materials or active exercises."""
+        materials = select(LearningMaterial.id).where(LearningMaterial.lo_id == lo_id)
+        exercises = select(SocraticExercise.id).where(
+            SocraticExercise.lo_id == lo_id,
+            SocraticExercise.archived_at.is_(None),
+        )
+        result = await self.db.execute(materials.union_all(exercises).limit(1))
         return result.scalar_one_or_none() is not None
 
     # -------------------------------------------------------------------------

@@ -4,7 +4,7 @@
 """Public service contract exposed by Examination Context for TV1 (Gradebook) and TV2 (AI Tutor)."""
 
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime, timezone
 from decimal import Decimal
 from typing import Optional
 import uuid
@@ -78,6 +78,15 @@ class ExaminationPublicService:
         """Raise ExamAiLockedException (E-13) if student has an active AI-locked exam session."""
         session_info = await self.get_active_controlled_session(course_id, user_id, now=now)
         if session_info.has_active_session and session_info.is_ai_locked:
+            raise ExamAiLockedException()
+
+    async def assert_socratic_allowed(
+        self,
+        user_id: uuid.UUID,
+        now: datetime | None = None,
+    ) -> None:
+        """Apply E-13 to this account regardless of the material's course."""
+        if await self.repo.has_active_socratic_lock(user_id, now or datetime.now(UTC)):
             raise ExamAiLockedException()
 
     async def get_best_quiz_score(

@@ -9,7 +9,7 @@ from typing import Any, Dict, List, Optional, Sequence
 import uuid
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
-from app.modules.examination.enums import RegradeStatus, SubmissionStatus
+from app.modules.examination.enums import RegradeStatus, SecurityMode, SubmissionStatus
 from app.modules.examination.models import (
     Question,
     QuestionBank,
@@ -237,6 +237,28 @@ class ExaminationRepository:
         )
         result = await self.db.execute(stmt)
         return result.scalar_one_or_none()
+
+    async def has_active_socratic_lock(
+        self,
+        user_id: uuid.UUID,
+        now: datetime,
+    ) -> bool:
+        """Check for any qualifying exam across the student's account."""
+        locked_attempt = (
+            select(QuizSubmission.id)
+            .join(Quiz, Quiz.id == QuizSubmission.quiz_id)
+            .where(
+                QuizSubmission.user_id == user_id,
+                QuizSubmission.status == SubmissionStatus.IN_PROGRESS.value,
+                QuizSubmission.expires_at > now,
+                Quiz.is_ai_locked.is_(True),
+                Quiz.security_mode.in_(
+                    (SecurityMode.CONTROLLED.value, SecurityMode.REMOTE_PROCTORED.value)
+                ),
+            )
+        )
+        result = await self.db.execute(select(locked_attempt.exists()))
+        return bool(result.scalar_one())
 
     # ------------------------------------------------------------------
     # Quiz Questions (Tier-1 Frozen Snapshot)

@@ -3,6 +3,7 @@
 
 """Business logic services for Learning Modules and Learning Materials."""
 
+import asyncio
 import os
 from datetime import datetime, timezone
 from typing import Dict, List, Optional
@@ -21,8 +22,8 @@ from app.modules.learning.exceptions import (
     MaterialQuotaExceededException,
     ModuleCircularDependencyException,
     ModuleLockedException,
-    NoTextLayerException,
     SectionTooShortException,
+    SocraticConflict,
     UncompletedCheckpointsException,
 )
 from app.modules.learning.models import LearningMaterial, LearningModule, MaterialCheckpoint
@@ -358,10 +359,15 @@ class LearningModuleService:
             is_admin=is_admin,
         )
 
-        mod = await self.repo.get_module(module_id)
+        mod = await self.repo.get_module(module_id, for_update=True)
         if not mod or mod.course_id != course_id:
             raise LearningModuleNotFoundException()
 
+        material_ids = await self.repo.lock_module_materials(mod.id)
+        if await self.repo.has_socratic_evidence(material_ids):
+            raise SocraticConflict(
+                "Bài học đã có bài vận dụng được nộp. Hãy ẩn bài học để giữ bằng chứng học tập."
+            )
         await self.repo.delete_module(mod)
 
     async def toggle_publish(
@@ -533,7 +539,7 @@ class LearningMaterialService:
             is_admin=is_admin,
         )
 
-        mat = await self.repo.get_material(material_id)
+        mat = await self.repo.get_material(material_id, for_update=True)
         if not mat:
             raise LearningMaterialNotFoundException()
 
@@ -542,6 +548,12 @@ class LearningMaterialService:
             raise LearningMaterialNotFoundException()
 
         fields_set = payload.model_fields_set
+        changes_content = (
+            ("file_url" in fields_set and payload.file_url != mat.file_url)
+            or (payload.material_type is not None and payload.material_type.value != mat.material_type)
+        )
+        if changes_content and await self.repo.has_active_socratic_exercises(material_id):
+            raise SocraticConflict("Hãy lưu trữ câu hỏi vận dụng đang hoạt động trước khi thay tệp hoặc loại học liệu.")
 
         if payload.title is not None:
             mat.title = payload.title.strip()
@@ -554,9 +566,9 @@ class LearningMaterialService:
                     raise LearningMaterialNotFoundException("Chuẩn đầu ra không tồn tại trong môn học.")
             mat.lo_id = payload.lo_id
         if "file_url" in fields_set:
-            if payload.file_url != mat.file_url:
-                mat.sections_cache = None
             mat.file_url = payload.file_url
+        if changes_content:
+            mat.sections_cache = None
         if payload.is_mandatory is not None:
             mat.is_mandatory = payload.is_mandatory
         if payload.est_duration_minutes is not None:
@@ -582,7 +594,7 @@ class LearningMaterialService:
             is_admin=is_admin,
         )
 
-        mat = await self.repo.get_material(material_id)
+        mat = await self.repo.get_material(material_id, for_update=True)
         if not mat:
             raise LearningMaterialNotFoundException()
 
@@ -590,6 +602,10 @@ class LearningMaterialService:
         if not mod or mod.course_id != course_id:
             raise LearningMaterialNotFoundException()
 
+        if await self.repo.has_socratic_evidence([mat.id]):
+            raise SocraticConflict(
+                "Học liệu đã có bài vận dụng được nộp. Hãy ẩn học liệu để giữ bằng chứng học tập."
+            )
         await self.repo.delete_material(mat)
 
     async def toggle_publish(
@@ -787,6 +803,51 @@ class LearningMaterialService:
         cache_dir = os.path.join(self._resolve_base_upload_dir(), ".preview_cache", str(material_id))
         os.makedirs(cache_dir, exist_ok=True)
         return cache_dir
+
+    async def get_socratic_source(
+        self,
+        course_id: uuid.UUID,
+        material_id: uuid.UUID,
+        user_id: uuid.UUID,
+        section_index: int,
+    ) -> tuple[str, str]:
+        """Read one viewer position without marking the material complete or generating page images."""
+        file_path = await self.get_material_file_path(
+            course_id, material_id, user_id, mark_completed=False
+        )
+        if section_index < 1:
+            raise LearningMaterialNotFoundException("Không tìm thấy trang hoặc đề mục của học liệu.")
+        return await asyncio.to_thread(self._read_socratic_source, file_path, section_index)
+
+    def _read_socratic_source(self, file_path: str, section_index: int) -> tuple[str, str]:
+        extension = os.path.splitext(file_path)[1].lower()
+        if extension == ".pdf":
+            import fitz
+
+            with fitz.open(file_path) as document:
+                if section_index <= len(document):
+                    content = document[section_index - 1].get_text("text")
+                    title = next((line.strip()[:90] for line in content.splitlines() if line.strip()), "")
+                    return title or f"Trang {section_index}", content
+        else:
+            extractors = {
+                ".pptx": self._extract_pptx_slides,
+                ".docx": self._extract_docx_sections,
+                ".md": self._extract_markdown_sections,
+            }
+            extractor = extractors.get(extension)
+            if extractor is None:
+                raise InvalidMaterialFormatException("Socratic chỉ hỗ trợ học liệu PDF, PPTX, DOCX và Markdown.")
+
+            items = extractor(file_path)
+            if section_index <= len(items):
+                item = items[section_index - 1]
+                lines = item["content_lines"]
+                if lines in (["(Tài liệu chưa có nội dung văn bản)"], ["(Tài liệu trống)"]):
+                    return item["title"], ""
+                return item["title"], "\n".join(lines)
+
+        raise LearningMaterialNotFoundException("Không tìm thấy trang hoặc đề mục của học liệu.")
 
     def _extract_pdf_pages(self, file_path: str, course_id: uuid.UUID, material_id: uuid.UUID) -> list[dict]:
         import fitz
@@ -1350,7 +1411,7 @@ class LearningCheckpointService:
             allowed_roles=[ContextualRole.INSTRUCTOR],
             is_admin=is_admin,
         )
-        mat = await self._get_material_in_course(course_id, material_id)
+        await self._get_material_in_course(course_id, material_id)
 
         lo_hint = ""
         if payload.lo_id is not None:
