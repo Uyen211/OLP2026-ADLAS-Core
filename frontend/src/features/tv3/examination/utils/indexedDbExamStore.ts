@@ -19,7 +19,7 @@ export interface StoredViolationLog {
 function openDB(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     if (typeof window === "undefined" || !window.indexedDB) {
-      reject(new Error("IndexedDB is not supported in this environment"));
+      reject(new Error("IndexedDB is not supported in this browser"));
       return;
     }
 
@@ -46,81 +46,77 @@ function openDB(): Promise<IDBDatabase> {
 
 export const indexedDbExamStore = {
   async saveDraft(draft: LocalExamDraft): Promise<void> {
-    try {
-      const db = await openDB();
-      return new Promise((resolve, reject) => {
-        const tx = db.transaction(DRAFTS_STORE, "readwrite");
-        const store = tx.objectStore(DRAFTS_STORE);
-        const req = store.put(draft);
-        req.onsuccess = () => resolve();
-        req.onerror = () => reject(req.error);
-      });
-    } catch {
-      // Fallback to localStorage if IndexedDB is unavailable
-      try {
-        localStorage.setItem(`exam_draft_${draft.submission_id}`, JSON.stringify(draft));
-      } catch {
-        // Ignored
-      }
-    }
+    const db = await openDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(DRAFTS_STORE, "readwrite");
+      const store = tx.objectStore(DRAFTS_STORE);
+      store.put(draft);
+      tx.oncomplete = () => {
+        db.close();
+        resolve();
+      };
+      tx.onerror = () => {
+        db.close();
+        reject(tx.error);
+      };
+    });
   },
 
   async getDraft(submissionId: string): Promise<LocalExamDraft | null> {
-    try {
-      const db = await openDB();
-      return new Promise((resolve, reject) => {
-        const tx = db.transaction(DRAFTS_STORE, "readonly");
-        const store = tx.objectStore(DRAFTS_STORE);
-        const req = store.get(submissionId);
-        req.onsuccess = () => resolve(req.result || null);
-        req.onerror = () => reject(req.error);
-      });
-    } catch {
-      try {
-        const raw = localStorage.getItem(`exam_draft_${submissionId}`);
-        return raw ? JSON.parse(raw) : null;
-      } catch {
-        return null;
-      }
-    }
+    const db = await openDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(DRAFTS_STORE, "readonly");
+      const store = tx.objectStore(DRAFTS_STORE);
+      const req = store.get(submissionId);
+      req.onsuccess = () => resolve(req.result || null);
+      req.onerror = () => reject(req.error);
+      tx.oncomplete = () => db.close();
+      tx.onerror = () => db.close();
+    });
   },
 
   async clearDraft(submissionId: string): Promise<void> {
-    try {
-      const db = await openDB();
+    const db = await openDB();
+    return new Promise((resolve, reject) => {
       const tx = db.transaction(DRAFTS_STORE, "readwrite");
       tx.objectStore(DRAFTS_STORE).delete(submissionId);
-    } catch {
-      try {
-        localStorage.removeItem(`exam_draft_${submissionId}`);
-      } catch {
-        // Ignored
-      }
-    }
+      tx.oncomplete = () => {
+        db.close();
+        resolve();
+      };
+      tx.onerror = () => {
+        db.close();
+        reject(tx.error);
+      };
+    });
   },
 
   async logViolation(log: StoredViolationLog): Promise<void> {
-    try {
-      const db = await openDB();
+    const db = await openDB();
+    return new Promise((resolve, reject) => {
       const tx = db.transaction(VIOLATIONS_STORE, "readwrite");
       tx.objectStore(VIOLATIONS_STORE).add(log);
-    } catch {
-      // Non-blocking
-    }
+      tx.oncomplete = () => {
+        db.close();
+        resolve();
+      };
+      tx.onerror = () => {
+        db.close();
+        reject(tx.error);
+      };
+    });
   },
 
   async getViolations(submissionId: string): Promise<StoredViolationLog[]> {
-    try {
-      const db = await openDB();
-      return new Promise((resolve, reject) => {
-        const tx = db.transaction(VIOLATIONS_STORE, "readonly");
-        const index = tx.objectStore(VIOLATIONS_STORE).index("by_submission");
-        const req = index.getAll(submissionId);
-        req.onsuccess = () => resolve(req.result || []);
-        req.onerror = () => reject(req.error);
-      });
-    } catch {
-      return [];
-    }
+    const db = await openDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(VIOLATIONS_STORE, "readonly");
+      const index = tx.objectStore(VIOLATIONS_STORE).index("by_submission");
+      const req = index.getAll(submissionId);
+      req.onsuccess = () => resolve(req.result || []);
+      req.onerror = () => reject(req.error);
+      tx.oncomplete = () => db.close();
+      tx.onerror = () => db.close();
+    });
   },
 };
