@@ -379,6 +379,10 @@ async def test_4_student_join_by_code_and_rejected_when_closed(integration_clien
     )
     assert pub_res.status_code == 200, pub_res.text
 
+    dashboard_url = f"/api/v1/courses/{course_id}/analytics/student-dashboard"
+    assert (await client.get(dashboard_url, headers=sv_headers)).status_code == 403
+    assert (await client.get(dashboard_url, headers=gv_headers)).status_code == 403
+
     join_ok = await client.post(
         "/api/v1/courses/join",
         headers=sv_headers,
@@ -386,6 +390,13 @@ async def test_4_student_join_by_code_and_rejected_when_closed(integration_clien
     )
     assert join_ok.status_code == 200, join_ok.text
     assert join_ok.json()["id"] == course_id
+
+    dashboard = await client.get(dashboard_url, headers=sv_headers)
+    assert dashboard.status_code == 200, dashboard.text
+    assert dashboard.headers["Cache-Control"] == "private, no-store"
+    assert dashboard.json()["unavailable_sources"] == []
+    assert dashboard.json()["todo"] == []
+    assert dashboard.json()["progress"]["percent"] is None
 
     close_res = await client.put(
         f"/api/v1/courses/{course_id}/join-code/settings",
