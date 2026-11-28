@@ -50,5 +50,127 @@
   /* Typography metrics */
   --edu-font-display: "Space Grotesk", "Outfit", -apple-system, sans-serif;
   --edu-font-body: "Be Vietnam Pro", "DM Sans", -apple-system, sans-serif;
+  --edu-font-script: "Caveat", cursive;
   --edu-font-mono: "JetBrains Mono", monospace;
+}
+
+/* =========================================================
+   SOLAR POP & SKETCHBOOK UTILITIES (FROM DEMO & DESIGN CORE)
+   ========================================================= */
+
+/* Handwritten Script Callouts */
+.font-script {
+  font-family: var(--edu-font-script);
+}
+
+.hand-note {
+  font-family: var(--edu-font-script);
+  font-size: 1.45rem;
+  font-weight: 700;
+  color: var(--edu-amber-vivid);
+  display: inline-block;
+  transform: rotate(-2deg);
+}
+
+/* Tactile Press Buttons */
+.btn-tactile {
+  transition: transform 160ms cubic-bezier(0.2, 0, 0, 1), background-color 140ms ease, box-shadow 140ms ease;
+}
+.btn-tactile:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.btn-amber-solar {
+  background-color: var(--edu-amber-vivid);
+  color: #1a1000;
+  font-weight: 700;
+  box-shadow: 0 4px 14px rgba(245, 139, 5, 0.28);
+}
+.btn-amber-solar:hover:not(:disabled) {
+  background-color: var(--edu-gold-sun);
+}
+
+.btn-gold-solar {
+  background-color: var(--edu-gold-sun);
+  color: #1a1400;
+  font-weight: 700;
+  box-shadow: 0 4px 14px rgba(255, 194, 47, 0.35);
+}
+
+.btn-sky-solar {
+  background-color: var(--edu-sky-ice);
+  color: #0f2236;
+  border: 1.5px solid var(--edu-sky-cerulean);
+  font-weight: 700;
+}
+.btn-sky-solar:hover:not(:disabled) {
+  background-color: #b0e0ec;
+}
+
+/* Solar Badges & Pills */
+.streak-pill-solar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background-color: var(--edu-gold-sun);
+  color: #1a1400;
+  font-weight: 700;
+  font-size: 0.8rem;
+  padding: 5px 12px;
+  border-radius: 9999px;
+  box-shadow: 0 2px 8px rgba(255, 194, 47, 0.35);
+}
+
+/* Solar Pop Color Band */
+.color-band-solar {
+  background-color: var(--edu-amber-vivid);
+  border-radius: 28px;
+  padding: 34px 28px;
+  position: relative;
+  box-shadow: 0 8px 30px rgba(245, 139, 5, 0.25);
+}
+
+/* Notebook Sheet Card */
+.notebook-sheet-solar {
+  background: var(--edu-surface-container);
+  border: 1.5px solid var(--edu-border-sky);
+  border-radius: 18px;
+  padding: 28px;
+  box-shadow: 0 2px 6px rgba(15, 34, 54, 0.04), 0 8px 24px rgba(127, 187, 221, 0.16);
+}
+
+/* Solar Stickers */
+.sticker-sun-solar {
+  width: 58px;
+  height: 58px;
+  background: var(--edu-amber-vivid);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  transform: rotate(12deg);
+  box-shadow: 0 6px 16px rgba(245, 139, 5, 0.3);
+}
+
+.sticker-stamp-solar {
+  width: 86px;
+  height: 86px;
+  border-radius: 50%;
+  background: var(--edu-gold-sun);
+  color: #1a1400;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  font-weight: 700;
+  font-size: 0.7rem;
+  line-height: 1.15;
+  padding: 8px;
+  transform: rotate(-8deg);
+  box-shadow: 0 8px 20px rgba(15, 34, 54, 0.14);
+}
+
+/* Interactive Dot Grid Background */
+.edu-dot-grid {
+  background-color: var(--edu-surface);
+  background-image: radial-gradient(rgba(127, 187, 221, 0.4) 1.2px, transparent 1.2px);
+  background-size: 20px 20px;
 }

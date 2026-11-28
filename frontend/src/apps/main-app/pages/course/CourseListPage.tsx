@@ -7,7 +7,6 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   BookOpen,
-  Calendar,
   Copy,
   KeyRound,
   Plus,
@@ -23,7 +22,6 @@ import type { CourseStatus, CourseSummary } from "../../../../types/course";
 import { MmButton } from "../../components/MmButton";
 import { MmCard } from "../../components/MmCard";
 import { PillFilter, type PillFilterOption } from "../../components/PillFilter";
-import { RoleBadge } from "../../components/RoleBadge";
 import { showToast } from "../../components/Toast";
 import { StudentLayout } from "../../layouts/StudentLayout";
 import { TeacherLayout } from "../../layouts/TeacherLayout";
@@ -146,35 +144,55 @@ export const CourseListPage: React.FC = () => {
   return (
     <Layout>
       <div className="space-y-6">
-        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-          <div>
-            <h1 className="font-mm-display text-[31px] font-semibold tracking-tight text-mm-heading">
-              Môn học của tôi
-            </h1>
-            <p className="mt-1 font-mm-ui text-sm text-mm-text-secondary">
-              Quản lý đề cương, chuẩn đầu ra và danh sách lớp học phần của bạn
-            </p>
-          </div>
+        {/* Top Solar Banner */}
+        <div className="relative mb-6 overflow-hidden rounded-[28px] bg-gradient-to-r from-[#F58B05] via-[#FFC22F] to-[#F58B05] p-6 sm:p-8 text-[#1A1000] shadow-xl">
+          <div className="relative z-10 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+            <div>
+              <div className="inline-flex items-center gap-2 rounded-full bg-white/90 px-3.5 py-1 text-xs font-black text-[#0F2236] shadow-sm mb-2">
+                <Target className="h-3.5 w-3.5 text-[#F58B05]" />
+                <span>Không Gian Giảng Dạy &amp; Học Tập Trực Tuyến</span>
+              </div>
+              <h1 className="font-mm-display text-2xl sm:text-4xl font-black tracking-tight text-[#1A1000]">
+                Môn Học Của Tôi
+              </h1>
+              <p className="mt-1 font-script text-xl sm:text-2xl font-bold text-[#1A1000] -rotate-1">
+                Quản lý đề cương, chuẩn đầu ra, ngân hàng đề thi &amp; phòng thi giám sát
+              </p>
+            </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            <MmButton variant="secondary" onClick={() => setJoinOpen(true)}>
-              <KeyRound className="h-4 w-4" />
-              <span>Nhập mã vào lớp</span>
-            </MmButton>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => setJoinOpen(true)}
+                className="btn-tactile inline-flex items-center gap-2 rounded-full bg-[#0F2236] text-white px-5 py-2.5 font-mm-ui text-sm font-bold shadow-lg hover:bg-black"
+              >
+                <KeyRound className="h-4 w-4 text-[#FFC22F]" />
+                <span>Nhập mã vào lớp</span>
+              </button>
 
-            {canCreateCourse && (
-              <>
-                <MmButton variant="secondary" onClick={() => setCloneOpen(true)}>
-                  <Copy className="h-4 w-4" />
-                  <span>Nhân bản môn mẫu</span>
-                </MmButton>
-                <MmButton variant="brand" onClick={() => setCreateOpen(true)}>
-                  <Plus className="h-4 w-4" />
-                  <span>Tạo môn học mới</span>
-                </MmButton>
-              </>
-            )}
+              {canCreateCourse && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setCloneOpen(true)}
+                    className="btn-tactile inline-flex items-center gap-2 rounded-full bg-white/90 text-[#0F2236] px-4 py-2.5 font-mm-ui text-sm font-bold shadow hover:bg-white"
+                  >
+                    <Copy className="h-4 w-4 text-[#F58B05]" />
+                    <span>Nhân bản môn mẫu</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCreateOpen(true)}
+                    className="btn-tactile inline-flex items-center gap-2 rounded-full bg-[#1A1000] text-[#FFC22F] px-5 py-2.5 font-mm-ui text-sm font-black shadow-lg hover:bg-black"
+                  >
+                    <Plus className="h-4 w-4" />
+                    <span>Tạo môn học mới</span>
+                  </button>
+                </>
+              )}
+            </div>
           </div>
+          <div className="absolute -right-8 -bottom-8 h-40 w-40 rounded-full bg-white/20 blur-xl pointer-events-none" />
         </div>
 
         <div className="flex flex-col justify-between gap-4 border-b border-mm-divider pb-4 md:flex-row md:items-center">
@@ -240,62 +258,49 @@ export const CourseListPage: React.FC = () => {
             {filteredCourses.map((course) => {
               const statusMeta = STATUS_LABELS[course.status];
               return (
-                <MmCard
+                <div
                   key={course.id}
-                  variant="featured"
-                  radius="card"
-                  padding="none"
-                  interactive
                   onClick={() => handleOpenCourse(course)}
-                  className="flex flex-col overflow-hidden"
+                  className="btn-tactile group relative flex flex-col justify-between overflow-hidden rounded-[20px] border-2 border-[rgba(127,187,221,0.55)] bg-white p-5 shadow-md hover:border-[#F58B05] hover:shadow-xl hover:-translate-y-1 transition-all cursor-pointer min-h-[220px]"
                 >
-                  <div className="relative h-24 bg-gradient-to-r from-[#1456f0] to-[#3daeff] p-4">
-                    <div className="flex items-start justify-between gap-2">
-                      <span className="rounded-mm-tag bg-white/20 px-2.5 py-0.5 font-mm-data text-[13px] font-medium text-white backdrop-blur-sm">
+                  <div>
+                    <div className="flex items-start justify-between gap-2 mb-3">
+                      <span className="rounded-full bg-[#C4E9F2] px-3 py-1 font-mm-data text-xs font-black text-[#0F2236] border border-[#7FBBDD]">
                         {course.course_code} · {course.section_code}
                       </span>
-                      {course.is_template && (
-                        <span className="rounded-full bg-mm-dark/70 px-2.5 py-0.5 font-mm-ui text-[11px] font-medium text-white">
-                          Môn mẫu
-                        </span>
-                      )}
+                      <span
+                        className={`inline-flex items-center rounded-full px-2.5 py-0.5 font-mm-ui text-[11px] font-bold ${statusMeta.className}`}
+                      >
+                        {statusMeta.label}
+                      </span>
                     </div>
-                    <p className="mt-3 font-mm-data text-xs text-white/90">
+
+                    <h2 className="line-clamp-2 font-mm-display text-lg font-bold leading-snug text-[#0F2236] group-hover:text-[#F58B05] transition-colors">
+                      {course.name}
+                    </h2>
+                    <p className="mt-1 font-mm-data text-xs text-[#4A5F75]">
                       {course.semester} · {course.credits} tín chỉ
                     </p>
                   </div>
 
-                  <div className="flex flex-1 flex-col justify-between p-5">
-                    <div>
-                      <div className="mb-2.5 flex flex-wrap items-center gap-2">
-                        <RoleBadge role={course.my_role} />
-                        <span
-                          className={`inline-flex items-center rounded-full px-2.5 py-0.5 font-mm-ui text-xs font-medium ${statusMeta.className}`}
-                        >
-                          {statusMeta.label}
-                        </span>
-                      </div>
-                      <h2 className="line-clamp-2 font-mm-display text-[20px] font-medium leading-snug text-mm-heading">
-                        {course.name}
-                      </h2>
-                    </div>
-
-                    <div className="mt-5 flex items-center justify-between border-t border-mm-divider pt-3 font-mm-data text-xs text-mm-text-secondary">
+                  <div>
+                    <div className="mt-4 flex items-center justify-between border-t border-[rgba(15,34,54,0.08)] pt-3 font-mm-data text-xs font-semibold text-[#4A5F75]">
                       <span className="inline-flex items-center gap-1.5">
-                        <Users className="h-3.5 w-3.5 text-mm-text-muted" />
+                        <Users className="h-3.5 w-3.5 text-[#F58B05]" />
                         {course.student_count} SV
                       </span>
                       <span className="inline-flex items-center gap-1.5">
-                        <Target className="h-3.5 w-3.5 text-mm-text-muted" />
-                        {course.lo_count} LO
-                      </span>
-                      <span className="inline-flex items-center gap-1.5">
-                        <Calendar className="h-3.5 w-3.5 text-mm-text-muted" />
-                        {course.start_date}
+                        <Target className="h-3.5 w-3.5 text-[#7FBBDD]" />
+                        {course.lo_count} Chuẩn đầu ra
                       </span>
                     </div>
+
+                    {/* Progress bar gradient */}
+                    <div className="mt-3 h-1.5 w-full rounded-full bg-[#F5FBFD] border border-[rgba(127,187,221,0.4)] overflow-hidden">
+                      <div className="h-full bg-gradient-to-r from-[#7FBBDD] via-[#FFC22F] to-[#F58B05] rounded-full w-2/3" />
+                    </div>
                   </div>
-                </MmCard>
+                </div>
               );
             })}
           </div>

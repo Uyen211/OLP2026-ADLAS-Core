@@ -4,6 +4,7 @@
  */
 
 import React from "react";
+import { AppFooter } from "./AppFooter";
 import { AppTopNav } from "./AppTopNav";
 
 export interface StudentLayoutProps {
@@ -12,9 +13,12 @@ export interface StudentLayoutProps {
 
 export const StudentLayout: React.FC<StudentLayoutProps> = ({ children }) => {
   return (
-    <div className="min-h-screen bg-mm-bg text-mm-text">
-      <AppTopNav />
-      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">{children}</main>
+    <div className="min-h-screen bg-[#F5FBFD] text-[#0F2236] flex flex-col justify-between edu-dot-grid">
+      <div>
+        <AppTopNav />
+        <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">{children}</main>
+      </div>
+      <AppFooter />
     </div>
   );
 };
