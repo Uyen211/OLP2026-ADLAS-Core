@@ -632,7 +632,7 @@ class ExaminationRepository:
         folders_stmt = (
             select(QuestionFolder)
             .where(QuestionFolder.course_id == course_id)
-            .order_by(QuestionFolder.created_at.asc(), QuestionFolder.name.asc())
+            .order_by(QuestionFolder.created_at.asc(), QuestionFolder.folder_name.asc())
         )
         folders_res = await self.db.execute(folders_stmt)
         folders = list(folders_res.scalars().all())

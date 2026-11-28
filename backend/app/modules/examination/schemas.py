@@ -97,6 +97,8 @@ def _validate_question_options(
     question_type: QuestionType,
     options: List[QuestionOptionSchema],
 ) -> None:
+    if question_type == QuestionType.ESSAY:
+        return
     if len(options) < 2:
         raise ValueError("Cau hoi phai co it nhat 2 phuong an tra loi.")
 
@@ -123,7 +125,7 @@ class QuestionCreate(BaseModel):
     question_text: str = Field(..., min_length=3)
     question_type: QuestionType = QuestionType.MULTIPLE_CHOICE
     default_points: Decimal = Field(Decimal("1.00"), gt=0, le=Decimal("99.99"))
-    options: List[QuestionOptionSchema] = Field(..., min_length=2)
+    options: List[QuestionOptionSchema] = Field(default_factory=list)
     explanation: Optional[str] = None
 
     @field_validator("question_text")

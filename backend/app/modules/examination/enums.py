@@ -7,10 +7,11 @@ from enum import Enum
 
 
 class QuestionType(str, Enum):
-    """Supported objective question formats in examination.questions."""
+    """Supported objective and subjective question formats in examination.questions."""
 
     MULTIPLE_CHOICE = "MULTIPLE_CHOICE"
     MULTI_SELECT = "MULTI_SELECT"
+    ESSAY = "ESSAY"
 
 
 class QuizStatus(str, Enum):
