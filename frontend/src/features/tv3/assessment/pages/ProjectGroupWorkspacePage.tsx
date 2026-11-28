@@ -90,7 +90,7 @@ export const ProjectGroupWorkspacePage: React.FC = () => {
       ];
 
   return (
-    <div className="min-h-screen bg-[#F5FBFD] text-[#0F2236] flex flex-col edu-dot-grid">
+    <div className="min-h-screen bg-[#CFEAF7] text-[#0F2236] flex flex-col edu-dot-grid">
       <AppTopNav />
       {courseId && <CourseSubNav courseId={courseId} course={course} activeSegment="assignments" />}
       <div className="flex flex-1 min-h-0">

@@ -174,8 +174,6 @@ class ReportingService:
             raise ReportDataUnavailableException("Course not found.")
         lock = await self.provider.get_lock_status(course_id)
         matrix = await self.provider.get_grade_matrix(course_id)
-        if not matrix.columns or not matrix.students:
-            raise ReportDataUnavailableException()
         lo_profile = await self.provider.get_lo_competency_profile(course_id)
         group_names, rows = compute_student_rows(matrix, lo_profile)
         lo_rows = [

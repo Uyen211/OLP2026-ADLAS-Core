@@ -99,7 +99,7 @@ export const QuestionBankPage: React.FC = () => {
   }, [questions, selectedFolderId, filterDifficulty, filterType, searchQuery]);
 
   return (
-    <div className="min-h-screen bg-[#F5FBFD] text-[#0F2236] flex flex-col edu-dot-grid">
+    <div className="min-h-screen bg-[#CFEAF7] text-[#0F2236] flex flex-col edu-dot-grid">
       <AppTopNav />
       <CourseSubNav courseId={courseId || ""} activeSegment="question-bank" />
       <div className="flex flex-1 min-h-0">

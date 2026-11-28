@@ -14,7 +14,7 @@ export interface StudentLayoutProps {
 
 export const StudentLayout: React.FC<StudentLayoutProps> = ({ children }) => {
   return (
-    <div className="min-h-screen bg-[#F5FBFD] text-[#0F2236] flex flex-col edu-dot-grid">
+    <div className="min-h-screen bg-[#CFEAF7] text-[#0F2236] flex flex-col edu-dot-grid">
       <AppTopNav />
       <div className="flex flex-1 min-h-0">
         <AppSidebar />

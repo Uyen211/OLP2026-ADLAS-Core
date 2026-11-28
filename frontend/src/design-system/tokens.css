@@ -188,7 +188,7 @@
 
 /* Interactive Dot Grid Background */
 .edu-dot-grid {
-  background-color: var(--edu-surface);
-  background-image: radial-gradient(rgba(127, 187, 221, 0.4) 1.2px, transparent 1.2px);
-  background-size: 20px 20px;
+  background-color: #cfeaf7;
+  background-image: radial-gradient(rgba(15, 34, 54, 0.085) 1.25px, transparent 1.25px);
+  background-size: 22px 22px;
 }

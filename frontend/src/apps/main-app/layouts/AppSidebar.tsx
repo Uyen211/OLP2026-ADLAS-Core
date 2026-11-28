@@ -86,7 +86,7 @@ export const AppSidebar: React.FC = () => {
     : [];
 
   return (
-    <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:shrink-0 border-r-2 border-[rgba(127,187,221,0.5)] bg-gradient-to-b from-white via-[#F5FBFD] to-[#EAF6FA]">
+    <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:shrink-0 border-r-2 border-[#7FBBDD] bg-gradient-to-b from-[#E6F5FC] via-[#D6EEFA] to-[#C4E6F6]">
       <div className="flex-1 overflow-y-auto px-3.5 py-5 space-y-6">
         {/* User Summary Pill */}
         {me && (
