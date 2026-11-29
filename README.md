@@ -64,7 +64,19 @@ docker compose up -d
 
 ### Step 3: Run Seed Data Script
 ```bash
-python scripts/seed_data.py
+python scripts/seed_data.py --profile demo
+```
+
+Seed profiles:
+- `golden`: core course and requirement fixtures.
+- `demo`: full TV1/TV3 demo data and isolated API test accounts.
+- `volume --students 40`: demo data plus a deterministic number of enrolled pagination users (1–500).
+- `verify`: check core seeded users/courses and print database counts without changing data.
+
+Run through Docker with the repository mounted when using the packaged backend image:
+```powershell
+docker compose run --rm --no-deps -v "${PWD}:/workspace" -w /workspace/backend backend python /workspace/scripts/seed_data.py --profile demo
+docker compose run --rm --no-deps -v "${PWD}:/workspace" -w /workspace/backend backend python /workspace/scripts/seed_data.py --profile verify
 ```
 
 ### Step 4: Access Interfaces

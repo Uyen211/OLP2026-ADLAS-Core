@@ -8,7 +8,10 @@ Running this script resets only those three demo account passwords to the values
 it prints; it does not delete submissions, users, courses, or application data.
 """
 
+import argparse
 import asyncio
+import json
+import logging
 import os
 import sys
 import uuid
@@ -20,20 +23,34 @@ for path in (BACKEND_DIR, SCRIPTS_DIR):
     if path not in sys.path:
         sys.path.insert(0, path)
 
-from sqlalchemy import select
+from sqlalchemy import func, select  # noqa: E402
 
-from app.core.database import AsyncSessionLocal
-from app.core.security import hash_password
-from app.modules.assessment.models import GroupMember, IntegrityPledge, StudentGroup
-from app.modules.assessment.pledge_service import PLEDGE_TERMS, PLEDGE_VERSION
-from app.modules.course.enums import ContextualRole, EnrollmentStatus
-from app.modules.course.models import Course, CourseEnrollment
-from app.modules.identity.repository import IdentityRepository
-from app.modules.system.models import User
-from seed_assessment_demo import seed_assessment_demo
-from seed_comprehensive_demo import seed_comprehensive
-from seed_course_demo import seed_course_demo
-from seed_tv3_demo import seed_tv3_demo
+from app.core.database import AsyncSessionLocal  # noqa: E402
+from app.core.security import hash_password  # noqa: E402
+from app.modules.assessment.models import (  # noqa: E402
+    Assignment,
+    AssignmentSubmission,
+    GroupMember,
+    IntegrityPledge,
+    StudentGroup,
+    SubmissionArtifact,
+)
+from app.modules.assessment.pledge_service import PLEDGE_TERMS, PLEDGE_VERSION  # noqa: E402
+from app.modules.course.enums import ContextualRole, EnrollmentStatus  # noqa: E402
+from app.modules.course.models import Course, CourseEnrollment  # noqa: E402
+from app.modules.examination.models import Question, QuizSubmission  # noqa: E402
+from app.modules.identity.repository import IdentityRepository  # noqa: E402
+from app.modules.system.models import User  # noqa: E402
+from app.modules.gradebook.models import (  # noqa: E402
+    Grade,
+    GradebookColumn,
+    GradebookGroup,
+    GradeCalculationRun,
+)
+from seed_assessment_demo import seed_assessment_demo  # noqa: E402
+from seed_comprehensive_demo import seed_comprehensive  # noqa: E402
+from seed_course_demo import seed_course_demo  # noqa: E402
+from seed_tv3_demo import seed_tv3_demo  # noqa: E402
 
 
 async def seed_submission_test_accounts() -> None:
@@ -72,7 +89,7 @@ async def seed_submission_test_accounts() -> None:
             "reviewer.tester@adlas.edu.vn", "GVTEST001", "Giảng viên kiểm thử bài nộp",
             "ReviewTest123!", "TEACHER",
         )
-        admin = await ensure_account(
+        await ensure_account(
             "admin.tester@adlas.edu.vn", "ADMTEST01", "Quản trị viên kiểm thử API",
             "AdminTest123!", "ADMIN",
         )
@@ -165,15 +182,112 @@ async def seed_submission_test_accounts() -> None:
         print(f"  Assignment: {assignment_id}")
 
 
-async def seed_database() -> None:
-    print("Seeding ADLAS demo data (idempotent; no existing records are deleted)...")
+VOLUME_NAMESPACE = uuid.UUID("563e7b7b-2a78-4b6c-8caf-7bb438cb7a0e")
+VOLUME_COURSE_ID = uuid.UUID("b2222222-2222-2222-2222-222222222222")
+
+
+async def seed_volume_students(count: int) -> None:
+    """Add deterministic pagination users without generating fake academic content."""
+    if not 1 <= count <= 500:
+        raise ValueError("--students phải nằm trong khoảng 1..500 cho profile volume.")
+    async with AsyncSessionLocal() as db:
+        course = await db.get(Course, VOLUME_COURSE_ID)
+        if course is None:
+            raise RuntimeError("IT3080 demo course is missing; run golden/demo seed first.")
+        for index in range(1, count + 1):
+            email = f"volume.student.{index:04d}@adlas.edu.vn"
+            user = (await db.execute(select(User).where(User.email == email))).scalar_one_or_none()
+            if user is None:
+                user = User(
+                    id=uuid.uuid5(VOLUME_NAMESPACE, email),
+                    email=email,
+                    user_code=f"SVVOL{index:04d}",
+                    full_name=f"Sinh viên volume {index:04d}",
+                    password_hash=hash_password("VolumeStudent123!"),
+                    system_role="USER",
+                    is_active=True,
+                )
+                db.add(user)
+                await db.flush()
+            enrollment = (await db.execute(select(CourseEnrollment).where(
+                CourseEnrollment.course_id == course.id,
+                CourseEnrollment.user_id == user.id,
+            ))).scalar_one_or_none()
+            if enrollment is None:
+                db.add(CourseEnrollment(
+                    course_id=course.id,
+                    user_id=user.id,
+                    contextual_role=ContextualRole.STUDENT.value,
+                    enrollment_status=EnrollmentStatus.ACTIVE.value,
+                ))
+        await db.commit()
+
+
+async def seed_counts() -> dict[str, int]:
+    models = {
+        "users": User,
+        "courses": Course,
+        "assignments": Assignment,
+        "submissions": AssignmentSubmission,
+        "artifacts": SubmissionArtifact,
+        "questions": Question,
+        "quiz_submissions": QuizSubmission,
+        "gradebook_groups": GradebookGroup,
+        "gradebook_columns": GradebookColumn,
+        "grade_rows": Grade,
+        "calculation_runs": GradeCalculationRun,
+    }
+    async with AsyncSessionLocal() as db:
+        result: dict[str, int] = {}
+        for key, model in models.items():
+            result[key] = int((await db.execute(select(func.count()).select_from(model))).scalar_one())
+        return result
+
+
+async def verify_seed(profile: str = "demo") -> dict[str, int]:
+    counts = await seed_counts()
+    async with AsyncSessionLocal() as db:
+        required_emails = ["teacher1@adlas.edu.vn", *(f"student{i}@adlas.edu.vn" for i in range(1, 9))]
+        existing = set((await db.execute(select(User.email).where(User.email.in_(required_emails)))).scalars())
+        missing = sorted(set(required_emails) - existing)
+        course_codes = set((await db.execute(select(Course.course_code).where(
+            Course.course_code.in_(["IT4409", "IT3080"])
+        ))).scalars())
+        if missing or course_codes != {"IT4409", "IT3080"}:
+            raise RuntimeError(f"Seed verification failed: missing_users={missing}, courses={sorted(course_codes)}")
+        if profile in {"demo", "volume"} and counts["submissions"] == 0:
+            raise RuntimeError("Demo verification failed: expected at least one assignment submission.")
+    return counts
+
+
+async def seed_database(profile: str = "demo", students: int = 40, verify: bool = True) -> None:
+    print(f"Seeding ADLAS profile={profile} (idempotent; no existing records are deleted)...")
     await seed_course_demo()
     await seed_comprehensive()
-    await seed_tv3_demo()
-    await seed_assessment_demo()
-    await seed_submission_test_accounts()
+    if profile in {"demo", "volume"}:
+        await seed_tv3_demo()
+        await seed_assessment_demo()
+        await seed_submission_test_accounts()
+    if profile == "volume":
+        await seed_volume_students(students)
+    if verify:
+        print(json.dumps(await verify_seed(profile), indent=2, sort_keys=True))
     print("Seed completed.")
 
 
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Seed ADLAS fixtures for requirement and grade testing.")
+    parser.add_argument("--profile", choices=("golden", "demo", "volume", "verify"), default="demo")
+    parser.add_argument("--students", type=int, default=40, help="Volume profile only; extra enrolled users (1..500).")
+    parser.add_argument("--no-verify", action="store_true", help="Skip final count and core-fixture checks.")
+    return parser.parse_args()
+
+
 if __name__ == "__main__":
-    asyncio.run(seed_database())
+    logging.getLogger("sqlalchemy.engine").setLevel(logging.WARNING)
+    logging.getLogger("sqlalchemy.engine.Engine").setLevel(logging.WARNING)
+    args = parse_args()
+    if args.profile == "verify":
+        print(json.dumps(asyncio.run(verify_seed()), indent=2, sort_keys=True))
+    else:
+        asyncio.run(seed_database(args.profile, args.students, not args.no_verify))
