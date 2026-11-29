@@ -276,6 +276,8 @@ class AssignmentAuthoringService:
             ms.until_date = item.until_date or (item.due_date + timedelta(days=5))
             ms.sort_order = item.sort_order
             ms.is_viva_required = item.is_viva_required
+            ms.viva_difficulty = item.viva_difficulty
+            ms.viva_question_count = item.viva_question_count
             created.append(ms)
 
         await self.db.commit()

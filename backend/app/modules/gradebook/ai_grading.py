@@ -25,12 +25,6 @@ from app.modules.gradebook.service import GradebookService
 from app.modules.system.models import OutboxEvent, User
 
 
-class ProposalCitation(BaseModel):
-    source_id: str
-    quote: str
-    source_label: Optional[str] = None
-
-
 class CriterionProposal(BaseModel):
     criterion_id: uuid.UUID
     title: str
@@ -38,8 +32,7 @@ class CriterionProposal(BaseModel):
     suggested_score: Optional[Decimal] = None
     confidence: str = "LOW"
     rationale: str = ""
-    citations: List[ProposalCitation] = Field(default_factory=list)
-    citation_valid: bool = False
+    evidence_basis: List[str] = Field(default_factory=list)
     action: str = "PROPOSED"
     final_score: Optional[Decimal] = None
 
@@ -98,8 +91,14 @@ class AIGradingService:
     @staticmethod
     def _sources(context: Any) -> List[Dict[str, str]]:
         sources: List[Dict[str, str]] = []
+        if context.digest_summary and context.digest_summary.strip():
+            sources.append({
+                "source_id": "submission:saved-summary",
+                "label": f"Tóm tắt AI đã lưu · v{context.submission_version}",
+                "text": context.digest_summary.strip()[:20_000],
+            })
         if context.submission_evidence and context.submission_evidence.strip():
-            sources.append({"source_id": "submission:artifact", "label": context.submission_evidence_label or "Bản chụp bài nộp", "text": context.submission_evidence.strip()[:130000]})
+            sources.append({"source_id": "submission:artifact", "label": context.submission_evidence_label or f"Artifact đã lưu · v{context.submission_version}", "text": context.submission_evidence.strip()[:130000]})
         if context.viva:
             answers = context.viva.questions_answers.get("answers", {})
             questions = context.viva.questions_answers.get("questions", [])
@@ -116,15 +115,8 @@ class AIGradingService:
                 remaining_answer_chars -= len(answer_text)
                 sources.append({"source_id": f"viva:{answer_id}", "label": f"Viva câu {index}", "text": answer_text})
             for index, violation in enumerate(context.viva.violation_logs):
-                sources.append({"source_id": f"viva:log:{index}", "label": "Ngữ cảnh nhật ký Viva (không phải citation)", "text": json.dumps(violation, ensure_ascii=False)[:1000], "citation_allowed": "false"})
+                sources.append({"source_id": f"viva:log:{index}", "label": "Nhật ký Viva", "text": json.dumps(violation, ensure_ascii=False)[:1000], "scoring_allowed": False})
         return sources
-
-    @staticmethod
-    def _citation_is_grounded(citation: Dict[str, Any], source_map: Dict[str, str]) -> bool:
-        source_id = str(citation.get("source_id") or "")
-        quote = str(citation.get("quote") or "").strip()
-        source = source_map.get(source_id)
-        return bool(source and 12 <= len(quote) <= 1000 and quote in source)
 
     @staticmethod
     def _response(row: AIGradingSuggestion) -> AIGradingProposalResponse:
@@ -172,29 +164,31 @@ class AIGradingService:
         base_grade_version = await self._current_grade_version(context)
         raw = await self.gateway.propose_rubric_scores(rubric=rubric_payload, evidence=sources) if sources else None
         proposals: List[Dict[str, Any]] = []
-        citation_sources = {source["source_id"]: source["text"] for source in sources if source.get("citation_allowed") != "false"}
-        citation_labels = {source["source_id"]: source["label"] for source in sources}
+        scoreable_sources = {source["source_id"]: source["label"] for source in sources if source.get("scoring_allowed", True)}
         if not raw:
             proposals = [{
                 "criterion_id": str(criterion.id), "title": criterion.title,
                 "max_points": str(criterion.max_points), "suggested_score": None,
                 "confidence": "LOW", "rationale": "AI không sẵn sàng hoặc không trả về kết quả có cấu trúc. Vui lòng chấm tiêu chí này thủ công.",
-                "citations": [], "citation_valid": False,
+                "evidence_basis": [],
                 "action": "HUMAN_REVIEW", "final_score": None,
             } for criterion in context.rubric.criteria]
         if raw:
             raw_by_id = {str(item.get("criterion_id")): item for item in raw["criteria"] if isinstance(item, dict)}
             for criterion in context.rubric.criteria:
                 item = raw_by_id.get(str(criterion.id), {})
-                citations = [c for c in item.get("citations", []) if isinstance(c, dict)]
-                valid = [
-                    {**c, "source_label": citation_labels.get(str(c.get("source_id") or ""))}
-                    for c in citations if self._citation_is_grounded(c, citation_sources)
-                ]
+                basis_ids = item.get("evidence_sources", [])
+                if not isinstance(basis_ids, list):
+                    basis_ids = []
+                basis = list(dict.fromkeys(
+                    scoreable_sources[str(source_id)]
+                    for source_id in basis_ids if str(source_id) in scoreable_sources
+                ))
+                rationale = str(item.get("rationale") or "").strip()[:2000]
                 score = None
                 try:
                     candidate = Decimal(str(item.get("suggested_score")))
-                    if candidate.is_finite() and 0 <= candidate <= criterion.max_points and valid:
+                    if candidate.is_finite() and 0 <= candidate <= criterion.max_points and basis and rationale:
                         score = candidate.quantize(Decimal("0.01"))
                 except (InvalidOperation, TypeError, ValueError):
                     pass
@@ -202,8 +196,8 @@ class AIGradingService:
                     "criterion_id": str(criterion.id), "title": criterion.title,
                     "max_points": str(criterion.max_points), "suggested_score": None if score is None else str(score),
                     "confidence": str(item.get("confidence") or "LOW").upper() if str(item.get("confidence") or "LOW").upper() in {"LOW", "MEDIUM", "HIGH"} else "LOW",
-                    "rationale": str(item.get("rationale") or "")[:2000],
-                    "citations": valid, "citation_valid": bool(valid),
+                    "rationale": rationale,
+                    "evidence_basis": basis,
                     "action": "PROPOSED" if score is not None else "HUMAN_REVIEW", "final_score": None,
                 })
         valid_count = sum(1 for item in proposals if item["suggested_score"] is not None)
@@ -298,10 +292,15 @@ class AIGradingService:
         column_id = result.scalar_one_or_none()
         if column_id is None:
             return 0
-        grade = await self.db.execute(select(Grade.version).where(
-            Grade.column_id == column_id, Grade.user_id == context.student_id,
+        beneficiary_ids = tuple(getattr(context, "group_beneficiary_snapshot", ()) or ()) or (context.student_id,)
+        versions_result = await self.db.execute(select(Grade.user_id, Grade.version).where(
+            Grade.column_id == column_id, Grade.user_id.in_(beneficiary_ids),
         ))
-        return int(grade.scalar_one_or_none() or 0)
+        version_by_user = {row.user_id: int(row.version or 0) for row in versions_result}
+        versions = {version_by_user.get(user_id, 0) for user_id in beneficiary_ids}
+        if len(versions) > 1:
+            raise self._error(409, "E-AIGRADE-GROUP-VERSION", "Điểm hiện tại của các thành viên trong nhóm không đồng bộ; cần xử lý thủ công trước khi áp dụng đề xuất nhóm.")
+        return next(iter(versions), 0)
 
     async def preview_accept_all(self, submission_id: uuid.UUID, payload: BatchPreviewRequest,
                                  actor: User) -> BatchPreviewResponse:
@@ -317,13 +316,13 @@ class AIGradingService:
         count = 0
         rubric_scores = dict(grade.rubric_scores or {}) if grade else {}
         for item in criteria:
-            if item.get("suggested_score") is not None and item.get("citation_valid") and item.get("action") != "REJECTED":
+            if item.get("suggested_score") is not None and item.get("evidence_basis") and item.get("rationale") and item.get("action") != "REJECTED":
                 item["final_score"] = item["suggested_score"]
                 item["action"] = "ACCEPTED"
                 rubric_scores[item["criterion_id"]] = item["final_score"]
                 count += 1
         if not count:
-            raise self._error(409, "E-AIGRADE-NO-EVIDENCE", "Không có tiêu chí nào có citation hợp lệ để chấp nhận.")
+            raise self._error(409, "E-AIGRADE-NO-EVIDENCE", "Không có tiêu chí nào đủ nguồn bài nộp/Viva và lý do để áp dụng.")
         rubric_total = sum((Decimal(str(value)) for value in rubric_scores.values()), Decimal("0"))
         max_total = context.rubric.total_points if context.rubric else Decimal("0")
         scaled_score = (rubric_total / max_total * Decimal(str(column.max_points))) if max_total else Decimal("0")
@@ -348,12 +347,12 @@ class AIGradingService:
         criteria = list(row.criteria_proposals or [])
         accepted = 0
         for item in criteria:
-            if item.get("suggested_score") is not None and item.get("citation_valid") and item.get("action") != "REJECTED":
+            if item.get("suggested_score") is not None and item.get("evidence_basis") and item.get("rationale") and item.get("action") != "REJECTED":
                 item["final_score"] = item["suggested_score"]
                 item["action"] = "ACCEPTED"
                 accepted += 1
         if accepted == 0:
-            raise self._error(409, "E-AIGRADE-NO-EVIDENCE", "Không có tiêu chí nào có citation hợp lệ để chấp nhận.")
+            raise self._error(409, "E-AIGRADE-NO-EVIDENCE", "Không có tiêu chí nào đủ nguồn bài nộp/Viva và lý do để áp dụng.")
         official, grade_version = await self._sync_official_grade(context, criteria, actor, row.id, payload.expected_grade_version)
         row.base_grade_version = grade_version
         row.criteria_proposals = criteria
@@ -390,15 +389,10 @@ class AIGradingService:
 
     async def _sync_official_grade(self, context: Any, criteria: List[Dict[str, Any]],
                                    actor: User, proposal_id: uuid.UUID, expected_grade_version: int):
-        column, grade = await self._grade_target(context)
-        if (grade.version if grade else 0) != expected_grade_version:
+        column, primary_grade = await self._grade_target(context)
+        if await self._current_grade_version(context) != expected_grade_version:
             raise self._error(409, "E-AIGRADE-GRADE-VERSION", "Điểm đã được cập nhật; tải lại trước khi áp dụng đề xuất.")
-        if grade is None:
-            grade = Grade(column_id=column.id, user_id=context.student_id, version=0)
-            self.db.add(grade)
-            await self.db.flush()
-        old_score = grade.official_score
-        rubric_scores = dict(grade.rubric_scores or {})
+        rubric_scores = dict(primary_grade.rubric_scores or {}) if primary_grade else {}
         for item in criteria:
             if item.get("final_score") is not None and item.get("action") in {"ACCEPTED", "EDITED"}:
                 rubric_scores[item["criterion_id"]] = float(item["final_score"])
@@ -407,34 +401,48 @@ class AIGradingService:
         raw_total = max(Decimal("0"), min(rubric_total, raw_total))
         official = (raw_total / rubric_total * Decimal(str(column.max_points))) if rubric_total else Decimal("0")
         official = max(Decimal("0"), min(Decimal(str(column.max_points)), official - context.late_penalty)).quantize(Decimal("0.01"))
-        grade.official_score = official
-        grade.rubric_scores = rubric_scores
-        grade.graded_by = actor.id
-        grade.graded_at = datetime.now(timezone.utc)
-        grade.source_type = "MANUAL"
-        grade.source_ref = proposal_id
-        grade.is_overridden = True
-        grade.override_reason = "Giảng viên chấp nhận/chỉnh sửa AI rubric proposal"
-        grade.version += 1
+        beneficiary_ids = tuple(getattr(context, "group_beneficiary_snapshot", ()) or ()) or (context.student_id,)
+        grade_result = await self.db.execute(select(Grade).where(
+            Grade.column_id == column.id, Grade.user_id.in_(beneficiary_ids),
+        ).with_for_update())
+        grade_by_user = {grade.user_id: grade for grade in grade_result.scalars().all()}
+        applied_versions: list[int] = []
+        for beneficiary_id in beneficiary_ids:
+            grade = grade_by_user.get(beneficiary_id)
+            if grade is None:
+                grade = Grade(column_id=column.id, user_id=beneficiary_id, version=0)
+                self.db.add(grade)
+                await self.db.flush()
+            old_score = grade.official_score
+            grade.official_score = official
+            grade.rubric_scores = dict(rubric_scores)
+            grade.graded_by = actor.id
+            grade.graded_at = datetime.now(timezone.utc)
+            grade.source_type = "MANUAL"
+            grade.source_ref = proposal_id
+            grade.is_overridden = True
+            grade.override_reason = "Giảng viên chấp nhận/chỉnh sửa AI rubric proposal"
+            grade.version += 1
+            applied_versions.append(grade.version)
+            self.db.add(GradeAuditLog(
+                actor_id=actor.id, course_id=context.course_id, student_id=beneficiary_id,
+                column_id=column.id, grade_id=grade.id,
+                action_type="AI_RUBRIC_ACCEPTED", entity_name="AIGradingSuggestion",
+                entity_id=proposal_id, old_score=old_score, new_score=official,
+                old_values={"version": grade.version - 1},
+                new_values={"version": grade.version, "rubric_scores": rubric_scores, "group_submission_id": str(context.submission_id)},
+                reason="Explicit instructor acceptance from AI rubric proposal",
+            ))
+            self.db.add(OutboxEvent(
+                event_type="gradebook.grade.updated", aggregate_type="Grade",
+                aggregate_id=grade.id,
+                payload={"course_id": str(context.course_id), "column_id": str(column.id),
+                         "user_id": str(beneficiary_id), "official_score": str(official),
+                         "version": grade.version, "source": "AI_RUBRIC_ACCEPTED", "rubric_scores": rubric_scores},
+                status="PENDING",
+            ))
+            final = await self.db.get(CourseFinalGrade, (context.course_id, beneficiary_id))
+            if final:
+                final.is_provisional = True
         await self.db.flush()
-        self.db.add(GradeAuditLog(
-            actor_id=actor.id, course_id=context.course_id, student_id=context.student_id,
-            column_id=column.id, grade_id=grade.id,
-            action_type="AI_RUBRIC_ACCEPTED", entity_name="AIGradingSuggestion",
-            entity_id=proposal_id, old_score=old_score, new_score=official,
-            old_values={"version": grade.version - 1},
-            new_values={"version": grade.version, "rubric_scores": rubric_scores},
-            reason="Explicit instructor acceptance from AI rubric proposal",
-        ))
-        self.db.add(OutboxEvent(
-            event_type="gradebook.grade.updated", aggregate_type="Grade",
-            aggregate_id=grade.id,
-            payload={"course_id": str(context.course_id), "column_id": str(column.id),
-                     "user_id": str(context.student_id), "official_score": str(official),
-                     "version": grade.version, "source": "AI_RUBRIC_ACCEPTED", "rubric_scores": rubric_scores},
-            status="PENDING",
-        ))
-        final = await self.db.get(CourseFinalGrade, (context.course_id, context.student_id))
-        if final:
-            final.is_provisional = True
-        return official, grade.version
+        return official, max(applied_versions, default=0)

@@ -466,6 +466,7 @@ async def test_instructor_review_requires_instructor_and_returns_digest_and_qa()
 
     # 1. Student denied
     db_student = AsyncMock()
+    db_student.scalar = AsyncMock(return_value=None)
     r1 = MagicMock()
     r1.scalar_one_or_none.return_value = sub
     r2 = MagicMock()
@@ -478,6 +479,7 @@ async def test_instructor_review_requires_instructor_and_returns_digest_and_qa()
 
     # 2. Instructor allowed and gets digest + Q&A
     db_inst = AsyncMock()
+    db_inst.scalar = AsyncMock(return_value=None)
     i1 = MagicMock()
     i1.scalar_one_or_none.return_value = sub
     i2 = MagicMock()

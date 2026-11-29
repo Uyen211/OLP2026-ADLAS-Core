@@ -10,6 +10,7 @@ import uuid
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 AIPolicyLevel = Literal["GREEN", "YELLOW", "RED"]
+VivaDifficulty = Literal["EASY", "MEDIUM", "HARD"]
 SubmissionType = Literal["FILE_UPLOAD", "GIT_REPOSITORY", "HYBRID"]
 MasteryLevelCode = Literal["EXCELLENT", "GOOD", "PROFICIENT", "INSUFFICIENT"]
 
@@ -55,6 +56,7 @@ class AssignmentCreateRequest(BaseModel):
     late_penalty_percent: Decimal = Field(Decimal("5.0"), ge=0, le=100)
     is_viva_required: bool = False
     viva_question_count: int = Field(3, ge=1, le=10)
+    viva_difficulty: VivaDifficulty = "MEDIUM"
     ai_policy_level: AIPolicyLevel = "YELLOW"
     max_attempts: Optional[int] = Field(None, ge=1, le=50)
     publish: bool = False
@@ -93,6 +95,7 @@ class AssignmentUpdateRequest(BaseModel):
     late_penalty_percent: Optional[Decimal] = Field(None, ge=0, le=100)
     is_viva_required: Optional[bool] = None
     viva_question_count: Optional[int] = Field(None, ge=1, le=10)
+    viva_difficulty: Optional[VivaDifficulty] = None
     ai_policy_level: Optional[AIPolicyLevel] = None
     max_attempts: Optional[int] = Field(None, ge=1, le=50)
 
@@ -145,12 +148,18 @@ class AssignmentAuthoringResponse(BaseModel):
     late_penalty_percent: float
     is_viva_required: bool
     viva_question_count: int
+    viva_difficulty: VivaDifficulty = "MEDIUM"
     ai_policy_level: str
     is_published: bool
     max_points: float
     max_attempts: Optional[int] = None
 
     model_config = ConfigDict(from_attributes=True)
+
+    @field_validator("viva_difficulty", mode="before")
+    @classmethod
+    def _default_viva_difficulty(cls, value: Any) -> str:
+        return value or "MEDIUM"
 
 
 class AssignmentDeleteResponse(BaseModel):
@@ -264,6 +273,8 @@ class MilestoneCreateSchema(BaseModel):
     until_date: Optional[datetime] = None
     sort_order: int = Field(1, ge=1)
     is_viva_required: bool = False
+    viva_difficulty: VivaDifficulty = "MEDIUM"
+    viva_question_count: int = Field(3, ge=1, le=10)
 
     @field_validator("until_date")
     @classmethod
@@ -284,6 +295,8 @@ class MilestoneUpdateSchema(BaseModel):
     until_date: Optional[datetime] = None
     sort_order: Optional[int] = Field(None, ge=1)
     is_viva_required: Optional[bool] = None
+    viva_difficulty: Optional[VivaDifficulty] = None
+    viva_question_count: Optional[int] = Field(None, ge=1, le=10)
 
 
 class MilestoneResponse(BaseModel):
@@ -299,6 +312,8 @@ class MilestoneResponse(BaseModel):
     until_date: Optional[datetime] = None
     sort_order: int
     is_viva_required: bool = False
+    viva_difficulty: VivaDifficulty = "MEDIUM"
+    viva_question_count: int = 3
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)

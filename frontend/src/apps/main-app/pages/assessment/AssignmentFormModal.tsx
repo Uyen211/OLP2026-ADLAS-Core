@@ -162,6 +162,7 @@ export const AssignmentFormModal: React.FC<AssignmentFormModalProps> = ({
   const [aiPolicyLevel, setAiPolicyLevel] = useState<AIPolicyLevel>("YELLOW");
   const [isVivaRequired, setIsVivaRequired] = useState(false);
   const [vivaQuestionCount, setVivaQuestionCount] = useState(3);
+  const [vivaDifficulty, setVivaDifficulty] = useState<"EASY" | "MEDIUM" | "HARD">("MEDIUM");
 
   const [savingMode, setSavingMode] = useState<"draft" | "publish" | null>(null);
   const [titleError, setTitleError] = useState<string | null>(null);
@@ -211,6 +212,8 @@ export const AssignmentFormModal: React.FC<AssignmentFormModalProps> = ({
               grade_category: (m.grade_category as "ASSIGNMENT" | "MIDTERM" | "FINAL" | null) || "ASSIGNMENT",
               sort_order: m.sort_order,
               is_viva_required: Boolean(m.is_viva_required),
+              viva_difficulty: m.viva_difficulty || "MEDIUM",
+              viva_question_count: m.viva_question_count || 3,
             }))
           );
         }).catch(() => {});
@@ -231,6 +234,7 @@ export const AssignmentFormModal: React.FC<AssignmentFormModalProps> = ({
       );
       setIsVivaRequired(Boolean(editingAssignment.is_viva_required));
       setVivaQuestionCount(editingAssignment.viva_question_count || 3);
+      setVivaDifficulty(((editingAny.viva_difficulty as "EASY" | "MEDIUM" | "HARD") || "MEDIUM"));
     } else {
       setTitle("");
       setInstructions("");
@@ -259,6 +263,7 @@ export const AssignmentFormModal: React.FC<AssignmentFormModalProps> = ({
       setAiPolicyLevel("YELLOW");
       setIsVivaRequired(false);
       setVivaQuestionCount(3);
+      setVivaDifficulty("MEDIUM");
     }
     setTitleError(null);
     setInstructionsError(null);
@@ -448,6 +453,7 @@ export const AssignmentFormModal: React.FC<AssignmentFormModalProps> = ({
           late_penalty_percent: clampedPenalty,
           is_viva_required: isVivaRequired,
           viva_question_count: clampedViva,
+          viva_difficulty: vivaDifficulty,
           ai_policy_level: aiPolicyLevel,
           max_attempts: parsedAttempts,
         };
@@ -484,6 +490,7 @@ export const AssignmentFormModal: React.FC<AssignmentFormModalProps> = ({
           late_penalty_percent: clampedPenalty,
           is_viva_required: isVivaRequired,
           viva_question_count: clampedViva,
+          viva_difficulty: vivaDifficulty,
           ai_policy_level: aiPolicyLevel,
           max_attempts: parsedAttempts,
           publish: shouldPublish,
@@ -504,6 +511,8 @@ export const AssignmentFormModal: React.FC<AssignmentFormModalProps> = ({
           grade_category: m.is_graded === false ? null : (m.grade_category || "ASSIGNMENT"),
           sort_order: idx + 1,
           is_viva_required: Boolean(m.is_viva_required),
+          viva_difficulty: m.viva_difficulty || "MEDIUM",
+          viva_question_count: m.viva_question_count || 3,
         }));
         await assessmentService.saveMilestones(saved.id, normalizedMilestones);
       }
@@ -1172,7 +1181,13 @@ export const AssignmentFormModal: React.FC<AssignmentFormModalProps> = ({
             </label>
 
             {isVivaRequired && (
-              <div className="flex shrink-0 items-center gap-2">
+              <div className="flex flex-wrap items-center gap-3">
+                <label className="font-mm-ui text-xs font-medium text-mm-text-secondary">
+                  Độ khó:
+                  <select value={vivaDifficulty} onChange={(e) => setVivaDifficulty(e.target.value as "EASY" | "MEDIUM" | "HARD")} className={clsx(mmInputClass(false), "ml-2 w-32")}>
+                    <option value="EASY">Dễ</option><option value="MEDIUM">Trung bình</option><option value="HARD">Khó</option>
+                  </select>
+                </label>
                 <label
                   htmlFor="assignment-viva-count"
                   className="font-mm-ui text-xs font-medium text-mm-text-secondary"

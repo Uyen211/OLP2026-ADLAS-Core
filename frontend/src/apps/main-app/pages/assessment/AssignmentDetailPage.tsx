@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: MIT
  */
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams, Link } from "react-router-dom";
 import {
   AlertCircle,
@@ -33,6 +33,7 @@ import type {
   PledgeStatusResponse,
   RubricResponse,
   Submission,
+  MilestoneResponse,
 } from "../../../../types/assessment";
 import type { LOResponse } from "../../../../types/course";
 import { MmButton } from "../../components/MmButton";
@@ -70,6 +71,9 @@ export const AssignmentDetailPage: React.FC = () => {
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [linkUrls, setLinkUrls] = useState<string[]>([""]);
   const [studentComments, setStudentComments] = useState<string>("");
+  const [milestones, setMilestones] = useState<MilestoneResponse[]>([]);
+  const [selectedMilestoneId, setSelectedMilestoneId] = useState("");
+  const submissionIdempotencyKey = useRef<string | null>(null);
 
   // AI Disclosure Form State
   const [selfContributionPct, setSelfContributionPct] = useState<number>(80);
@@ -97,6 +101,14 @@ export const AssignmentDetailPage: React.FC = () => {
       setRubricLoading(true);
       const data = await assessmentService.getAssignmentDetail(assignmentId);
       setAssignment(data);
+      if (data.submission_schedule_mode === "MILESTONES") {
+        const milestoneRows = await assessmentService.listMilestones(assignmentId);
+        setMilestones(milestoneRows);
+        setSelectedMilestoneId((current) => current || milestoneRows[0]?.id || "");
+      } else {
+        setMilestones([]);
+        setSelectedMilestoneId("");
+      }
 
       const resolvedCourseId = courseId || data.course_id;
       const [rubricData, pledgeData, losData] = await Promise.all([
@@ -152,8 +164,12 @@ export const AssignmentDetailPage: React.FC = () => {
   const deadlineStatus = useMemo(() => {
     if (!assignment) return null;
     const now = new Date();
-    const dueDate = new Date(assignment.due_date);
-    const untilDate = assignment.until_date ? new Date(assignment.until_date) : null;
+    const currentMilestone = assignment.submission_schedule_mode === "MILESTONES"
+      ? milestones.find((item) => item.id === selectedMilestoneId)
+      : undefined;
+    const dueDate = new Date(currentMilestone?.due_date || assignment.due_date);
+    const activeUntilDate = currentMilestone?.until_date ?? assignment.until_date;
+    const untilDate = activeUntilDate ? new Date(activeUntilDate) : null;
 
     const isPastDue = now > dueDate;
     const isPastCutoff = untilDate ? now > untilDate : false;
@@ -180,7 +196,7 @@ export const AssignmentDetailPage: React.FC = () => {
       dueDate,
       untilDate,
     };
-  }, [assignment]);
+  }, [assignment, milestones, selectedMilestoneId]);
 
   // Validation
   const validateForm = (): boolean => {
@@ -226,6 +242,9 @@ export const AssignmentDetailPage: React.FC = () => {
     if (!isPledgeSigned) {
       errors.pledge = "Bạn phải xác nhận cam kết trung thực học thuật trước khi nộp.";
     }
+    if (assignment?.submission_schedule_mode === "MILESTONES" && !selectedMilestoneId) {
+      errors.milestone = "Vui lòng chọn mốc nộp bài.";
+    }
 
     setFormErrors(errors);
     return Object.keys(errors).length === 0;
@@ -254,6 +273,8 @@ export const AssignmentDetailPage: React.FC = () => {
       }
 
       const payload = {
+        milestone_id: assignment.submission_schedule_mode === "MILESTONES" ? selectedMilestoneId : undefined,
+        idempotency_key: submissionIdempotencyKey.current || (submissionIdempotencyKey.current = crypto.randomUUID()),
         project_title: projectTitle.trim(),
         file_url: uploadedArtifacts[0]?.url,
         file_name: uploadedArtifacts[0]?.file_name,
@@ -269,6 +290,7 @@ export const AssignmentDetailPage: React.FC = () => {
       };
 
       const result = await assessmentService.createSubmission(assignmentId, payload);
+      submissionIdempotencyKey.current = null;
       toast.success(`Nộp bài thành công (Phiên bản v${result.version})!`);
 
       // Reset form fields (keep pledge status synced with DB)
@@ -336,6 +358,11 @@ export const AssignmentDetailPage: React.FC = () => {
     assignment.submissions && assignment.submissions.length > 0
       ? assignment.submissions[0]
       : undefined;
+  const latestSubmissionMilestone = milestones.find((item) => item.id === latestSubmission?.milestone_id);
+  const assignmentVivaRequired = Boolean(assignment.is_viva_required || milestones.some((item) => item.is_viva_required));
+  const vivaCardVisible = latestSubmission
+    ? Boolean(assignment.is_viva_required || latestSubmissionMilestone?.is_viva_required)
+    : Boolean(assignment.is_viva_required || milestones.find((item) => item.id === selectedMilestoneId)?.is_viva_required);
 
   const isInstructor =
     assignment.my_role === "INSTRUCTOR" || activeCourseRole === "INSTRUCTOR";
@@ -390,7 +417,7 @@ export const AssignmentDetailPage: React.FC = () => {
 
         {/* Minimalist Academic Badges */}
         <div className="flex flex-wrap items-center gap-2">
-          {assignment.is_viva_required && (
+          {assignmentVivaRequired && (
             <span className="inline-flex items-center gap-1.5 rounded-full border border-[#dbeafe] bg-[#eff6ff] px-3 py-1 text-xs font-medium text-[#1e40af]">
               <Sparkles className="h-3.5 w-3.5 text-mm-blue-primary" />
               <span>Vấn đáp Viva ({assignment.viva_question_count || 3} câu)</span>
@@ -583,6 +610,17 @@ export const AssignmentDetailPage: React.FC = () => {
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-6">
+              {assignment.submission_schedule_mode === "MILESTONES" && (
+                <div className="rounded-xl border border-sky-200 bg-sky-50 p-4">
+                  <label htmlFor="submission-milestone" className="block text-xs font-semibold text-slate-800">Mốc nộp bài</label>
+                  <select id="submission-milestone" value={selectedMilestoneId} onChange={(event) => setSelectedMilestoneId(event.target.value)} className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+                    <option value="">Chọn mốc nộp</option>
+                    {milestones.map((milestone) => <option key={milestone.id} value={milestone.id}>{milestone.title} · {milestone.weight_percent}%</option>)}
+                  </select>
+                  {selectedMilestoneId && milestones.find((item) => item.id === selectedMilestoneId)?.is_viva_required && <p className="mt-2 text-xs text-sky-900">Mốc này yêu cầu Viva: {milestones.find((item) => item.id === selectedMilestoneId)?.viva_question_count || 3} câu mỗi thành viên, độ khó {milestones.find((item) => item.id === selectedMilestoneId)?.viva_difficulty || "MEDIUM"}.</p>}
+                  {formErrors.milestone && <p className="mt-1 text-xs text-rose-600">{formErrors.milestone}</p>}
+                </div>
+              )}
               {/* Field 1: Specific Student Project / Topic Title */}
               <div>
                 <label className="block text-xs font-semibold text-mm-dark uppercase tracking-wider mb-1.5">
@@ -902,7 +940,7 @@ export const AssignmentDetailPage: React.FC = () => {
         {/* Right Column: Schedule & Viva CTA & History */}
         <div className="lg:col-span-4 space-y-6">
           {/* Viva Defense Room Card (Sober, Academic, Non-Plastic) */}
-          {assignment.is_viva_required && (
+          {vivaCardVisible && (
             <div className="rounded-2xl border border-[#dbeafe] bg-white p-6 shadow-xs">
               <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-mm-blue-primary">
                 <ShieldCheck className="h-4 w-4" />
@@ -912,7 +950,7 @@ export const AssignmentDetailPage: React.FC = () => {
                 Bảo Vệ Đồ Án Viva Sandbox
               </h3>
               <p className="mt-1 text-xs text-[#6b7280] leading-relaxed">
-                Hệ thống AI sẽ đặt {assignment.viva_question_count || 3} câu hỏi phản biện trực tiếp dựa trên đề tài và bài nộp cụ thể của bạn để xác thực năng lực thực chất.
+                Hệ thống AI sẽ đặt {latestSubmissionMilestone?.viva_question_count || assignment.viva_question_count || 3} câu hỏi phản biện riêng cho mỗi thành viên, độ khó {latestSubmissionMilestone?.viva_difficulty || assignment.viva_difficulty || "MEDIUM"}.
               </p>
 
               {latestSubmission ? (
@@ -927,7 +965,7 @@ export const AssignmentDetailPage: React.FC = () => {
                     </p>
                   </div>
 
-                  {latestSubmission.status === "VIVA_COMPLETED" || latestSubmission.status === "GRADED" ? (
+                  {latestSubmission.my_viva_status === "COMPLETED" || latestSubmission.my_viva_status === "EXPIRED" || latestSubmission.status === "VIVA_COMPLETED" || latestSubmission.status === "GRADED" ? (
                     <div className="flex items-center justify-center gap-2 rounded-full border border-[#a7f3d0] bg-[#ecfdf5] px-4 py-2.5 text-xs font-semibold text-[#047857]">
                       <CheckCircle2 className="h-4 w-4" />
                       <span>Đã hoàn tất vấn đáp Viva (v{latestSubmission.version})</span>

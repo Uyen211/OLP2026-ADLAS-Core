@@ -46,6 +46,8 @@ export const MilestoneBuilder: React.FC<MilestoneBuilderProps> = ({
         grade_category: "ASSIGNMENT",
         sort_order: nextOrder,
         is_viva_required: false,
+        viva_difficulty: "MEDIUM",
+        viva_question_count: 3,
       },
     ]);
   };
@@ -219,6 +221,18 @@ export const MilestoneBuilder: React.FC<MilestoneBuilderProps> = ({
                     <span>Kích hoạt Viva Sandbox cho giai đoạn này</span>
                   </label>
                 </div>
+                {m.is_viva_required && (
+                  <div className="sm:col-span-12 grid grid-cols-1 gap-3 rounded-lg bg-sky-50 p-3 sm:grid-cols-2">
+                    <label className="text-xs font-semibold text-[#0f2236]">Độ khó Viva
+                      <select value={m.viva_difficulty || "MEDIUM"} onChange={(e) => handleUpdate(idx, { viva_difficulty: e.target.value as "EASY" | "MEDIUM" | "HARD" })} disabled={disabled} className="mt-1 w-full rounded-xl border border-slate-300 bg-white p-2.5 text-xs">
+                        <option value="EASY">Dễ</option><option value="MEDIUM">Trung bình</option><option value="HARD">Khó</option>
+                      </select>
+                    </label>
+                    <label className="text-xs font-semibold text-[#0f2236]">Số câu hỏi cho mỗi thành viên
+                      <input type="number" min={1} max={10} value={m.viva_question_count || 3} onChange={(e) => handleUpdate(idx, { viva_question_count: Math.min(10, Math.max(1, Number(e.target.value) || 1)) })} disabled={disabled} className="mt-1 w-full rounded-xl border border-slate-300 bg-white p-2.5 text-xs" />
+                    </label>
+                  </div>
+                )}
                 <div className="sm:col-span-12 grid grid-cols-1 md:grid-cols-2 gap-3">
                   <label className="text-xs font-semibold text-[#0f2236]">
                     Ghi chú / yêu cầu của mốc

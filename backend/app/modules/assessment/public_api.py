@@ -15,8 +15,10 @@ import uuid
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.modules.assessment.exceptions import AssessmentNotFoundException
 from app.modules.assessment.repository import AssessmentRepository
-from app.modules.assessment.models import AssignmentSubmission, VivaTranscript
-from app.modules.assessment.models import Assignment, Rubric, RubricCriteria, SubmissionArtifact
+from app.modules.assessment.models import (
+    Assignment, AssignmentMilestone, AssignmentSubmission, Rubric, RubricCriteria,
+    SubmissionArtifact, SubmissionSummary, VivaMemberSession, VivaTranscript,
+)
 from app.modules.assessment.exceptions import VivaEvidenceIntegrityException, VivaEvidenceNotSealedException
 from sqlalchemy import select
 from app.modules.course.public_api import CoursePublicService
@@ -81,6 +83,7 @@ class SubmissionGradingContextDTO:
     assignment_id: uuid.UUID
     course_id: uuid.UUID
     student_id: uuid.UUID
+    group_beneficiary_snapshot: Tuple[uuid.UUID, ...]
     submission_version: int
     submission_rubric_version: Optional[int]
     assignment_title: str
@@ -223,18 +226,73 @@ class AssessmentPublicService:
             raise AssessmentNotFoundException(str(submission.assignment_id))
         rubric = await self.get_assignment_rubric(assignment.id)
         viva: Optional[VivaEvidenceDTO] = None
+        is_viva_required = bool(assignment.is_viva_required)
+        if submission.milestone_id:
+            milestone = await self.db.get(AssignmentMilestone, submission.milestone_id)
+            is_viva_required = is_viva_required or bool(milestone and milestone.is_viva_required)
         transcript_result = await self.db.execute(
             select(VivaTranscript).where(VivaTranscript.submission_id == submission_id)
         )
         transcript = transcript_result.scalar_one_or_none()
-        digest_summary = None
-        digest_type = None
+        saved_summary = await self.db.scalar(select(SubmissionSummary).where(
+            SubmissionSummary.submission_id == submission.id,
+            SubmissionSummary.submission_version == submission.version,
+        ))
+        digest_summary = saved_summary.summary_text if saved_summary else None
+        digest_type = saved_summary.digest_type if saved_summary else None
         if transcript is not None:
             qa_data = transcript.questions_answers or {}
-            digest_summary = qa_data.get("ai_digest_summary")
-            digest_type = qa_data.get("digest_type")
+            digest_summary = digest_summary or qa_data.get("ai_digest_summary")
+            digest_type = digest_type or qa_data.get("digest_type")
             if transcript.sealed_at is not None and transcript.evidence_checksum:
                 viva = await self.get_viva_evidence(submission_id)
+        elif submission.group_id is not None:
+            member_sessions = list((await self.db.scalars(select(VivaMemberSession).where(
+                VivaMemberSession.submission_id == submission_id,
+            ).order_by(VivaMemberSession.student_id))).all())
+            if member_sessions and all(session.sealed_at and session.evidence_checksum for session in member_sessions):
+                all_questions: list[dict[str, Any]] = []
+                all_answers: dict[str, dict[str, Any]] = {}
+                all_logs: list[dict[str, Any]] = []
+                for session in member_sessions:
+                    canonical_session = json.dumps({
+                        "session_id": str(session.id), "submission_id": str(session.submission_id),
+                        "student_id": str(session.student_id), "submission_version": session.submission_version,
+                        "questions_answers": session.questions_answers or {}, "violation_logs": session.violation_logs or [],
+                        "started_at": session.started_at.isoformat() if session.started_at else None,
+                        "deadline_at": session.deadline_at.isoformat() if session.deadline_at else None,
+                        "status": session.status, "sealed_at": session.sealed_at.isoformat(),
+                    }, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+                    if hashlib.sha256(canonical_session.encode("utf-8")).hexdigest() != session.evidence_checksum:
+                        raise VivaEvidenceIntegrityException()
+                    qa = dict(session.questions_answers or {})
+                    questions = qa.get("questions", [])
+                    answers = qa.get("answers", {})
+                    for question in questions:
+                        question_id = str(question.get("id"))
+                        shared_id = f"{session.student_id}:{question_id}"
+                        all_questions.append({**question, "id": shared_id, "member_id": str(session.student_id)})
+                        if question_id in answers:
+                            all_answers[shared_id] = {**answers[question_id], "member_id": str(session.student_id)}
+                    all_logs.extend({**log, "member_id": str(session.student_id)} for log in session.violation_logs or [])
+                combined = {"total_questions": len(all_questions), "questions": all_questions, "answers": all_answers}
+                sealed_at = max(session.sealed_at for session in member_sessions)
+                started_values = [session.started_at for session in member_sessions if session.started_at]
+                canonical_data = json.dumps({
+                    "submission_id": str(submission.id),
+                    "member_sessions": [session.evidence_checksum for session in member_sessions],
+                }, sort_keys=True, separators=(",", ":"))
+                viva = VivaEvidenceDTO(
+                    transcript_id=uuid.uuid5(uuid.NAMESPACE_URL, canonical_data),
+                    submission_id=submission.id,
+                    status="COMPLETED" if all(session.status == "COMPLETED" for session in member_sessions) else "TIMEOUT",
+                    questions_answers=combined,
+                    violation_logs=tuple(all_logs),
+                    started_at=min(started_values) if started_values else sealed_at,
+                    completed_at=sealed_at,
+                    sealed_at=sealed_at,
+                    evidence_checksum=hashlib.sha256(canonical_data.encode("utf-8")).hexdigest(),
+                )
         submission_evidence = None
         evidence_label = None
         if include_artifact_evidence:
@@ -267,12 +325,17 @@ class AssessmentPublicService:
             assignment_id=assignment.id,
             course_id=assignment.course_id,
             student_id=submission.user_id,
+            group_beneficiary_snapshot=tuple(
+                uuid.UUID(str(item["student_id"]))
+                for item in (submission.group_beneficiary_snapshot or [])
+                if isinstance(item, dict) and item.get("student_id")
+            ),
             submission_version=submission.version,
             submission_rubric_version=submission.rubric_version,
             assignment_title=assignment.title,
             max_points=Decimal(str(assignment.max_points or 10)),
             late_penalty=Decimal(str(submission.late_penalty_applied or 0)),
-            is_viva_required=bool(assignment.is_viva_required),
+            is_viva_required=is_viva_required,
             digest_summary=digest_summary,
             digest_type=digest_type,
             submission_evidence=submission_evidence,

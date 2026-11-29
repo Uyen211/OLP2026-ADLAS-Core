@@ -115,7 +115,7 @@ export const AIRubricProposalPanel: React.FC<Props> = ({ submissionId, vivaRequi
           <span className="rounded-xl bg-blue-50 p-2 text-blue-700"><Sparkles className="h-4 w-4" /></span>
           <div>
             <h3 className="font-mm-display text-sm font-bold text-mm-dark">Trợ lý đề xuất điểm rubric</h3>
-            <p className="mt-1 max-w-2xl text-xs leading-relaxed text-slate-600">AI chỉ tạo gợi ý có dẫn chứng. Điểm chính thức chỉ đổi sau khi giảng viên chấp nhận hoặc chỉnh điểm.</p>
+            <p className="mt-1 max-w-2xl text-xs leading-relaxed text-slate-600">AI đối chiếu bài nộp và biên bản Viva đã lưu, giải thích theo từng tiêu chí. Điểm chính thức chỉ đổi sau khi giảng viên chấp nhận hoặc chỉnh điểm.</p>
           </div>
         </div>
         <div className="flex gap-2">
@@ -136,7 +136,7 @@ export const AIRubricProposalPanel: React.FC<Props> = ({ submissionId, vivaRequi
           <span className="text-[11px] text-slate-500">Phiên bản đề xuất {proposal.version} · {new Date(proposal.created_at).toLocaleString("vi-VN")}</span>
         </div>
         {proposal.evidence_status === "CONFLICTING" && <div className="flex gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs leading-relaxed text-rose-800"><AlertTriangle className="h-4 w-4 shrink-0" />Có dấu hiệu không nhất quán giữa các nguồn. Đây là cảnh báo cần kiểm tra; không phải kết luận vi phạm.</div>}
-        {proposal.evidence_status === "HUMAN_REVIEW" && <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700">Không có đủ minh chứng trích dẫn để AI đề xuất đáng tin cậy. Các tiêu chí này cần được chấm thủ công.</div>}
+        {proposal.evidence_status === "HUMAN_REVIEW" && <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700">Chưa có đủ bài nộp/Viva đã lưu để AI đưa ra đề xuất đáng tin cậy. Hãy mở artifact trong cột Bài nộp và chấm thủ công.</div>}
         {proposal.overall_summary && <p className="rounded-xl bg-slate-50 p-3 text-xs leading-relaxed text-slate-700">{proposal.overall_summary}</p>}
 
         <div className="space-y-3">
@@ -145,14 +145,12 @@ export const AIRubricProposalPanel: React.FC<Props> = ({ submissionId, vivaRequi
               <div><h4 className="text-sm font-semibold text-slate-900">{criterion.title}</h4><p className="mt-1 text-[11px] text-slate-500">Tối đa {criterion.max_points} điểm · Tin cậy {criterion.confidence.toLowerCase()}</p></div>
               <div className="flex items-center gap-2">
                 <span className="font-mm-mono text-sm font-bold text-blue-800">{criterion.suggested_score ?? "—"}<span className="font-normal text-slate-500"> / {criterion.max_points}</span></span>
-                {criterion.action !== "REJECTED" && criterion.suggested_score !== null && <MmButton size="sm" variant="primary" disabled={working || !criterion.citation_valid} onClick={() => void decide(criterion.criterion_id, "accept")}><Check className="h-3.5 w-3.5" />Chấp nhận</MmButton>}
+                {criterion.action !== "REJECTED" && criterion.suggested_score !== null && <MmButton size="sm" variant="primary" disabled={working || !criterion.evidence_basis?.length || !criterion.rationale} onClick={() => void decide(criterion.criterion_id, "accept")}><Check className="h-3.5 w-3.5" />Chấp nhận</MmButton>}
                 {criterion.action === "PROPOSED" && <MmButton size="sm" variant="secondary" disabled={working} onClick={() => void decide(criterion.criterion_id, "reject")}><X className="h-3.5 w-3.5" />Bỏ qua</MmButton>}
               </div>
             </div>
             {criterion.rationale && <p className="mt-3 text-xs leading-relaxed text-slate-700">{criterion.rationale}</p>}
-            {criterion.citations.length > 0 ? <div className="mt-3 space-y-2">
-              {criterion.citations.map((citation, index) => <blockquote key={`${citation.source_id}-${index}`} className="border-l-2 border-blue-300 bg-blue-50/60 px-3 py-2 text-xs leading-relaxed text-slate-700"><span className="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-blue-800">{citation.source_label || (citation.source_id.startsWith("viva:") ? "Minh chứng Viva" : "Artifact bài nộp")}</span>“{citation.quote}”</blockquote>)}
-            </div> : <p className="mt-3 text-xs text-amber-800">Chưa có trích dẫn hợp lệ; tiêu chí này không thể được chấp nhận từ AI.</p>}
+            {criterion.evidence_basis?.length ? <div className="mt-3 flex flex-wrap items-center gap-2" aria-label="Nguồn bằng chứng đã đối chiếu">{criterion.evidence_basis.map((source) => <span key={source} className="rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-[10px] font-medium text-blue-900">Đã đối chiếu: {source}</span>)}</div> : <p className="mt-3 text-xs text-amber-800">Chưa liên kết được tiêu chí này với bài nộp/Viva đã lưu; vui lòng chấm thủ công.</p>}
             {criterion.suggested_score !== null && criterion.action !== "REJECTED" && <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
               <label htmlFor={`edit-${criterion.criterion_id}`} className="text-[11px] font-medium text-slate-600">Chỉnh điểm trước khi áp dụng</label>
               <input id={`edit-${criterion.criterion_id}`} type="number" min="0" max={criterion.max_points} step="0.01" value={editedScores[criterion.criterion_id] ?? String(criterion.suggested_score)} onChange={(e)=>setEditedScores(prev=>({...prev,[criterion.criterion_id]:e.target.value}))} className="w-24 rounded-lg border border-slate-300 px-2 py-1.5 text-xs text-slate-900 focus:border-blue-500 focus:outline-none" />
@@ -163,7 +161,7 @@ export const AIRubricProposalPanel: React.FC<Props> = ({ submissionId, vivaRequi
         </div>
 
         <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-          {!preview ? <div className="flex flex-wrap items-center justify-between gap-3"><p className="max-w-xl text-xs leading-relaxed text-slate-600">Chấp nhận tất cả sẽ áp dụng các tiêu chí có trích dẫn hợp lệ. Hệ thống hiển thị điểm sau quy đổi và phạt trễ để giảng viên duyệt trước.</p><MmButton variant="secondary" size="sm" disabled={working} onClick={() => void previewAll()}>Xem trước chấp nhận tất cả</MmButton></div> : <div className="space-y-3">
+          {!preview ? <div className="flex flex-wrap items-center justify-between gap-3"><p className="max-w-xl text-xs leading-relaxed text-slate-600">Chấp nhận tất cả sẽ áp dụng các tiêu chí có rationale và nguồn bài nộp/Viva tương ứng. Hệ thống hiển thị điểm sau quy đổi và phạt trễ để giảng viên duyệt trước.</p><MmButton variant="secondary" size="sm" disabled={working} onClick={() => void previewAll()}>Xem trước chấp nhận tất cả</MmButton></div> : <div className="space-y-3">
             <p className="text-xs font-semibold text-slate-800">Xem trước: {preview.criteria_count} tiêu chí · Tổng rubric {preview.rubric_total} · Điểm quy đổi {preview.scaled_gradebook_score} · Phạt trễ {preview.late_penalty} · Điểm sẽ lưu <strong className="text-blue-800">{preview.final_score}</strong></p>
             <p className="text-[11px] text-slate-600">Xác nhận sẽ ghi điểm vào sổ điểm và lưu nhật ký thao tác của giảng viên.</p>
             <div className="flex justify-end gap-2"><MmButton variant="secondary" size="sm" disabled={working} onClick={()=>setPreview(null)}>Quay lại</MmButton><MmButton variant="primary" size="sm" loading={working} onClick={()=>void acceptAll()}><Check className="h-3.5 w-3.5" />Xác nhận áp dụng</MmButton></div>

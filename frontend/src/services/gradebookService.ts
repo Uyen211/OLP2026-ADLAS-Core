@@ -18,8 +18,7 @@ export interface AIRubricProposal {
     suggested_score: number | null;
     confidence: "LOW" | "MEDIUM" | "HIGH";
     rationale: string;
-    citations: Array<{ source_id: string; source_label?: string | null; quote: string }>;
-    citation_valid: boolean;
+    evidence_basis: string[];
     action: string;
     final_score: number | null;
   }>;

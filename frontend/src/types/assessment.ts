@@ -16,6 +16,8 @@ export interface SubmissionCreateRequest {
   git_repo_url?: string;
   comments?: string;
   artifacts?: Array<{ artifact_type: "FILE" | "LINK"; url: string; file_name?: string }>;
+  milestone_id?: string | null;
+  idempotency_key?: string;
   ai_disclosure: AIDisclosure;
   is_pledge_signed: boolean;
 }
@@ -23,7 +25,11 @@ export interface SubmissionCreateRequest {
 export interface Submission {
   id: string;
   assignment_id: string;
+  milestone_id?: string | null;
   user_id: string;
+  group_id?: string | null;
+  group_beneficiary_snapshot?: Array<{ student_id: string; student_name: string; role?: string }>;
+  my_viva_status?: string | null;
   version: number;
   project_title?: string | null;
   file_url?: string | null;
@@ -70,6 +76,7 @@ export interface AssignmentSummaryItem {
   late_penalty_percent: number;
   is_viva_required: boolean;
   viva_question_count: number;
+  viva_difficulty?: "EASY" | "MEDIUM" | "HARD";
   ai_policy_level: AIPolicyLevel | string;
   is_published?: boolean;
   available_from?: string | null;
@@ -95,12 +102,14 @@ export interface AssignmentDetail {
   late_penalty_percent: number;
   is_viva_required: boolean;
   viva_question_count: number;
+  viva_difficulty?: "EASY" | "MEDIUM" | "HARD";
   ai_policy_level: AIPolicyLevel | string;
   my_role?: "INSTRUCTOR" | "STUDENT" | string | null;
   is_published?: boolean;
   available_from?: string | null;
   max_points?: number;
   is_group_assignment?: boolean;
+  submission_schedule_mode?: "SINGLE" | "MILESTONES" | string;
   is_transfer_task?: boolean;
   max_attempts?: number | null;
   has_rubric?: boolean;
@@ -137,6 +146,7 @@ export interface AssignmentCreateRequest {
   late_penalty_percent?: number;
   is_viva_required?: boolean;
   viva_question_count?: number;
+  viva_difficulty?: "EASY" | "MEDIUM" | "HARD";
   ai_policy_level?: AIPolicyLevel;
   max_attempts?: number | null;
   publish?: boolean;
@@ -168,6 +178,7 @@ export interface AssignmentUpdateRequest {
   late_penalty_percent?: number;
   is_viva_required?: boolean;
   viva_question_count?: number;
+  viva_difficulty?: "EASY" | "MEDIUM" | "HARD";
   ai_policy_level?: AIPolicyLevel;
   max_attempts?: number | null;
 }
@@ -199,6 +210,7 @@ export interface AssignmentAuthoringResponse {
   late_penalty_percent: number;
   is_viva_required: boolean;
   viva_question_count: number;
+  viva_difficulty?: "EASY" | "MEDIUM" | "HARD";
   ai_policy_level: AIPolicyLevel | string;
   is_published: boolean;
   max_points: number;
@@ -388,6 +400,8 @@ export interface SubmissionReviewDetailResponse {
   student_id: string;
   student_name: string;
   student_email: string;
+  group_id?: string | null;
+  group_beneficiary_snapshot?: Array<{ student_id: string; student_name: string; role?: string }>;
   version: number;
   project_title?: string | null;
   file_url?: string | null;
@@ -411,12 +425,25 @@ export interface SubmissionReviewDetailResponse {
   viva_completed_at?: string | null;
   ai_digest_summary?: string | null;
   digest_type?: string | null;
+  summary_status?: string | null;
+  summary_provider_model?: string | null;
   digest_metadata?: Record<string, unknown>;
   summarizer_mode?: string | null;
   generation_source?: string | null;
   total_questions: number;
   questions: VivaQuestion[];
   answers: Record<string, VivaAnswerEntry>;
+  group_viva_members?: Array<{
+    student_id: string;
+    student_name: string;
+    status: string;
+    question_count: number;
+    questions: VivaQuestion[];
+    answers: Record<string, VivaAnswerEntry>;
+    violation_logs: VivaViolationLog[];
+    evidence_checksum?: string | null;
+    sealed_at?: string | null;
+  }>;
   violation_logs: VivaViolationLog[];
   teacher_score?: number | null;
   teacher_feedback?: string | null;
@@ -478,6 +505,8 @@ export interface MilestoneCreateRequest {
   grade_category?: "ASSIGNMENT" | "MIDTERM" | "FINAL" | null;
   sort_order?: number;
   is_viva_required?: boolean;
+  viva_difficulty?: "EASY" | "MEDIUM" | "HARD";
+  viva_question_count?: number;
 }
 
 export interface MilestoneResponse {
@@ -493,6 +522,8 @@ export interface MilestoneResponse {
   grade_category?: string | null;
   sort_order: number;
   is_viva_required?: boolean;
+  viva_difficulty?: "EASY" | "MEDIUM" | "HARD";
+  viva_question_count?: number;
   created_at: string;
 }
 

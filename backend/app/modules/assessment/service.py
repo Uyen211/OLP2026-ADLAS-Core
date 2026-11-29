@@ -6,7 +6,8 @@
 import asyncio
 import base64
 import hashlib
-from datetime import datetime, timezone
+import json
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 import logging
 import math
@@ -19,7 +20,7 @@ import uuid
 import zipfile
 from urllib.parse import urlparse
 from fastapi import BackgroundTasks, HTTPException
-from sqlalchemy import desc, select
+from sqlalchemy import desc, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 from app.core.database import AsyncSessionLocal
@@ -35,9 +36,13 @@ from app.modules.assessment.exceptions import (
     PublicGitRepositoryException,
     SubmissionCutoffExceededException,
 )
-from app.modules.assessment.ingestion.digest_builder import UniversalDigestBuilder
+from app.modules.assessment.ingestion.digest_builder import UniversalDigestBuilder, UniversalSubmissionDigest
 from app.modules.assessment.github_snapshot import GitHubSnapshotError, create_github_snapshot
-from app.modules.assessment.models import Assignment, AssignmentSubmission, Rubric, SubmissionArtifact, VivaTranscript
+from app.modules.assessment.models import (
+    Assignment, AssignmentMilestone, AssignmentSubmission, GroupMember, Rubric,
+    StudentGroup, SubmissionArtifact, SubmissionSummary, VivaMemberSession,
+    VivaTranscript,
+)
 from app.modules.assessment.schemas import (
     AssignmentDetailResponse,
     AssignmentSummaryItem,
@@ -261,7 +266,10 @@ class AssessmentSubmissionService:
             select(Assignment)
             .where(Assignment.course_id == course_id)
             .options(
-                selectinload(Assignment.submissions.and_(AssignmentSubmission.user_id == user_id))
+                selectinload(Assignment.submissions.and_(or_(
+                    AssignmentSubmission.user_id == user_id,
+                    AssignmentSubmission.group_beneficiary_snapshot.contains([{"student_id": str(user_id)}]),
+                )))
                 .selectinload(AssignmentSubmission.artifacts),
                 selectinload(Assignment.rubric),
             )
@@ -327,7 +335,10 @@ class AssessmentSubmissionService:
             select(Assignment)
             .where(Assignment.id == assignment_id)
             .options(
-                selectinload(Assignment.submissions.and_(AssignmentSubmission.user_id == user_id))
+                selectinload(Assignment.submissions.and_(or_(
+                    AssignmentSubmission.user_id == user_id,
+                    AssignmentSubmission.group_beneficiary_snapshot.contains([{"student_id": str(user_id)}]),
+                )))
                 .selectinload(AssignmentSubmission.artifacts),
                 selectinload(Assignment.rubric),
             )
@@ -352,6 +363,15 @@ class AssessmentSubmissionService:
         rubric = assignment.rubric
 
         submissions = sorted(assignment.submissions, key=lambda s: s.version, reverse=True)
+        member_viva_status: dict[uuid.UUID, str] = {}
+        if submissions:
+            member_viva_status = {
+                row.submission_id: row.status
+                for row in (await db.execute(select(VivaMemberSession.submission_id, VivaMemberSession.status).where(
+                    VivaMemberSession.student_id == user_id,
+                    VivaMemberSession.submission_id.in_([item.id for item in submissions]),
+                ))).all()
+            }
         return AssignmentDetailResponse(
             id=assignment.id,
             course_id=assignment.course_id,
@@ -359,6 +379,7 @@ class AssessmentSubmissionService:
             instructions=assignment.instructions,
             attachment_url=assignment.attachment_url,
             submission_type=assignment.submission_type,
+            submission_schedule_mode=assignment.submission_schedule_mode or "SINGLE",
             allowed_extensions=assignment.allowed_extensions,
             max_file_size_mb=assignment.max_file_size_mb,
             due_date=assignment.due_date,
@@ -366,6 +387,7 @@ class AssessmentSubmissionService:
             late_penalty_percent=float(assignment.late_penalty_percent),
             is_viva_required=assignment.is_viva_required,
             viva_question_count=assignment.viva_question_count,
+            viva_difficulty=assignment.viva_difficulty or "MEDIUM",
             ai_policy_level=assignment.ai_policy_level or "YELLOW",
             my_role=my_role,
             is_published=bool(assignment.is_published),
@@ -376,7 +398,7 @@ class AssessmentSubmissionService:
             max_attempts=assignment.max_attempts,
             has_rubric=rubric is not None,
             rubric_is_frozen=bool(rubric.is_frozen) if rubric is not None else False,
-            submissions=[SubmissionResponse.model_validate(s) for s in submissions]
+            submissions=[SubmissionResponse.model_validate(s).model_copy(update={"my_viva_status": member_viva_status.get(s.id)}) for s in submissions]
         )
 
     async def list_assignment_submissions(
@@ -488,6 +510,31 @@ class AssessmentSubmissionService:
                 answers[str(q_id)] = VivaAnswerEntrySchema(**ans_val)
 
         student = sub.user
+        summary = await db.scalar(select(SubmissionSummary).where(
+            SubmissionSummary.submission_id == sub.id,
+            SubmissionSummary.submission_version == sub.version,
+        ))
+        group_viva_members: list[dict] = []
+        if sub.group_id is not None:
+            member_rows = (await db.execute(
+                select(VivaMemberSession, User)
+                .join(User, User.id == VivaMemberSession.student_id)
+                .where(VivaMemberSession.submission_id == sub.id)
+                .order_by(User.full_name, User.id)
+            )).all()
+            for member_session, member_user in member_rows:
+                member_qa = member_session.questions_answers or {}
+                group_viva_members.append({
+                    "student_id": str(member_session.student_id),
+                    "student_name": member_user.full_name,
+                    "status": member_session.status,
+                    "question_count": member_session.question_count,
+                    "questions": member_qa.get("questions", []),
+                    "answers": member_qa.get("answers", {}),
+                    "violation_logs": member_session.violation_logs or [],
+                    "evidence_checksum": member_session.evidence_checksum,
+                    "sealed_at": member_session.sealed_at.isoformat() if member_session.sealed_at else None,
+                })
         return SubmissionReviewDetailResponse(
             submission_id=sub.id,
             assignment_id=sub.assignment_id,
@@ -497,6 +544,8 @@ class AssessmentSubmissionService:
             student_id=sub.user_id,
             student_name=student.full_name if student else "Sinh viên",
             student_email=student.email if student else "",
+            group_id=sub.group_id,
+            group_beneficiary_snapshot=sub.group_beneficiary_snapshot or [],
             version=sub.version,
             project_title=sub.project_title,
             file_url=sub.file_url,
@@ -510,17 +559,24 @@ class AssessmentSubmissionService:
             late_penalty_applied=float(sub.late_penalty_applied),
             status=sub.status,
             is_viva_required=bool(sub.assignment.is_viva_required),
-            viva_status=transcript.status if transcript else None,
+            viva_status=transcript.status if transcript else (
+                "COMPLETED" if group_viva_members and all(m["status"] == "COMPLETED" for m in group_viva_members)
+                else "IN_PROGRESS" if any(m["status"] == "IN_PROGRESS" for m in group_viva_members)
+                else group_viva_members[0]["status"] if group_viva_members else None
+            ),
             viva_started_at=transcript.started_at if transcript else None,
             viva_completed_at=transcript.completed_at if transcript else None,
-            ai_digest_summary=qa_data.get("ai_digest_summary"),
-            digest_type=qa_data.get("digest_type"),
-            digest_metadata=qa_data.get("digest_metadata") or {},
-            summarizer_mode=qa_data.get("summarizer_mode"),
+            ai_digest_summary=summary.summary_text if summary else qa_data.get("ai_digest_summary"),
+            summary_status=summary.status if summary else qa_data.get("summary_status"),
+            summary_provider_model=summary.provider_model if summary else None,
+            digest_type=summary.digest_type if summary else qa_data.get("digest_type"),
+            digest_metadata=(summary.summary_metadata or {}) if summary else (qa_data.get("digest_metadata") or {}),
+            summarizer_mode=(summary.summary_metadata or {}).get("summarizer_mode") if summary else qa_data.get("summarizer_mode"),
             generation_source=qa_data.get("generation_source"),
             total_questions=int(qa_data.get("total_questions", len(questions))),
             questions=questions,
             answers=answers,
+            group_viva_members=group_viva_members,
             violation_logs=list(transcript.violation_logs or []) if transcript else [],
             teacher_score=((sub.ai_disclosure_data or {}).get("_teacher_grade") or {}).get("score"),
             teacher_feedback=((sub.ai_disclosure_data or {}).get("_teacher_grade") or {}).get("feedback"),
@@ -581,16 +637,24 @@ class AssessmentSubmissionService:
         sub.status = "GRADED"
         # Keep the canonical Gradebook row aligned with the Assessment review form.
         from app.modules.gradebook.public_api import GradebookPublicService
-        await GradebookPublicService(db).sync_assignment_grade(
-            course_id=sub.assignment.course_id,
-            assignment_id=sub.assignment_id,
-            user_id=sub.user_id,
-            score=Decimal(str(grade_after_penalty)),
-            rubric_scores={str(k): float(v) for k, v in (payload.rubric_scores or {}).items()},
-            actor_id=current_user.id,
-            submission_id=sub.id,
-            late_penalty_applied=Decimal(str(sub.late_penalty_applied or 0)),
-        )
+        beneficiaries = [sub.user_id]
+        if sub.group_id and sub.group_beneficiary_snapshot:
+            beneficiaries = [
+                uuid.UUID(str(item["student_id"]))
+                for item in sub.group_beneficiary_snapshot
+                if isinstance(item, dict) and item.get("student_id")
+            ] or beneficiaries
+        for beneficiary_id in beneficiaries:
+            await GradebookPublicService(db).sync_assignment_grade(
+                course_id=sub.assignment.course_id,
+                assignment_id=sub.assignment_id,
+                user_id=beneficiary_id,
+                score=Decimal(str(grade_after_penalty)),
+                rubric_scores={str(k): float(v) for k, v in (payload.rubric_scores or {}).items()},
+                actor_id=current_user.id,
+                submission_id=sub.id,
+                late_penalty_applied=Decimal(str(sub.late_penalty_applied or 0)),
+            )
         await db.commit()
         await db.refresh(sub)
 
@@ -631,6 +695,49 @@ class AssessmentSubmissionService:
         if not assignment.is_published and my_role == "STUDENT":
             raise AssessmentNotFoundException(str(assignment_id))
 
+        milestone = None
+        if assignment.submission_schedule_mode == "MILESTONES":
+            if payload.milestone_id is None:
+                raise InvalidSubmissionPayloadException("Cần chọn mốc nộp bài.")
+            milestone = await db.scalar(select(AssignmentMilestone).where(
+                AssignmentMilestone.id == payload.milestone_id,
+                AssignmentMilestone.assignment_id == assignment.id,
+            ))
+            if milestone is None:
+                raise InvalidSubmissionPayloadException("Mốc nộp không thuộc bài tập này.")
+        elif payload.milestone_id is not None:
+            raise InvalidSubmissionPayloadException("Bài tập một mốc không nhận milestone_id.")
+
+        group = None
+        group_snapshot: list[dict] = []
+        if assignment.is_group_assignment:
+            group = await db.scalar(
+                select(StudentGroup)
+                .join(GroupMember, GroupMember.group_id == StudentGroup.id)
+                .options(selectinload(StudentGroup.members).selectinload(GroupMember.student))
+                .where(
+                    StudentGroup.assignment_id == assignment.id,
+                    StudentGroup.is_archived.is_(False),
+                    GroupMember.student_id == user_id,
+                )
+                .with_for_update(of=StudentGroup)
+            )
+            if group is None:
+                raise AssessmentAccessDeniedException("Bạn cần thuộc một nhóm đang hoạt động để nộp bài nhóm.")
+            group_snapshot = [
+                {
+                    "student_id": str(member.student_id),
+                    "student_name": member.student.full_name if member.student else "Sinh viên",
+                    "role": member.role,
+                }
+                for member in sorted(group.members, key=lambda item: str(item.student_id))
+            ]
+        effective_due = milestone.due_date if milestone else assignment.due_date
+        effective_until = milestone.until_date if milestone else assignment.until_date
+        is_viva_required = bool(milestone.is_viva_required if milestone else assignment.is_viva_required)
+        viva_question_count = milestone.viva_question_count if milestone else assignment.viva_question_count
+        viva_difficulty = milestone.viva_difficulty if milestone else assignment.viva_difficulty
+
         now = datetime.now(timezone.utc)
 
         # 1b. Check availability window (E-ASN-02)
@@ -638,15 +745,15 @@ class AssessmentSubmissionService:
             raise AssignmentNotOpenException()
 
         # 2. Check Cutoff (BR-11 / E-8)
-        if assignment.until_date and now > assignment.until_date:
+        if effective_until and now > effective_until:
             raise SubmissionCutoffExceededException()
 
         # 3. Calculate late penalty if submitted past Due Date
         is_late = False
         late_penalty_applied = 0.0
-        if now > assignment.due_date:
+        if now > effective_due:
             is_late = True
-            delta_seconds = (now - assignment.due_date).total_seconds()
+            delta_seconds = (now - effective_due).total_seconds()
             days_late = math.ceil(delta_seconds / 86400.0)
             penalty_rate = float(assignment.late_penalty_percent)
             max_points = float(assignment.max_points or 10)
@@ -771,16 +878,28 @@ class AssessmentSubmissionService:
         if not payload.ai_disclosure or len(payload.ai_disclosure.usage_description.strip()) < 20:
             raise AIDisclosureValidationException()
 
-        # 7. Determine version number (v1, v2...)
-        ver_stmt = (
-            select(AssignmentSubmission.version)
-            .where(
+        # 7. A request key makes HTTP retries idempotent; group versions are serialized by the group lock.
+        if payload.idempotency_key:
+            duplicate_stmt = select(AssignmentSubmission).where(
                 AssignmentSubmission.assignment_id == assignment_id,
-                AssignmentSubmission.user_id == user_id
+                AssignmentSubmission.idempotency_key == payload.idempotency_key,
+                AssignmentSubmission.group_id == (group.id if group else None),
             )
-            .order_by(desc(AssignmentSubmission.version))
-            .limit(1)
+            if group is None:
+                duplicate_stmt = duplicate_stmt.where(AssignmentSubmission.user_id == user_id)
+            if milestone:
+                duplicate_stmt = duplicate_stmt.where(AssignmentSubmission.milestone_id == milestone.id)
+            duplicate_stmt = duplicate_stmt.options(selectinload(AssignmentSubmission.artifacts))
+            duplicate = await db.scalar(duplicate_stmt)
+            if duplicate:
+                return SubmissionResponse.model_validate(duplicate)
+        ver_stmt = select(AssignmentSubmission.version).where(AssignmentSubmission.assignment_id == assignment_id)
+        ver_stmt = ver_stmt.where(
+            AssignmentSubmission.group_id == group.id if group else AssignmentSubmission.user_id == user_id
         )
+        if milestone:
+            ver_stmt = ver_stmt.where(AssignmentSubmission.milestone_id == milestone.id)
+        ver_stmt = ver_stmt.order_by(desc(AssignmentSubmission.version)).limit(1)
         ver_res = await db.execute(ver_stmt)
         latest_ver = ver_res.scalar_one_or_none()
         # 7b. Enforce maximum attempts (E-ASN-03)
@@ -801,6 +920,10 @@ class AssessmentSubmissionService:
             assignment_id=assignment_id,
             user_id=user_id,
             version=new_version,
+            idempotency_key=payload.idempotency_key,
+            milestone_id=milestone.id if milestone else None,
+            group_id=group.id if group else None,
+            group_beneficiary_snapshot=group_snapshot,
             project_title=payload.project_title,
             file_url=first_file_path or payload.file_url,
             git_repo_url=git_repo_url,
@@ -813,7 +936,7 @@ class AssessmentSubmissionService:
             submitted_at=now,
             is_late=is_late,
             late_penalty_applied=late_penalty_applied,
-            status="PENDING_VIVA" if assignment.is_viva_required else "SUBMITTED"
+            status="PENDING_VIVA" if is_viva_required else "SUBMITTED"
         )
         for artifact in artifact_records:
             artifact.submission_id = submission.id
@@ -822,13 +945,57 @@ class AssessmentSubmissionService:
         await db.flush()
 
         # 10. Prepare Viva Sandbox defense questions if required
-        if assignment.is_viva_required:
+        if is_viva_required and group is not None:
+            for snapshot_member in group_snapshot:
+                db.add(VivaMemberSession(
+                    submission_id=submission.id,
+                    student_id=uuid.UUID(snapshot_member["student_id"]),
+                    submission_version=submission.version,
+                    question_count=viva_question_count,
+                    questions_answers={"total_questions": viva_question_count, "current_index": 1, "questions": [], "answers": {}},
+                    status="GENERATING",
+                ))
+            await db.commit()
+            await db.refresh(submission, attribute_names=["artifacts"])
+            course_name = assignment.course.name if assignment.course else ""
+            if background_tasks is not None:
+                background_tasks.add_task(
+                    self._prepare_group_viva_questions_bg,
+                    submission_id=submission.id,
+                    assignment_title=assignment.title,
+                    assignment_instructions=assignment.instructions,
+                    question_count=viva_question_count,
+                    difficulty=viva_difficulty,
+                    course_name=course_name,
+                    project_title=submission.project_title or "",
+                    file_url=first_file_path or payload.file_url,
+                    git_repo_url=git_repo_url,
+                    file_name=payload.file_name,
+                    ai_disclosure=payload.ai_disclosure.model_dump(),
+                )
+            else:
+                await self._prepare_group_viva_questions_bg(
+                    submission_id=submission.id,
+                    assignment_title=assignment.title,
+                    assignment_instructions=assignment.instructions,
+                    question_count=viva_question_count,
+                    difficulty=viva_difficulty,
+                    course_name=course_name,
+                    project_title=submission.project_title or "",
+                    file_url=first_file_path or payload.file_url,
+                    git_repo_url=git_repo_url,
+                    file_name=payload.file_name,
+                    ai_disclosure=payload.ai_disclosure.model_dump(),
+                )
+            return SubmissionResponse.model_validate(submission)
+
+        if is_viva_required:
             if background_tasks is not None:
                 viva_transcript = VivaTranscript(
                     id=uuid.uuid4(),
                     submission_id=submission.id,
                     questions_answers={
-                        "total_questions": assignment.viva_question_count,
+                        "total_questions": viva_question_count,
                         "current_index": 1,
                         "questions": [],
                         "answers": {},
@@ -844,13 +1011,15 @@ class AssessmentSubmissionService:
                 background_tasks.add_task(
                     self._prepare_viva_questions_bg,
                     transcript_id=viva_transcript.id,
+                    submission_id=submission.id,
                     assignment_title=assignment.title,
                     assignment_instructions=assignment.instructions,
-                    question_count=assignment.viva_question_count,
+                    question_count=viva_question_count,
+                    difficulty=viva_difficulty,
                     course_name=course_name,
                     project_title=submission.project_title or "",
                     file_url=first_file_path or payload.file_url,
-                    git_repo_url=None,
+                    git_repo_url=git_repo_url,
                     file_name=payload.file_name,
                     ai_disclosure=payload.ai_disclosure.model_dump(),
                 )
@@ -865,6 +1034,16 @@ class AssessmentSubmissionService:
 
         await db.commit()
         await db.refresh(submission, attribute_names=["artifacts"])
+        if background_tasks is not None:
+            background_tasks.add_task(
+                self._prepare_submission_summary_bg,
+                submission_id=submission.id,
+                file_url=first_file_path or payload.file_url,
+                git_repo_url=git_repo_url,
+                file_name=payload.file_name,
+                project_title=submission.project_title or "",
+                assignment_title=assignment.title,
+            )
         return SubmissionResponse.model_validate(submission)
 
     @staticmethod
@@ -885,12 +1064,132 @@ class AssessmentSubmissionService:
             logger.warning("Git repository reachability check failed for %s: %s", repo_url, exc)
             return False
 
+    @staticmethod
+    def _summary_source_digest(submission: AssignmentSubmission, assignment_title: str) -> str:
+        artifact_inputs = []
+        for artifact in sorted(submission.artifacts or [], key=lambda row: str(row.id)):
+            artifact_inputs.append({
+                "artifact_type": artifact.artifact_type,
+                "sha256": artifact.sha256_checksum,
+                "commit": artifact.github_commit_sha,
+                "source": artifact.source_url,
+                "name": artifact.original_name,
+            })
+        canonical = json.dumps({
+            "submission_id": str(submission.id),
+            "version": submission.version,
+            "milestone_id": str(submission.milestone_id) if submission.milestone_id else None,
+            "project_title": submission.project_title,
+            "assignment_title": assignment_title,
+            "artifacts": artifact_inputs,
+        }, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+        return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+    async def _load_or_build_submission_summary(
+        self,
+        submission_id: uuid.UUID,
+        *,
+        file_path: Optional[str],
+        git_repo_url: Optional[str],
+        file_name: Optional[str],
+        project_title: str,
+        assignment_title: str,
+    ) -> tuple[Optional[UniversalSubmissionDigest], str, Optional[uuid.UUID]]:
+        """Build once for an immutable version and reuse only a digest-matching saved result."""
+        prompt_version = "submission-summary-v1"
+        async with AsyncSessionLocal() as bg_db:
+            result = await bg_db.execute(
+                select(AssignmentSubmission)
+                .where(AssignmentSubmission.id == submission_id)
+                .options(selectinload(AssignmentSubmission.artifacts))
+            )
+            submission = result.scalar_one_or_none()
+            if submission is None:
+                return None, "FAILED", None
+            input_digest = self._summary_source_digest(submission, assignment_title)
+            summary = await bg_db.scalar(select(SubmissionSummary).where(
+                SubmissionSummary.submission_id == submission_id,
+                SubmissionSummary.submission_version == submission.version,
+            ).with_for_update())
+            if summary and summary.input_digest_sha256 != input_digest:
+                summary.status = "FAILED"
+                summary.error_code = "SOURCE_DIGEST_MISMATCH"
+                await bg_db.commit()
+                return None, "FAILED", summary.id
+            if summary and summary.status in {"COMPLETED", "HUMAN_REVIEW"}:
+                return UniversalSubmissionDigest(
+                    summary.digest_type or "DOCUMENT",
+                    summary.summary_text or "",
+                    dict(summary.summary_metadata or {}),
+                ), summary.status, summary.id
+            if summary and summary.status == "PENDING":
+                now = datetime.now(timezone.utc)
+                updated_at = summary.updated_at or summary.created_at
+                if updated_at and updated_at > now - timedelta(minutes=10):
+                    return None, "PENDING", summary.id
+                # Recover from a worker/process crash that left a permanent pending row.
+                summary.status = "FAILED"
+                summary.error_code = "STALE_PENDING_RETRY"
+                await bg_db.commit()
+            if summary is None:
+                summary = SubmissionSummary(
+                    submission_id=submission.id,
+                    submission_version=submission.version,
+                    input_digest_sha256=input_digest,
+                    prompt_version=prompt_version,
+                    status="PENDING",
+                )
+                bg_db.add(summary)
+                await bg_db.commit()
+                await bg_db.refresh(summary)
+            else:
+                summary.status = "PENDING"
+                summary.error_code = None
+                await bg_db.commit()
+            summary_id = summary.id
+
+        try:
+            digest = await self.digest_builder.build_digest(
+                file_path=file_path,
+                # Prefer the persisted local snapshot when one exists. Never re-fetch a live GitHub head
+                # for evidence tied to an immutable submission version.
+                git_repo_url=git_repo_url if not file_path else None,
+                file_name=file_name,
+                project_title=project_title,
+                assignment_title=assignment_title,
+            )
+            is_live_summary = digest.metadata.get("summarizer_mode") == "gemini_long_context"
+            summary_status = "COMPLETED" if is_live_summary else "HUMAN_REVIEW"
+            async with AsyncSessionLocal() as bg_db:
+                summary = await bg_db.get(SubmissionSummary, summary_id)
+                if summary:
+                    summary.summary_text = digest.content[:100_000] if digest.content else None
+                    summary.digest_type = digest.digest_type
+                    summary.summary_metadata = dict(digest.metadata or {})
+                    summary.provider_model = getattr(self.ai_gateway, "gemini_model", None) if is_live_summary else None
+                    summary.prompt_version = prompt_version
+                    summary.status = summary_status if digest.content else "FAILED"
+                    summary.error_code = None if digest.content else "EMPTY_SUMMARY"
+                    await bg_db.commit()
+            return digest, summary_status, summary_id
+        except Exception as exc:
+            logger.error("Submission summary generation failed for %s (%s)", submission_id, type(exc).__name__)
+            async with AsyncSessionLocal() as bg_db:
+                summary = await bg_db.get(SubmissionSummary, summary_id)
+                if summary:
+                    summary.status = "FAILED"
+                    summary.error_code = type(exc).__name__[:100]
+                    await bg_db.commit()
+            return None, "FAILED", summary_id
+
     async def _prepare_viva_questions_bg(
         self,
         transcript_id: uuid.UUID,
+        submission_id: uuid.UUID,
         assignment_title: str,
         assignment_instructions: str,
         question_count: int,
+        difficulty: str,
         course_name: str,
         project_title: str,
         file_url: Optional[str],
@@ -900,13 +1199,27 @@ class AssessmentSubmissionService:
     ) -> None:
         """Background worker building submission digest and generating Viva questions."""
         try:
-            digest = await self.digest_builder.build_digest(
+            digest, summary_status, summary_id = await self._load_or_build_submission_summary(
+                submission_id,
                 file_path=file_url,
                 git_repo_url=git_repo_url,
                 file_name=file_name,
                 project_title=project_title,
                 assignment_title=assignment_title,
             )
+            if digest is None or summary_status != "COMPLETED":
+                async with AsyncSessionLocal() as bg_db:
+                    transcript = await bg_db.get(VivaTranscript, transcript_id)
+                    if transcript:
+                        transcript.status = "FAILED"
+                        transcript.questions_answers = {
+                            **(transcript.questions_answers or {}),
+                            "summary_status": summary_status,
+                            "summary_id": str(summary_id) if summary_id else None,
+                            "human_review_required": True,
+                        }
+                        await bg_db.commit()
+                return
             questions = await self.ai_gateway.generate_viva_questions(
                 assignment_title=assignment_title,
                 assignment_instructions=assignment_instructions,
@@ -916,28 +1229,40 @@ class AssessmentSubmissionService:
                 question_count=question_count,
                 course_name=course_name,
                 project_title=project_title,
+                difficulty=difficulty,
             )
+            if self.ai_gateway.last_generation_source != "gemini_live":
+                async with AsyncSessionLocal() as bg_db:
+                    transcript = await bg_db.get(VivaTranscript, transcript_id)
+                    if transcript:
+                        transcript.status = "FAILED"
+                        transcript.questions_answers = {
+                            **(transcript.questions_answers or {}),
+                            "summary_status": summary_status,
+                            "summary_id": str(summary_id) if summary_id else None,
+                            "human_review_required": True,
+                            "question_generation_source": "deterministic_fallback",
+                        }
+                        await bg_db.commit()
+                return
             ai_digest_summary = digest.content
             digest_type = digest.digest_type
             digest_metadata = digest.metadata
             summarizer_mode = digest.metadata.get("summarizer_mode", "unknown")
             generation_source = self.ai_gateway.last_generation_source
         except Exception as exc:
-            logger.error("Background Viva preparation failed (%s), using deterministic fallback", exc)
-            ai_digest_summary = ""
-            digest_type = "DOCUMENT"
-            digest_metadata = {"error": str(exc)}
-            summarizer_mode = "error_fallback"
-            generation_source = "deterministic_fallback"
-            questions = self.ai_gateway._generate_deterministic_questions(
-                course_name=course_name,
-                assignment_title=assignment_title,
-                project_title=project_title,
-                digest_type="DOCUMENT",
-                digest_content="",
-                ai_disclosure=ai_disclosure,
-                question_count=question_count,
-            )
+            logger.error("Background Viva preparation failed (%s)", type(exc).__name__)
+            async with AsyncSessionLocal() as bg_db:
+                transcript = await bg_db.get(VivaTranscript, transcript_id)
+                if transcript:
+                    transcript.status = "FAILED"
+                    transcript.questions_answers = {
+                        **(transcript.questions_answers or {}),
+                        "human_review_required": True,
+                        "generation_error": type(exc).__name__,
+                    }
+                    await bg_db.commit()
+            return
 
         async with AsyncSessionLocal() as bg_db:
             res = await bg_db.execute(select(VivaTranscript).where(VivaTranscript.id == transcript_id))
@@ -953,9 +1278,115 @@ class AssessmentSubmissionService:
                     "digest_metadata": digest_metadata,
                     "summarizer_mode": summarizer_mode,
                     "generation_source": generation_source,
+                    "summary_status": summary_status,
+                    "summary_id": str(summary_id),
                 }
                 transcript.status = "READY"
                 await bg_db.commit()
+
+    async def _prepare_group_viva_questions_bg(
+        self,
+        submission_id: uuid.UUID,
+        *,
+        assignment_title: str,
+        assignment_instructions: str,
+        question_count: int,
+        difficulty: str,
+        course_name: str,
+        project_title: str,
+        file_url: Optional[str],
+        git_repo_url: Optional[str],
+        file_name: Optional[str],
+        ai_disclosure: dict,
+    ) -> None:
+        """Generate one shared summary and a private N-question set for each snapshotted member."""
+        digest, summary_status, summary_id = await self._load_or_build_submission_summary(
+            submission_id,
+            file_path=file_url,
+            git_repo_url=git_repo_url,
+            file_name=file_name,
+            project_title=project_title,
+            assignment_title=assignment_title,
+        )
+        async with AsyncSessionLocal() as bg_db:
+            sessions = list((await bg_db.scalars(select(VivaMemberSession).where(
+                VivaMemberSession.submission_id == submission_id,
+            ).order_by(VivaMemberSession.student_id))).all())
+            if digest is None or summary_status != "COMPLETED":
+                for session in sessions:
+                    session.status = "HUMAN_REVIEW"
+                    session.summary_id = summary_id
+                    session.questions_answers = {
+                        "total_questions": session.question_count,
+                        "current_index": 1,
+                        "questions": [],
+                        "answers": {},
+                        "summary_status": summary_status,
+                        "human_review_required": True,
+                    }
+                await bg_db.commit()
+                return
+            for index, session in enumerate(sessions, start=1):
+                questions = await self.ai_gateway.generate_viva_questions(
+                    assignment_title=assignment_title,
+                    assignment_instructions=assignment_instructions,
+                    digest_type=digest.digest_type,
+                    digest_content=digest.content,
+                    ai_disclosure=ai_disclosure,
+                    question_count=session.question_count,
+                    course_name=course_name,
+                    project_title=project_title,
+                    difficulty=difficulty,
+                    member_variant=f"Question set variation {index}; use distinct angles without adding facts absent from the shared saved summary.",
+                )
+                if self.ai_gateway.last_generation_source != "gemini_live":
+                    session.status = "HUMAN_REVIEW"
+                    session.questions_answers = {
+                        "total_questions": session.question_count,
+                        "current_index": 1,
+                        "questions": [],
+                        "answers": {},
+                        "summary_status": summary_status,
+                        "human_review_required": True,
+                        "question_generation_source": "deterministic_fallback",
+                    }
+                    session.summary_id = summary_id
+                    continue
+                session.status = "READY"
+                session.summary_id = summary_id
+                session.provider_model = getattr(self.ai_gateway, "gemini_model", None)
+                session.prompt_version = "viva-questions-v2"
+                session.questions_answers = {
+                    "total_questions": session.question_count,
+                    "current_index": 1,
+                    "questions": questions,
+                    "answers": {},
+                    "difficulty": difficulty,
+                    "summary_id": str(summary_id),
+                    "summary_status": summary_status,
+                    "generation_source": "gemini_live",
+                }
+            await bg_db.commit()
+
+    async def _prepare_submission_summary_bg(
+        self,
+        submission_id: uuid.UUID,
+        *,
+        file_url: Optional[str],
+        git_repo_url: Optional[str],
+        file_name: Optional[str],
+        project_title: str,
+        assignment_title: str,
+    ) -> None:
+        """Persist a version-bound summary even when Viva is not part of the assignment."""
+        await self._load_or_build_submission_summary(
+            submission_id,
+            file_path=file_url,
+            git_repo_url=git_repo_url,
+            file_name=file_name,
+            project_title=project_title,
+            assignment_title=assignment_title,
+        )
 
     async def _initialize_viva_transcript(
         self,
@@ -984,6 +1415,7 @@ class AssessmentSubmissionService:
             question_count=assignment.viva_question_count,
             course_name=course_name,
             project_title=submission.project_title or "",
+            difficulty=assignment.viva_difficulty,
         )
 
         qa_payload = {

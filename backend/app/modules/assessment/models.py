@@ -59,6 +59,7 @@ class Assignment(Base):
     late_penalty_percent = Column(Numeric(4, 2), nullable=False, default=5.0)
     is_viva_required = Column(Boolean, nullable=False, default=True)
     viva_question_count = Column(Integer, nullable=False, default=3)
+    viva_difficulty = Column(String(10), nullable=False, default="MEDIUM")
     ai_policy_level = Column(String(20), nullable=False, default="YELLOW")
     is_published = Column(Boolean, nullable=False, default=False)
     available_from = Column(DateTime(timezone=True), nullable=True)
@@ -137,6 +138,7 @@ class AssignmentSubmission(Base):
     rubric_version = Column(Integer, nullable=True)
     group_beneficiary_snapshot = Column(JSONB, nullable=False, default=list)
     version = Column(Integer, nullable=False, default=1)
+    idempotency_key = Column(UUID(as_uuid=True), nullable=True)
     project_title = Column(String(255), nullable=True)
     file_url = Column(String(500), nullable=True)
     git_repo_url = Column(String(500), nullable=True)
@@ -206,6 +208,57 @@ class VivaTranscript(Base):
     submission = relationship("AssignmentSubmission", back_populates="viva_transcript")
 
 
+class SubmissionSummary(Base):
+    """AI summary persisted for one immutable submission version and input digest."""
+    __tablename__ = "submission_summaries"
+    __table_args__ = (
+        UniqueConstraint("submission_id", "submission_version", name="uq_submission_summary_version"),
+        {"schema": "assessment"},
+    )
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    submission_id = Column(UUID(as_uuid=True), ForeignKey("assessment.assignment_submissions.id", ondelete="CASCADE"), nullable=False)
+    submission_version = Column(Integer, nullable=False)
+    input_digest_sha256 = Column(String(64), nullable=False)
+    summary_text = Column(Text, nullable=True)
+    digest_type = Column(String(20), nullable=True)
+    summary_metadata = Column(JSONB, nullable=False, default=dict)
+    provider_model = Column(String(120), nullable=True)
+    prompt_version = Column(String(60), nullable=False)
+    status = Column(String(20), nullable=False, default="PENDING")
+    error_code = Column(String(100), nullable=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+    updated_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
+
+
+class VivaMemberSession(Base):
+    """Private Viva questions, answers, timeout state and sealed evidence for one member."""
+    __tablename__ = "viva_member_sessions"
+    __table_args__ = (
+        UniqueConstraint("submission_id", "student_id", name="uq_viva_member_submission"),
+        {"schema": "assessment"},
+    )
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    submission_id = Column(UUID(as_uuid=True), ForeignKey("assessment.assignment_submissions.id", ondelete="CASCADE"), nullable=False)
+    student_id = Column(UUID(as_uuid=True), ForeignKey("identity.users.id", ondelete="RESTRICT"), nullable=False)
+    summary_id = Column(UUID(as_uuid=True), ForeignKey("assessment.submission_summaries.id", ondelete="SET NULL"), nullable=True)
+    submission_version = Column(Integer, nullable=False)
+    question_count = Column(Integer, nullable=False)
+    questions_answers = Column(JSONB, nullable=False, default=dict)
+    status = Column(String(24), nullable=False, default="PENDING")
+    provider_model = Column(String(120), nullable=True)
+    prompt_version = Column(String(60), nullable=True)
+    started_at = Column(DateTime(timezone=True), nullable=True)
+    deadline_at = Column(DateTime(timezone=True), nullable=True)
+    completed_at = Column(DateTime(timezone=True), nullable=True)
+    sealed_at = Column(DateTime(timezone=True), nullable=True)
+    evidence_checksum = Column(String(64), nullable=True)
+    violation_logs = Column(JSONB, nullable=False, default=list)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+    updated_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
+
+
 class IntegrityPledge(Base):
     """Append-only electronic academic integrity pledge in assessment.integrity_pledges."""
 
@@ -241,6 +294,8 @@ class AssignmentMilestone(Base):
     until_date = Column(DateTime(timezone=True), nullable=True)
     sort_order = Column(Integer, nullable=False, default=1)
     is_viva_required = Column(Boolean, nullable=False, default=False)
+    viva_difficulty = Column(String(10), nullable=False, default="MEDIUM")
+    viva_question_count = Column(Integer, nullable=False, default=3)
     note = Column(Text, nullable=True)
     guide_artifact_key = Column(String(500), nullable=True)
     grade_category = Column(String(20), nullable=True)

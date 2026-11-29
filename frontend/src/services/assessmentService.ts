@@ -397,6 +397,10 @@ export const assessmentService = {
     return httpRequest<StudentGroupResponse[]>(`/assessments/assignments/${assignmentId}/groups`);
   },
 
+  getGroupSubmissionProgress(assignmentId: string): Promise<{ assignment_id: string; groups: Array<{ group_id: string; group_name: string; checkpoints: Array<{ milestone_id: string | null; milestone_title: string; due_at: string; until_at: string | null; status: string; submission_id: string | null; version: number | null; submitted_at: string | null; members: Array<{ student_id: string; student_name: string; status: string; is_beneficiary: boolean }> }> }> }> {
+    return httpRequest(`/assessments/assignments/${assignmentId}/group-progress`);
+  },
+
   listAssignmentGroupRoster(assignmentId: string): Promise<AssignmentGroupRosterStudent[]> {
     return httpRequest<AssignmentGroupRosterStudent[]>(`/assessments/assignments/${assignmentId}/group-roster`);
   },

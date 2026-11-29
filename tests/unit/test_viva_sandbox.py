@@ -48,6 +48,7 @@ async def test_viva_start_session_duration_calculation():
     mock_transcript.submission = mock_sub
 
     db = AsyncMock()
+    db.scalar = AsyncMock(return_value=None)
     mock_res = MagicMock()
     mock_res.scalar_one_or_none.return_value = mock_transcript
     db.execute.return_value = mock_res
@@ -79,6 +80,7 @@ async def test_viva_answer_enforces_minimum_50_words():
     mock_transcript.submission = mock_sub
 
     db = AsyncMock()
+    db.scalar = AsyncMock(return_value=None)
     mock_res = MagicMock()
     mock_res.scalar_one_or_none.return_value = mock_transcript
     db.execute.return_value = mock_res
@@ -117,6 +119,7 @@ async def test_viva_sequential_answers_and_final_completion():
     mock_transcript.submission = mock_sub
 
     db = AsyncMock()
+    db.scalar = AsyncMock(return_value=None)
     mock_res = MagicMock()
     mock_res.scalar_one_or_none.return_value = mock_transcript
     db.execute.return_value = mock_res
@@ -196,6 +199,7 @@ async def test_viva_record_security_violations():
     mock_transcript.submission = mock_sub
 
     db = AsyncMock()
+    db.scalar = AsyncMock(return_value=None)
     mock_res = MagicMock()
     mock_res.scalar_one_or_none.return_value = mock_transcript
     db.execute.return_value = mock_res
@@ -245,6 +249,7 @@ async def test_viva_preparing_raises_409_and_timeout_seals_session():
     mock_transcript.submission = mock_sub
 
     db = AsyncMock()
+    db.scalar = AsyncMock(return_value=None)
     mock_res = MagicMock()
     mock_res.scalar_one_or_none.return_value = mock_transcript
     db.execute.return_value = mock_res
@@ -284,6 +289,7 @@ async def test_viva_timeout_endpoint_cannot_seal_before_server_deadline():
     )
     transcript.submission = AssignmentSubmission(id=submission_id, user_id=user_id, status="IN_VIVA")
     db = AsyncMock()
+    db.scalar = AsyncMock(return_value=None)
     result = MagicMock()
     result.scalar_one_or_none.return_value = transcript
     db.execute.return_value = result

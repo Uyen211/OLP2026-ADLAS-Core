@@ -5,7 +5,9 @@
 
 import uuid
 from typing import Optional
+from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, Request, status
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db
 from app.modules.assessment.authoring_schemas import (
@@ -41,6 +43,7 @@ from app.modules.assessment.authoring_schemas import (
 )
 from app.modules.assessment.authoring_service import AssignmentAuthoringService
 from app.modules.assessment.group_service import GroupService
+from app.modules.assessment.models import AssignmentMilestone, AssignmentSubmission
 from app.modules.assessment.peer_review_service import PeerReviewService
 from app.modules.assessment.pledge_service import PledgeService
 from app.modules.assessment.rubric_service import RubricService
@@ -253,6 +256,57 @@ async def list_groups(
 ):
     groups = await GroupService(db).list_groups(assignment_id, current_user.user)
     return [_to_student_group_response(g) for g in groups]
+
+
+@router.get("/assignments/{assignment_id}/group-progress")
+async def get_group_submission_progress(
+    assignment_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    current_user: CurrentUser = Depends(get_current_user),
+):
+    """Instructor progress view derived from saved group submissions and immutable beneficiary snapshots."""
+    service = GroupService(db)
+    assignment = await service._get_assignment(assignment_id)
+    await service._assert_instructor(assignment.course_id, current_user.user)
+    groups = await service.list_groups(assignment_id)
+    milestones = list((await db.scalars(select(AssignmentMilestone).where(
+        AssignmentMilestone.assignment_id == assignment_id,
+    ).order_by(AssignmentMilestone.sort_order))).all())
+    submissions = list((await db.scalars(select(AssignmentSubmission).where(
+        AssignmentSubmission.assignment_id == assignment_id,
+        AssignmentSubmission.group_id.is_not(None),
+    ).order_by(AssignmentSubmission.submitted_at.desc()))).all())
+    latest: dict[tuple[uuid.UUID, Optional[uuid.UUID]], AssignmentSubmission] = {}
+    for submission in submissions:
+        latest.setdefault((submission.group_id, submission.milestone_id), submission)
+    now = datetime.now(timezone.utc)
+    checkpoints = milestones or [None]
+    result = []
+    for group in groups:
+        group_items = []
+        for milestone in checkpoints:
+            due_at = milestone.due_date if milestone else assignment.due_date
+            until_at = milestone.until_date if milestone else assignment.until_date
+            submission = latest.get((group.id, milestone.id if milestone else None))
+            state = "SUBMITTED" if submission else ("MISSING" if now <= (until_at or due_at) else "OVERDUE")
+            snapshot = {str(item.get("student_id")) for item in (submission.group_beneficiary_snapshot or []) if isinstance(item, dict)} if submission else set()
+            group_items.append({
+                "milestone_id": str(milestone.id) if milestone else None,
+                "milestone_title": milestone.title if milestone else "Bài nộp",
+                "due_at": due_at.isoformat(), "until_at": until_at.isoformat() if until_at else None,
+                "status": "LATE" if submission and submission.is_late else state,
+                "submission_id": str(submission.id) if submission else None,
+                "version": submission.version if submission else None,
+                "submitted_at": submission.submitted_at.isoformat() if submission else None,
+                "members": [{
+                    "student_id": str(member.student_id),
+                    "student_name": member.student.full_name if member.student else "Sinh viên",
+                    "status": "SUBMITTED" if str(member.student_id) in snapshot else "NOT_INCLUDED" if submission else state,
+                    "is_beneficiary": str(member.student_id) in snapshot,
+                } for member in group.members],
+            })
+        result.append({"group_id": str(group.id), "group_name": group.group_name, "checkpoints": group_items})
+    return {"assignment_id": str(assignment_id), "groups": result}
 
 
 @router.get("/assignments/{assignment_id}/group-roster", response_model=list[AssignmentRosterStudentResponse])

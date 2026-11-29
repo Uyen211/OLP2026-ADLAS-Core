@@ -57,6 +57,8 @@ class SubmissionCreateRequest(BaseModel):
     git_repo_url: Optional[str] = Field(None, max_length=500)
     comments: Optional[str] = None
     artifacts: List[SubmissionArtifactInput] = Field(default_factory=list, max_length=20)
+    milestone_id: Optional[uuid.UUID] = None
+    idempotency_key: Optional[uuid.UUID] = None
     ai_disclosure: AIDisclosureSchema
     is_pledge_signed: bool = Field(True, description="Student academic integrity pledge")
 
@@ -77,6 +79,10 @@ class SubmissionResponse(BaseModel):
     id: uuid.UUID
     assignment_id: uuid.UUID
     user_id: uuid.UUID
+    milestone_id: Optional[uuid.UUID] = None
+    group_id: Optional[uuid.UUID] = None
+    group_beneficiary_snapshot: List[Dict[str, Any]] = Field(default_factory=list)
+    my_viva_status: Optional[str] = None
     version: int
     project_title: Optional[str] = None
     file_url: Optional[str] = None
@@ -103,6 +109,7 @@ class AssignmentDetailResponse(BaseModel):
     instructions: str
     attachment_url: Optional[str] = None
     submission_type: str
+    submission_schedule_mode: str = "SINGLE"
     allowed_extensions: str
     max_file_size_mb: int
     due_date: datetime
@@ -110,6 +117,7 @@ class AssignmentDetailResponse(BaseModel):
     late_penalty_percent: float
     is_viva_required: bool
     viva_question_count: int
+    viva_difficulty: str = "MEDIUM"
     ai_policy_level: str = "YELLOW"
     my_role: Optional[str] = None
     is_published: bool = True
@@ -250,6 +258,8 @@ class SubmissionReviewDetailResponse(BaseModel):
     student_id: uuid.UUID
     student_name: str
     student_email: str
+    group_id: Optional[uuid.UUID] = None
+    group_beneficiary_snapshot: List[Dict[str, Any]] = Field(default_factory=list)
     version: int
     project_title: Optional[str] = None
     file_url: Optional[str] = None
@@ -267,6 +277,8 @@ class SubmissionReviewDetailResponse(BaseModel):
     viva_started_at: Optional[datetime] = None
     viva_completed_at: Optional[datetime] = None
     ai_digest_summary: Optional[str] = None
+    summary_status: Optional[str] = None
+    summary_provider_model: Optional[str] = None
     digest_type: Optional[str] = None
     digest_metadata: Dict[str, Any] = Field(default_factory=dict)
     summarizer_mode: Optional[str] = None
@@ -274,6 +286,7 @@ class SubmissionReviewDetailResponse(BaseModel):
     total_questions: int = 0
     questions: List[VivaQuestionSchema] = Field(default_factory=list)
     answers: Dict[str, VivaAnswerEntrySchema] = Field(default_factory=dict)
+    group_viva_members: List[Dict[str, Any]] = Field(default_factory=list)
     violation_logs: List[Dict[str, Any]] = Field(default_factory=list)
     teacher_score: Optional[float] = None
     teacher_feedback: Optional[str] = None
