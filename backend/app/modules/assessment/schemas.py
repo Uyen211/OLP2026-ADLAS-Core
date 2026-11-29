@@ -200,7 +200,7 @@ class VivaAnswerSubmitResponse(BaseModel):
 class VivaSecurityViolationRequest(BaseModel):
     """Payload to record security violation during Viva exam."""
 
-    violation_type: str = Field(..., description="'PASTE_ATTEMPT' or 'WINDOW_BLUR'")
+    violation_type: Literal["PASTE_ATTEMPT", "WINDOW_BLUR"]
     details: Optional[Dict[str, Any]] = None
 
 

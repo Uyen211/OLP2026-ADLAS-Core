@@ -88,6 +88,15 @@ class VivaTimeoutException(ADLASException):
         )
 
 
+class VivaTimeoutNotReachedException(ADLASException):
+    def __init__(self):
+        super().__init__(
+            code="E-VIVA-06",
+            detail="The server-side Viva deadline has not been reached yet.",
+            status_code=status.HTTP_409_CONFLICT,
+        )
+
+
 class IntegrityPledgeRequiredException(ADLASException):
     def __init__(self):
         super().__init__(
@@ -103,6 +112,33 @@ class VivaSessionPreparingException(ADLASException):
             code="E-VIVA-PREPARING",
             detail="Viva defense questions are still being prepared. Please retry in a few seconds.",
             status_code=status.HTTP_409_CONFLICT
+        )
+
+
+class VivaSessionNotActiveException(ADLASException):
+    def __init__(self):
+        super().__init__(
+            code="E-VIVA-05",
+            detail="Viva Sandbox session is not active or its evidence has already been sealed.",
+            status_code=status.HTTP_409_CONFLICT,
+        )
+
+
+class VivaEvidenceNotSealedException(ADLASException):
+    def __init__(self):
+        super().__init__(
+            code="E-VIVA-EVIDENCE-01",
+            detail="Viva evidence is not available until the session has been sealed.",
+            status_code=status.HTTP_409_CONFLICT,
+        )
+
+
+class VivaEvidenceIntegrityException(ADLASException):
+    def __init__(self):
+        super().__init__(
+            code="E-VIVA-EVIDENCE-02",
+            detail="The Viva evidence checksum does not match the stored transcript.",
+            status_code=status.HTTP_409_CONFLICT,
         )
 
 

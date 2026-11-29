@@ -124,17 +124,21 @@ export const VivaSandboxPage: React.FC = () => {
     toast.error("Hết giờ làm bài vấn đáp! Hệ thống đang tự động niêm phong phiên thi...");
     try {
       const timeSpent = Math.max(0, Math.floor((Date.now() - questionStartTime) / 1000));
-      await assessmentService.timeoutVivaSession(submissionId, {
+      const result = await assessmentService.timeoutVivaSession(submissionId, {
         question_id: currentQuestion?.id,
         answer_text: answerText.trim() || undefined,
         time_spent_seconds: timeSpent,
       });
+      if (result.is_completed) {
+        setIsCompleted(true);
+      } else {
+        await initSession();
+      }
     } catch {
-      // Even if network fails, seal UI state
-    } finally {
-      setIsCompleted(true);
+      toast.error("Chưa nhận được xác nhận kết thúc từ máy chủ. Hãy kết nối lại hoặc tải lại phòng thi để đồng bộ trạng thái.");
+      await initSession();
     }
-  }, [submissionId, currentQuestion, answerText, questionStartTime]);
+  }, [submissionId, currentQuestion, answerText, questionStartTime, initSession]);
 
   useEffect(() => {
     handleTimeExpireRef.current = () => {
@@ -470,7 +474,7 @@ export const VivaSandboxPage: React.FC = () => {
           <div className="flex items-center gap-3">
             <div
               className={clsx(
-                "flex items-center gap-1.5 rounded-full px-4 py-1.5 font-mm-mono text-sm font-bold transition-all border",
+                "flex items-center gap-1.5 rounded-full px-4 py-1.5 font-mm-mono text-sm font-bold transition-all border motion-reduce:animate-none motion-reduce:transition-none",
                 remainingSeconds < 120
                   ? "bg-rose-50 text-rose-600 border-rose-300 animate-pulse"
                   : remainingSeconds < 300
@@ -479,7 +483,7 @@ export const VivaSandboxPage: React.FC = () => {
               )}
             >
               <Clock className="h-4 w-4 text-mm-blue-primary" />
-              <span>{formattedTime}</span>
+              <span role="timer" aria-label={`Thời gian còn lại ${formattedTime}`} aria-live="off">{formattedTime}</span>
             </div>
           </div>
 
@@ -507,7 +511,15 @@ export const VivaSandboxPage: React.FC = () => {
         </div>
 
         {/* Progress Bar */}
-        <div className="h-1 w-full bg-[#f3f4f6]">
+        <div
+          className="h-1 w-full bg-[#f3f4f6]"
+          role="progressbar"
+          aria-label="Tiến độ câu hỏi vấn đáp"
+          aria-valuemin={0}
+          aria-valuemax={totalQuestions}
+          aria-valuenow={currentIdx}
+          aria-valuetext={`Câu ${currentIdx} trên ${totalQuestions}`}
+        >
           <div
             className="h-1 bg-mm-blue-primary transition-all duration-300"
             style={{ width: `${progressPercent}%` }}
@@ -519,7 +531,7 @@ export const VivaSandboxPage: React.FC = () => {
       <main className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
         {/* Window Blur Alert Banner (if user navigated away) */}
         {windowBlurWarning && (
-          <div className="mb-6 flex items-start justify-between rounded-xl border border-amber-300 bg-amber-50/90 p-4 text-amber-900 shadow-xs">
+          <div role="alert" aria-live="assertive" className="mb-6 flex items-start justify-between rounded-xl border border-amber-300 bg-amber-50/90 p-4 text-amber-900 shadow-xs motion-reduce:animate-none">
             <div className="flex items-start gap-3">
               <AlertTriangle className="h-5 w-5 text-amber-600 flex-shrink-0 mt-0.5" />
               <div>

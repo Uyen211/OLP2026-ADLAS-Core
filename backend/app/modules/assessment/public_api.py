@@ -4,13 +4,19 @@
 """Public read-only contract exposed by Assessment Context for TV1 (SpeedGrader/Gradebook) and TV2."""
 
 from dataclasses import dataclass
+from copy import deepcopy
 from datetime import datetime
 from decimal import Decimal
-from typing import Any, List, Optional, Tuple
+import hashlib
+import json
+from typing import Any, Dict, List, Optional, Tuple
 import uuid
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.modules.assessment.exceptions import AssessmentNotFoundException
 from app.modules.assessment.repository import AssessmentRepository
+from app.modules.assessment.models import VivaTranscript
+from app.modules.assessment.exceptions import VivaEvidenceIntegrityException, VivaEvidenceNotSealedException
+from sqlalchemy import select
 from app.modules.course.public_api import CoursePublicService
 
 
@@ -50,6 +56,21 @@ class AssignmentPolicyDTO:
     max_points: Decimal
     max_attempts: Optional[int]
     is_viva_required: bool
+
+
+@dataclass(frozen=True)
+class VivaEvidenceDTO:
+    """Read-only evidence snapshot. Consumers cannot receive an ORM entity."""
+
+    transcript_id: uuid.UUID
+    submission_id: uuid.UUID
+    status: str
+    questions_answers: Dict[str, Any]
+    violation_logs: Tuple[Dict[str, Any], ...]
+    started_at: datetime
+    completed_at: Optional[datetime]
+    sealed_at: datetime
+    evidence_checksum: str
 
 
 class AssessmentPublicService:
@@ -106,6 +127,40 @@ class AssessmentPublicService:
 
     async def has_signed_pledge(self, assignment_id: uuid.UUID, user_id: uuid.UUID) -> bool:
         return await self.repo.has_pledge(assignment_id, user_id)
+
+    async def get_viva_evidence(self, submission_id: uuid.UUID) -> VivaEvidenceDTO:
+        result = await self.db.execute(
+            select(VivaTranscript).where(VivaTranscript.submission_id == submission_id)
+        )
+        transcript = result.scalar_one_or_none()
+        if transcript is None or transcript.sealed_at is None or not transcript.evidence_checksum:
+            raise VivaEvidenceNotSealedException()
+        evidence = {
+            "transcript_id": str(transcript.id),
+            "submission_id": str(transcript.submission_id),
+            "questions_answers": transcript.questions_answers or {},
+            "violation_logs": transcript.violation_logs or [],
+            "started_at": transcript.started_at.isoformat() if transcript.started_at else None,
+            "duration_seconds": transcript.duration_seconds,
+            "current_question_index": transcript.current_question_index,
+            "status": transcript.status,
+            "completed_at": transcript.completed_at.isoformat() if transcript.completed_at else None,
+            "sealed_at": transcript.sealed_at.isoformat(),
+        }
+        canonical = json.dumps(evidence, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+        if hashlib.sha256(canonical.encode("utf-8")).hexdigest() != transcript.evidence_checksum:
+            raise VivaEvidenceIntegrityException()
+        return VivaEvidenceDTO(
+            transcript_id=transcript.id,
+            submission_id=transcript.submission_id,
+            status=transcript.status,
+            questions_answers=deepcopy(transcript.questions_answers or {}),
+            violation_logs=tuple(deepcopy(transcript.violation_logs or [])),
+            started_at=transcript.started_at,
+            completed_at=transcript.completed_at,
+            sealed_at=transcript.sealed_at,
+            evidence_checksum=transcript.evidence_checksum,
+        )
 
 
 async def is_lo_referenced_by_assessment(db: AsyncSession, lo_id: uuid.UUID) -> bool:
