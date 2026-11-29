@@ -28,12 +28,13 @@ def test_rounding_and_tt08_thresholds():
     assert letter_and_gpa(Decimal("8.5")) == ("A", Decimal("4.0"), True)
 
 
-def test_equal_drop_lowest_and_provisional_missing_score():
+def test_equal_drop_lowest_and_missing_source_never_becomes_an_official_zero():
     result = calculate_final_grade([
         group("p", "PROCESS", "100", [col("a", "9"), col("b", "2"), col("c", None)], drop=1)
     ])
-    # Missing is provisional zero, so it is the dropped score; remaining average is 5.5.
-    assert result.total_score_10 == Decimal("5.5")
+    # The missing score is dropped for evidence, but the course total remains provisional.
+    assert result.total_score_10 is None
+    assert result.letter_grade is None and result.gpa_4 is None
     assert result.is_provisional and result.missing_columns_count == 1
     assert result.groups[0].dropped_column_ids == ("c",)
 
@@ -69,6 +70,35 @@ def test_hurdle_and_exam_ban_force_failure():
     ], exam_banned=True)
     assert banned.final_score_10 == Decimal("0.0")
     assert banned.exam_banned and banned.hurdle_failed
+
+
+def test_four_category_total_and_category_evidence():
+    result = calculate_final_grade(
+        [
+            group("assignments", "assignments", "100", [col("a", "8")]),
+            group("attendance", "attendance", "100", [col("b", "9")]),
+            group("midterm", "midterm", "100", [col("c", "7")]),
+            group("final", "final", "100", [col("d", "8")]),
+        ],
+        category_weights={"assignments": 30, "attendance": 10, "final": 40, "midterm": 20},
+    )
+    assert result.category_scores_10 == {
+        "assignments": Decimal("8.0"), "attendance": Decimal("9.0"),
+        "final": Decimal("8.0"), "midterm": Decimal("7.0"),
+    }
+    assert result.category_contributions == {
+        "assignments": Decimal("2.400"), "attendance": Decimal("0.900"),
+        "final": Decimal("3.200"), "midterm": Decimal("1.400"),
+    }
+    assert result.total_score_10 == Decimal("7.9")
+
+
+def test_category_weights_must_sum_to_one_hundred():
+    with pytest.raises(GradeCalculationError, match="Tổng trọng số bốn category"):
+        calculate_final_grade(
+            [group("assignments", "assignments", "100", [col("a", "8")])],
+            category_weights={"assignments": 30, "attendance": 10, "final": 40, "midterm": 19},
+        )
 
 
 def test_invalid_scores_or_custom_weights_fail_closed():

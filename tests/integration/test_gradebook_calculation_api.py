@@ -73,9 +73,12 @@ async def test_breakdown_snapshot_persists_and_detects_changed_inputs(grade_calc
         (course_id, user_id, contextual_role) VALUES
         (:course, :instructor, 'INSTRUCTOR'), (:course, :student, 'STUDENT')"""),
         {"course": course_id, "instructor": instructor_id, "student": student_id})
+    await session.execute(text("""UPDATE gradebook.course_gradebook_categories
+        SET weight_percent = CASE category_key WHEN 'assignments' THEN 100 ELSE 0 END
+        WHERE course_id = :course"""), {"course": course_id})
     group_id = (await session.execute(text("""INSERT INTO gradebook.gradebook_groups
-        (course_id, group_name, weight_percent, drop_lowest_count)
-        VALUES (:course, 'Golden group', 100, 1) RETURNING id"""), {"course": course_id})).scalar_one()
+        (course_id, group_name, category_scope, weight_percent, drop_lowest_count)
+        VALUES (:course, 'Golden group', 'assignments', 100, 1) RETURNING id"""), {"course": course_id})).scalar_one()
     column_ids = []
     for title in ("Submitted", "Late", "Missing"):
         column_ids.append((await session.execute(text("""INSERT INTO gradebook.gradebook_columns
@@ -93,7 +96,8 @@ async def test_breakdown_snapshot_persists_and_detects_changed_inputs(grade_calc
     breakdown = await client.get(breakdown_url)
     assert breakdown.status_code == 200
     payload = breakdown.json()
-    assert payload["total_score_10"] == "6.5"
+    assert payload["total_score_10"] is None
+    assert payload["letter_grade"] is None and payload["gpa_4"] is None
     assert payload["is_provisional"] is True
     missing_column = next(item for item in payload["groups"][0]["columns"] if item["column_id"] == str(column_ids[2]))
     assert missing_column["is_missing"] is True
@@ -107,6 +111,7 @@ async def test_breakdown_snapshot_persists_and_detects_changed_inputs(grade_calc
     persisted = breakdown.json()
     assert persisted["calculation_is_current"] is True
     assert persisted["calculation_run_id"]
+    assert persisted["categories"][0]["category_key"] == "assignments"
     assert persisted["input_digest_sha256"] == persisted["current_input_digest_sha256"]
     run_id = uuid.UUID(persisted["calculation_run_id"])
     run_count = await session.scalar(text("SELECT count(*) FROM gradebook.grade_calculation_runs WHERE id = :id"), {"id": run_id})

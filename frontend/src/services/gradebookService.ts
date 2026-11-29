@@ -1,5 +1,6 @@
 import { httpRequest } from "./httpClient";
 import type { CalculationBreakdown, GradebookPageData } from "../types/gradebook";
+import type { GradeCategoryKey } from "../types/gradebook";
 
 export interface AIRubricProposal {
   id: string;
@@ -78,7 +79,7 @@ export const gradebookService = {
   decideUnlockRequest(requestId:string,decision:"APPROVE"|"REJECT",decision_reason:string) {
     return httpRequest<GradebookUnlockRequest>(`/gradebook/unlock-requests/${requestId}/decision`,{method:"POST",body:JSON.stringify({decision,decision_reason})});
   },
-  updateStructure(courseId: string, body: {expected_version:number;groups:Array<{id?:string;version?:number;group_name:string;category_scope:"PROCESS"|"FINAL";weight_percent:number;distribution_mode:"EQUAL"|"CUSTOM"|"MULTIPLIER";drop_lowest_count:number;is_hurdle:boolean;hurdle_min_score:number|null;is_active:boolean}>}) {
+  updateStructure(courseId: string, body: {expected_version:number;categories:Array<{category_key:GradeCategoryKey;display_order:number;weight_percent:number;is_active:boolean;version:number}>;groups:Array<{id?:string;version?:number;group_name:string;category_scope:GradeCategoryKey;weight_percent:number;distribution_mode:"EQUAL"|"CUSTOM"|"MULTIPLIER";drop_lowest_count:number;is_hurdle:boolean;hurdle_min_score:number|null;is_active:boolean}>}) {
     return httpRequest(`/gradebook/courses/${courseId}/structure`, {method:"PUT",body:JSON.stringify(body)});
   },
   createColumn(courseId:string, groupId:string, body:{item_type:string;title:string;max_points:number;weight_within_group?:number;multiplier?:number}) {

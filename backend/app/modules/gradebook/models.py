@@ -6,7 +6,7 @@
 from datetime import datetime, timezone
 import uuid
 
-from sqlalchemy import Boolean, CheckConstraint, Column, DateTime, ForeignKey, Index, Integer, Numeric, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, CheckConstraint, Column, DateTime, ForeignKey, Index, Integer, Numeric, SmallInteger, String, Text, UniqueConstraint
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from app.core.database import Base
 import app.modules.course.models  # noqa: F401
@@ -17,7 +17,7 @@ class GradebookGroup(Base):
     __tablename__ = "gradebook_groups"
     __table_args__ = (
         CheckConstraint("weight_percent BETWEEN 0 AND 100", name="chk_gradebook_group_weight"),
-        CheckConstraint("category_scope IN ('PROCESS', 'FINAL')", name="chk_gradebook_group_scope"),
+        CheckConstraint("category_scope IN ('assignments', 'attendance', 'final', 'midterm')", name="chk_gradebook_group_scope"),
         CheckConstraint("distribution_mode IN ('EQUAL', 'CUSTOM', 'MULTIPLIER')", name="chk_gradebook_distribution_mode"),
         {"schema": "gradebook"},
     )
@@ -25,12 +25,29 @@ class GradebookGroup(Base):
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     course_id = Column(UUID(as_uuid=True), ForeignKey("course.courses.id", ondelete="CASCADE"), nullable=False)
     group_name = Column(String(100), nullable=False)
-    category_scope = Column(String(20), nullable=False, default="PROCESS")
-    weight_percent = Column(Integer, nullable=False)
+    category_scope = Column(String(20), nullable=False, default="assignments")
+    weight_percent = Column(Numeric(5, 2), nullable=False)
     distribution_mode = Column(String(20), nullable=False, default="EQUAL")
     drop_lowest_count = Column(Integer, nullable=False, default=0)
     is_hurdle = Column(Boolean, nullable=False, default=False)
     hurdle_min_score = Column(Numeric(4, 2), nullable=True, default=4)
+    is_active = Column(Boolean, nullable=False, default=True)
+    version = Column(Integer, nullable=False, default=1)
+
+
+class CourseGradebookCategory(Base):
+    __tablename__ = "course_gradebook_categories"
+    __table_args__ = (
+        CheckConstraint("category_key IN ('assignments', 'attendance', 'final', 'midterm')", name="chk_course_grade_category_key"),
+        CheckConstraint("weight_percent BETWEEN 0 AND 100", name="chk_course_grade_category_weight"),
+        CheckConstraint("display_order BETWEEN 1 AND 4", name="chk_course_grade_category_order"),
+        {"schema": "gradebook"},
+    )
+
+    course_id = Column(UUID(as_uuid=True), ForeignKey("course.courses.id", ondelete="CASCADE"), primary_key=True)
+    category_key = Column(String(20), primary_key=True)
+    display_order = Column(SmallInteger, nullable=False)
+    weight_percent = Column(Numeric(5, 2), nullable=False, default=0)
     is_active = Column(Boolean, nullable=False, default=True)
     version = Column(Integer, nullable=False, default=1)
 
@@ -104,6 +121,7 @@ class CourseFinalGrade(Base):
     user_id = Column(UUID(as_uuid=True), ForeignKey("identity.users.id", ondelete="RESTRICT"), primary_key=True)
     process_score_10 = Column(Numeric(4, 1), nullable=True)
     final_score_10 = Column(Numeric(4, 1), nullable=True)
+    category_scores = Column(JSONB, nullable=False, default=dict)
     total_score_10 = Column(Numeric(4, 1), nullable=True)
     gpa_4 = Column(Numeric(2, 1), nullable=True)
     letter_grade = Column(String(2), nullable=True)
@@ -225,6 +243,7 @@ class GradeCalculationRun(Base):
     hurdle_status = Column(String(20), nullable=False)
     is_provisional = Column(Boolean, nullable=False)
     missing_count = Column(Integer, nullable=False, default=0)
+    category_breakdown = Column(JSONB, nullable=False, default=list)
     triggered_by = Column(String(30), nullable=False)
     calculated_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
 

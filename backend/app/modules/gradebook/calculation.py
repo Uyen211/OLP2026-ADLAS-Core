@@ -79,6 +79,8 @@ class GroupResult:
 
 @dataclass(frozen=True)
 class CalculationResult:
+    category_scores_10: Mapping[str, Optional[Decimal]]
+    category_contributions: Mapping[str, Decimal]
     process_score_10: Optional[Decimal]
     final_score_10: Optional[Decimal]
     total_score_10: Optional[Decimal]
@@ -170,16 +172,16 @@ def _group_score(group: GroupInput) -> tuple[Optional[Decimal], tuple[str, ...],
         )
         for column in group.columns
     )
-    return round_score(value), dropped, column_results
+    score = None if any(column.score is None for column in group.columns) else round_score(value)
+    return score, dropped, column_results
 
 
-def _weighted_scope(groups: Sequence[GroupResult], inputs: Mapping[str, GroupInput], scope: str) -> Optional[Decimal]:
-    eligible = [g for g in groups if inputs[g.group_id].category_scope.upper() == scope and g.score_10 is not None]
-    denominator = sum((decimal_value(inputs[g.group_id].weight_percent) for g in eligible), ZERO)
-    if denominator == ZERO:
-        return None
-    numerator = sum((g.score_10 * decimal_value(inputs[g.group_id].weight_percent) for g in eligible), ZERO)
-    return round_score(numerator / denominator)
+def _canonical_category(value: str) -> str:
+    legacy = {"PROCESS": "assignments", "FINAL": "final"}
+    category = legacy.get(value.upper(), value.lower())
+    if category not in {"assignments", "attendance", "final", "midterm"}:
+        raise GradeCalculationError(f"Category không hợp lệ: {value}.")
+    return category
 
 
 def letter_and_gpa(score: Decimal) -> tuple[str, Decimal, bool]:
@@ -198,15 +200,56 @@ def letter_and_gpa(score: Decimal) -> tuple[str, Decimal, bool]:
     return "F", ZERO, False
 
 
-def calculate_final_grade(groups: Sequence[GroupInput], *, exam_banned: bool = False) -> CalculationResult:
-    """Calculate group, process, final, total and TT08 outputs for one student."""
+def calculate_final_grade(
+    groups: Sequence[GroupInput],
+    *,
+    category_weights: Optional[Mapping[str, Decimal | int | str]] = None,
+    exam_banned: bool = False,
+) -> CalculationResult:
+    """Calculate category, course total, and TT08 outputs for one student."""
     group_inputs = {group.group_id: group for group in groups}
     if len(group_inputs) != len(groups):
         raise GradeCalculationError("group_id bị trùng.")
-    if any(decimal_value(group.weight_percent) < ZERO for group in groups):
-        raise GradeCalculationError("Trọng số nhóm không được âm.")
-    if groups and sum((decimal_value(group.weight_percent) for group in groups), ZERO) != Decimal("100"):
-        raise GradeCalculationError("Tổng trọng số nhóm phải đúng 100%.")
+    group_weights: dict[str, Decimal] = {}
+    category_group_totals: dict[str, Decimal] = {}
+    for group in groups:
+        category = _canonical_category(group.category_scope)
+        weight = decimal_value(group.weight_percent)
+        if weight < ZERO:
+            raise GradeCalculationError("Trọng số nhóm không được âm.")
+        group_weights[group.group_id] = weight
+        category_group_totals[category] = category_group_totals.get(category, ZERO) + weight
+
+    if category_weights is None:
+        # Compatibility for pure calculator callers: infer category weights from
+        # old course-wide group weights while preserving their aggregate result.
+        if sum(group_weights.values(), ZERO) != Decimal("100"):
+            raise GradeCalculationError("Tổng trọng số nhóm phải đúng 100%.")
+        normalized_category_weights = dict(category_group_totals)
+        legacy_group_totals = dict(category_group_totals)
+        for category, total in legacy_group_totals.items():
+            if total:
+                for group in groups:
+                    if _canonical_category(group.category_scope) == category:
+                        group_weights[group.group_id] = group_weights[group.group_id] / total * Decimal("100")
+                category_group_totals[category] = Decimal("100")
+    else:
+        normalized_category_weights = {
+            _canonical_category(category): decimal_value(weight)
+            for category, weight in category_weights.items()
+        }
+        if set(normalized_category_weights) != {"assignments", "attendance", "final", "midterm"}:
+            raise GradeCalculationError("Cần cấu hình đủ bốn category điểm.")
+        if any(weight < ZERO or weight > Decimal("100") for weight in normalized_category_weights.values()):
+            raise GradeCalculationError("Trọng số category phải nằm trong khoảng 0–100%.")
+        if sum(normalized_category_weights.values(), ZERO) != Decimal("100"):
+            raise GradeCalculationError("Tổng trọng số bốn category phải đúng 100%.")
+    for category, total in category_group_totals.items():
+        if total != Decimal("100"):
+            raise GradeCalculationError(f"Tổng trọng số nhóm trong category {category} phải đúng 100%.")
+    for category, weight in normalized_category_weights.items():
+        if weight > ZERO and category_group_totals.get(category, ZERO) != Decimal("100"):
+            raise GradeCalculationError(f"Category {category} có trọng số nhưng chưa có group đủ 100%.")
     column_ids = [column.column_id for group in groups for column in group.columns]
     if len(column_ids) != len(set(column_ids)):
         raise GradeCalculationError("column_id bị lặp trong cấu trúc điểm.")
@@ -219,21 +262,54 @@ def calculate_final_grade(groups: Sequence[GroupInput], *, exam_banned: bool = F
         missing_count += missing
         failed = bool(group.is_hurdle and score is not None and score < decimal_value(group.hurdle_min_score))
         # Exam ban forces a FINAL group to zero unless it was explicitly lifted upstream.
-        if exam_banned and group.category_scope.upper() == "FINAL":
+        if exam_banned and _canonical_category(group.category_scope) == "final":
             score = ZERO
             failed = bool(group.is_hurdle and score < decimal_value(group.hurdle_min_score))
-        group_contribution = ZERO if score is None else score * decimal_value(group.weight_percent) / Decimal("100")
+        category = _canonical_category(group.category_scope)
+        category_weight = normalized_category_weights.get(category, ZERO)
+        group_contribution = (
+            ZERO if score is None else
+            score * group_weights[group.group_id] / Decimal("100") * category_weight / Decimal("100")
+        )
         results.append(GroupResult(group.group_id, score, missing, dropped, failed, group_contribution, column_results))
 
     result_by_id = {item.group_id: item for item in results}
-    process = _weighted_scope(results, group_inputs, "PROCESS")
-    final = _weighted_scope(results, group_inputs, "FINAL")
-    weighted = sum(
-        (result_by_id[group.group_id].score_10 * decimal_value(group.weight_percent) / Decimal("100")
-         for group in groups if result_by_id[group.group_id].score_10 is not None),
-        ZERO,
+    category_scores: dict[str, Optional[Decimal]] = {}
+    category_contributions: dict[str, Decimal] = {}
+    for category, category_weight in normalized_category_weights.items():
+        members = [group for group in groups if _canonical_category(group.category_scope) == category]
+        if not members:
+            category_scores[category] = None
+            category_contributions[category] = ZERO
+            continue
+        if any(result_by_id[group.group_id].score_10 is None for group in members if group_weights[group.group_id] > ZERO):
+            category_score = None
+        else:
+            category_score = round_score(sum(
+                (result_by_id[group.group_id].score_10 * group_weights[group.group_id] / Decimal("100")
+                 for group in members if result_by_id[group.group_id].score_10 is not None), ZERO
+            ))
+        category_scores[category] = category_score
+        category_contributions[category] = (
+            ZERO if category_score is None else category_score * category_weight / Decimal("100")
+        )
+
+    process_categories = ("assignments", "attendance", "midterm")
+    process_weight = sum((normalized_category_weights.get(key, ZERO) for key in process_categories), ZERO)
+    process = None if process_weight == ZERO or any(
+        category_scores.get(key) is None and normalized_category_weights.get(key, ZERO) > ZERO
+        for key in process_categories
+    ) else round_score(sum(
+        (category_scores[key] * normalized_category_weights[key] / process_weight
+         for key in process_categories if category_scores.get(key) is not None), ZERO
+    ))
+    final = category_scores.get("final")
+    missing_required_category = any(
+        category_weight > ZERO and category_scores.get(category) is None
+        for category, category_weight in normalized_category_weights.items()
     )
-    total = round_score(weighted) if groups else None
+    weighted = sum(category_contributions.values(), ZERO)
+    total = round_score(weighted) if groups and not missing_required_category else None
     hurdle_failed = any(item.hurdle_failed for item in results)
     if total is None:
         letter = gpa = passed = None
@@ -242,6 +318,8 @@ def calculate_final_grade(groups: Sequence[GroupInput], *, exam_banned: bool = F
         if hurdle_failed:
             letter, gpa, passed = "F", ZERO, False
     return CalculationResult(
+        category_scores_10=category_scores,
+        category_contributions=category_contributions,
         process_score_10=process,
         final_score_10=final,
         total_score_10=total,
@@ -250,7 +328,7 @@ def calculate_final_grade(groups: Sequence[GroupInput], *, exam_banned: bool = F
         is_passed=passed,
         hurdle_failed=hurdle_failed,
         exam_banned=exam_banned,
-        is_provisional=missing_count > 0,
+        is_provisional=missing_count > 0 or missing_required_category,
         missing_columns_count=missing_count,
         groups=tuple(results),
     )

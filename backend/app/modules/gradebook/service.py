@@ -24,6 +24,7 @@ from app.modules.gradebook.calculation import (
 )
 from app.modules.gradebook.models import (
     CourseFinalGrade,
+    CourseGradebookCategory,
     CourseGradebookVersion,
     Grade,
     GradeAuditLog,
@@ -46,6 +47,7 @@ from app.modules.gradebook.schemas import (
     GradebookPageResponse,
     GradebookStructureResponse,
     GradebookStructureUpdate,
+    GradeCategoryResponse,
     GroupBreakdownItem,
     GradeColumnCellResponse,
     RecalculateResponse,
@@ -149,17 +151,38 @@ class GradebookService:
         await self._course_info(course_id)
         await self._assert_instructor(course_id, actor)
         groups = await self.repo.list_groups(course_id)
+        categories = await self.repo.list_categories(course_id)
         columns = await self.repo.list_columns(course_id)
         version = await self.repo.get_structure_version_for_update(course_id)
         structure_version = version.structure_version if version else 1
-        active_weight = sum(group.weight_percent for group in groups if group.is_active)
+        active_weight = sum((Decimal(str(category.weight_percent)) for category in categories if category.is_active), ZERO)
         return GradebookStructureResponse(
             course_id=course_id,
             structure_version=structure_version,
             total_weight=active_weight,
-            is_ready=active_weight == 100 and self._subweights_ready(groups, columns),
+            is_ready=self._categories_ready(categories, groups, columns),
+            categories=[GradeCategoryResponse.model_validate(category) for category in categories],
             groups=[self._group_response(group, [c for c in columns if c.group_id == group.id]) for group in groups],
         )
+
+    @staticmethod
+    def _categories_ready(
+        categories: Sequence[CourseGradebookCategory],
+        groups: Sequence[GradebookGroup],
+        columns: Sequence[GradebookColumn],
+    ) -> bool:
+        active_categories = [category for category in categories if category.is_active]
+        if len(active_categories) != 4 or sum((Decimal(str(category.weight_percent)) for category in active_categories), ZERO) != HUNDRED:
+            return False
+        if not GradebookService._subweights_ready(groups, columns):
+            return False
+        for category in active_categories:
+            category_groups = [group for group in groups if group.is_active and group.category_scope == category.category_key]
+            if category.weight_percent > ZERO and not category_groups:
+                return False
+            if category_groups and sum((Decimal(str(group.weight_percent)) for group in category_groups), ZERO) != HUNDRED:
+                return False
+        return True
 
     @staticmethod
     def _subweights_ready(groups: Sequence[GradebookGroup], columns: Sequence[GradebookColumn]) -> bool:
@@ -193,6 +216,7 @@ class GradebookService:
         if payload.expected_version != version.structure_version:
             raise self._error(409, "E-GB-VERSION", "Cấu trúc sổ điểm đã được người khác cập nhật. Hãy tải lại trước khi lưu.")
         groups = await self.repo.list_groups(course_id)
+        categories = await self.repo.list_categories(course_id)
         old_structure = [
             {
                 "id": str(group.id), "group_name": group.group_name,
@@ -205,13 +229,49 @@ class GradebookService:
             }
             for group in groups
         ]
+        old_categories = [
+            {"category_key": category.category_key, "display_order": category.display_order,
+             "weight_percent": str(category.weight_percent), "is_active": category.is_active,
+             "version": category.version}
+            for category in categories
+        ]
+        category_by_key = {category.category_key: category for category in categories}
+        category_keys = [item.category_key for item in payload.categories]
+        if set(category_keys) != {"assignments", "attendance", "final", "midterm"} or len(category_keys) != 4:
+            raise self._error(422, "E-GB-CATEGORY", "Cần cấu hình đúng bốn category assignments, attendance, final, midterm.")
+        expected_order = {"assignments": 1, "attendance": 2, "final": 3, "midterm": 4}
+        if any(item.display_order != expected_order[item.category_key] for item in payload.categories):
+            raise self._error(422, "E-GB-CATEGORY-ORDER", "Thứ tự category phải là assignments, attendance, final, midterm.")
+        if any(not item.is_active for item in payload.categories):
+            raise self._error(422, "E-GB-CATEGORY-ACTIVE", "Bốn category luôn được giữ trên sổ điểm; dùng trọng số 0% nếu môn không tính category đó.")
+        category_total = sum((item.weight_percent for item in payload.categories), ZERO)
+        if category_total > HUNDRED:
+            raise self._error(422, "E-GB-CATEGORY-WEIGHT", "Tổng trọng số bốn category không được vượt quá 100%.")
+        for item in payload.categories:
+            category = category_by_key.get(item.category_key)
+            if category is None:
+                category = CourseGradebookCategory(
+                    course_id=course_id, category_key=item.category_key, display_order=item.display_order,
+                    weight_percent=item.weight_percent, is_active=item.is_active, version=1,
+                )
+                self.db.add(category)
+            else:
+                if item.version != category.version:
+                    raise self._error(409, "E-GB-CATEGORY-VERSION", "Trọng số category đã thay đổi. Hãy tải lại trước khi lưu.")
+                category.display_order = item.display_order
+                category.weight_percent = item.weight_percent
+                category.is_active = item.is_active
+                category.version += 1
         group_by_id = {group.id: group for group in groups}
         supplied_ids = {item.id for item in payload.groups if item.id is not None}
         if supplied_ids - set(group_by_id):
             raise self._error(404, "E-GB-GROUP", "Một nhóm điểm không thuộc môn học này.")
-        active_total = sum(item.weight_percent for item in payload.groups if item.is_active)
-        if active_total > 100:
-            raise self._error(422, "E-GB-01", "Tổng trọng số nhóm không được vượt quá 100%.")
+        category_group_totals: Dict[str, Decimal] = {}
+        for item in payload.groups:
+            if item.is_active:
+                category_group_totals[item.category_scope] = category_group_totals.get(item.category_scope, ZERO) + item.weight_percent
+        if any(total > HUNDRED for total in category_group_totals.values()):
+            raise self._error(422, "E-GB-01", "Tổng trọng số group trong một category không được vượt quá 100%.")
 
         seen_ids = set()
         for item in payload.groups:
@@ -276,10 +336,14 @@ class GradebookService:
             action_type="STRUCTURE_UPDATED",
             entity_name="GradebookStructure",
             entity_id=course_id,
-            old_values={"structure_version": version.structure_version - 1, "groups": old_structure},
+            old_values={"structure_version": version.structure_version - 1, "categories": old_categories, "groups": old_structure},
             new_values={
                 "structure_version": version.structure_version,
-                "active_weight": active_total,
+                "active_category_weight": category_total,
+                "categories": [
+                    {"category_key": item.category_key, "weight_percent": str(item.weight_percent), "is_active": item.is_active}
+                    for item in payload.categories
+                ],
                 "groups": new_structure,
             },
             reason=None,
@@ -288,7 +352,7 @@ class GradebookService:
             "gradebook.structure.updated",
             "CourseGradebook",
             course_id,
-            {"course_id": str(course_id), "structure_version": version.structure_version, "total_weight": active_total},
+            {"course_id": str(course_id), "structure_version": version.structure_version, "total_weight": str(category_total)},
         )
         await self._mark_course_provisional(course_id)
         await self.db.flush()
@@ -465,14 +529,19 @@ class GradebookService:
         return inputs
 
     @staticmethod
-    def _ensure_ready(groups: Sequence[GradebookGroup], columns: Sequence[GradebookColumn]) -> None:
-        if not groups or sum(group.weight_percent for group in groups) != 100:
-            raise GradebookService._error(409, "E-GB-100", "Tổng trọng số nhóm đang hoạt động phải bằng đúng 100% trước khi tính điểm.")
+    def _ensure_ready(
+        categories: Sequence[CourseGradebookCategory],
+        groups: Sequence[GradebookGroup],
+        columns: Sequence[GradebookColumn],
+    ) -> None:
+        if not GradebookService._categories_ready(categories, groups, columns):
+            raise GradebookService._error(409, "E-GB-100", "Cần đủ 100% category và group trong từng category trước khi tính điểm.")
         if not GradebookService._subweights_ready(groups, columns):
             raise GradebookService._error(409, "E-GB-08", "Cần hoàn tất phân bổ tỷ lệ/hệ số của các cột trước khi tính điểm.")
 
     @staticmethod
     def _group_breakdown(
+        categories: Sequence[CourseGradebookCategory],
         groups: Sequence[GradebookGroup],
         columns: Sequence[GradebookColumn],
         grades: Dict[uuid.UUID, Grade],
@@ -480,12 +549,15 @@ class GradebookService:
     ) -> List[GroupBreakdownItem]:
         by_id = {item.group_id: item for item in result.groups}
         column_by_id = {str(column.id): column for column in columns}
+        category_weights = {category.category_key: Decimal(str(category.weight_percent)) for category in categories}
         return [
             GroupBreakdownItem(
                 group_id=group.id,
                 group_name=group.group_name,
+                category_scope=group.category_scope,
                 score_10=by_id[str(group.id)].score_10,
-                weight_percent=group.weight_percent,
+                weight_percent=Decimal(str(group.weight_percent)),
+                category_weight_percent=category_weights.get(group.category_scope, ZERO),
                 missing_count=by_id[str(group.id)].missing_count,
                 dropped_column_ids=list(by_id[str(group.id)].dropped_column_ids),
                 hurdle_failed=by_id[str(group.id)].hurdle_failed,
@@ -511,7 +583,8 @@ class GradebookService:
                         peer_factor=column.peer_factor,
                         effective_weight_percent=column.effective_weight_percent,
                         contribution_to_group=column.contribution_to_group,
-                        contribution_to_total=column.contribution_to_group * Decimal(str(group.weight_percent)) / HUNDRED,
+                        contribution_to_total=(column.contribution_to_group * Decimal(str(group.weight_percent)) / HUNDRED
+                                               * category_weights.get(group.category_scope, ZERO) / HUNDRED),
                         is_missing=column.is_missing,
                         is_dropped=column.is_dropped,
                     )
@@ -526,6 +599,7 @@ class GradebookService:
         *,
         course_id: uuid.UUID,
         user_id: uuid.UUID,
+        categories: Sequence[CourseGradebookCategory],
         groups: Sequence[GradebookGroup],
         columns: Sequence[GradebookColumn],
         grades: Dict[uuid.UUID, Grade],
@@ -535,7 +609,7 @@ class GradebookService:
         triggered_by: str,
         calculated_at: datetime,
     ) -> GradeCalculationRun:
-        digest = self._input_digest(groups, columns, grades, structure_version)
+        digest = self._input_digest(categories, groups, columns, grades, structure_version)
         hurdle_status = (
             "FAILED" if result.hurdle_failed
             else "PASSED" if any(group.is_hurdle for group in groups)
@@ -555,6 +629,14 @@ class GradebookService:
             hurdle_status=hurdle_status,
             is_provisional=result.is_provisional,
             missing_count=result.missing_columns_count,
+            category_breakdown=[
+                {"category_key": category.category_key, "display_order": category.display_order,
+                 "weight_percent": str(category.weight_percent),
+                 "score_10": str(result.category_scores_10.get(category.category_key))
+                 if result.category_scores_10.get(category.category_key) is not None else None,
+                 "contribution_to_total": str(result.category_contributions.get(category.category_key, ZERO))}
+                for category in categories
+            ],
             triggered_by=triggered_by,
             calculated_at=calculated_at,
         )
@@ -630,6 +712,7 @@ class GradebookService:
     @classmethod
     def _input_digest(
         cls,
+        categories: Sequence[CourseGradebookCategory],
         groups: Sequence[GradebookGroup],
         columns: Sequence[GradebookColumn],
         grades: Dict[uuid.UUID, Grade],
@@ -638,6 +721,10 @@ class GradebookService:
         inputs = cls._as_calc_inputs(groups, columns, grades)
         snapshot = {
             "structure_version": structure_version,
+            "categories": [
+                {"key": category.category_key, "weight_percent": category.weight_percent, "active": category.is_active}
+                for category in categories
+            ],
             "groups": [
                 {
                     "group_id": group.group_id,
@@ -670,14 +757,16 @@ class GradebookService:
         self,
         course_id: uuid.UUID,
         user_id: uuid.UUID,
+        categories: Sequence[CourseGradebookCategory],
         groups: Sequence[GradebookGroup],
         columns: Sequence[GradebookColumn],
         grades: Dict[uuid.UUID, Grade],
     ) -> CalculationResult:
         inputs = self._as_calc_inputs(groups, columns, grades)
-        self._ensure_ready(groups, columns)
+        self._ensure_ready(categories, groups, columns)
         try:
-            return calculate_final_grade(inputs)
+            category_weights = {category.category_key: Decimal(str(category.weight_percent)) for category in categories}
+            return calculate_final_grade(inputs, category_weights=category_weights)
         except GradeCalculationError as exc:
             raise self._error(422, "E-GB-CALC", str(exc)) from exc
 
@@ -690,10 +779,11 @@ class GradebookService:
         if user_id not in {student.user_id for student in students}:
             raise self._error(404, "E-GB-STUDENT", "Không tìm thấy sinh viên đang học môn này.")
         groups, columns, grades = await self._load_calculation_inputs(course_id, user_id)
-        result = await self._calculate_one(course_id, user_id, groups, columns, grades)
+        categories = await self.repo.list_categories(course_id)
+        result = await self._calculate_one(course_id, user_id, categories, groups, columns, grades)
         version = await self.repo.get_structure_version(course_id)
         structure_version = version.structure_version if version else 1
-        current_digest = self._input_digest(groups, columns, grades, structure_version)
+        current_digest = self._input_digest(categories, groups, columns, grades, structure_version)
         persisted = await self.db.execute(
             select(GradeCalculationRun)
             .where(GradeCalculationRun.course_id == course_id, GradeCalculationRun.user_id == user_id)
@@ -717,17 +807,25 @@ class GradebookService:
             input_digest_sha256=None if latest_run is None else latest_run.input_digest_sha256,
             current_input_digest_sha256=current_digest,
             calculation_is_current=latest_run is not None and latest_run.input_digest_sha256 == current_digest,
-            groups=self._group_breakdown(groups, columns, grades, result),
+            categories=[
+                {"category_key": category.category_key, "display_order": category.display_order,
+                 "weight_percent": Decimal(str(category.weight_percent)),
+                 "score_10": result.category_scores_10.get(category.category_key),
+                 "contribution_to_total": result.category_contributions.get(category.category_key, ZERO)}
+                for category in categories
+            ],
+            groups=self._group_breakdown(categories, groups, columns, grades, result),
         )
 
     async def recalculate(self, course_id: uuid.UUID, actor: User) -> RecalculateResponse:
         await self._course_info(course_id)
         await self._assert_instructor(course_id, actor)
         await self._assert_unlocked(course_id)
+        categories = await self.repo.list_categories(course_id)
         groups = [g for g in await self.repo.list_groups(course_id) if g.is_active]
         columns_all = await self.repo.list_columns(course_id)
         columns = [c for c in columns_all if c.is_active and c.group_id in {g.id for g in groups}]
-        self._ensure_ready(groups, columns)
+        self._ensure_ready(categories, groups, columns)
         students = await self.course_public.list_active_students(course_id)
         all_grades = await self.repo.list_grades(course_id)
         grade_map: Dict[Tuple[uuid.UUID, uuid.UUID], Grade] = {
@@ -739,7 +837,7 @@ class GradebookService:
         provisional = 0
         for student in students:
             cells = {column.id: grade_map[(student.user_id, column.id)] for column in columns if (student.user_id, column.id) in grade_map}
-            result = await self._calculate_one(course_id, student.user_id, groups, columns, cells)
+            result = await self._calculate_one(course_id, student.user_id, categories, groups, columns, cells)
             if result.is_provisional:
                 provisional += 1
             final = await self.db.get(CourseFinalGrade, (course_id, student.user_id))
@@ -748,6 +846,10 @@ class GradebookService:
                 self.db.add(final)
             final.process_score_10 = result.process_score_10
             final.final_score_10 = result.final_score_10
+            final.category_scores = {
+                key: None if value is None else str(value)
+                for key, value in result.category_scores_10.items()
+            }
             final.total_score_10 = result.total_score_10
             final.gpa_4 = result.gpa_4
             final.letter_grade = result.letter_grade
@@ -762,6 +864,7 @@ class GradebookService:
             await self._record_calculation_run(
                 course_id=course_id,
                 user_id=student.user_id,
+                categories=categories,
                 groups=groups,
                 columns=columns,
                 grades=cells,
@@ -834,6 +937,13 @@ class GradebookService:
                     full_name=student.full_name,
                     email=student.email,
                     cells=cells,
+                    category_scores={
+                        category.category_key: (
+                            None if final is None or final.category_scores.get(category.category_key) is None
+                            else Decimal(str(final.category_scores[category.category_key]))
+                        )
+                        for category in structure.categories
+                    },
                     process_score_10=None if final is None else final.process_score_10,
                     final_score_10=None if final is None else final.final_score_10,
                     total_score_10=None if final is None else final.total_score_10,
@@ -851,6 +961,7 @@ class GradebookService:
             structure_version=structure.structure_version,
             total_weight=structure.total_weight,
             is_ready=structure.is_ready,
+            categories=structure.categories,
             groups=[group for group in structure.groups if group.is_active],
             students=rows,
             calculated_at=calculated_at,
@@ -912,14 +1023,19 @@ class GradebookService:
             {"course_id": str(course_id), "column_id": str(column.id), "user_id": str(payload.user_id), "official_score": None if payload.official_score is None else str(payload.official_score), "version": grade.version},
         )
         groups, columns, grades = await self._load_calculation_inputs(course_id, payload.user_id)
-        if groups and sum(g.weight_percent for g in groups) == 100 and self._subweights_ready(groups, columns):
-            result = await self._calculate_one(course_id, payload.user_id, groups, columns, grades)
+        categories = await self.repo.list_categories(course_id)
+        if self._categories_ready(categories, groups, columns):
+            result = await self._calculate_one(course_id, payload.user_id, categories, groups, columns, grades)
             final = await self.db.get(CourseFinalGrade, (course_id, payload.user_id))
             if final is None:
                 final = CourseFinalGrade(course_id=course_id, user_id=payload.user_id, calculation_version=0)
                 self.db.add(final)
             final.process_score_10 = result.process_score_10
             final.final_score_10 = result.final_score_10
+            final.category_scores = {
+                key: None if value is None else str(value)
+                for key, value in result.category_scores_10.items()
+            }
             final.total_score_10 = result.total_score_10
             final.gpa_4 = result.gpa_4
             final.letter_grade = result.letter_grade
@@ -936,6 +1052,7 @@ class GradebookService:
             await self._record_calculation_run(
                 course_id=course_id,
                 user_id=payload.user_id,
+                categories=categories,
                 groups=groups,
                 columns=columns,
                 grades=grades,

@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.modules.gradebook.models import (
     CourseFinalGrade,
     CourseGradebookLock,
+    CourseGradebookCategory,
     CourseGradebookVersion,
     Grade,
     GradeAuditLog,
@@ -28,6 +29,14 @@ class GradebookRepository:
             select(GradebookGroup)
             .where(GradebookGroup.course_id == course_id)
             .order_by(GradebookGroup.category_scope, GradebookGroup.group_name, GradebookGroup.id)
+        )
+        return list(result.scalars().all())
+
+    async def list_categories(self, course_id: uuid.UUID) -> List[CourseGradebookCategory]:
+        result = await self.db.execute(
+            select(CourseGradebookCategory)
+            .where(CourseGradebookCategory.course_id == course_id)
+            .order_by(CourseGradebookCategory.display_order)
         )
         return list(result.scalars().all())
 

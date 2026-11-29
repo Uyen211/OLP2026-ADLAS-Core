@@ -30,7 +30,7 @@ class GradeGroupResponse(BaseModel):
     id: uuid.UUID
     group_name: str
     category_scope: str
-    weight_percent: int
+    weight_percent: Decimal
     distribution_mode: str
     drop_lowest_count: int
     is_hurdle: bool
@@ -42,11 +42,29 @@ class GradeGroupResponse(BaseModel):
     remaining_percent: Decimal = Decimal("100")
 
 
+class GradeCategoryResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    category_key: str
+    display_order: int
+    weight_percent: Decimal
+    is_active: bool = True
+    version: int = 1
+
+
+class GradeCategoryInput(BaseModel):
+    category_key: str = Field(..., pattern="^(assignments|attendance|final|midterm)$")
+    display_order: int = Field(..., ge=1, le=4)
+    weight_percent: Decimal = Field(..., ge=0, le=100)
+    is_active: bool = True
+    version: int = Field(1, ge=1)
+
+
 class GradebookStructureResponse(BaseModel):
     course_id: uuid.UUID
     structure_version: int
-    total_weight: int
+    total_weight: Decimal
     is_ready: bool
+    categories: List[GradeCategoryResponse] = Field(default_factory=list)
     groups: List[GradeGroupResponse] = Field(default_factory=list)
 
 
@@ -54,8 +72,8 @@ class GradeGroupInput(BaseModel):
     id: Optional[uuid.UUID] = None
     version: Optional[int] = None
     group_name: str = Field(..., min_length=2, max_length=100)
-    category_scope: str = Field("PROCESS", pattern="^(PROCESS|FINAL)$")
-    weight_percent: int = Field(..., ge=0, le=100)
+    category_scope: str = Field("assignments", pattern="^(assignments|attendance|final|midterm)$")
+    weight_percent: Decimal = Field(..., ge=0, le=100)
     distribution_mode: str = Field("EQUAL", pattern="^(EQUAL|CUSTOM|MULTIPLIER)$")
     drop_lowest_count: int = Field(0, ge=0, le=100)
     is_hurdle: bool = False
@@ -65,6 +83,7 @@ class GradeGroupInput(BaseModel):
 
 class GradebookStructureUpdate(BaseModel):
     expected_version: int = Field(..., ge=1)
+    categories: List[GradeCategoryInput] = Field(default_factory=list, min_length=4, max_length=4)
     groups: List[GradeGroupInput] = Field(default_factory=list, max_length=30)
 
 
@@ -102,6 +121,7 @@ class StudentGradeRow(BaseModel):
     full_name: str
     email: str
     cells: Dict[str, GradeColumnCellResponse] = Field(default_factory=dict)
+    category_scores: Dict[str, Optional[Decimal]] = Field(default_factory=dict)
     process_score_10: Optional[Decimal] = None
     final_score_10: Optional[Decimal] = None
     total_score_10: Optional[Decimal] = None
@@ -116,8 +136,9 @@ class GradebookPageResponse(BaseModel):
     course_id: uuid.UUID
     course_name: str
     structure_version: int
-    total_weight: int
+    total_weight: Decimal
     is_ready: bool
+    categories: List[GradeCategoryResponse] = Field(default_factory=list)
     groups: List[GradeGroupResponse] = Field(default_factory=list)
     students: List[StudentGradeRow] = Field(default_factory=list)
     calculated_at: Optional[datetime] = None
@@ -268,7 +289,9 @@ class GroupBreakdownItem(BaseModel):
     group_id: uuid.UUID
     group_name: str
     score_10: Optional[Decimal]
-    weight_percent: int
+    category_scope: str
+    weight_percent: Decimal
+    category_weight_percent: Decimal = Decimal("0")
     missing_count: int
     dropped_column_ids: List[str] = Field(default_factory=list)
     hurdle_failed: bool = False
@@ -292,6 +315,7 @@ class CalculationBreakdownResponse(BaseModel):
     input_digest_sha256: Optional[str] = None
     current_input_digest_sha256: Optional[str] = None
     calculation_is_current: bool = False
+    categories: List[Dict[str, object]] = Field(default_factory=list)
     groups: List[GroupBreakdownItem] = Field(default_factory=list)
 
 

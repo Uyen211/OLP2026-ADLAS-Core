@@ -15,7 +15,7 @@ Key Highlights:
 - Transparent AI Disclosure: Structured declarations of AI assistance levels.
 - Adaptive Viva Defense Sandbox: Isolated evaluation environment with clipboard restrictions.
 - Socratic Scaffolding: Progressive guidance preventing direct solution generation.
-- Human-in-the-Loop Governance: AI generates proposed evidence; instructors maintain final approval authority via a 3-column SpeedGrader.
+- Human-in-the-Loop Governance: AI generates proposed evidence; instructors maintain final approval authority via a two-pane SpeedGrader with independently collapsible panes and separate Viva/Grading tabs.
 
 ---
 

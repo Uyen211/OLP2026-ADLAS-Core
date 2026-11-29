@@ -9,8 +9,8 @@ import pytest
 from app.modules.gradebook.service import GradebookService
 
 
-def group(group_id="g1", mode="EQUAL", weight=100):
-    return SimpleNamespace(id=group_id, is_active=True, distribution_mode=mode, weight_percent=weight, drop_lowest_count=0)
+def group(group_id="g1", mode="EQUAL", weight=100, category="assignments"):
+    return SimpleNamespace(id=group_id, is_active=True, distribution_mode=mode, weight_percent=weight, drop_lowest_count=0, category_scope=category)
 
 
 def column(group_id="g1", *, weight=None, multiplier=None, active=True):
@@ -43,7 +43,11 @@ def test_archived_columns_do_not_break_custom_allocation():
 
 
 def test_calculation_requires_exactly_one_hundred_percent():
+    categories = [
+        SimpleNamespace(category_key=key, weight_percent=100 if key == "assignments" else 0, is_active=True)
+        for key in ("assignments", "attendance", "final", "midterm")
+    ]
     with pytest.raises(HTTPException) as error:
-        GradebookService._ensure_ready([group(weight=80)], [column()])
+        GradebookService._ensure_ready(categories, [group(weight=80)], [column()])
     assert error.value.status_code == 409
     assert error.value.detail["code"] == "E-GB-100"
