@@ -449,7 +449,9 @@ class TestExaminationAdminServiceRules:
 
         assert detail.has_passcode is True
         assert detail.passcode is None
-        assert detail.ip_filter_range is None
+        assert detail.late_entry_minutes == 0
+        assert detail.late_entry_policy.value == "SHRINK_TO_CLOSE"
+        assert not hasattr(detail, "ip_filter_range")
         assert detail.questions[0].explanation_snapshot is None
         assert all("is_correct" not in opt for opt in detail.questions[0].options_snapshot)
 

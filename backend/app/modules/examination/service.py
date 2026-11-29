@@ -307,8 +307,8 @@ def _to_quiz_summary(
         time_limit_mins=quiz.time_limit_mins,
         available_from=quiz.available_from,
         available_until=quiz.available_until,
-        late_entry_minutes=getattr(quiz, "late_entry_minutes", 0),
-        late_entry_policy=getattr(quiz, "late_entry_policy", LateEntryPolicy.SHRINK_TO_CLOSE.value),
+        late_entry_minutes=getattr(quiz, "late_entry_minutes", None) or 0,
+        late_entry_policy=getattr(quiz, "late_entry_policy", None) or LateEntryPolicy.SHRINK_TO_CLOSE.value,
         security_mode=SecurityMode(quiz.security_mode),
         strict_mode_enabled=bool(getattr(quiz, "strict_mode_enabled", True)),
         max_attempts=quiz.max_attempts,
@@ -1368,7 +1368,7 @@ class ExaminationService:
         current_time = _ensure_utc(now or datetime.now(timezone.utc))
         avail_from = _ensure_utc(quiz.available_from)
         avail_until = _ensure_utc(quiz.available_until)
-        entry_deadline = avail_until + timedelta(minutes=getattr(quiz, "late_entry_minutes", 0))
+        entry_deadline = avail_until + timedelta(minutes=getattr(quiz, "late_entry_minutes", None) or 0)
         if current_time < avail_from or current_time >= entry_deadline:
             raise ExamClosedException("Ngoai khung gio mo de thi cho phep.")
 
@@ -1441,8 +1441,8 @@ class ExaminationService:
             started_at=current_time,
             time_limit_mins=quiz.time_limit_mins,
             available_until=avail_until,
-            late_entry_minutes=getattr(quiz, "late_entry_minutes", 0),
-            late_entry_policy=getattr(quiz, "late_entry_policy", LateEntryPolicy.SHRINK_TO_CLOSE.value),
+            late_entry_minutes=getattr(quiz, "late_entry_minutes", None) or 0,
+            late_entry_policy=getattr(quiz, "late_entry_policy", None) or LateEntryPolicy.SHRINK_TO_CLOSE.value,
         )
 
         submission = QuizSubmission(

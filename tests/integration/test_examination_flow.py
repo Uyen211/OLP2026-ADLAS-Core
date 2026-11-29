@@ -327,14 +327,14 @@ async def test_full_examination_lifecycle_snapshot_autosave_resume_and_class_reg
     for q in sv1_data["questions"]:
         assert all("is_correct" not in opt for opt in q["options_snapshot"])
 
-    # Active session endpoint reports AI locked (E-13)
+    # Active session contract reports only the session state; AI policy is enforced internally.
     active_res = await client.get(
         f"/api/v1/examinations/quizzes/{quiz_id}/active-session",
         headers=sv1_headers,
     )
     assert active_res.status_code == 200
     assert active_res.json()["has_active_session"] is True
-    assert active_res.json()["is_ai_locked"] is True
+    assert "is_ai_locked" not in active_res.json()
 
     # Find keys for SV1's shuffled options: SV1 picks "O(log n)" (q1_o2) for Q1, and both Stack & Queue for Q2
     sv1_q1 = next(q for q in sv1_data["questions"] if "tim kiem nhi phan" in q["question_text"])
