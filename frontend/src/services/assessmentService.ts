@@ -11,6 +11,7 @@ import type {
   AssignmentSummaryItem,
   AssignmentUpdateRequest,
   GroupCreateRequest,
+  GroupJoinRequestResponse,
   MilestoneCreateRequest,
   MilestoneResponse,
   PeerReviewResponse,
@@ -345,16 +346,27 @@ export const assessmentService = {
     });
   },
 
-  joinGroupByCode(assignmentId: string, joinCode: string): Promise<StudentGroupResponse> {
-    return httpRequest<StudentGroupResponse>(`/assessments/assignments/${assignmentId}/groups/join`, {
+  joinGroupByCode(assignmentId: string, joinCode: string): Promise<GroupJoinRequestResponse> {
+    return httpRequest<GroupJoinRequestResponse>(`/assessments/assignments/${assignmentId}/groups/join`, {
       method: "POST",
       body: { join_code: joinCode },
     });
   },
 
-  joinGroupById(groupId: string): Promise<StudentGroupResponse> {
-    return httpRequest<StudentGroupResponse>(`/assessments/groups/${groupId}/join`, {
+  joinGroupById(groupId: string): Promise<GroupJoinRequestResponse> {
+    return httpRequest<GroupJoinRequestResponse>(`/assessments/groups/${groupId}/join`, {
       method: "POST",
+    });
+  },
+
+  listGroupJoinRequests(groupId: string): Promise<GroupJoinRequestResponse[]> {
+    return httpRequest<GroupJoinRequestResponse[]>(`/assessments/groups/${groupId}/join-requests`);
+  },
+
+  decideGroupJoinRequest(requestId: string, approved: boolean, note?: string): Promise<GroupJoinRequestResponse> {
+    return httpRequest<GroupJoinRequestResponse>(`/assessments/groups/join-requests/${requestId}/decision`, {
+      method: "POST",
+      body: { approved, note },
     });
   },
 

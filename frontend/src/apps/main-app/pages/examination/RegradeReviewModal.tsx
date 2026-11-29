@@ -9,7 +9,6 @@ import { examinationService } from "../../../../services/examinationService";
 import { ApiError } from "../../../../services/httpClient";
 import type {
   RegradeReviewResponse,
-  RegradeScope,
   RegradeSummaryResponse,
 } from "../../../../types/examination";
 import { FormField, mmInputClass } from "../../components/FormField";
@@ -32,10 +31,7 @@ export const RegradeReviewModal: React.FC<RegradeReviewModalProps> = ({
   onReviewed,
 }) => {
   const [approved, setApproved] = useState(true);
-  const [scope, setScope] = useState<RegradeScope>("SINGLE_STUDENT");
   const [newScore, setNewScore] = useState("");
-  const [awardFullCredit, setAwardFullCredit] = useState(true);
-  const [correctKeysText, setCorrectKeysText] = useState("");
   const [feedback, setFeedback] = useState("");
   const [loading, setLoading] = useState(false);
   const [bannerError, setBannerError] = useState<string | null>(null);
@@ -43,10 +39,7 @@ export const RegradeReviewModal: React.FC<RegradeReviewModalProps> = ({
   useEffect(() => {
     if (!open || !regrade) return;
     setApproved(true);
-    setScope("SINGLE_STUDENT");
     setNewScore(String(toNumeric(regrade.old_score, 0)));
-    setAwardFullCredit(true);
-    setCorrectKeysText("");
     setFeedback("");
     setBannerError(null);
   }, [open, regrade]);
@@ -62,55 +55,32 @@ export const RegradeReviewModal: React.FC<RegradeReviewModalProps> = ({
     }
 
     let parsedNewScore: number | null = null;
-    let parsedOptionIds: string[] | null = null;
-
     if (approved) {
-      if (scope === "SINGLE_STUDENT") {
-        const numeric = Number(newScore);
-        if (newScore.trim() === "" || Number.isNaN(numeric) || numeric < 0 || numeric > 10) {
-          setBannerError("Vui lòng nhập điểm mới hợp lệ trong khoảng 0.0 đến 10.0.");
-          return;
-        }
-        parsedNewScore = numeric;
-      } else if (!awardFullCredit) {
-        const keys = correctKeysText
-          .split(",")
-          .map((k) => k.trim().toUpperCase())
-          .filter(Boolean);
-        if (keys.length === 0) {
-          setBannerError(
-            "Vui lòng nhập ít nhất 1 mã phương án đúng mới (vd: B hoặc A,C) hoặc chọn Cộng trọn điểm câu lỗi."
-          );
-          return;
-        }
-        parsedOptionIds = keys;
+      const numeric = Number(newScore);
+      if (newScore.trim() === "" || Number.isNaN(numeric) || numeric < 0 || numeric > 10) {
+        setBannerError("Vui lòng nhập điểm mới hợp lệ trong khoảng 0.0 đến 10.0.");
+        return;
       }
+      parsedNewScore = numeric;
     }
 
     setLoading(true);
     try {
       const res = await examinationService.reviewRegradeRequest(regrade.id, {
         approved,
-        regrade_scope: approved ? scope : "SINGLE_STUDENT",
+        regrade_scope: "SINGLE_STUDENT",
         new_score: parsedNewScore,
-        correct_option_ids: parsedOptionIds,
-        award_full_question_credit: approved && scope === "ENTIRE_CLASS" ? awardFullCredit : false,
+        correct_option_ids: null,
+        award_full_question_credit: false,
         reviewer_feedback: feedback.trim(),
       });
 
-      if (approved && scope === "ENTIRE_CLASS") {
-        showToast(
-          "success",
-          `Đã chấm lại toàn lớp thành công (${res.affected_submissions_count} bài thi cập nhật, đóng ${res.closed_pending_regrades_count} đơn chờ).`
-        );
-      } else {
-        showToast(
-          "success",
-          approved
-            ? "Đã chấp thuận đơn phúc khảo và cập nhật điểm sinh viên."
-            : "Đã từ chối đơn phúc khảo."
-        );
-      }
+      showToast(
+        "success",
+        approved
+          ? "Đã chấp thuận đơn phúc khảo và cập nhật điểm của sinh viên này."
+          : "Đã từ chối đơn phúc khảo; điểm được giữ nguyên."
+      );
 
       onReviewed(res);
       onClose();
@@ -217,24 +187,7 @@ export const RegradeReviewModal: React.FC<RegradeReviewModalProps> = ({
 
         {approved && (
           <div className="space-y-4 rounded-mm-panel border border-mm-border p-4">
-            <FormField label="Phạm vi chấm lại" htmlFor="regrade-scope" required>
-              <select
-                id="regrade-scope"
-                value={scope}
-                onChange={(e) => setScope(e.target.value as RegradeScope)}
-                className={mmInputClass(false)}
-              >
-                <option value="SINGLE_STUDENT">
-                  Cá nhân sinh viên này (SINGLE_STUDENT)
-                </option>
-                <option value="ENTIRE_CLASS">
-                  Chấm lại toàn lớp khi đề gốc sai đáp án (ENTIRE_CLASS)
-                </option>
-              </select>
-            </FormField>
-
-            {scope === "SINGLE_STUDENT" ? (
-              <FormField
+            <FormField
                 label="Điểm tổng bài mới (thang 10.0)"
                 htmlFor="regrade-new-score"
                 required
@@ -250,39 +203,6 @@ export const RegradeReviewModal: React.FC<RegradeReviewModalProps> = ({
                   className={mmInputClass(false)}
                 />
               </FormField>
-            ) : (
-              <div className="space-y-3">
-                <label className="flex cursor-pointer items-start gap-2.5 font-mm-ui text-sm text-mm-heading">
-                  <input
-                    type="checkbox"
-                    checked={awardFullCredit}
-                    onChange={(e) => setAwardFullCredit(e.target.checked)}
-                    className="mt-0.5 h-4 w-4 accent-mm-blue-hover"
-                  />
-                  <span>
-                    Cộng trọn điểm câu hỏi bị lỗi cho tất cả sinh viên đã nộp bài
-                  </span>
-                </label>
-
-                {!awardFullCredit && (
-                  <FormField
-                    label="Mã phương án đúng chuẩn mới"
-                    htmlFor="regrade-correct-keys"
-                    required
-                    helper="Nhập các mã đáp án đúng cách nhau bằng dấu phẩy (vd: B hoặc A,C)"
-                  >
-                    <input
-                      id="regrade-correct-keys"
-                      type="text"
-                      value={correctKeysText}
-                      onChange={(e) => setCorrectKeysText(e.target.value.toUpperCase())}
-                      placeholder="vd: B"
-                      className={`${mmInputClass(false)} font-mm-mono`}
-                    />
-                  </FormField>
-                )}
-              </div>
-            )}
           </div>
         )}
 

@@ -370,6 +370,24 @@ class StudentGroupJoinRequest(BaseModel):
     join_code: str = Field(..., min_length=4, max_length=10)
 
 
+class GroupJoinRequestResponse(BaseModel):
+    id: uuid.UUID
+    group_id: uuid.UUID
+    requester_id: uuid.UUID
+    requester_name: Optional[str] = None
+    status: str
+    requested_at: datetime
+    decided_at: Optional[datetime] = None
+    decision_note: Optional[str] = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class GroupJoinDecisionRequest(BaseModel):
+    approved: bool
+    note: Optional[str] = Field(None, max_length=1000)
+
+
 # ----------------------------------------------------------------------
 # Blind Peer Review & Factor Fi (TV3 Feature)
 # ----------------------------------------------------------------------

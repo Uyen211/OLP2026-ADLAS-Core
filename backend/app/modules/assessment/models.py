@@ -311,6 +311,23 @@ class GroupMember(Base):
     student = relationship("User", foreign_keys=[student_id])
 
 
+class GroupJoinRequest(Base):
+    """Approval request; membership is not granted until the leader accepts."""
+    __tablename__ = "group_join_requests"
+    __table_args__ = {"schema": "assessment"}
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    group_id = Column(UUID(as_uuid=True), ForeignKey("assessment.student_groups.id", ondelete="RESTRICT"), nullable=False)
+    requester_id = Column(UUID(as_uuid=True), ForeignKey("identity.users.id", ondelete="RESTRICT"), nullable=False)
+    status = Column(String(20), nullable=False, default="PENDING")
+    requested_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+    decided_at = Column(DateTime(timezone=True), nullable=True)
+    decided_by = Column(UUID(as_uuid=True), ForeignKey("identity.users.id", ondelete="SET NULL"), nullable=True)
+    decision_note = Column(Text, nullable=True)
+    requester = relationship("User", foreign_keys=[requester_id])
+    decider = relationship("User", foreign_keys=[decided_by])
+
+
 class PeerReview(Base):
     """Blind peer evaluation entry in assessment.peer_reviews."""
 

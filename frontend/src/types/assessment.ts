@@ -526,6 +526,17 @@ export interface StudentGroupResponse {
   created_at: string;
 }
 
+export interface GroupJoinRequestResponse {
+  id: string;
+  group_id: string;
+  requester_id: string;
+  requester_name?: string | null;
+  status: "PENDING" | "ACCEPTED" | "REJECTED" | "WITHDRAWN";
+  requested_at: string;
+  decided_at?: string | null;
+  decision_note?: string | null;
+}
+
 export interface GroupCreateRequest {
   group_name: string;
   member_ids?: string[];

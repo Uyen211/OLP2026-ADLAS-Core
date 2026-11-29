@@ -1,10 +1,10 @@
 // Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
 // SPDX-License-Identifier: MIT
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Copy, Check, UserPlus, KeyRound, ArrowRight, Users, Crown, BookOpen } from "lucide-react";
 import { EduButton, EduCard, EduInput } from "../../../../design-system";
-import type { StudentGroupResponse } from "../../../../types/assessment";
+import type { GroupJoinRequestResponse, StudentGroupResponse } from "../../../../types/assessment";
 import { assessmentService } from "../../../../services/assessmentService";
 
 export interface GroupFormationPanelProps {
@@ -27,7 +27,37 @@ export const GroupFormationPanel: React.FC<GroupFormationPanelProps> = ({
   const [isLoading, setIsLoading] = useState(false);
   const [joiningGroupId, setJoiningGroupId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [joinRequests, setJoinRequests] = useState<GroupJoinRequestResponse[]>([]);
+  const [decidingRequestId, setDecidingRequestId] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    if (!currentGroup || currentGroup.leader_student_id !== userId) {
+      setJoinRequests([]);
+      return;
+    }
+    let active = true;
+    assessmentService.listGroupJoinRequests(currentGroup.id)
+      .then((rows) => { if (active) setJoinRequests(rows.filter((row) => row.status === "PENDING")); })
+      .catch(() => { if (active) setJoinRequests([]); });
+    return () => { active = false; };
+  }, [currentGroup, userId]);
+
+  const decideJoinRequest = async (requestId: string, approved: boolean) => {
+    setDecidingRequestId(requestId);
+    setErrorMsg(null);
+    try {
+      await assessmentService.decideGroupJoinRequest(requestId, approved);
+      setJoinRequests((rows) => rows.filter((row) => row.id !== requestId));
+      setSuccessMsg(approved ? "Đã duyệt thành viên mới vào nhóm." : "Đã từ chối yêu cầu tham gia nhóm.");
+      if (approved) onGroupUpdated?.();
+    } catch (err: any) {
+      setErrorMsg(err?.message || "Không thể xử lý yêu cầu tham gia nhóm.");
+    } finally {
+      setDecidingRequestId(null);
+    }
+  };
 
   const handleCreateGroup = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -61,7 +91,7 @@ export const GroupFormationPanel: React.FC<GroupFormationPanelProps> = ({
     try {
       await assessmentService.joinGroupByCode(assignmentId, cleanCode);
       setJoinCode("");
-      if (onGroupUpdated) onGroupUpdated();
+      setSuccessMsg("Đã gửi yêu cầu tham gia nhóm. Bạn chỉ trở thành thành viên sau khi trưởng nhóm chấp nhận.");
     } catch (err: any) {
       setErrorMsg(err?.message || "Không thể gia nhập nhóm bằng mã này.");
     } finally {
@@ -74,7 +104,7 @@ export const GroupFormationPanel: React.FC<GroupFormationPanelProps> = ({
     setErrorMsg(null);
     try {
       await assessmentService.joinGroupById(groupId);
-      if (onGroupUpdated) onGroupUpdated();
+      setSuccessMsg("Đã gửi yêu cầu tham gia. Danh sách thành viên sẽ cập nhật sau khi trưởng nhóm duyệt.");
     } catch (err: any) {
       setErrorMsg(err?.message || "Không thể gia nhập nhóm này. Nhóm có thể đã đủ người hoặc đã chốt.");
     } finally {
@@ -188,6 +218,26 @@ export const GroupFormationPanel: React.FC<GroupFormationPanelProps> = ({
               ))}
             </div>
           </div>
+
+          {isLeader && joinRequests.length > 0 && (
+            <div className="mt-6 border-t border-[rgba(127,187,221,0.5)] pt-5">
+              <h4 className="mb-3 text-sm font-bold text-[#0f2236]">Yêu cầu tham gia đang chờ ({joinRequests.length})</h4>
+              <ul className="space-y-2">
+                {joinRequests.map((request) => (
+                  <li key={request.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3">
+                    <div>
+                      <p className="text-sm font-semibold text-slate-900">{request.requester_name || "Sinh viên"}</p>
+                      <p className="text-xs text-slate-500">Gửi lúc {new Date(request.requested_at).toLocaleString("vi-VN")}</p>
+                    </div>
+                    <div className="flex gap-2">
+                      <EduButton type="button" variant="amber" disabled={decidingRequestId === request.id} onClick={() => void decideJoinRequest(request.id, true)}>Chấp nhận</EduButton>
+                      <EduButton type="button" variant="secondary" disabled={decidingRequestId === request.id} onClick={() => void decideJoinRequest(request.id, false)}>Từ chối</EduButton>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </EduCard>
       </div>
     );
@@ -195,6 +245,11 @@ export const GroupFormationPanel: React.FC<GroupFormationPanelProps> = ({
 
   return (
     <div className="w-full space-y-6">
+      {successMsg && (
+        <div role="status" className="rounded-xl border border-emerald-300 bg-emerald-50 p-3.5 text-sm font-semibold text-emerald-900">
+          {successMsg}
+        </div>
+      )}
       {errorMsg && (
         <div className="p-3.5 text-sm font-semibold text-[#b91c1c] bg-[#fef2f2] rounded-xl border border-[#b91c1c]/30">
           {errorMsg}

@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 import secrets
 from typing import List, Optional
 import uuid
+from fastapi import HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -24,11 +25,13 @@ from app.modules.assessment.exceptions import (
 from app.modules.assessment.models import (
     Assignment,
     GroupMember,
+    GroupJoinRequest,
     ProjectTopic,
     StudentGroup,
 )
 from app.modules.course.models import CourseEnrollment
 from app.modules.system.models import User
+from app.modules.system.models import UserNotification
 
 
 class GroupService:
@@ -111,6 +114,11 @@ class GroupService:
         """Create a student group with leader and initial members."""
         assignment = await self._get_assignment(assignment_id)
         await self._assert_enrolled(assignment.course_id, leader, assignment)
+        if member_ids:
+            raise HTTPException(
+                status_code=422,
+                detail="Không thể thêm thành viên trực tiếp khi tạo nhóm; sinh viên cần gửi yêu cầu tham gia và chờ duyệt.",
+            )
         now = datetime.now(timezone.utc)
 
         if assignment.group_formation_deadline and now > assignment.group_formation_deadline:
@@ -244,9 +252,10 @@ class GroupService:
         assignment_id: uuid.UUID,
         user: User,
         join_code: str,
-    ) -> StudentGroup:
-        """Student joins a group using the 6-character group invite code."""
+    ) -> GroupJoinRequest:
+        """Request membership with a group code; the leader must approve it."""
         assignment = await self._get_assignment(assignment_id)
+        await self._assert_enrolled(assignment.course_id, user, assignment)
         now = datetime.now(timezone.utc)
 
         if assignment.group_formation_deadline and now > assignment.group_formation_deadline:
@@ -268,6 +277,8 @@ class GroupService:
         group = result.scalar_one_or_none()
         if not group:
             raise InvalidJoinCodeException(normalized_code)
+        if group.is_finalized:
+            raise HTTPException(status_code=409, detail="Nhóm đã chốt danh sách, không nhận yêu cầu tham gia.")
 
         # BR-ROSTER-01: A student cannot be in more than 1 group for the same assignment
         check_stmt = (
@@ -285,14 +296,7 @@ class GroupService:
         if assignment.group_max_size and len(group.members) >= assignment.group_max_size:
             raise GroupFullException()
 
-        member = GroupMember(
-            group_id=group.id,
-            student_id=user.id,
-            role="MEMBER",
-        )
-        self.db.add(member)
-        await self.db.commit()
-        return await self.get_group(group.id)
+        return await self._create_join_request(group, user)
 
     async def get_my_group(self, assignment_id: uuid.UUID, user: User) -> Optional[StudentGroup]:
         """Fetch the current student's group for an assignment, or None if not in any group."""
@@ -312,17 +316,18 @@ class GroupService:
         result = await self.db.execute(stmt)
         return result.scalar_one_or_none()
 
-    async def join_group_by_id(self, group_id: uuid.UUID, user: User) -> StudentGroup:
-        """Allow a student to directly join an existing group if slots are available."""
+    async def join_group_by_id(self, group_id: uuid.UUID, user: User) -> GroupJoinRequest:
+        """Request membership in an existing group; no roster change before approval."""
         group = await self.get_group(group_id)
         assignment = await self._get_assignment(group.assignment_id)
+        await self._assert_enrolled(assignment.course_id, user, assignment)
         now = datetime.now(timezone.utc)
 
         if assignment.group_formation_deadline and now > assignment.group_formation_deadline:
             raise GroupFormationDeadlinePassedException()
 
         if group.is_finalized:
-            raise AssessmentAccessDeniedException("Nhom nay da chot danh sach, khong the tham gia them.")
+            raise HTTPException(status_code=409, detail="Nhóm đã chốt danh sách, không nhận yêu cầu tham gia.")
 
         check_stmt = (
             select(GroupMember)
@@ -339,14 +344,99 @@ class GroupService:
         if assignment.group_max_size and len(group.members) >= assignment.group_max_size:
             raise GroupFullException()
 
-        member = GroupMember(
-            group_id=group.id,
-            student_id=user.id,
-            role="MEMBER",
-        )
-        self.db.add(member)
+        return await self._create_join_request(group, user)
+
+    async def _create_join_request(self, group: StudentGroup, user: User) -> GroupJoinRequest:
+        pending = await self.db.scalar(select(GroupJoinRequest).where(
+            GroupJoinRequest.group_id == group.id,
+            GroupJoinRequest.requester_id == user.id,
+            GroupJoinRequest.status == "PENDING",
+        ))
+        if pending:
+            return pending
+        request = GroupJoinRequest(group_id=group.id, requester_id=user.id, status="PENDING")
+        self.db.add(request)
+        await self.db.flush()
+        self.db.add(UserNotification(
+            recipient_id=group.leader_student_id,
+            course_id=(await self._get_assignment(group.assignment_id)).course_id,
+            event_type="GROUP_JOIN_REQUESTED",
+            title="Yêu cầu tham gia nhóm",
+            body=f"{user.full_name} muốn tham gia nhóm {group.group_name}.",
+            target_type="GROUP_JOIN_REQUEST",
+            target_id=request.id,
+            target_url=f"/assignments/{group.assignment_id}/groups",
+            dedupe_key=f"group-join:{request.id}:leader",
+            payload={"group_id": str(group.id), "requester_id": str(user.id)},
+        ))
         await self.db.commit()
-        return await self.get_group(group.id)
+        await self.db.refresh(request)
+        return request
+
+    async def list_group_join_requests(self, group_id: uuid.UUID, actor: User) -> List[GroupJoinRequest]:
+        group = await self.get_group(group_id)
+        role = await self._get_course_role((await self._get_assignment(group.assignment_id)).course_id, actor)
+        if actor.id != group.leader_student_id and role not in {"INSTRUCTOR", "TA", "ADMIN"}:
+            raise AssessmentAccessDeniedException("Chi truong nhom hoac giang vien moi xem duoc yeu cau.")
+        result = await self.db.execute(
+            select(GroupJoinRequest)
+            .options(selectinload(GroupJoinRequest.requester))
+            .where(GroupJoinRequest.group_id == group_id)
+            .order_by(GroupJoinRequest.requested_at.desc())
+        )
+        return list(result.scalars().all())
+
+    async def decide_group_join_request(
+        self, request_id: uuid.UUID, actor: User, approved: bool, note: Optional[str] = None,
+    ) -> GroupJoinRequest:
+        request = await self.db.scalar(select(GroupJoinRequest).where(GroupJoinRequest.id == request_id).with_for_update())
+        if request is None:
+            raise HTTPException(status_code=404, detail="Không tìm thấy yêu cầu tham gia nhóm.")
+        group = await self.get_group(request.group_id)
+        if actor.id != group.leader_student_id:
+            raise AssessmentAccessDeniedException("Chi truong nhom moi duoc duyet yeu cau.")
+        if request.status != "PENDING":
+            raise HTTPException(status_code=409, detail="Yêu cầu này đã được xử lý.")
+        assignment = await self._get_assignment(group.assignment_id)
+        if assignment.group_formation_deadline and datetime.now(timezone.utc) > assignment.group_formation_deadline:
+            raise GroupFormationDeadlinePassedException()
+        if approved:
+            member_exists = await self.db.scalar(select(GroupMember.id).where(
+                GroupMember.student_id == request.requester_id,
+                GroupMember.group_id == group.id,
+            ))
+            any_membership = await self.db.scalar(
+                select(GroupMember.id).join(StudentGroup, StudentGroup.id == GroupMember.group_id)
+                .where(StudentGroup.assignment_id == group.assignment_id, GroupMember.student_id == request.requester_id)
+            )
+            member_count = await self.db.scalar(select(func.count()).select_from(GroupMember).where(GroupMember.group_id == group.id))
+            if member_exists or any_membership:
+                request.status = "REJECTED"
+                note = note or "Sinh viên đã thuộc một nhóm trong bài tập này."
+                approved = False
+            elif assignment.group_max_size and (member_count or 0) >= assignment.group_max_size:
+                raise GroupFullException()
+            else:
+                self.db.add(GroupMember(group_id=group.id, student_id=request.requester_id, role="MEMBER"))
+        request.status = "ACCEPTED" if approved else "REJECTED"
+        request.decided_at = datetime.now(timezone.utc)
+        request.decided_by = actor.id
+        request.decision_note = note
+        self.db.add(UserNotification(
+            recipient_id=request.requester_id,
+            course_id=assignment.course_id,
+            event_type="GROUP_JOIN_DECIDED",
+            title="Kết quả yêu cầu tham gia nhóm",
+            body=f"Yêu cầu tham gia nhóm {group.group_name} đã {'được chấp nhận' if approved else 'bị từ chối'}.{(' ' + note) if note else ''}",
+            target_type="GROUP",
+            target_id=group.id,
+            target_url=f"/assignments/{assignment.id}/groups",
+            dedupe_key=f"group-join:{request.id}:decision",
+            payload={"request_id": str(request.id), "status": request.status},
+        ))
+        await self.db.commit()
+        await self.db.refresh(request)
+        return request
 
     async def list_groups(self, assignment_id: uuid.UUID, user: Optional[User] = None) -> List[StudentGroup]:
         """List all groups for an assignment."""

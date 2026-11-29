@@ -1876,12 +1876,7 @@ class ExaminationService:
         Review a regrade request (T2-P-M4-04):
         - Rejects cleanly without altering scores.
         - Approves `SINGLE_STUDENT` by adjusting the target student's score and emitting Outbox.
-        - Approves `ENTIRE_CLASS` atomically in 1 transaction:
-          1. Updates answer key on `examination.quiz_questions`.
-          2. Updates answer key on ALL `examination.quiz_attempt_questions` of that quiz question.
-          3. Re-scores ALL submitted `examination.quiz_submissions` of the quiz.
-          4. Auto-closes sibling PENDING regrades on the same question.
-          5. Emits Outbox Event `examination.quiz_regraded`.
+        - Appeals can only change the requesting student's score.
         """
         regrade = await self.repo.get_regrade_by_id(regrade_id)
         if regrade is None:
@@ -1904,6 +1899,12 @@ class ExaminationService:
 
         await self._assert_instructor(quiz.course_id, actor)
         current_time = _ensure_utc(now or datetime.now(timezone.utc))
+
+        if payload.regrade_scope != RegradeScope.SINGLE_STUDENT:
+            raise ExaminationValidationException(
+                detail="Phuc khao chi duoc xu ly cho mot sinh vien; khong ho tro cham lai ca lop.",
+                field="regrade_scope",
+            )
 
         # Case 1: Rejected
         if not payload.approved:
@@ -1982,140 +1983,9 @@ class ExaminationService:
                 closed_pending_regrades_count=0,
             )
 
-        # Case 3: Approved — ENTIRE_CLASS (atomic re-scoring across all class submissions)
-        if not payload.award_full_question_credit and not payload.correct_option_ids:
-            raise ExaminationValidationException(
-                detail=(
-                    "Khi duyet cham lai toan lop (ENTIRE_CLASS), can cung cap "
-                    "correct_option_ids hoac bat award_full_question_credit."
-                ),
-                field="correct_option_ids",
-            )
-
-        if regrade.attempt_question_id is None:
-            raise ExaminationValidationException(
-                detail="Don phuc khao khong gan voi cau hoi cu the de cham lai toan lop.",
-                field="attempt_question_id",
-            )
-
-        target_aq = await self.repo.get_attempt_question_by_id(regrade.attempt_question_id)
-        if target_aq is None:
-            raise ExaminationNotFoundException("Khong tim thay ban chup cau hoi de cham lai.")
-
-        # Step 3.1: Update Tier-1 examination.quiz_questions answer key
-        tier1_qq: Optional[QuizQuestion] = None
-        if target_aq.quiz_question_id is not None:
-            tier1_qq = await self.repo.get_quiz_question_by_id(target_aq.quiz_question_id)
-        elif target_aq.question_id is not None:
-            tier1_qq = await self.repo.get_quiz_question_by_quiz_and_question_id(
-                quiz.id,
-                target_aq.question_id,
-            )
-        if tier1_qq is not None:
-            tier1_qq.options_snapshot = _apply_regrade_key_update(
-                tier1_qq.options_snapshot or [],
-                payload.correct_option_ids,
-                payload.award_full_question_credit,
-            )
-
-        # Step 3.2: Update ALL Tier-2 examination.quiz_attempt_questions of that quiz question
-        class_attempt_qs = await self.repo.list_attempt_questions_for_quiz_question(
-            quiz_id=quiz.id,
-            quiz_question_id=target_aq.quiz_question_id,
-            question_id=target_aq.question_id,
-        )
-        for aq in class_attempt_qs:
-            aq.options_snapshot = _apply_regrade_key_update(
-                aq.options_snapshot or [],
-                payload.correct_option_ids,
-                payload.award_full_question_credit,
-            )
-        await self.db.flush()
-
-        # Step 3.3: Re-score ALL submitted quiz_submissions of this quiz
-        class_submissions = await self.repo.list_submitted_submissions_by_quiz(quiz.id)
-        affected_payload: List[Dict[str, Any]] = []
-        new_score_by_sub: Dict[uuid.UUID, Decimal] = {}
-
-        for sub in class_submissions:
-            prev_score = sub.final_score if sub.final_score is not None else (sub.auto_score or Decimal("0.0"))
-            sub_qs = await self.repo.list_attempt_questions(sub.id)
-            recomputed, _, sub_outcomes = self._evaluate_submission(
-                sub_qs, dict(sub.student_answers or {}),
-                dict(getattr(sub, "manual_scores", None) or {}),
-            )
-            sub.final_score = recomputed
-            new_score_by_sub[sub.id] = recomputed
-            affected_payload.append(
-                {
-                    "submission_id": str(sub.id),
-                    "user_id": str(sub.user_id),
-                    "old_score": float(prev_score),
-                    "new_score": float(recomputed),
-                    "question_outcomes": sub_outcomes,
-                }
-            )
-
-        # Step 3.4: Close primary regrade + all sibling PENDING regrades on the same question
-        sibling_pending = await self.repo.list_pending_regrades_for_quiz_question(
-            quiz_id=quiz.id,
-            quiz_question_id=target_aq.quiz_question_id,
-            question_id=target_aq.question_id,
-        )
-        regrade.regrade_scope = RegradeScope.ENTIRE_CLASS.value
-        regrade.status = RegradeStatus.APPROVED.value
-        regrade.new_score = new_score_by_sub.get(submission.id, submission.final_score)
-        regrade.reviewer_feedback = payload.reviewer_feedback
-        regrade.reviewed_by = actor.id
-        regrade.reviewed_at = current_time
-
-        closed_siblings = 0
-        affected_sub_ids = {submission.id}
-        for other in sibling_pending:
-            if other.id == regrade.id:
-                continue
-            other.regrade_scope = RegradeScope.ENTIRE_CLASS.value
-            other.status = RegradeStatus.APPROVED.value
-            other.new_score = new_score_by_sub.get(other.submission_id)
-            other.reviewer_feedback = payload.reviewer_feedback
-            other.reviewed_by = actor.id
-            other.reviewed_at = current_time
-            affected_sub_ids.add(other.submission_id)
-            closed_siblings += 1
-
-        await self.db.flush()
-
-        for sub in class_submissions:
-            if sub.id in affected_sub_ids:
-                sub_regrades = await self.repo.list_regrades_by_submission(sub.id)
-                if not any(r.status == RegradeStatus.PENDING.value for r in sub_regrades):
-                    sub.status = SubmissionStatus.REGRADE_RESOLVED.value
-        await self.db.flush()
-
-        # Step 3.5: Emit Outbox Event examination.quiz_regraded
-        await self.repo.enqueue_outbox_event(
-            event_type="examination.quiz_regraded",
-            aggregate_type="QuizRegrade",
-            aggregate_id=regrade.id,
-            payload={
-                "course_id": str(quiz.course_id),
-                "quiz_id": str(quiz.id),
-                "regrade_id": str(regrade.id),
-                "regrade_scope": RegradeScope.ENTIRE_CLASS.value,
-                "affected_submissions": affected_payload,
-            },
-        )
-        if quiz.grades_published_at is not None:
-            revised_user_ids = {sub.user_id for sub in class_submissions}
-            for sub in class_submissions:
-                if sub.user_id in revised_user_ids:
-                    await self._emit_grade_revision(quiz, sub)
-                    revised_user_ids.remove(sub.user_id)
-
-        return RegradeReviewResponse(
-            regrade=_to_regrade_summary(regrade),
-            affected_submissions_count=len(class_submissions),
-            closed_pending_regrades_count=closed_siblings,
+        raise ExaminationValidationException(
+            detail="Phuc khao chi duoc xu ly cho mot sinh vien.",
+            field="regrade_scope",
         )
 
     # ------------------------------------------------------------------

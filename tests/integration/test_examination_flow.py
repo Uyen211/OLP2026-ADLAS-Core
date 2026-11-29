@@ -471,24 +471,20 @@ async def test_full_examination_lifecycle_snapshot_autosave_resume_and_class_reg
     )
     assert reg2_res.status_code == 201, reg2_res.text
 
-    # 12. Instructor approves SV1's regrade with ENTIRE_CLASS fixing Q1's key to q1_o2
-    review_res = await client.post(
+    # A class-wide decision is rejected and must not change either student's score.
+    classwide_res = await client.post(
         f"/api/v1/examinations/regrades/{reg1_id}/review",
         headers=gv_headers,
         json={
             "approved": True,
             "regrade_scope": "ENTIRE_CLASS",
             "correct_option_ids": ["q1_o2"],
-            "reviewer_feedback": "Xac nhan dap an chuan la O(log n), da cham lai toan lop.",
+            "reviewer_feedback": "Khong duoc phep ap dung quyet dinh cham lai toan lop.",
         },
     )
-    assert review_res.status_code == 200, review_res.text
-    review_data = review_res.json()
-    assert review_data["affected_submissions_count"] == 2
-    assert review_data["closed_pending_regrades_count"] == 1
-    assert float(review_data["regrade"]["new_score"]) == 10.0
+    assert classwide_res.status_code == 422, classwide_res.text
 
-    # Verify SV1 now has 10.0 and SV2 now has 5.0!
+    # The rejected class-wide request leaves both published results unchanged.
     res_sv1_after = await client.get(
         f"/api/v1/examinations/attempts/{sv1_sub_id}/result",
         headers=sv1_headers,
@@ -497,11 +493,34 @@ async def test_full_examination_lifecycle_snapshot_autosave_resume_and_class_reg
         f"/api/v1/examinations/attempts/{sv2_sub_id}/result",
         headers=sv2_headers,
     )
+    assert float(res_sv1_after.json()["final_score"]) == 5.0
+    assert float(res_sv2_after.json()["final_score"]) == 0.0
+
+    # The instructor can still decide each appeal independently for one student.
+    review_res = await client.post(
+        f"/api/v1/examinations/regrades/{reg1_id}/review",
+        headers=gv_headers,
+        json={"approved": True, "regrade_scope": "SINGLE_STUDENT", "new_score": 10.0,
+              "reviewer_feedback": "Da xem lai minh chung va dieu chinh diem rieng cho sinh vien nay."},
+    )
+    assert review_res.status_code == 200, review_res.text
+    assert review_res.json()["affected_submissions_count"] == 1
+    reg2_id = reg2_res.json()["id"]
+    review_res2 = await client.post(
+        f"/api/v1/examinations/regrades/{reg2_id}/review",
+        headers=gv_headers,
+        json={"approved": True, "regrade_scope": "SINGLE_STUDENT", "new_score": 10.0,
+              "reviewer_feedback": "Da xem lai minh chung cua sinh vien thu hai va dieu chinh diem."},
+    )
+    assert review_res2.status_code == 200, review_res2.text
+
+    res_sv1_after = await client.get(f"/api/v1/examinations/attempts/{sv1_sub_id}/result", headers=sv1_headers)
+    res_sv2_after = await client.get(f"/api/v1/examinations/attempts/{sv2_sub_id}/result", headers=sv2_headers)
     assert float(res_sv1_after.json()["final_score"]) == 10.0
-    assert float(res_sv2_after.json()["final_score"]) == 5.0
+    assert float(res_sv2_after.json()["final_score"]) == 10.0
     assert res_sv2_after.json()["regrades"][0]["status"] == "APPROVED"
 
-    # Verify Tier-1 quiz_questions was updated to q1_o2
+    # Answer keys remain untouched by an individual appeal decision.
     t1_rows = (
         await session.execute(
             select(QuizQuestion).where(QuizQuestion.quiz_id == uuid.UUID(quiz_id))
@@ -509,9 +528,9 @@ async def test_full_examination_lifecycle_snapshot_autosave_resume_and_class_reg
     ).scalars().all()
     t1_q1 = next(r for r in t1_rows if "tim kiem nhi phan" in r.question_text_snapshot)
     correct_ids = [o["id"] for o in t1_q1.options_snapshot if o["is_correct"]]
-    assert correct_ids == ["q1_o2"]
+    assert len(correct_ids) == 1
 
-    # Verify Outbox Events (2x examination.quiz_completed + 1x examination.quiz_regraded)
+    # Verify outbox has one separate event per accepted student's individual decision.
     outbox_rows = (
         await session.execute(
             select(OutboxEvent).where(
@@ -538,16 +557,6 @@ async def test_full_examination_lifecycle_snapshot_autosave_resume_and_class_reg
         and any(o.get("lo_id") == str(lo1.id) for o in e.payload.get("question_outcomes", []))
         for e in completed_events
     )
-    assert len(regraded_events) == 1
-    assert regraded_events[0].payload["regrade_scope"] == "ENTIRE_CLASS"
-    affected_regrade = regraded_events[0].payload["affected_submissions"]
-    assert len(affected_regrade) == 2
-    assert all(
-        "user_id" in item
-        and "new_score" in item
-        and any(
-            o.get("lo_id") == str(lo1.id) and o.get("is_correct") is True
-            for o in item.get("question_outcomes", [])
-        )
-        for item in affected_regrade
-    )
+    assert len(regraded_events) == 2
+    assert all(event.payload["regrade_scope"] == "SINGLE_STUDENT" for event in regraded_events)
+    assert all(len(event.payload["affected_submissions"]) == 1 for event in regraded_events)

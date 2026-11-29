@@ -97,6 +97,28 @@ class OutboxEvent(Base):
     processed_at = Column(DateTime(timezone=True), nullable=True)
 
 
+class UserNotification(Base):
+    """Recipient-scoped in-app notification persisted from domain events."""
+    __tablename__ = "user_notifications"
+    __table_args__ = {"schema": "system"}
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    recipient_id = Column(UUID(as_uuid=True), ForeignKey("identity.users.id", ondelete="RESTRICT"), nullable=False, index=True)
+    course_id = Column(UUID(as_uuid=True), ForeignKey("course.courses.id", ondelete="SET NULL"), nullable=True)
+    source_event_id = Column(UUID(as_uuid=True), ForeignKey("system.outbox_events.id", ondelete="SET NULL"), nullable=True)
+    event_type = Column(String(100), nullable=False)
+    title = Column(String(200), nullable=False)
+    body = Column(Text, nullable=False, default="")
+    target_type = Column(String(80), nullable=True)
+    target_id = Column(UUID(as_uuid=True), nullable=True)
+    target_url = Column(Text, nullable=True)
+    dedupe_key = Column(String(200), nullable=False)
+    payload = Column(JSONB, nullable=False, default=dict)
+    occurred_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+    read_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+
+
 class DeadLetterQueue(Base):
     """Dead-Letter Queue storing failed events for manual or automatic retry."""
     __tablename__ = "dead_letter_queue"

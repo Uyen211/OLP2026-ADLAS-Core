@@ -26,6 +26,7 @@ from app.modules.assessment.exceptions import (
 from app.modules.assessment.group_service import GroupService
 from app.modules.assessment.models import (
     Assignment,
+    GroupJoinRequest,
     PeerReview,
     ProjectTopic,
     StudentGroup,
@@ -214,7 +215,7 @@ class TestGroupsAndTopics:
             assignment_id=assignment.id,
             leader=leader,
             group_name="Alpha",
-            member_ids=[uuid.uuid4()],
+            member_ids=[],
         )
         assert group.group_name == "Alpha"
 
@@ -616,6 +617,7 @@ class TestGroupJoinByCode:
         user = User(id=uuid.uuid4(), email="student@adlas.edu.vn")
         assignment = Assignment(id=aid, group_formation_deadline=None, group_max_size=4)
         service._get_assignment = AsyncMock(return_value=assignment)
+        service._assert_enrolled = AsyncMock(return_value="STUDENT")
 
         group = StudentGroup(
             id=uuid.uuid4(),
@@ -623,6 +625,7 @@ class TestGroupJoinByCode:
             group_name="Team Alpha",
             join_code="ABC123",
             members=[],
+            is_finalized=False,
         )
         # Mock group lookup
         res_group = MagicMock()
@@ -633,11 +636,12 @@ class TestGroupJoinByCode:
         res_check.scalar_one_or_none.return_value = None
 
         db.execute = AsyncMock(side_effect=[res_group, res_check])
-        service.get_group = AsyncMock(return_value=group)
+        join_request = GroupJoinRequest(id=uuid.uuid4(), group_id=group.id, requester_id=user.id, status="PENDING")
+        service._create_join_request = AsyncMock(return_value=join_request)
 
-        joined = await service.join_group_by_code(aid, user, "abc123")
-        assert joined.id == group.id
-        assert db.add.called
+        request = await service.join_group_by_code(aid, user, "abc123")
+        assert request.status == "PENDING"
+        service._create_join_request.assert_awaited_once_with(group, user)
 
     @pytest.mark.asyncio
     async def test_join_group_by_code_invalid(self):
@@ -647,6 +651,7 @@ class TestGroupJoinByCode:
         user = User(id=uuid.uuid4(), email="student@adlas.edu.vn")
         assignment = Assignment(id=aid, group_formation_deadline=None)
         service._get_assignment = AsyncMock(return_value=assignment)
+        service._assert_enrolled = AsyncMock(return_value="STUDENT")
 
         res_group = MagicMock()
         res_group.scalar_one_or_none.return_value = None
@@ -664,6 +669,7 @@ class TestGroupJoinByCode:
         user = User(id=uuid.uuid4(), email="student@adlas.edu.vn")
         assignment = Assignment(id=aid, group_formation_deadline=None)
         service._get_assignment = AsyncMock(return_value=assignment)
+        service._assert_enrolled = AsyncMock(return_value="STUDENT")
 
         group = StudentGroup(id=uuid.uuid4(), assignment_id=aid, group_name="Team Alpha", join_code="ABC123", members=[])
         res_group = MagicMock()
@@ -687,6 +693,7 @@ class TestGroupJoinByCode:
         user = User(id=uuid.uuid4(), email="student@adlas.edu.vn")
         assignment = Assignment(id=aid, group_formation_deadline=None, group_max_size=2)
         service._get_assignment = AsyncMock(return_value=assignment)
+        service._assert_enrolled = AsyncMock(return_value="STUDENT")
 
         group = StudentGroup(
             id=uuid.uuid4(),

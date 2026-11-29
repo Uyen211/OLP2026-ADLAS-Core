@@ -814,7 +814,7 @@ class TestExamTakingAndRegradeRules:
             )
         assert exc.value.detail["code"] == "E-REG-01"
 
-    def test_entire_class_regrade_updates_tier1_tier2_rescores_all_and_emits_outbox(self):
+    def test_entire_class_regrade_is_rejected_without_mutating_scores(self):
         course_id = uuid.uuid4()
         quiz_id = uuid.uuid4()
         qq_id = uuid.uuid4()
@@ -952,8 +952,9 @@ class TestExamTakingAndRegradeRules:
         course_public.assert_course_role = AsyncMock(return_value=ContextualRole.INSTRUCTOR)
 
         svc = ExaminationService(db=db, repo=repo, course_public=course_public)
-        res = asyncio.run(
-            svc.review_regrade_request(
+        with pytest.raises(ExaminationValidationException):
+            asyncio.run(
+                svc.review_regrade_request(
                 regrade_id=reg1.id,
                 payload=RegradeReviewRequest(
                     approved=True,
@@ -963,25 +964,12 @@ class TestExamTakingAndRegradeRules:
                 ),
                 actor=instructor,
                 now=now,
+                )
             )
-        )
-
-        assert res.affected_submissions_count == 2
-        assert res.closed_pending_regrades_count == 1
-        assert sub1.final_score == Decimal("10.0")
-        assert sub2.final_score == Decimal("10.0")
-        assert reg2.status == RegradeStatus.APPROVED.value
-        assert [o["id"] for o in tier1_qq.options_snapshot if o["is_correct"]] == ["opt_right"]
-        # Both students' shuffled display keys preserved while is_correct updated accurately
-        assert [o["key"] for o in aq1.options_snapshot if o["is_correct"]] == ["B"]
-        assert [o["key"] for o in aq2.options_snapshot if o["is_correct"]] == ["A"]
-        repo.enqueue_outbox_event.assert_awaited_once()
-        outbox_kwargs = repo.enqueue_outbox_event.call_args.kwargs
-        assert outbox_kwargs["event_type"] == "examination.quiz_regraded"
-        affected = outbox_kwargs["payload"]["affected_submissions"]
-        assert len(affected) == 2
-        assert all("question_outcomes" in item and len(item["question_outcomes"]) == 1 for item in affected)
-        assert all(item["question_outcomes"][0]["is_correct"] is True for item in affected)
+        assert sub1.final_score == Decimal("0.0")
+        assert sub2.final_score == Decimal("0.0")
+        assert reg2.status == RegradeStatus.PENDING.value
+        repo.enqueue_outbox_event.assert_not_awaited()
 
     def test_public_api_blocks_ai_tutor_during_controlled_exam_e13(self):
         course_id = uuid.uuid4()

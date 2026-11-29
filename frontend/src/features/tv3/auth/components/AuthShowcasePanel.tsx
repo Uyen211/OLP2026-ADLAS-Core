@@ -58,7 +58,7 @@ export const AuthShowcasePanel: React.FC = () => {
           <div>
             <h3 className="text-sm font-bold text-white">Minh chứng Năng lực Thực chất</h3>
             <p className="text-xs text-[#94a3b8] mt-0.5">
-              SpeedGrader 3 cột đối soát AI Rubric kết hợp phê chuẩn chuyên gia Human-in-the-Loop.
+              SpeedGrader với hai cột có thể thu gọn: xem bài nộp và đối soát minh chứng, nhận xét, rubric.
             </p>
           </div>
         </div>

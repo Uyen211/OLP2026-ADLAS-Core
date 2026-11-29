@@ -13,6 +13,8 @@ from app.modules.assessment.authoring_schemas import (
     AssignmentCreateRequest,
     AssignmentDeleteResponse,
     AssignmentUpdateRequest,
+    GroupJoinDecisionRequest,
+    GroupJoinRequestResponse,
     MilestoneResponse,
     MilestonesBatchCreateRequest,
     PeerReviewResponse,
@@ -274,7 +276,7 @@ async def create_group(
 
 @router.post(
     "/assignments/{assignment_id}/groups/join",
-    response_model=StudentGroupResponse,
+    response_model=GroupJoinRequestResponse,
 )
 async def join_group_by_code(
     assignment_id: uuid.UUID,
@@ -282,28 +284,68 @@ async def join_group_by_code(
     db: AsyncSession = Depends(get_db),
     current_user: CurrentUser = Depends(get_current_user),
 ):
-    group = await GroupService(db).join_group_by_code(
+    request = await GroupService(db).join_group_by_code(
         assignment_id=assignment_id,
         user=current_user.user,
         join_code=payload.join_code,
     )
-    return _to_student_group_response(group)
+    return GroupJoinRequestResponse(
+        id=request.id, group_id=request.group_id, requester_id=request.requester_id,
+        status=request.status, requested_at=request.requested_at, decided_at=request.decided_at,
+        decision_note=request.decision_note,
+    )
 
 
 @router.post(
     "/groups/{group_id}/join",
-    response_model=StudentGroupResponse,
+    response_model=GroupJoinRequestResponse,
 )
 async def join_group_by_id(
     group_id: uuid.UUID,
     db: AsyncSession = Depends(get_db),
     current_user: CurrentUser = Depends(get_current_user),
 ):
-    group = await GroupService(db).join_group_by_id(
+    request = await GroupService(db).join_group_by_id(
         group_id=group_id,
         user=current_user.user,
     )
-    return _to_student_group_response(group)
+    return GroupJoinRequestResponse(
+        id=request.id, group_id=request.group_id, requester_id=request.requester_id,
+        status=request.status, requested_at=request.requested_at, decided_at=request.decided_at,
+        decision_note=request.decision_note,
+    )
+
+
+@router.get("/groups/{group_id}/join-requests", response_model=list[GroupJoinRequestResponse])
+async def list_group_join_requests(
+    group_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    current_user: CurrentUser = Depends(get_current_user),
+):
+    requests = await GroupService(db).list_group_join_requests(group_id, current_user.user)
+    return [GroupJoinRequestResponse(
+        id=row.id, group_id=row.group_id, requester_id=row.requester_id,
+        requester_name=row.requester.full_name if row.requester else None,
+        status=row.status, requested_at=row.requested_at, decided_at=row.decided_at,
+        decision_note=row.decision_note,
+    ) for row in requests]
+
+
+@router.post("/groups/join-requests/{request_id}/decision", response_model=GroupJoinRequestResponse)
+async def decide_group_join_request(
+    request_id: uuid.UUID,
+    payload: GroupJoinDecisionRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: CurrentUser = Depends(get_current_user),
+):
+    row = await GroupService(db).decide_group_join_request(
+        request_id, current_user.user, payload.approved, payload.note,
+    )
+    return GroupJoinRequestResponse(
+        id=row.id, group_id=row.group_id, requester_id=row.requester_id,
+        status=row.status, requested_at=row.requested_at, decided_at=row.decided_at,
+        decision_note=row.decision_note,
+    )
 
 
 @router.post(

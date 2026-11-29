@@ -13,6 +13,7 @@ import { RoleBadge } from "../components/RoleBadge";
 import { showToast } from "../components/Toast";
 import { CourseContextSwitcher } from "./CourseContextSwitcher";
 import { UserMenuDropdown } from "./UserMenuDropdown";
+import { NotificationsButton } from "./NotificationsButton";
 
 export const AppTopNav: React.FC = () => {
   const navigate = useNavigate();
@@ -82,18 +83,23 @@ export const AppTopNav: React.FC = () => {
             <span>ADLAS Edu</span>
           </div>
 
+          <NotificationsButton />
+
           {/* User Popover Menu */}
           <UserMenuDropdown />
         </div>
 
-        <button
-          type="button"
-          aria-label="Mở menu điều hướng"
-          onClick={() => setMobileMenuOpen((prev) => !prev)}
-          className="inline-flex items-center justify-center rounded-xl border-2 border-[rgba(127,187,221,0.55)] p-2 text-[#0F2236] md:hidden"
-        >
-          {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-        </button>
+        <div className="flex items-center gap-2 md:hidden">
+          <NotificationsButton />
+          <button
+            type="button"
+            aria-label="Mở menu điều hướng"
+            onClick={() => setMobileMenuOpen((prev) => !prev)}
+            className="inline-flex items-center justify-center rounded-xl border-2 border-[rgba(127,187,221,0.55)] p-2 text-[#0F2236]"
+          >
+            {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          </button>
+        </div>
       </div>
 
       {mobileMenuOpen && (
