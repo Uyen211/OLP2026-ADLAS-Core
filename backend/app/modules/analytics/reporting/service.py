@@ -86,6 +86,11 @@ def compute_student_rows(
         group["columns"].append(column)
     cells = {(c.column_id, c.user_id): c for c in matrix.cells}
     lo_by_id = {p.lo.id: p for p in lo_profile}
+    criterion_to_lo = {
+        criterion_id: lo_id
+        for profile in lo_profile
+        for criterion_id, lo_id in profile.criterion_id_to_lo_id.items()
+    }
     total_weight = sum((g["weight"] for g in groups.values()), Decimal("0"))
 
     rows: List[StudentGradeRow] = []
@@ -102,7 +107,8 @@ def compute_student_rows(
                 cell = cells.get((column.column_id, student.user_id))
                 if cell is not None and cell.rubric_scores:
                     for key, score in _extract_lo_scores(cell.rubric_scores).items():
-                        lo_sums[key] = lo_sums.get(key, Decimal("0")) + score
+                        lo_id = criterion_to_lo.get(key, key)
+                        lo_sums[lo_id] = lo_sums.get(lo_id, Decimal("0")) + score
                 if cell is None or cell.official_score is None or column.max_points <= 0:
                     has_missing_column = True
                     continue

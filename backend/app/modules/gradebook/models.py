@@ -120,6 +120,27 @@ class CourseGradebookLock(Base):
     locked_by = Column(UUID(as_uuid=True), ForeignKey("identity.users.id", ondelete="SET NULL"), nullable=True)
     lock_version = Column(Integer, nullable=False, default=0)
     snapshot_sha256 = Column(String(64), nullable=True)
+    unlock_expires_at = Column(DateTime(timezone=True), nullable=True)
+
+
+class GradebookUnlockRequest(Base):
+    __tablename__ = "gradebook_unlock_requests"
+    __table_args__ = (
+        CheckConstraint("status IN ('PENDING', 'APPROVED', 'REJECTED', 'EXPIRED')", name="chk_gradebook_unlock_request_status"),
+        {"schema": "gradebook"},
+    )
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    course_id = Column(UUID(as_uuid=True), ForeignKey("course.courses.id", ondelete="CASCADE"), nullable=False)
+    requester_id = Column(UUID(as_uuid=True), ForeignKey("identity.users.id", ondelete="RESTRICT"), nullable=False)
+    approver_id = Column(UUID(as_uuid=True), ForeignKey("identity.users.id", ondelete="RESTRICT"), nullable=True)
+    decision_reason = Column(Text, nullable=True)
+    reference_code = Column(String(120), nullable=False)
+    request_reason = Column(Text, nullable=False)
+    status = Column(String(20), nullable=False, default="PENDING")
+    created_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+    decided_at = Column(DateTime(timezone=True), nullable=True)
+    expires_at = Column(DateTime(timezone=True), nullable=True)
 
 
 class GradeAuditLog(Base):

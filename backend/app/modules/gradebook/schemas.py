@@ -75,7 +75,7 @@ class GradeColumnCreate(BaseModel):
     item_id: Optional[uuid.UUID] = None
     weight_within_group: Optional[Decimal] = Field(None, gt=0, le=100)
     multiplier: Optional[Decimal] = Field(None, gt=0, le=1000)
-    is_muted: bool = False
+    is_muted: bool = True
 
 
 class GradeColumnUpdate(BaseModel):
@@ -147,6 +147,96 @@ class RecalculateResponse(BaseModel):
     is_provisional_count: int
     structure_version: int
     calculated_at: datetime
+
+
+class ColumnPublicationResponse(BaseModel):
+    column_id: uuid.UUID
+    title: str
+    is_muted: bool
+    version: int
+    graded_count: int
+    total_students: int
+
+
+class GradebookPublicationStatusResponse(BaseModel):
+    course_id: uuid.UUID
+    is_locked: bool
+    locked_at: Optional[datetime] = None
+    locked_by: Optional[uuid.UUID] = None
+    unlock_expires_at: Optional[datetime] = None
+    lock_version: int
+    structure_version: int
+    columns: List[ColumnPublicationResponse] = Field(default_factory=list)
+
+
+class StudentPublishedGradeColumn(BaseModel):
+    column_id: uuid.UUID
+    title: str
+    group_name: str
+    max_points: Decimal
+    official_score: Optional[Decimal] = None
+    instructor_feedback: Optional[str] = None
+    graded_at: Optional[datetime] = None
+
+
+class StudentGradebookResponse(BaseModel):
+    course_id: uuid.UUID
+    course_name: str
+    is_locked: bool
+    final_grade_visible: bool
+    total_score_10: Optional[Decimal] = None
+    letter_grade: Optional[str] = None
+    columns: List[StudentPublishedGradeColumn] = Field(default_factory=list)
+    hidden_column_count: int = 0
+    message: Optional[str] = None
+
+
+class ColumnPostRequest(BaseModel):
+    expected_version: int = Field(..., ge=1)
+    notify_students: bool = True
+
+
+class GradebookLockRequest(BaseModel):
+    confirmation_text: str
+    expected_version: int = Field(..., ge=1)
+
+
+class GradebookLockResponse(BaseModel):
+    course_id: uuid.UUID
+    is_locked: bool
+    locked_at: datetime
+    locked_by: uuid.UUID
+    lock_version: int
+    snapshot_sha256: str
+    total_students: int
+    pass_count: int
+    fail_count: int
+    average_score_10: Optional[Decimal] = None
+
+
+class GradebookUnlockRequestCreate(BaseModel):
+    reference_code: str = Field(..., min_length=3, max_length=120)
+    request_reason: str = Field(..., min_length=30, max_length=4000)
+
+
+class GradebookUnlockRequestResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    course_id: uuid.UUID
+    requester_id: uuid.UUID
+    approver_id: Optional[uuid.UUID] = None
+    reference_code: str
+    request_reason: str
+    status: str
+    created_at: datetime
+    decided_at: Optional[datetime] = None
+    expires_at: Optional[datetime] = None
+    decision_reason: Optional[str] = None
+
+
+class GradebookUnlockDecisionRequest(BaseModel):
+    decision: str = Field(..., pattern="^(APPROVE|REJECT)$")
+    decision_reason: str = Field(..., min_length=30, max_length=4000)
 
 
 class GroupBreakdownItem(BaseModel):

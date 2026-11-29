@@ -3,8 +3,9 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { AlertTriangle, ArrowDownToLine, ChevronLeft, ChevronRight, FileCode2, FileText, FolderOpen, Keyboard, LoaderCircle, Save, Search, ShieldCheck, UserRound } from "lucide-react";
+import { AlertTriangle, ArrowDownToLine, ChevronLeft, ChevronRight, FileCode2, FileText, FolderOpen, Keyboard, LoaderCircle, LockKeyhole, Save, Search, ShieldCheck, UserRound } from "lucide-react";
 import { assessmentService } from "../../../../services/assessmentService";
+import { gradebookService } from "../../../../services/gradebookService";
 import { httpDownloadBlob } from "../../../../services/httpClient";
 import type { RubricResponse, SubmissionArtifactFilePreview, SubmissionArtifactItem, SubmissionReviewDetailResponse, SubmissionReviewSummaryItem } from "../../../../types/assessment";
 import { AIRubricProposalPanel } from "./AIRubricProposalPanel";
@@ -69,6 +70,7 @@ export const SpeedGraderPage: React.FC = () => {
   const [pendingSubmissionId, setPendingSubmissionId] = useState<string | null>(null);
   const [staleDraft, setStaleDraft] = useState<Draft | null>(null);
   const [mobilePanel, setMobilePanel] = useState<1 | 2 | 3>(1);
+  const [gradebookLocked, setGradebookLocked] = useState(false);
   const draftStateRef = useRef<Draft | null>(null);
   draftStateRef.current = detail ? {
     score, feedback, rubricScores, savedAt: Date.now(), expected_graded_at: detail.graded_at ?? null,
@@ -147,16 +149,18 @@ export const SpeedGraderPage: React.FC = () => {
     Promise.all([
       assessmentService.listAssignmentSubmissions(assignmentId),
       assessmentService.getRubric(assignmentId),
-    ]).then(([list, rubricData]) => {
+      gradebookService.getPublicationStatus(courseId),
+    ]).then(([list, rubricData, publication]) => {
       if (!active) return;
       setSubmissions(list);
       setRubric(rubricData.exists ? rubricData : null);
+      setGradebookLocked(publication.is_locked);
       if (list.length) void loadSubmission(list[0].id);
     }).catch((error: any) => {
       toast.error(resolveErrorMessage(error?.code, error?.message || "Không thể mở SpeedGrader."));
     }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [assignmentId, loadSubmission]);
+  }, [assignmentId, courseId, loadSubmission]);
 
   useEffect(() => {
     if (!selectedId || !dirty) return;
@@ -223,6 +227,7 @@ export const SpeedGraderPage: React.FC = () => {
   };
 
   const saveGrade = async (advance = false): Promise<boolean> => {
+    if (gradebookLocked) { toast.error("Sổ điểm đã niêm phong; SpeedGrader đang ở chế độ chỉ đọc."); return false; }
     if (!detail || score.trim() === "" || !Number.isFinite(Number(score))) {
       toast.error("Nhập điểm hợp lệ trước khi lưu."); return false;
     }
@@ -287,6 +292,7 @@ export const SpeedGraderPage: React.FC = () => {
         <div className="flex min-w-0 items-center gap-2 text-slate-700"><UserRound className="h-4 w-4 text-blue-700"/><span className="truncate font-semibold">{detail?.student_name || "Chọn sinh viên"}</span>{detail&&<span className="text-slate-500">{detail.assignment_title} · v{detail.version}</span>}</div>
         <div className="flex items-center gap-3 text-slate-500"><span><Keyboard className="mr-1 inline h-3.5 w-3.5"/>J/K chuyển sinh viên</span>{dirty&&<span className="font-medium text-amber-700">Bản nháp cục bộ chưa lưu{draftSavedAt?` · tự lưu ${new Date(draftSavedAt).toLocaleTimeString("vi-VN")}`:""}</span>}<span>{detail?.is_late?`Nộp trễ · phạt ${detail.late_penalty_applied}`:"Đúng hạn"}</span></div>
       </div>
+      {gradebookLocked&&<div role="status" className="mb-3 flex items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-950"><LockKeyhole className="h-4 w-4"/>Sổ điểm đã niêm phong. Điểm và nhận xét chỉ đọc cho tới khi có yêu cầu mở khóa được phê duyệt.</div>}
       {staleDraft && detail && <div role="alert" className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-950"><span>Bản nháp trên thiết bị này được tạo trước lần lưu điểm chính thức gần nhất ({new Date(staleDraft.savedAt).toLocaleString("vi-VN")}).</span><div className="flex gap-2"><MmButton variant="secondary" size="sm" onClick={()=>{setScore(staleDraft.score);setFeedback(staleDraft.feedback);setRubricScores(staleDraft.rubricScores);setDirty(true);setDraftSavedAt(staleDraft.savedAt);setStaleDraft(null);}}>Xem và dùng lại bản nháp</MmButton><MmButton variant="ghost" size="sm" onClick={()=>{localStorage.removeItem(draftKey(detail.submission_id));setStaleDraft(null);}}>Bỏ bản nháp cũ</MmButton></div></div>}
       <nav aria-label="Các vùng chấm bài" className="mb-3 grid grid-cols-3 gap-1 rounded-xl border border-slate-200 bg-white p-1 xl:hidden">{([1,2,3] as const).map((column)=><button key={column} type="button" aria-pressed={mobilePanel===column} onClick={()=>setMobilePanel(column)} className={clsx("rounded-lg px-2 py-2 text-xs font-semibold",mobilePanel===column?"bg-blue-700 text-white":"text-slate-600 hover:bg-slate-100")}>{column===1?"Bài nộp":column===2?"Viva":"Chấm điểm"}</button>)}</nav>
 
@@ -321,10 +327,10 @@ export const SpeedGraderPage: React.FC = () => {
 
         <section className={clsx("min-w-0 rounded-2xl border border-slate-200 bg-white p-4 xl:sticky xl:top-28 xl:col-span-4",mobilePanel!==3&&"hidden xl:block")}>
           <div className="flex items-start justify-between gap-2"><div><h2 className="font-mm-display text-sm font-bold text-slate-900">3 · Chấm điểm &amp; phản hồi</h2><p className="mt-0.5 text-[11px] text-slate-500">Rubric v{rubric?.version ?? detail.version} · {detail.is_late?`đã trừ ${detail.late_penalty_applied} khi lưu`:"không có phạt trễ"}</p></div><span className="rounded-full bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-blue-800">Tổng {score || "—"}</span></div>
-          {rubric?.exists&&rubric.criteria.length>0?<div className="mt-4 space-y-3">{rubric.criteria.map((criterion)=><div key={criterion.id} className="rounded-xl border border-slate-200 p-3"><div className="flex items-start justify-between gap-2"><div><h3 className="text-xs font-semibold text-slate-900">{criterion.title}</h3>{criterion.description&&<p className="mt-1 text-[11px] leading-relaxed text-slate-500">{criterion.description}</p>}</div><span className="whitespace-nowrap text-[10px] font-medium text-slate-500">/ {criterion.max_points}</span></div><div className="mt-2 flex flex-wrap gap-1.5">{criterion.rating_levels.map((level)=><button type="button" key={level.level} onClick={()=>updateRubricScore(criterion.id,String(level.points))} aria-pressed={rubricScores[criterion.id]===String(level.points)} className={clsx("rounded-lg border px-2 py-1.5 text-left text-[10px] transition-colors",rubricScores[criterion.id]===String(level.points)?"border-blue-500 bg-blue-50 text-blue-900":"border-slate-200 bg-white text-slate-600 hover:border-blue-300")}><strong>{level.label || level.level} · {level.points}</strong></button>)}</div><label className="mt-2 block text-[10px] font-medium text-slate-500">Điểm tiêu chí<input type="number" min="0" max={criterion.max_points} step="0.1" value={rubricScores[criterion.id] || ""} onChange={(e)=>updateRubricScore(criterion.id,e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs text-slate-900 focus:border-blue-500 focus:outline-none"/></label></div>)}</div>:<div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">Bài tập chưa có rubric; dùng điểm tổng và phản hồi thủ công.</div>}
-          <label className="mt-4 block text-xs font-semibold text-slate-700">Điểm tổng chính thức (trước phạt trễ)<input type="number" min="0" max={detail.max_points} step="0.1" value={score} onChange={(e)=>{setScore(e.target.value);setDirty(true);}} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"/></label>
-          <label className="mt-3 block text-xs font-semibold text-slate-700">Nhận xét giảng viên<textarea rows={5} value={feedback} onChange={(e)=>{setFeedback(e.target.value);setDirty(true);}} maxLength={4000} className="mt-1 w-full resize-y rounded-lg border border-slate-300 px-3 py-2.5 text-xs leading-relaxed text-slate-900 focus:border-blue-500 focus:outline-none" placeholder="Nhận xét cụ thể về điểm mạnh và nội dung cần cải thiện…"/></label>
-          <div className="mt-4 flex flex-wrap justify-end gap-2"><MmButton variant="secondary" size="sm" disabled={!dirty||saving} onClick={()=>{if(detail){localStorage.removeItem(draftKey(detail.submission_id));void loadSubmission(detail.submission_id);}}}>Bỏ bản nháp</MmButton><MmButton variant="primary" size="sm" loading={saving} onClick={()=>void saveGrade(false)}><Save className="h-3.5 w-3.5"/>Lưu điểm</MmButton><MmButton variant="brand" size="sm" loading={saving} onClick={()=>void saveGrade(true)}><Save className="h-3.5 w-3.5"/>Lưu &amp; tiếp</MmButton></div>
+          {rubric?.exists&&rubric.criteria.length>0?<div className="mt-4 space-y-3">{rubric.criteria.map((criterion)=><div key={criterion.id} className="rounded-xl border border-slate-200 p-3"><div className="flex items-start justify-between gap-2"><div><h3 className="text-xs font-semibold text-slate-900">{criterion.title}</h3>{criterion.description&&<p className="mt-1 text-[11px] leading-relaxed text-slate-500">{criterion.description}</p>}</div><span className="whitespace-nowrap text-[10px] font-medium text-slate-500">/ {criterion.max_points}</span></div><div className="mt-2 flex flex-wrap gap-1.5">{criterion.rating_levels.map((level)=><button type="button" key={level.level} disabled={gradebookLocked} onClick={()=>updateRubricScore(criterion.id,String(level.points))} aria-pressed={rubricScores[criterion.id]===String(level.points)} className={clsx("rounded-lg border px-2 py-1.5 text-left text-[10px] transition-colors",rubricScores[criterion.id]===String(level.points)?"border-blue-500 bg-blue-50 text-blue-900":"border-slate-200 bg-white text-slate-600 hover:border-blue-300")}><strong>{level.label || level.level} · {level.points}</strong></button>)}</div><label className="mt-2 block text-[10px] font-medium text-slate-500">Điểm tiêu chí<input type="number" min="0" max={criterion.max_points} disabled={gradebookLocked} step="0.1" value={rubricScores[criterion.id] || ""} onChange={(e)=>updateRubricScore(criterion.id,e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs text-slate-900 focus:border-blue-500 focus:outline-none"/></label></div>)}</div>:<div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">Bài tập chưa có rubric; dùng điểm tổng và phản hồi thủ công.</div>}
+          <label className="mt-4 block text-xs font-semibold text-slate-700">Điểm tổng chính thức (trước phạt trễ)<input type="number" min="0" max={detail.max_points} disabled={gradebookLocked} step="0.1" value={score} onChange={(e)=>{setScore(e.target.value);setDirty(true);}} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"/></label>
+          <label className="mt-3 block text-xs font-semibold text-slate-700">Nhận xét giảng viên<textarea rows={5} disabled={gradebookLocked} value={feedback} onChange={(e)=>{setFeedback(e.target.value);setDirty(true);}} maxLength={4000} className="mt-1 w-full resize-y rounded-lg border border-slate-300 px-3 py-2.5 text-xs leading-relaxed text-slate-900 focus:border-blue-500 focus:outline-none" placeholder="Nhận xét cụ thể về điểm mạnh và nội dung cần cải thiện…"/></label>
+          <div className="mt-4 flex flex-wrap justify-end gap-2"><MmButton variant="secondary" size="sm" disabled={!dirty||saving||gradebookLocked} onClick={()=>{if(detail){localStorage.removeItem(draftKey(detail.submission_id));void loadSubmission(detail.submission_id);}}}>Bỏ bản nháp</MmButton><MmButton variant="primary" size="sm" loading={saving} disabled={gradebookLocked} onClick={()=>void saveGrade(false)}><Save className="h-3.5 w-3.5"/>Lưu điểm</MmButton><MmButton variant="brand" size="sm" loading={saving} disabled={gradebookLocked} onClick={()=>void saveGrade(true)}><Save className="h-3.5 w-3.5"/>Lưu &amp; tiếp</MmButton></div>
         </section>
       </div>}
     </div>

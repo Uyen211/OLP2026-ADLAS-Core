@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.modules.assessment.exceptions import AssessmentNotFoundException
 from app.modules.assessment.repository import AssessmentRepository
 from app.modules.assessment.models import AssignmentSubmission, VivaTranscript
-from app.modules.assessment.models import SubmissionArtifact
+from app.modules.assessment.models import Assignment, Rubric, RubricCriteria, SubmissionArtifact
 from app.modules.assessment.exceptions import VivaEvidenceIntegrityException, VivaEvidenceNotSealedException
 from sqlalchemy import select
 from app.modules.course.public_api import CoursePublicService
@@ -127,6 +127,30 @@ class AssessmentPublicService:
             is_frozen=bool(rubric.is_frozen),
             version=rubric.version,
             criteria=tuple(criteria),
+        )
+
+    async def get_course_rubric_criteria(self, course_id: uuid.UUID) -> Tuple[RubricCriterionDTO, ...]:
+        """Return frozen, published assignment rubric criteria for LO reporting."""
+        result = await self.db.execute(
+            select(RubricCriteria)
+            .join(Rubric, Rubric.id == RubricCriteria.rubric_id)
+            .join(Assignment, Assignment.id == Rubric.assignment_id)
+            .where(
+                Assignment.course_id == course_id,
+                Assignment.is_published.is_(True),
+                Rubric.is_frozen.is_(True),
+                RubricCriteria.lo_id.is_not(None),
+            )
+            .order_by(Assignment.id, RubricCriteria.order_index, RubricCriteria.id)
+        )
+        return tuple(
+            RubricCriterionDTO(
+                id=item.id, lo_id=item.lo_id, competency_code=item.competency_code,
+                title=item.title, description=item.description,
+                max_points=Decimal(str(item.max_points)), rating_levels=item.rating_levels,
+                order_index=item.order_index,
+            )
+            for item in result.scalars().all()
         )
 
     async def get_assignment_policy(self, assignment_id: uuid.UUID) -> AssignmentPolicyDTO:

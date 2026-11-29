@@ -43,6 +43,8 @@ import { ExamTakingPage } from "./pages/examination/ExamTakingPage";
 import { GradeReportPage } from "./pages/reports/GradeReportPage";
 import { GradebookPage } from "./pages/gradebook/GradebookPage";
 import { SpeedGraderPage } from "./pages/assessment/SpeedGraderPage";
+import { MyGradesPage } from "./pages/gradebook/MyGradesPage";
+import { GradebookUnlockAdminPage } from "./pages/gradebook/GradebookUnlockAdminPage";
 
 const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const accessToken = useAuthStore((s) => s.accessToken);
@@ -161,6 +163,18 @@ export const MainApp: React.FC = () => {
         <Route
           path="/courses/:courseId/assignments/:assignmentId/speedgrader"
           element={<ProtectedRoute><SpeedGraderPage /></ProtectedRoute>}
+        />
+        <Route
+          path="/courses/:courseId/my-grades"
+          element={<ProtectedRoute><MyGradesPage /></ProtectedRoute>}
+        />
+        <Route
+          path="/admin"
+          element={<ProtectedRoute><GradebookUnlockAdminPage /></ProtectedRoute>}
+        />
+        <Route
+          path="/admin/gradebook-unlocks"
+          element={<ProtectedRoute><GradebookUnlockAdminPage /></ProtectedRoute>}
         />
         <Route
           path="/courses/:courseId/reports"

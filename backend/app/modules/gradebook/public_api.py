@@ -6,7 +6,7 @@
 from datetime import datetime, timezone
 from decimal import Decimal
 import uuid
-from sqlalchemy import and_, or_, select, text
+from sqlalchemy import and_, func, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from fastapi import HTTPException
@@ -22,11 +22,20 @@ class GradebookPublicService:
     def __init__(self, db: AsyncSession):
         self.db = db
 
+    async def _assert_unlocked(self, course_id: uuid.UUID) -> None:
+        await self.db.execute(select(func.pg_advisory_xact_lock(
+            func.hashtextextended(f"gradebook-final-lock:{course_id}", 0)
+        )))
+        lock = await self.db.get(CourseGradebookLock, course_id)
+        if lock and (lock.is_locked or (lock.unlock_expires_at is not None and lock.unlock_expires_at <= datetime.now(timezone.utc))):
+            raise HTTPException(status_code=409, detail={"code": "E-GB-LOCKED", "message": "Sổ điểm đã khóa; không thể ghi dữ liệu học vụ."})
+
     async def register_source_column(
         self, *, course_id: uuid.UUID, group_id: uuid.UUID, item_type: str,
         item_id: uuid.UUID, title: str, max_points: Decimal, multiplier: Decimal | None = None,
     ) -> GradebookColumn:
         """Idempotently register an Assessment/Examination source against its course group."""
+        await self._assert_unlocked(course_id)
         group = await self.db.get(GradebookGroup, group_id)
         if group is None or group.course_id != course_id or not group.is_active:
             raise ValueError("Grade group is missing, inactive, or belongs to another course.")
@@ -106,6 +115,7 @@ class GradebookPublicService:
         score: Decimal, actor_id: uuid.UUID | None = None, reason: str | None = None,
     ) -> Grade:
         """Idempotently synchronize a published official score into the canonical grade row."""
+        await self._assert_unlocked(course_id)
         column = await self.db.get(GradebookColumn, column_id)
         if column is None or column.course_id != course_id:
             raise ValueError("Grade column does not belong to the requested course.")
@@ -178,7 +188,7 @@ class GradebookPublicService:
             CourseGradebookLock.course_id == course_id,
         ).with_for_update())
         lock = lock_result.scalar_one_or_none()
-        if lock and lock.is_locked:
+        if lock and (lock.is_locked or (lock.unlock_expires_at is not None and lock.unlock_expires_at <= datetime.now(timezone.utc))):
             raise HTTPException(status_code=409, detail={"code": "E-GB-LOCKED", "message": "Sổ điểm đã khóa; không thể ghi điểm bài tập."})
         existing_result = await self.db.execute(select(Grade).where(
             Grade.column_id == column.id, Grade.user_id == user_id,
@@ -222,10 +232,11 @@ class GradebookPublicService:
 
     async def get_lock_status(self, course_id: uuid.UUID) -> GradebookLockDTO:
         lock = await self.db.get(CourseGradebookLock, course_id)
+        is_locked = bool(lock and (lock.is_locked or (lock.unlock_expires_at is not None and lock.unlock_expires_at <= datetime.now(timezone.utc))))
         return GradebookLockDTO(
             course_id=course_id,
-            is_locked=bool(lock.is_locked) if lock else False,
-            locked_at=lock.locked_at if lock and lock.is_locked else None,
+            is_locked=is_locked,
+            locked_at=lock.locked_at if is_locked else None,
         )
 
     async def get_grade_matrix(self, course_id: uuid.UUID) -> CourseGradeMatrixDTO:

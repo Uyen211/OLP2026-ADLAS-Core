@@ -9,6 +9,7 @@ from html import escape
 from html.parser import HTMLParser
 from typing import Deque, Dict, List, Optional, Tuple
 import uuid
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.modules.course.enums import (
@@ -248,6 +249,15 @@ class CourseService:
     def __init__(self, db: AsyncSession, repo: Optional[CourseRepository] = None):
         self.db = db
         self.repo = repo or CourseRepository(db)
+
+    async def _assert_roster_unlocked(self, course_id: uuid.UUID) -> None:
+        """Final Gradebook seal makes course enrollment membership read-only."""
+        await self.db.execute(select(func.pg_advisory_xact_lock(
+            func.hashtextextended(f"gradebook-final-lock:{course_id}", 0)
+        )))
+        from app.modules.gradebook.public_api import GradebookPublicService
+        if (await GradebookPublicService(self.db).get_lock_status(course_id)).is_locked:
+            raise InvalidCourseStateException("Sổ điểm đã niêm phong; không thể thay đổi danh sách sinh viên.")
 
     async def _generate_unique_join_code(self, max_retries: int = 10) -> str:
         for _ in range(max_retries):
@@ -700,6 +710,7 @@ class RosterService:
 
     async def regenerate_join_code(self, course_id: uuid.UUID, actor: User) -> JoinCodeResponse:
         course = await self.course_svc._assert_instructor(course_id, actor)
+        await self.course_svc._assert_roster_unlocked(course_id)
         assert_mutable(CourseStatus(course.status))
         if course.is_template:
             raise InvalidCourseStateException("Mon hoc mau khong ho tro cap ma vao lop.")
@@ -719,6 +730,7 @@ class RosterService:
         actor: User,
     ) -> CourseDetail:
         course = await self.course_svc._assert_instructor(course_id, actor)
+        await self.course_svc._assert_roster_unlocked(course_id)
         current_status = CourseStatus(course.status)
         assert_mutable(current_status)
         if course.is_template:
@@ -758,6 +770,8 @@ class RosterService:
                 detail="Ma tham gia lop khong ton tai trong he thong.",
                 status_code=404,
             )
+
+        await self.course_svc._assert_roster_unlocked(course.id)
 
         if course.is_template or not course.is_enrollment_open:
             raise JoinCodeInvalidException(
@@ -857,6 +871,7 @@ class RosterService:
         actor: User,
     ) -> RosterItemResponse:
         course = await self.course_svc._assert_instructor(course_id, actor)
+        await self.course_svc._assert_roster_unlocked(course_id)
         assert_mutable(CourseStatus(course.status))
         if course.is_template:
             raise InvalidCourseStateException("Khong the them sinh vien vao mon hoc mau.")
@@ -907,6 +922,7 @@ class RosterService:
         actor: User,
     ) -> None:
         course = await self.course_svc._assert_instructor(course_id, actor)
+        await self.course_svc._assert_roster_unlocked(course_id)
         assert_mutable(CourseStatus(course.status))
 
         enrollment = await self.repo.get_enrollment(course_id, student_user_id)
@@ -964,6 +980,7 @@ class RosterService:
         actor: User,
     ) -> RosterImportResult:
         course = await self.course_svc._assert_instructor(course_id, actor)
+        await self.course_svc._assert_roster_unlocked(course_id)
         assert_mutable(CourseStatus(course.status))
         if course.is_template:
             raise InvalidCourseStateException("Khong the nhap danh sach sinh vien vao mon hoc mau.")
@@ -1100,6 +1117,7 @@ class GroupService:
         actor: User,
     ) -> GroupSetResponse:
         course = await self.course_svc._assert_instructor(course_id, actor)
+        await self.course_svc._assert_roster_unlocked(course_id)
         assert_mutable(CourseStatus(course.status))
 
         students = await self.repo.list_all_active_students(course_id)
@@ -1126,6 +1144,7 @@ class GroupService:
         actor: User,
     ) -> None:
         course, role = await self.course_svc._assert_member(course_id, actor)
+        await self.course_svc._assert_roster_unlocked(course_id)
         assert_mutable(CourseStatus(course.status))
         if role != ContextualRole.STUDENT.value:
             raise CourseForbiddenException("Chi sinh vien trong lop moi co the tu tham gia nhom.")

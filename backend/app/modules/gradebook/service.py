@@ -97,8 +97,11 @@ class GradebookService:
         return version
 
     async def _assert_unlocked(self, course_id: uuid.UUID) -> None:
+        await self.db.execute(select(func.pg_advisory_xact_lock(
+            func.hashtextextended(f"gradebook-final-lock:{course_id}", 0)
+        )))
         lock = await self.repo.get_course_lock(course_id, for_update=True)
-        if lock and lock.is_locked:
+        if lock and (lock.is_locked or (lock.unlock_expires_at is not None and lock.unlock_expires_at <= datetime.now(timezone.utc))):
             raise self._error(409, "E-GB-LOCKED", "Sổ điểm đã khóa; không thể chỉnh sửa cấu trúc hoặc điểm.")
 
     @staticmethod
@@ -325,7 +328,7 @@ class GradebookService:
             max_points=payload.max_points,
             weight_within_group=payload.weight_within_group,
             multiplier=payload.multiplier,
-            is_muted=payload.is_muted,
+            is_muted=True,
             is_active=True,
             version=1,
         )
@@ -370,6 +373,8 @@ class GradebookService:
             raise self._error(409, "E-GB-VERSION", "Cột điểm đã được cập nhật. Hãy tải lại trước khi lưu.")
         group = await self.repo.get_group(column.group_id)
         changes = payload.model_dump(exclude={"expected_version"}, exclude_unset=True)
+        if "is_muted" in changes:
+            raise self._error(422, "E-GB-PUBLISH", "Dùng endpoint công bố/ẩn điểm để đổi trạng thái cột.")
         if changes.get("title") is not None:
             changes["title"] = changes["title"].strip()
         for key, value in changes.items():
@@ -662,7 +667,7 @@ class GradebookService:
         if payload.expected_version != current_version:
             raise self._error(409, "E-GB-VERSION", "Ô điểm đã được cập nhật. Tải lại giá trị mới nhất trước khi lưu.")
         lock = await self.repo.get_course_lock(course_id, for_update=True)
-        if lock and lock.is_locked:
+        if lock and (lock.is_locked or (lock.unlock_expires_at is not None and lock.unlock_expires_at <= datetime.now(timezone.utc))):
             raise self._error(409, "E-GB-LOCKED", "Sổ điểm đã khóa; không thể chỉnh sửa điểm.")
 
         old_score = None if grade is None or grade.official_score is None else Decimal(str(grade.official_score))

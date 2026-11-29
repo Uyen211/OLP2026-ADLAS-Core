@@ -12,9 +12,14 @@ from app.modules.gradebook.schemas import (
     CalculationBreakdownResponse, GradeCellUpdate, GradeCellUpdateResponse,
     GradeColumnCreate, GradeColumnResponse, GradeColumnUpdate, GradeHistoryItem,
     GradebookPageResponse, GradebookStructureResponse, GradebookStructureUpdate,
-    RecalculateResponse,
+    RecalculateResponse, ColumnPostRequest, ColumnPublicationResponse,
+    GradebookPublicationStatusResponse, GradebookLockRequest, GradebookLockResponse,
+    GradebookUnlockRequestCreate, GradebookUnlockRequestResponse,
+    GradebookUnlockDecisionRequest,
+    StudentGradebookResponse,
 )
 from app.modules.gradebook.service import GradebookService
+from app.modules.gradebook.publication_service import GradebookPublicationService
 from app.modules.gradebook.ai_grading import (
     AIGradingProposalResponse, AIGradingService, BatchPreviewRequest,
     BatchPreviewResponse, CriterionDecisionRequest, ProposalActionResponse,
@@ -22,6 +27,46 @@ from app.modules.gradebook.ai_grading import (
 from app.modules.identity.dependencies import CurrentUser, get_current_user
 
 router = APIRouter(prefix="/api/v1/gradebook", tags=["Gradebook"])
+
+
+@router.get("/courses/{course_id}/students/me", response_model=StudentGradebookResponse)
+async def get_my_published_grades(course_id: uuid.UUID, current: CurrentUser = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    return await GradebookPublicationService(db).student_gradebook(course_id, current.user)
+
+
+@router.get("/courses/{course_id}/publication-status", response_model=GradebookPublicationStatusResponse)
+async def get_publication_status(course_id: uuid.UUID, current: CurrentUser = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    return await GradebookPublicationService(db).publication_status(course_id, current.user)
+
+
+@router.post("/courses/{course_id}/columns/{column_id}/post", response_model=ColumnPublicationResponse)
+async def post_column(course_id: uuid.UUID, column_id: uuid.UUID, payload: ColumnPostRequest, current: CurrentUser = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    return await GradebookPublicationService(db).set_column_muted(course_id, column_id, payload, current.user, muted=False)
+
+
+@router.post("/courses/{course_id}/columns/{column_id}/mute", response_model=ColumnPublicationResponse)
+async def mute_column(course_id: uuid.UUID, column_id: uuid.UUID, payload: ColumnPostRequest, current: CurrentUser = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    return await GradebookPublicationService(db).set_column_muted(course_id, column_id, payload, current.user, muted=True)
+
+
+@router.post("/courses/{course_id}/lock", response_model=GradebookLockResponse)
+async def lock_gradebook(course_id: uuid.UUID, payload: GradebookLockRequest, current: CurrentUser = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    return await GradebookPublicationService(db).lock_gradebook(course_id, payload, current.user)
+
+
+@router.post("/courses/{course_id}/unlock-requests", response_model=GradebookUnlockRequestResponse, status_code=201)
+async def request_gradebook_unlock(course_id: uuid.UUID, payload: GradebookUnlockRequestCreate, current: CurrentUser = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    return await GradebookPublicationService(db).request_unlock(course_id, payload, current.user)
+
+
+@router.get("/unlock-requests", response_model=List[GradebookUnlockRequestResponse])
+async def list_gradebook_unlock_requests(current: CurrentUser = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    return await GradebookPublicationService(db).list_pending_unlocks(current.user)
+
+
+@router.post("/unlock-requests/{request_id}/decision", response_model=GradebookUnlockRequestResponse)
+async def decide_gradebook_unlock(request_id: uuid.UUID, payload: GradebookUnlockDecisionRequest, current: CurrentUser = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    return await GradebookPublicationService(db).decide_unlock(request_id, payload, current.user)
 
 
 @router.get("/submissions/{submission_id}/ai-rubric-proposal", response_model=AIGradingProposalResponse | None)
