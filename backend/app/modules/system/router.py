@@ -3,10 +3,14 @@
 
 import uuid
 from typing import Optional
-from fastapi import APIRouter, Depends, Header, Query, Request
+from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db
 from app.core.security import decode_access_token
+from app.modules.identity.dependencies import get_bearer_token
+from app.modules.identity.exceptions import UnauthorizedTokenException
+from app.modules.identity.repository import IdentityRepository
+from app.core.security import token_identifier
 from app.modules.system.models import User
 from app.modules.system.schemas import (
     CourseRoleAssignRequest,
@@ -22,55 +26,24 @@ router = APIRouter(prefix="/api/v1/system/auth", tags=["Platform Admin - Identit
 
 
 async def get_current_admin(
-    authorization: Optional[str] = Header(None),
+    token: str = Depends(get_bearer_token),
     db: AsyncSession = Depends(get_db)
 ) -> User:
-    """
-    Authenticate the current technical administrator from Bearer JWT.
-    Provides mock admin fallback in development if no token provided.
-    """
-    if authorization and authorization.startswith("Bearer "):
-        token = authorization.split(" ")[1]
-        payload = decode_access_token(token)
-        if payload and "sub" in payload:
-            service = SystemAuthService(db)
-            try:
-                user_id = uuid.UUID(payload["sub"])
-                user = await service.repo.get_user_by_id(user_id)
-                if user and user.is_active:
-                    return user
-            except (ValueError, TypeError):
-                pass
-
-    # Fallback default System Administrator for development and bootstrap
-    service = SystemAuthService(db)
-    existing_admin = await service.repo.get_user_by_email("admin@adlas.edu.vn")
-    if existing_admin:
-        return existing_admin
-
-    # Bootstrap default platform admin if not yet seeded
+    """Require a valid, active system administrator; never bootstrap by request."""
+    claims = decode_access_token(token)
+    if claims is None or claims.get("type") != "access" or "sub" not in claims:
+        raise UnauthorizedTokenException()
     try:
-        bootstrapped = await service.repo.create_user(
-            email="admin@adlas.edu.vn",
-            user_code="SYSADMIN",
-            full_name="Platform System Administrator",
-            password_hash="system_managed",
-            system_role="ADMIN"
-        )
-        await db.commit()
-        return bootstrapped
-    except Exception:
-        await db.rollback()
-        # Return fallback with id=None to satisfy foreign key nullability
-        return User(
-            id=None,
-            email="admin@adlas.edu.vn",
-            user_code="SYSADMIN",
-            full_name="Platform System Administrator",
-            password_hash="system_managed",
-            system_role="ADMIN",
-            is_active=True
-        )
+        user_id = uuid.UUID(str(claims["sub"]))
+    except (ValueError, TypeError) as exc:
+        raise UnauthorizedTokenException() from exc
+    repo = IdentityRepository(db)
+    if await repo.is_token_revoked(token_identifier(token, claims)):
+        raise UnauthorizedTokenException()
+    user = await repo.get_by_id(user_id)
+    if user is None or not user.is_active or user.system_role.upper() != "ADMIN":
+        raise UnauthorizedTokenException()
+    return user
 
 
 @router.get("/users", response_model=PaginatedUsersResponse)

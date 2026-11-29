@@ -36,6 +36,18 @@ class User(Base):
     updated_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
 
 
+class RevokedToken(Base):
+    """Persistent single-token revocation shared by every API worker."""
+    __tablename__ = "revoked_tokens"
+    __table_args__ = {"schema": "identity"}
+
+    jti = Column(String(64), primary_key=True)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("identity.users.id", ondelete="CASCADE"), nullable=False)
+    expires_at = Column(DateTime(timezone=True), nullable=False, index=True)
+    revoked_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+    reason = Column(String(255), nullable=True)
+
+
 class SystemQuota(Base):
     """System Quotas configuration for global storage limits."""
     __tablename__ = "system_quotas"

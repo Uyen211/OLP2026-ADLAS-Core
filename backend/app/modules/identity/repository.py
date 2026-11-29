@@ -8,7 +8,9 @@ from typing import Dict, Iterable, List, Optional, Tuple
 import uuid
 from sqlalchemy import func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
-from app.modules.system.models import OutboxEvent, User
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from app.core.security import token_identifier
+from app.modules.system.models import OutboxEvent, RevokedToken, User
 
 
 class IdentityRepository:
@@ -39,6 +41,22 @@ class IdentityRepository:
         )
         result = await self.db.execute(stmt)
         return result.scalar_one_or_none()
+
+    async def is_token_revoked(self, jti: str) -> bool:
+        result = await self.db.execute(select(RevokedToken.jti).where(RevokedToken.jti == jti))
+        return result.scalar_one_or_none() is not None
+
+    async def persist_token_revocation(self, token: str, payload: dict, reason: Optional[str] = None) -> None:
+        """Persist consumed/revoked JWT identifiers idempotently across workers."""
+        user_id = uuid.UUID(str(payload["sub"]))
+        expires_at = datetime.fromtimestamp(int(payload["exp"]), tz=timezone.utc)
+        statement = pg_insert(RevokedToken).values(
+            jti=token_identifier(token, payload),
+            user_id=user_id,
+            expires_at=expires_at,
+            reason=reason,
+        ).on_conflict_do_nothing(index_elements=["jti"])
+        await self.db.execute(statement)
 
     async def increment_failed_login(
         self,

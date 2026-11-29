@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: MIT
 
 import bcrypt
+import hashlib
+import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, Optional, Set
 from jose import JWTError, jwt
@@ -43,7 +45,8 @@ def create_access_token(
     to_encode: Dict[str, Any] = {
         "sub": subject,
         "iat": int(now.timestamp()),
-        "exp": int(expire.timestamp())
+        "exp": int(expire.timestamp()),
+        "jti": uuid.uuid4().hex,
     }
     if claims:
         to_encode.update(claims)
@@ -80,3 +83,10 @@ def revoke_token(token: str) -> None:
 def is_token_blacklisted(token: str) -> bool:
     """Check if token has been revoked."""
     return token in _token_blacklist
+
+
+def token_identifier(token: str, payload: Optional[Dict[str, Any]] = None) -> str:
+    """Return a stable opaque token ID, including for pre-JTI tokens during rollout."""
+    if payload and payload.get("jti"):
+        return str(payload["jti"])
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()

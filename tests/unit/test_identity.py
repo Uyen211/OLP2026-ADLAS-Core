@@ -300,6 +300,7 @@ async def test_wrong_otp_returns_e_auth_03():
     repo = MagicMock()
     repo.get_by_id = AsyncMock(return_value=user)
     repo.increment_failed_login = AsyncMock(return_value=(1, None))
+    repo.is_token_revoked = AsyncMock(return_value=False)
 
     service = AuthService(
         db=mock_db,

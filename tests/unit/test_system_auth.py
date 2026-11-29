@@ -3,7 +3,7 @@
 
 import uuid
 import pytest
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, MagicMock
 from fastapi import HTTPException
 from pydantic import ValidationError
 
@@ -17,10 +17,12 @@ from app.core.security import (
 )
 from app.modules.system.models import User
 from app.modules.system.schemas import (
+    RevokeSessionRequest,
     UserCreateRequest,
     UserStatusUpdateRequest,
 )
 from app.modules.system.service import SystemAuthService, generate_secure_password
+from app.modules.system.models import RevokedToken
 
 
 def test_password_generator_meets_br02():
@@ -57,6 +59,31 @@ def test_token_creation_and_revocation():
     revoke_token(token)
     assert is_token_blacklisted(token) is True
     assert decode_access_token(token) is None
+
+
+@pytest.mark.asyncio
+async def test_revoke_session_persists_jti_and_audits():
+    db = MagicMock()
+    db.flush = AsyncMock()
+    result = type("Result", (), {"scalar_one_or_none": lambda self: None})()
+    db.execute = AsyncMock(return_value=result)
+    service = SystemAuthService(db)
+    service.repo.log_audit = AsyncMock()
+    actor = User(
+        id=uuid.uuid4(), email="admin@example.edu", full_name="Admin",
+        system_role="ADMIN", password_hash="hash", is_active=True,
+    )
+    token = create_access_token(
+        subject=str(uuid.uuid4()), claims={"type": "access"},
+    )
+    response = await service.revoke_session(
+        RevokeSessionRequest(session_id=token, reason="Compromised device"), actor,
+    )
+    revoked = next(item for item in db.add.call_args_list[0].args if isinstance(item, RevokedToken))
+    assert revoked.jti
+    assert revoked.reason == "Compromised device"
+    assert response["status"] == "success"
+    service.repo.log_audit.assert_awaited_once()
 
 
 def test_user_create_schema_validation():

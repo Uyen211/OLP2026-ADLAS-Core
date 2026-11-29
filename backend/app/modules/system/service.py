@@ -7,8 +7,10 @@ import uuid
 from typing import Optional
 from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
-from app.core.security import hash_password, revoke_token
-from app.modules.system.models import User
+from datetime import datetime, timezone
+from sqlalchemy import select
+from app.core.security import decode_access_token, hash_password, revoke_token, token_identifier
+from app.modules.system.models import RevokedToken, User
 from app.modules.system.repository import SystemRepository
 from app.modules.system.schemas import (
     CourseRoleAssignRequest,
@@ -44,6 +46,7 @@ class SystemAuthService:
     """Business logic service for technical admin user and session management."""
 
     def __init__(self, db: AsyncSession):
+        self.db = db
         self.repo = SystemRepository(db)
 
     async def list_users(
@@ -247,13 +250,32 @@ class SystemAuthService:
 
     async def revoke_session(
         self,
-        payload: RevokeSessionRequest,
+        request_payload: RevokeSessionRequest,
         actor: User,
         ip_address: Optional[str] = None,
         user_agent: Optional[str] = None
     ) -> dict:
-        """Revoke a user session immediately via in-memory blacklist and audit logging."""
-        revoke_token(payload.session_id)
+        """Persist revocation so all API workers reject the session immediately."""
+        token = request_payload.session_id
+        claims = decode_access_token(token)
+        if claims is None or claims.get("type") not in {"access", "refresh"} or "sub" not in claims or "exp" not in claims:
+            raise HTTPException(status_code=422, detail={"code": "INVALID_SESSION", "message": "Session token không hợp lệ hoặc đã hết hạn."})
+        try:
+            user_id = uuid.UUID(str(claims["sub"]))
+            expires_at = datetime.fromtimestamp(int(claims["exp"]), tz=timezone.utc)
+        except (ValueError, TypeError, OSError) as exc:
+            raise HTTPException(status_code=422, detail={"code": "INVALID_SESSION", "message": "Session token không hợp lệ."}) from exc
+        jti = token_identifier(token, claims)
+        exists = await self.db.execute(select(RevokedToken.jti).where(RevokedToken.jti == jti))
+        if exists.scalar_one_or_none() is None:
+            self.db.add(RevokedToken(
+                jti=jti,
+                user_id=user_id,
+                expires_at=expires_at,
+                reason=request_payload.reason,
+            ))
+            await self.db.flush()
+        revoke_token(token)
 
         await self.repo.log_audit(
             actor_id=actor.id,
@@ -261,8 +283,8 @@ class SystemAuthService:
             action="SESSION_REVOKED",
             module="identity",
             details={
-                "revoked_session_id": payload.session_id,
-                "reason": payload.reason
+                "revoked_session_id": jti,
+                "reason": request_payload.reason
             },
             ip_address=ip_address,
             user_agent=user_agent,

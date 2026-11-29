@@ -15,6 +15,7 @@ from app.core.security import (
     decode_access_token,
     hash_password,
     revoke_token,
+    token_identifier,
     verify_password,
 )
 from app.modules.identity.exceptions import (
@@ -289,6 +290,8 @@ class AuthService:
         payload = decode_access_token(mfa_token)
         if payload is None or payload.get("type") != "mfa_pending" or "sub" not in payload:
             raise InvalidMfaCodeException()
+        if await self.repo.is_token_revoked(token_identifier(mfa_token, payload)):
+            raise InvalidMfaCodeException()
 
         try:
             user_id = uuid.UUID(str(payload["sub"]))
@@ -309,6 +312,7 @@ class AuthService:
             raise InvalidMfaCodeException(remaining_attempts=remaining)
 
         await self.repo.reset_failed_login(user.id)
+        await self.repo.persist_token_revocation(mfa_token, payload, "MFA verification completed")
         revoke_token(mfa_token)
         remember_me = bool(payload.get("remember_me", False))
         return await self._issue_token_pair(user, remember_me=remember_me)
@@ -318,6 +322,8 @@ class AuthService:
         payload = decode_access_token(refresh_token)
         if payload is None or payload.get("type") != "refresh" or "sub" not in payload:
             raise UnauthorizedTokenException("Refresh token khong hop le hoac da het han.")
+        if await self.repo.is_token_revoked(token_identifier(refresh_token, payload)):
+            raise UnauthorizedTokenException("Refresh token đã bị thu hồi.")
 
         try:
             user_id = uuid.UUID(str(payload["sub"]))
@@ -328,6 +334,7 @@ class AuthService:
         if user is None or not user.is_active:
             raise UnauthorizedTokenException()
 
+        await self.repo.persist_token_revocation(refresh_token, payload, "Refresh token rotated")
         revoke_token(refresh_token)
         remember_me = bool(payload.get("remember_me", False))
         return await self._issue_token_pair(user, remember_me=remember_me)
@@ -411,6 +418,8 @@ class AuthService:
         payload = decode_access_token(token)
         if payload is None or payload.get("type") != "pwd_reset" or "sub" not in payload:
             raise ResetTokenInvalidException()
+        if await self.repo.is_token_revoked(token_identifier(token, payload)):
+            raise ResetTokenInvalidException()
 
         try:
             user_id = uuid.UUID(str(payload["sub"]))
@@ -422,6 +431,7 @@ class AuthService:
             raise ResetTokenInvalidException()
 
         await self.repo.update_password_hash(user.id, hash_password(new_password))
+        await self.repo.persist_token_revocation(token, payload, "Password reset completed")
         revoke_token(token)
 
     async def update_profile(
