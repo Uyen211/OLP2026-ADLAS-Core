@@ -1,0 +1,212 @@
+# Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
+# SPDX-License-Identifier: MIT
+
+"""Pure, deterministic grade calculations. No ORM, database, or API dependencies."""
+
+from dataclasses import dataclass
+from decimal import Decimal, ROUND_HALF_UP
+from typing import Mapping, Optional, Sequence
+
+ZERO = Decimal("0")
+TEN = Decimal("10")
+ONE_DECIMAL = Decimal("0.1")
+
+
+class GradeCalculationError(ValueError):
+    """Raised when a grade structure or score violates the calculation contract."""
+
+
+def decimal_value(value: Decimal | int | str) -> Decimal:
+    """Convert supported inputs without passing through binary floating point."""
+    try:
+        result = Decimal(str(value))
+    except Exception as exc:
+        raise GradeCalculationError("Điểm phải là số thập phân hợp lệ.") from exc
+    if not result.is_finite():
+        raise GradeCalculationError("Điểm phải là số hữu hạn.")
+    return result
+
+
+def round_score(value: Decimal | int | str) -> Decimal:
+    return decimal_value(value).quantize(ONE_DECIMAL, rounding=ROUND_HALF_UP)
+
+
+@dataclass(frozen=True)
+class ColumnInput:
+    column_id: str
+    max_points: Decimal
+    score: Optional[Decimal]
+    weight_within_group: Optional[Decimal] = None
+    multiplier: Optional[Decimal] = None
+    peer_factor: Decimal = Decimal("1")
+
+
+@dataclass(frozen=True)
+class GroupInput:
+    group_id: str
+    category_scope: str
+    weight_percent: Decimal
+    distribution_mode: str
+    columns: Sequence[ColumnInput]
+    drop_lowest_count: int = 0
+    is_hurdle: bool = False
+    hurdle_min_score: Decimal = Decimal("4.0")
+
+
+@dataclass(frozen=True)
+class GroupResult:
+    group_id: str
+    score_10: Optional[Decimal]
+    missing_count: int
+    dropped_column_ids: tuple[str, ...]
+    hurdle_failed: bool
+
+
+@dataclass(frozen=True)
+class CalculationResult:
+    process_score_10: Optional[Decimal]
+    final_score_10: Optional[Decimal]
+    total_score_10: Optional[Decimal]
+    letter_grade: Optional[str]
+    gpa_4: Optional[Decimal]
+    is_passed: Optional[bool]
+    hurdle_failed: bool
+    exam_banned: bool
+    is_provisional: bool
+    missing_columns_count: int
+    groups: tuple[GroupResult, ...]
+
+
+def _normalized(column: ColumnInput) -> Decimal:
+    maximum = decimal_value(column.max_points)
+    score = ZERO if column.score is None else decimal_value(column.score)
+    factor = decimal_value(column.peer_factor)
+    if maximum <= ZERO:
+        raise GradeCalculationError("max_points phải lớn hơn 0.")
+    if score < ZERO or score > maximum:
+        raise GradeCalculationError(f"Điểm cột {column.column_id} nằm ngoài thang điểm.")
+    if factor < ZERO:
+        raise GradeCalculationError("peer_factor không được âm.")
+    result = score / maximum * TEN * factor
+    if result < ZERO or result > TEN:
+        raise GradeCalculationError(f"Điểm chuẩn hóa cột {column.column_id} vượt thang 10.")
+    return result
+
+
+def _group_score(group: GroupInput) -> tuple[Optional[Decimal], tuple[str, ...]]:
+    columns = list(group.columns)
+    if not columns:
+        return None, ()
+    mode = group.distribution_mode.upper()
+    if mode not in {"EQUAL", "CUSTOM", "MULTIPLIER"}:
+        raise GradeCalculationError(f"Mode không hợp lệ: {group.distribution_mode}.")
+    if group.drop_lowest_count < 0:
+        raise GradeCalculationError("drop_lowest_count không được âm.")
+    if mode == "CUSTOM" and group.drop_lowest_count:
+        raise GradeCalculationError("CUSTOM không thể dùng đồng thời với drop-lowest.")
+
+    values = {col.column_id: _normalized(col) for col in columns}
+    # Per UC, an ungraded column contributes provisional zero and is visibly flagged.
+    dropped: tuple[str, ...] = ()
+    if mode != "CUSTOM" and group.drop_lowest_count and len(columns) > 1:
+        drop_count = min(group.drop_lowest_count, len(columns) - 1)
+        ordered = sorted(columns, key=lambda col: (values[col.column_id], col.column_id))
+        dropped = tuple(col.column_id for col in ordered[:drop_count])
+        columns = [col for col in columns if col.column_id not in set(dropped)]
+
+    if mode == "CUSTOM":
+        weights = [decimal_value(col.weight_within_group or ZERO) for col in columns]
+        if any(weight <= ZERO for weight in weights) or sum(weights, ZERO) != Decimal("100"):
+            raise GradeCalculationError("CUSTOM cần các tỷ lệ dương có tổng đúng 100%.")
+        value = sum((values[col.column_id] * weight / Decimal("100") for col, weight in zip(columns, weights)), ZERO)
+    elif mode == "MULTIPLIER":
+        weights = [decimal_value(col.multiplier or ZERO) for col in columns]
+        if any(weight <= ZERO for weight in weights):
+            raise GradeCalculationError("MULTIPLIER cần hệ số dương cho mọi cột.")
+        denominator = sum(weights, ZERO)
+        value = sum((values[col.column_id] * weight for col, weight in zip(columns, weights)), ZERO) / denominator
+    else:
+        value = sum((values[col.column_id] for col in columns), ZERO) / Decimal(len(columns))
+    return round_score(value), dropped
+
+
+def _weighted_scope(groups: Sequence[GroupResult], inputs: Mapping[str, GroupInput], scope: str) -> Optional[Decimal]:
+    eligible = [g for g in groups if inputs[g.group_id].category_scope.upper() == scope and g.score_10 is not None]
+    denominator = sum((decimal_value(inputs[g.group_id].weight_percent) for g in eligible), ZERO)
+    if denominator == ZERO:
+        return None
+    numerator = sum((g.score_10 * decimal_value(inputs[g.group_id].weight_percent) for g in eligible), ZERO)
+    return round_score(numerator / denominator)
+
+
+def letter_and_gpa(score: Decimal) -> tuple[str, Decimal, bool]:
+    thresholds = (
+        (Decimal("8.5"), "A", Decimal("4.0")),
+        (Decimal("8.0"), "B+", Decimal("3.5")),
+        (Decimal("7.0"), "B", Decimal("3.0")),
+        (Decimal("6.5"), "C+", Decimal("2.5")),
+        (Decimal("5.5"), "C", Decimal("2.0")),
+        (Decimal("5.0"), "D+", Decimal("1.5")),
+        (Decimal("4.0"), "D", Decimal("1.0")),
+    )
+    for threshold, letter, gpa in thresholds:
+        if score >= threshold:
+            return letter, gpa, True
+    return "F", ZERO, False
+
+
+def calculate_final_grade(groups: Sequence[GroupInput], *, exam_banned: bool = False) -> CalculationResult:
+    """Calculate group, process, final, total and TT08 outputs for one student."""
+    group_inputs = {group.group_id: group for group in groups}
+    if len(group_inputs) != len(groups):
+        raise GradeCalculationError("group_id bị trùng.")
+    if any(decimal_value(group.weight_percent) < ZERO for group in groups):
+        raise GradeCalculationError("Trọng số nhóm không được âm.")
+    if groups and sum((decimal_value(group.weight_percent) for group in groups), ZERO) != Decimal("100"):
+        raise GradeCalculationError("Tổng trọng số nhóm phải đúng 100%.")
+    column_ids = [column.column_id for group in groups for column in group.columns]
+    if len(column_ids) != len(set(column_ids)):
+        raise GradeCalculationError("column_id bị lặp trong cấu trúc điểm.")
+
+    results: list[GroupResult] = []
+    missing_count = 0
+    for group in groups:
+        score, dropped = _group_score(group)
+        missing = sum(column.score is None for column in group.columns)
+        missing_count += missing
+        failed = bool(group.is_hurdle and score is not None and score < decimal_value(group.hurdle_min_score))
+        # Exam ban forces a FINAL group to zero unless it was explicitly lifted upstream.
+        if exam_banned and group.category_scope.upper() == "FINAL":
+            score = ZERO
+            failed = bool(group.is_hurdle and score < decimal_value(group.hurdle_min_score))
+        results.append(GroupResult(group.group_id, score, missing, dropped, failed))
+
+    result_by_id = {item.group_id: item for item in results}
+    process = _weighted_scope(results, group_inputs, "PROCESS")
+    final = _weighted_scope(results, group_inputs, "FINAL")
+    weighted = sum(
+        (result_by_id[group.group_id].score_10 * decimal_value(group.weight_percent) / Decimal("100")
+         for group in groups if result_by_id[group.group_id].score_10 is not None),
+        ZERO,
+    )
+    total = round_score(weighted) if groups else None
+    hurdle_failed = any(item.hurdle_failed for item in results)
+    if total is None:
+        letter = gpa = passed = None
+    else:
+        letter, gpa, passed = letter_and_gpa(total)
+        if hurdle_failed:
+            letter, gpa, passed = "F", ZERO, False
+    return CalculationResult(
+        process_score_10=process,
+        final_score_10=final,
+        total_score_10=total,
+        letter_grade=letter,
+        gpa_4=gpa,
+        is_passed=passed,
+        hurdle_failed=hurdle_failed,
+        exam_banned=exam_banned,
+        is_provisional=missing_count > 0,
+        missing_columns_count=missing_count,
+        groups=tuple(results),
+    )
