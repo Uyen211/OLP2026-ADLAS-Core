@@ -1,0 +1,184 @@
+# Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
+# SPDX-License-Identifier: MIT
+
+"""Request and response contracts for the Gradebook bounded context."""
+
+from datetime import datetime
+from decimal import Decimal
+from typing import Dict, List, Optional
+import uuid
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class GradeColumnResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    group_id: uuid.UUID
+    item_type: str
+    item_id: Optional[uuid.UUID] = None
+    title: str
+    max_points: Decimal
+    weight_within_group: Optional[Decimal] = None
+    multiplier: Optional[Decimal] = None
+    is_muted: bool
+    is_active: bool
+    version: int
+
+
+class GradeGroupResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    group_name: str
+    category_scope: str
+    weight_percent: int
+    distribution_mode: str
+    drop_lowest_count: int
+    is_hurdle: bool
+    hurdle_min_score: Optional[Decimal] = None
+    is_active: bool
+    version: int
+    columns: List[GradeColumnResponse] = Field(default_factory=list)
+    allocated_percent: Decimal = Decimal("0")
+    remaining_percent: Decimal = Decimal("100")
+
+
+class GradebookStructureResponse(BaseModel):
+    course_id: uuid.UUID
+    structure_version: int
+    total_weight: int
+    is_ready: bool
+    groups: List[GradeGroupResponse] = Field(default_factory=list)
+
+
+class GradeGroupInput(BaseModel):
+    id: Optional[uuid.UUID] = None
+    version: Optional[int] = None
+    group_name: str = Field(..., min_length=2, max_length=100)
+    category_scope: str = Field("PROCESS", pattern="^(PROCESS|FINAL)$")
+    weight_percent: int = Field(..., ge=0, le=100)
+    distribution_mode: str = Field("EQUAL", pattern="^(EQUAL|CUSTOM|MULTIPLIER)$")
+    drop_lowest_count: int = Field(0, ge=0, le=100)
+    is_hurdle: bool = False
+    hurdle_min_score: Optional[Decimal] = Field(Decimal("4.0"), ge=1, le=5)
+    is_active: bool = True
+
+
+class GradebookStructureUpdate(BaseModel):
+    expected_version: int = Field(..., ge=1)
+    groups: List[GradeGroupInput] = Field(default_factory=list, max_length=30)
+
+
+class GradeColumnCreate(BaseModel):
+    item_type: str = Field("MANUAL", min_length=2, max_length=30)
+    title: str = Field(..., min_length=2, max_length=150)
+    max_points: Decimal = Field(Decimal("10.0"), gt=0, le=1000)
+    item_id: Optional[uuid.UUID] = None
+    weight_within_group: Optional[Decimal] = Field(None, gt=0, le=100)
+    multiplier: Optional[Decimal] = Field(None, gt=0, le=1000)
+    is_muted: bool = False
+
+
+class GradeColumnUpdate(BaseModel):
+    expected_version: int = Field(..., ge=1)
+    title: Optional[str] = Field(None, min_length=2, max_length=150)
+    max_points: Optional[Decimal] = Field(None, gt=0, le=1000)
+    weight_within_group: Optional[Decimal] = Field(None, gt=0, le=100)
+    multiplier: Optional[Decimal] = Field(None, gt=0, le=1000)
+    is_muted: Optional[bool] = None
+    is_active: Optional[bool] = None
+
+
+class GradeColumnCellResponse(BaseModel):
+    grade_id: Optional[uuid.UUID] = None
+    official_score: Optional[Decimal] = None
+    proposed_ai_score: Optional[Decimal] = None
+    is_overridden: bool = False
+    version: int = 0
+
+
+class StudentGradeRow(BaseModel):
+    user_id: uuid.UUID
+    user_code: Optional[str] = None
+    full_name: str
+    email: str
+    cells: Dict[str, GradeColumnCellResponse] = Field(default_factory=dict)
+    process_score_10: Optional[Decimal] = None
+    final_score_10: Optional[Decimal] = None
+    total_score_10: Optional[Decimal] = None
+    gpa_4: Optional[Decimal] = None
+    letter_grade: Optional[str] = None
+    hurdle_status: str = "NOT_APPLICABLE"
+    is_provisional: bool = True
+    missing_columns_count: int = 0
+
+
+class GradebookPageResponse(BaseModel):
+    course_id: uuid.UUID
+    course_name: str
+    structure_version: int
+    total_weight: int
+    is_ready: bool
+    groups: List[GradeGroupResponse] = Field(default_factory=list)
+    students: List[StudentGradeRow] = Field(default_factory=list)
+    calculated_at: Optional[datetime] = None
+
+
+class GradeCellUpdate(BaseModel):
+    column_id: uuid.UUID
+    user_id: uuid.UUID
+    official_score: Optional[Decimal] = Field(None, ge=0, le=1000)
+    expected_version: int = Field(..., ge=0)
+    reason: Optional[str] = Field(None, max_length=1000)
+    correlation_id: Optional[str] = Field(None, max_length=100)
+
+
+class GradeCellUpdateResponse(BaseModel):
+    grade_id: uuid.UUID
+    column_id: uuid.UUID
+    user_id: uuid.UUID
+    official_score: Optional[Decimal] = None
+    version: int
+    total_score_10: Optional[Decimal] = None
+
+
+class RecalculateResponse(BaseModel):
+    course_id: uuid.UUID
+    students_calculated: int
+    is_provisional_count: int
+    structure_version: int
+    calculated_at: datetime
+
+
+class GroupBreakdownItem(BaseModel):
+    group_id: uuid.UUID
+    group_name: str
+    score_10: Optional[Decimal]
+    weight_percent: int
+    missing_count: int
+    dropped_column_ids: List[str] = Field(default_factory=list)
+    hurdle_failed: bool = False
+
+
+class CalculationBreakdownResponse(BaseModel):
+    course_id: uuid.UUID
+    user_id: uuid.UUID
+    process_score_10: Optional[Decimal] = None
+    final_score_10: Optional[Decimal] = None
+    total_score_10: Optional[Decimal] = None
+    letter_grade: Optional[str] = None
+    gpa_4: Optional[Decimal] = None
+    hurdle_failed: bool = False
+    exam_banned: bool = False
+    is_provisional: bool = True
+    missing_columns_count: int = 0
+    groups: List[GroupBreakdownItem] = Field(default_factory=list)
+
+
+class GradeHistoryItem(BaseModel):
+    id: uuid.UUID
+    action_type: str
+    old_score: Optional[Decimal] = None
+    new_score: Optional[Decimal] = None
+    reason: Optional[str] = None
+    actor_id: Optional[uuid.UUID] = None
+    created_at: datetime

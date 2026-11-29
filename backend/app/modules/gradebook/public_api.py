@@ -1,15 +1,18 @@
 # Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
 # SPDX-License-Identifier: MIT
 
-"""Read-only Gradebook contract for Reporting, Assessment, and Examination contexts."""
+"""Stable Gradebook contract for Reporting, Assessment, and Examination contexts."""
 
+from datetime import datetime, timezone
 from decimal import Decimal
 import uuid
-from sqlalchemy import select
+from sqlalchemy import and_, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from app.modules.course.public_api import CoursePublicService
 from app.modules.gradebook.contracts import CourseGradeMatrixDTO, GradebookLockDTO, GradeCellDTO, GradeColumnDTO
-from app.modules.gradebook.models import CourseGradebookLock, Grade, GradebookColumn, GradebookGroup
+from app.modules.gradebook.models import CourseFinalGrade, CourseGradebookLock, CourseGradebookVersion, Grade, GradeAuditLog, GradebookColumn, GradebookGroup
+from app.modules.system.models import OutboxEvent
 
 
 class GradebookPublicService:
@@ -17,6 +20,143 @@ class GradebookPublicService:
 
     def __init__(self, db: AsyncSession):
         self.db = db
+
+    async def register_source_column(
+        self, *, course_id: uuid.UUID, group_id: uuid.UUID, item_type: str,
+        item_id: uuid.UUID, title: str, max_points: Decimal, multiplier: Decimal | None = None,
+    ) -> GradebookColumn:
+        """Idempotently register an Assessment/Examination source against its course group."""
+        group = await self.db.get(GradebookGroup, group_id)
+        if group is None or group.course_id != course_id or not group.is_active:
+            raise ValueError("Grade group is missing, inactive, or belongs to another course.")
+        if max_points <= 0:
+            raise ValueError("max_points must be positive.")
+        if group.distribution_mode == "MULTIPLIER" and (multiplier is None or multiplier <= 0):
+            raise ValueError("A positive multiplier is required by this grade group.")
+        source_type = item_type.upper()
+        if source_type not in {"ASSIGNMENT", "EXAMINATION"}:
+            raise ValueError("Only assignment and examination sources can use this contract.")
+        source_multiplier = multiplier if group.distribution_mode == "MULTIPLIER" else None
+        changed = or_(
+            GradebookColumn.title.is_distinct_from(title[:150]),
+            GradebookColumn.max_points.is_distinct_from(max_points),
+            GradebookColumn.is_active.is_(False),
+            GradebookColumn.multiplier.is_distinct_from(source_multiplier),
+        )
+        current_result = await self.db.execute(select(GradebookColumn).where(
+            GradebookColumn.course_id == course_id,
+            GradebookColumn.item_type == source_type,
+            GradebookColumn.item_id == item_id,
+        ))
+        current_column = current_result.scalar_one_or_none()
+        structure_changed = (
+            current_column is None
+            or current_column.group_id != group_id
+            or current_column.title != title[:150]
+            or Decimal(str(current_column.max_points)) != max_points
+            or not current_column.is_active
+            or current_column.multiplier != source_multiplier
+        )
+        stmt = pg_insert(GradebookColumn).values(
+            course_id=course_id, group_id=group_id, item_type=source_type,
+            item_id=item_id, title=title[:150], max_points=max_points,
+            multiplier=source_multiplier, is_muted=True, is_active=True, version=1,
+        )
+        stmt = stmt.on_conflict_do_update(
+            index_elements=[GradebookColumn.course_id, GradebookColumn.item_type, GradebookColumn.item_id],
+            index_where=text("item_id IS NOT NULL AND item_type IN ('ASSIGNMENT', 'EXAMINATION')"),
+            set_={
+                "title": stmt.excluded.title,
+                "max_points": stmt.excluded.max_points,
+                "multiplier": stmt.excluded.multiplier,
+                "is_active": True,
+                "version": GradebookColumn.version + 1,
+            },
+            where=and_(GradebookColumn.group_id == stmt.excluded.group_id, changed),
+        ).returning(GradebookColumn)
+        result = await self.db.execute(stmt.execution_options(populate_existing=True))
+        column = result.scalar_one_or_none()
+        if column is None:
+            existing_result = await self.db.execute(select(GradebookColumn).where(
+                GradebookColumn.course_id == course_id,
+                GradebookColumn.item_type == source_type,
+                GradebookColumn.item_id == item_id,
+            ))
+            column = existing_result.scalar_one_or_none()
+            if column is None or column.group_id != group_id:
+                raise ValueError("A source item cannot be moved to another grade group after registration.")
+        if structure_changed:
+            bump = pg_insert(CourseGradebookVersion).values(course_id=course_id, structure_version=2)
+            bump = bump.on_conflict_do_update(
+                index_elements=[CourseGradebookVersion.course_id],
+                set_={"structure_version": CourseGradebookVersion.structure_version + 1},
+            )
+            await self.db.execute(bump)
+            finals_result = await self.db.execute(
+                select(CourseFinalGrade).where(CourseFinalGrade.course_id == course_id)
+            )
+            for final in finals_result.scalars().all():
+                final.is_provisional = True
+        await self.db.flush()
+        return column
+
+    async def upsert_published_score(
+        self, *, course_id: uuid.UUID, column_id: uuid.UUID, user_id: uuid.UUID,
+        score: Decimal, actor_id: uuid.UUID | None = None, reason: str | None = None,
+    ) -> Grade:
+        """Idempotently synchronize a published official score into the canonical grade row."""
+        column = await self.db.get(GradebookColumn, column_id)
+        if column is None or column.course_id != course_id:
+            raise ValueError("Grade column does not belong to the requested course.")
+        if score < 0 or score > Decimal(str(column.max_points)):
+            raise ValueError("Published score is outside the column range.")
+        result = await self.db.execute(select(Grade).where(
+            Grade.column_id == column_id, Grade.user_id == user_id,
+        ).with_for_update())
+        grade = result.scalar_one_or_none()
+        if grade is None:
+            grade = Grade(column_id=column_id, user_id=user_id, official_score=score,
+                          graded_by=actor_id, graded_at=datetime.now(timezone.utc), version=1)
+            self.db.add(grade)
+            await self.db.flush()
+            self.db.add(GradeAuditLog(
+                actor_id=actor_id, course_id=course_id, student_id=user_id,
+                column_id=column_id, grade_id=grade.id, action_type="SOURCE_SCORE_PUBLISHED",
+                entity_name="Grade", entity_id=grade.id, old_score=None, new_score=score,
+                reason=reason, new_values={"source": column.item_type, "version": 1},
+            ))
+            changed = True
+        elif grade.official_score is None or Decimal(str(grade.official_score)) != score:
+            old_score = grade.official_score
+            grade.official_score = score
+            grade.graded_by = actor_id
+            grade.graded_at = datetime.now(timezone.utc)
+            grade.version += 1
+            await self.db.flush()
+            self.db.add(GradeAuditLog(
+                actor_id=actor_id, course_id=course_id, student_id=user_id,
+                column_id=column_id, grade_id=grade.id, action_type="SOURCE_SCORE_REVISED",
+                entity_name="Grade", entity_id=grade.id, old_score=old_score, new_score=score,
+                reason=reason, new_values={"source": column.item_type, "version": grade.version},
+            ))
+            changed = True
+        else:
+            changed = False
+        if changed:
+            await self.db.flush()
+            final = await self.db.get(CourseFinalGrade, (course_id, user_id))
+            if final is not None:
+                final.is_provisional = True
+            self.db.add(OutboxEvent(
+                event_type="gradebook.grade.updated", aggregate_type="Grade",
+                aggregate_id=grade.id,
+                payload={"course_id": str(course_id), "column_id": str(column_id),
+                         "user_id": str(user_id), "official_score": str(score),
+                         "version": grade.version, "source": column.item_type},
+                status="PENDING",
+            ))
+        await self.db.flush()
+        return grade
 
     async def get_lock_status(self, course_id: uuid.UUID) -> GradebookLockDTO:
         lock = await self.db.get(CourseGradebookLock, course_id)
@@ -30,7 +170,11 @@ class GradebookPublicService:
         rows = (await self.db.execute(
             select(GradebookColumn, GradebookGroup)
             .join(GradebookGroup, GradebookGroup.id == GradebookColumn.group_id)
-            .where(GradebookColumn.course_id == course_id)
+            .where(
+                GradebookColumn.course_id == course_id,
+                GradebookColumn.is_active.is_(True),
+                GradebookGroup.is_active.is_(True),
+            )
             .order_by(GradebookGroup.group_name, GradebookColumn.title)
         )).all()
         columns = tuple(
@@ -49,7 +193,12 @@ class GradebookPublicService:
         grade_rows = (await self.db.execute(
             select(Grade.column_id, Grade.user_id, Grade.official_score, Grade.rubric_scores)
             .join(GradebookColumn, GradebookColumn.id == Grade.column_id)
-            .where(GradebookColumn.course_id == course_id)
+            .join(GradebookGroup, GradebookGroup.id == GradebookColumn.group_id)
+            .where(
+                GradebookColumn.course_id == course_id,
+                GradebookColumn.is_active.is_(True),
+                GradebookGroup.is_active.is_(True),
+            )
         )).all()
         cells = tuple(
             GradeCellDTO(

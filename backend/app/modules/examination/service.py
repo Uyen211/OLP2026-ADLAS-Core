@@ -1159,6 +1159,18 @@ class ExaminationService:
             if current is None or score > current[0]:
                 best_by_user[item.user_id] = (score, item)
         for user_id, (score, item) in best_by_user.items():
+            if quiz.grade_group_id:
+                from app.modules.gradebook.public_api import GradebookPublicService
+                gradebook = GradebookPublicService(self.db)
+                column = await gradebook.register_source_column(
+                    course_id=quiz.course_id, group_id=quiz.grade_group_id,
+                    item_type="EXAMINATION", item_id=quiz.id, title=quiz.title,
+                    max_points=Decimal("10"), multiplier=Decimal(str(quiz.grade_multiplier)),
+                )
+                await gradebook.upsert_published_score(
+                    course_id=quiz.course_id, column_id=column.id, user_id=user_id,
+                    score=score, actor_id=actor.id,
+                )
             await self.repo.enqueue_outbox_event(
                 event_type="examination.grade_published",
                 aggregate_type="QuizGrade",
@@ -1192,6 +1204,18 @@ class ExaminationService:
             and (item.final_score is not None or item.auto_score is not None)
         ]
         best_score = max(eligible_scores, default=Decimal("0.00"))
+        if quiz.grade_group_id:
+            from app.modules.gradebook.public_api import GradebookPublicService
+            gradebook = GradebookPublicService(self.db)
+            column = await gradebook.register_source_column(
+                course_id=quiz.course_id, group_id=quiz.grade_group_id,
+                item_type="EXAMINATION", item_id=quiz.id, title=quiz.title,
+                max_points=Decimal("10"), multiplier=Decimal(str(quiz.grade_multiplier)),
+            )
+            await gradebook.upsert_published_score(
+                course_id=quiz.course_id, column_id=column.id, user_id=submission.user_id,
+                score=best_score,
+            )
         await self.repo.enqueue_outbox_event(
             event_type="examination.grade_revised",
             aggregate_type="QuizGrade",

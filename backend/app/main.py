@@ -13,6 +13,7 @@ from app.modules.course.router import router as course_router
 from app.modules.examination.router import router as examination_router
 from app.modules.identity.router import router as identity_router
 from app.modules.gradebook import models as _gradebook_models  # noqa: F401 - register canonical ORM metadata
+from app.modules.gradebook.router import router as gradebook_router
 from app.modules.system.gateway_router import router as gateway_router
 from app.modules.system.router import router as system_router
 from app.modules.system.storage_router import router as storage_router
@@ -43,6 +44,7 @@ app.include_router(assessment_router)
 app.include_router(assessment_authoring_router)
 app.include_router(reporting_router)
 app.include_router(examination_router)
+app.include_router(gradebook_router)
 app.include_router(system_router)
 app.include_router(gateway_router)
 app.include_router(storage_router)

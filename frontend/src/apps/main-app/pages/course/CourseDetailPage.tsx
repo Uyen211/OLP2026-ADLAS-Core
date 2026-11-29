@@ -372,7 +372,11 @@ export const CourseDetailPage: React.FC = () => {
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-
+                {isInstructor && (
+                  <Link to={`/courses/${course.id}/gradebook`}>
+                    <MmButton variant="secondary"><ClipboardCheck className="h-4 w-4" /><span>Mở sổ điểm</span></MmButton>
+                  </Link>
+                )}
 
                 {canEdit && !course.is_template && (
                   <>

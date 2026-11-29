@@ -4,6 +4,7 @@
 """Assignment authoring service (T2-P-M3-01): schedule rules, Draft/Publish, Outbox events."""
 
 from datetime import datetime, timezone
+from decimal import Decimal
 from typing import Any, Dict, Optional
 import uuid
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -88,6 +89,16 @@ class AssignmentAuthoringService:
         return assignment
 
     async def _emit_published(self, assignment: Assignment, actor_id: uuid.UUID) -> None:
+        if assignment.grade_group_id:
+            from app.modules.gradebook.public_api import GradebookPublicService
+            await GradebookPublicService(self.db).register_source_column(
+                course_id=assignment.course_id,
+                group_id=assignment.grade_group_id,
+                item_type="ASSIGNMENT",
+                item_id=assignment.id,
+                title=assignment.title,
+                max_points=Decimal(str(assignment.max_points)),
+            )
         payload: Dict[str, Any] = {
             "assignment_id": str(assignment.id),
             "course_id": str(assignment.course_id),

@@ -16,7 +16,7 @@ import app.modules.system.models  # noqa: F401
 class GradebookGroup(Base):
     __tablename__ = "gradebook_groups"
     __table_args__ = (
-        CheckConstraint("weight_percent BETWEEN 1 AND 100", name="chk_gradebook_group_weight"),
+        CheckConstraint("weight_percent BETWEEN 0 AND 100", name="chk_gradebook_group_weight"),
         CheckConstraint("category_scope IN ('PROCESS', 'FINAL')", name="chk_gradebook_group_scope"),
         CheckConstraint("distribution_mode IN ('EQUAL', 'CUSTOM', 'MULTIPLIER')", name="chk_gradebook_distribution_mode"),
         {"schema": "gradebook"},
@@ -31,6 +31,7 @@ class GradebookGroup(Base):
     drop_lowest_count = Column(Integer, nullable=False, default=0)
     is_hurdle = Column(Boolean, nullable=False, default=False)
     hurdle_min_score = Column(Numeric(4, 2), nullable=True, default=4)
+    is_active = Column(Boolean, nullable=False, default=True)
     version = Column(Integer, nullable=False, default=1)
 
 
@@ -52,7 +53,18 @@ class GradebookColumn(Base):
     weight_within_group = Column(Numeric(5, 2), nullable=True)
     multiplier = Column(Numeric(6, 2), nullable=True)
     is_muted = Column(Boolean, nullable=False, default=True)
+    is_active = Column(Boolean, nullable=False, default=True)
     version = Column(Integer, nullable=False, default=1)
+
+
+class CourseGradebookVersion(Base):
+    """Monotonic structure version used to reject stale gradebook edits."""
+
+    __tablename__ = "course_gradebook_versions"
+    __table_args__ = {"schema": "gradebook"}
+
+    course_id = Column(UUID(as_uuid=True), ForeignKey("course.courses.id", ondelete="CASCADE"), primary_key=True)
+    structure_version = Column(Integer, nullable=False, default=1)
 
 
 class Grade(Base):
