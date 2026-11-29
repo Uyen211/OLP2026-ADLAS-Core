@@ -138,7 +138,7 @@ export const GroupFormationPanel: React.FC<GroupFormationPanelProps> = ({
               </div>
               <button
                 type="button"
-                onClick={() => handleCopyCode(currentGroup.join_code)}
+                onClick={() => handleCopyCode(currentGroup.join_code || "")}
                 aria-label="Sao chép mã mời"
                 className="btn-tactile p-2 rounded-xl bg-[#EAF6FA] border border-[#7FBBDD] text-[#0f2236] hover:bg-[#C4E9F2] transition-colors"
               >

@@ -460,14 +460,42 @@ class ExaminationService:
     # ------------------------------------------------------------------
     # 1-Click Extraction & Batch Save (TV3 Feature)
     # ------------------------------------------------------------------
-    async def preview_extract_from_text(self, text: str, filename: str = "document.txt") -> ExtractionPreviewResponse:
+    async def preview_extract_from_text(
+        self,
+        text: str,
+        filename: str = "document.txt",
+        course_id: Optional[uuid.UUID] = None,
+        actor: Optional[User] = None,
+    ) -> ExtractionPreviewResponse:
+        if course_id is not None and actor is not None:
+            await self._assert_instructor(course_id, actor)
         return await QuestionExtractorService().extract_from_text_ai(text, filename=filename)
 
-    async def preview_extract_from_bytes(self, content_bytes: bytes, filename: str) -> ExtractionPreviewResponse:
+    async def preview_extract_from_bytes(
+        self,
+        content_bytes: bytes,
+        filename: str,
+        course_id: Optional[uuid.UUID] = None,
+        actor: Optional[User] = None,
+    ) -> ExtractionPreviewResponse:
+        if course_id is not None and actor is not None:
+            await self._assert_instructor(course_id, actor)
+        max_bytes = 25 * 1024 * 1024
+        if len(content_bytes) > max_bytes:
+            raise ExaminationValidationException(
+                detail="Tep tai len vuot qua gioi han toi da 25 MB (E-7).",
+                field="file",
+            )
+        lower_name = filename.lower()
+        if lower_name.endswith(".doc"):
+            raise ExaminationValidationException(
+                detail="Khong ho tro dinh dang .doc cu. Vui long chuyen sang .docx, .pdf hoac .txt.",
+                field="file",
+            )
         service = QuestionExtractorService()
-        if filename.lower().endswith(".docx"):
+        if lower_name.endswith(".docx"):
             return await service.extract_from_docx_bytes_ai(content_bytes, filename=filename)
-        elif filename.lower().endswith(".pdf"):
+        elif lower_name.endswith(".pdf"):
             return await service.extract_from_pdf_bytes_ai(content_bytes, filename=filename)
         else:
             return await service.extract_from_text_ai(content_bytes.decode("utf-8", errors="ignore"), filename=filename)
@@ -673,6 +701,12 @@ class ExaminationService:
             except ValueError as exc:
                 raise ExaminationValidationException(str(exc), field="question_type") from exc
 
+        if payload.folder_id is not None:
+            question.folder_id = payload.folder_id
+        if payload.difficulty is not None:
+            question.difficulty = payload.difficulty.strip().upper()
+        if payload.source_ref is not None:
+            question.source_ref = payload.source_ref
         if payload.bloom_level is not None:
             question.bloom_level = payload.bloom_level.value
         if payload.question_text is not None:
@@ -985,6 +1019,18 @@ class ExaminationService:
         quiz.is_ai_locked = payload.is_ai_locked
         quiz.shuffle_questions = payload.shuffle_questions
         quiz.shuffle_options = payload.shuffle_options
+        if payload.grade_group_id is not None:
+            quiz.grade_group_id = payload.grade_group_id
+        if payload.grade_multiplier is not None:
+            quiz.grade_multiplier = payload.grade_multiplier
+        if payload.selection_mode is not None:
+            quiz.selection_mode = payload.selection_mode
+        if payload.draw_rules is not None:
+            quiz.draw_rules_json = [r.model_dump(mode="json") for r in payload.draw_rules]
+        if payload.strict_mode_enabled is not None:
+            quiz.strict_mode_enabled = payload.strict_mode_enabled
+        if payload.max_strikes is not None:
+            quiz.max_strikes = payload.max_strikes
         quiz.updated_at = datetime.now(timezone.utc)
 
         await self.db.flush()
@@ -1145,6 +1191,8 @@ class ExaminationService:
                         "pending_manual_grading": True,
                     }
                 )
+                earned_list.append(Decimal("0"))
+                max_list.append(aq.default_points)
                 continue
 
             selected_keys = _normalize_selected_keys(raw_ans)
@@ -1226,12 +1274,7 @@ class ExaminationService:
 
         assert_ip_allowed(client_ip, quiz.ip_filter_range)
 
-        if quiz.passcode:
-            provided = (payload.passcode or "").strip()
-            if not provided or not secrets.compare_digest(provided, quiz.passcode):
-                raise InvalidPasscodeException()
-
-        # Check for an existing IN_PROGRESS submission (Idempotent Resume Exam)
+        # Check for an existing IN_PROGRESS submission (Idempotent Resume Exam) BEFORE passcode check
         existing = await self.repo.get_in_progress_submission(quiz.id, actor.id)
         if existing is not None:
             exp_utc = (
@@ -1268,6 +1311,12 @@ class ExaminationService:
             existing.final_score = old_score
             existing.status = SubmissionStatus.TIMED_OUT.value
             await self.db.flush()
+
+        # Verify passcode only when starting a new attempt (resuming active IN_PROGRESS skips passcode)
+        if quiz.passcode:
+            provided = (payload.passcode or "").strip()
+            if not provided or not secrets.compare_digest(provided, quiz.passcode):
+                raise InvalidPasscodeException()
 
         # Check attempt quota against max_attempts
         used_attempts = await self.repo.count_user_attempts(quiz.id, actor.id)
@@ -1624,6 +1673,8 @@ class ExaminationService:
                 quiz = res
         if quiz is None:
             raise ExaminationNotFoundException("Khong tim thay ky thi.")
+        if quiz.security_mode == SecurityMode.PRACTICE.value:
+            raise ExaminationStateException("Khong ho tro phuc khao doi voi bai luyen tap (Practice).")
 
         current_time = _ensure_utc(now or datetime.now(timezone.utc))
         release_info = resolve_grade_release_window(
@@ -1755,7 +1806,11 @@ class ExaminationService:
                     detail="Vui long cung cap diem so moi (new_score) khi duyet phuc khao ca nhan.",
                     field="new_score",
                 )
-            old_score = submission.final_score or submission.auto_score or Decimal("0.0")
+            old_score = (
+                submission.final_score
+                if submission.final_score is not None
+                else (submission.auto_score if submission.auto_score is not None else Decimal("0.0"))
+            )
             regrade.regrade_scope = RegradeScope.SINGLE_STUDENT.value
             regrade.status = RegradeStatus.APPROVED.value
             regrade.new_score = payload.new_score
@@ -1940,8 +1995,23 @@ class ExaminationService:
         """Return question breakdown per folder and difficulty for exam builder (T2-P-M4-02)."""
         await self._assert_course_member(course_id, actor)
         stats = await self.repo.get_question_folder_stats(course_id)
+        folder_items = [QuestionFolderStatsItem(**item) for item in stats]
+        by_folder: Dict[str, int] = {}
+        by_diff: Dict[str, int] = {"EASY": 0, "MEDIUM": 0, "HARD": 0}
+        total_q = 0
+        for item in folder_items:
+            total_q += item.total
+            by_diff["EASY"] += item.EASY
+            by_diff["MEDIUM"] += item.MEDIUM
+            by_diff["HARD"] += item.HARD
+            if item.folder_id is not None:
+                by_folder[str(item.folder_id)] = item.total
         return QuestionFolderStatsResponse(
-            folders=[QuestionFolderStatsItem(**item) for item in stats]
+            folders=folder_items,
+            total_questions=total_q,
+            folders_count=len(by_folder),
+            by_folder=by_folder,
+            by_difficulty=by_diff,
         )
 
     async def record_attempt_violation(
@@ -2008,7 +2078,7 @@ class ExaminationService:
         records = await self.repo.list_quiz_submissions_with_users(quiz_id, flagged_only=flagged_only)
         results: List[AttemptReviewSummaryResponse] = []
         for sub, u in records:
-            full_name = f"{u.first_name} {u.last_name}".strip() if u else None
+            full_name = u.full_name.strip() if u and u.full_name else None
             results.append(
                 AttemptReviewSummaryResponse(
                     id=sub.id,

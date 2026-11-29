@@ -177,7 +177,7 @@ export const AcademicIntegrityModal: React.FC<AcademicIntegrityModalProps> = ({
 
   const yellowDescriptionTooShort =
     normalizedPolicy === "YELLOW" &&
-    toolsUsed.length > 0 &&
+    selfContributionPct < 100 && toolsUsed.length > 0 &&
     usageDescription.trim().length < MIN_YELLOW_DESCRIPTION_LENGTH;
 
   const canConfirm = accepted && !yellowDescriptionTooShort && !submitting;
@@ -500,7 +500,7 @@ export const AcademicIntegrityModal: React.FC<AcademicIntegrityModalProps> = ({
                 />
                 {yellowDescriptionTooShort && (
                   <p className="font-mm-ui text-xs text-mm-danger">
-                    E-PLG-01: Khi sử dụng công cụ AI ở mức Vàng, cần mô tả ít nhất 20 ký tự.
+                    Khi có sử dụng công cụ AI ở mức Vàng, vui lòng mô tả ngắn gọn cách sử dụng (tối thiểu 20 ký tự).
                   </p>
                 )}
               </div>

@@ -37,6 +37,30 @@ class GroupService:
     def __init__(self, db: AsyncSession):
         self.db = db
 
+    async def _get_course_role(self, course_id: uuid.UUID, user: User) -> Optional[str]:
+        if str(getattr(user, "system_role", "") or "").upper() in {"ADMIN", "SUPER_ADMIN"}:
+            return "ADMIN"
+        stmt = select(CourseEnrollment.contextual_role).where(
+            CourseEnrollment.course_id == course_id,
+            CourseEnrollment.user_id == user.id,
+            CourseEnrollment.enrollment_status == "ACTIVE",
+        )
+        res = await self.db.execute(stmt)
+        return res.scalar_one_or_none()
+
+    async def _assert_instructor(self, course_id: uuid.UUID, user: User) -> None:
+        role = await self._get_course_role(course_id, user)
+        if role not in {"INSTRUCTOR", "TA", "ADMIN"}:
+            raise AssessmentAccessDeniedException("Chi giang vien moi duoc thuc hien thao tac nay.")
+
+    async def _assert_enrolled(self, course_id: uuid.UUID, user: User, assignment: Assignment) -> str:
+        role = await self._get_course_role(course_id, user)
+        if role is None:
+            raise AssessmentAccessDeniedException("Ban khong thuoc lop hoc phan nay.")
+        if role == "STUDENT" and not assignment.is_published:
+            raise AssessmentNotFoundException("Bai tap khong ton tai hoac chua duoc xuat ban.")
+        return role
+
     async def create_topic(
         self,
         assignment_id: uuid.UUID,
@@ -48,6 +72,7 @@ class GroupService:
     ) -> ProjectTopic:
         """Instructor registers a project topic."""
         assignment = await self._get_assignment(assignment_id)
+        await self._assert_instructor(assignment.course_id, user)
         topic = ProjectTopic(
             assignment_id=assignment.id,
             topic_code=topic_code,
@@ -62,9 +87,11 @@ class GroupService:
         await self.db.refresh(topic)
         return topic
 
-    async def list_topics(self, assignment_id: uuid.UUID) -> List[ProjectTopic]:
+    async def list_topics(self, assignment_id: uuid.UUID, user: Optional[User] = None) -> List[ProjectTopic]:
         """List all active project topics for an assignment."""
-        await self._get_assignment(assignment_id)
+        assignment = await self._get_assignment(assignment_id)
+        if user is not None:
+            await self._assert_enrolled(assignment.course_id, user, assignment)
         stmt = (
             select(ProjectTopic)
             .where(ProjectTopic.assignment_id == assignment_id, ProjectTopic.is_active.is_(True))
@@ -83,6 +110,7 @@ class GroupService:
     ) -> StudentGroup:
         """Create a student group with leader and initial members."""
         assignment = await self._get_assignment(assignment_id)
+        await self._assert_enrolled(assignment.course_id, leader, assignment)
         now = datetime.now(timezone.utc)
 
         if assignment.group_formation_deadline and now > assignment.group_formation_deadline:
@@ -93,6 +121,30 @@ class GroupService:
             for mid in member_ids:
                 if mid not in members_to_add:
                     members_to_add.append(mid)
+
+        max_size = getattr(assignment, "group_max_size", None) or 5
+        if max_size > 0 and len(members_to_add) > max_size:
+            raise GroupFullException()
+
+        # Verify all members are enrolled in the course and not already in another group (BR-ROSTER-01)
+        for mid in members_to_add:
+            enrolled_stmt = select(CourseEnrollment.id).where(
+                CourseEnrollment.course_id == assignment.course_id,
+                CourseEnrollment.user_id == mid,
+                CourseEnrollment.enrollment_status == "ACTIVE",
+            )
+            if (await self.db.execute(enrolled_stmt)).scalar_one_or_none() is None:
+                raise AssessmentAccessDeniedException("Sinh vien duoc them khong thuoc lop hoc phan nay.")
+            existing_group_stmt = (
+                select(GroupMember.id)
+                .join(StudentGroup, StudentGroup.id == GroupMember.group_id)
+                .where(
+                    StudentGroup.assignment_id == assignment_id,
+                    GroupMember.student_id == mid,
+                )
+            )
+            if (await self.db.execute(existing_group_stmt)).scalar_one_or_none() is not None:
+                raise StudentAlreadyInGroupException()
 
         join_code = "".join(secrets.choice("ABCDEFGHJKLMNPQRSTUVWXYZ23456789") for _ in range(6))
         group = StudentGroup(
@@ -296,9 +348,11 @@ class GroupService:
         await self.db.commit()
         return await self.get_group(group.id)
 
-    async def list_groups(self, assignment_id: uuid.UUID) -> List[StudentGroup]:
+    async def list_groups(self, assignment_id: uuid.UUID, user: Optional[User] = None) -> List[StudentGroup]:
         """List all groups for an assignment."""
-        await self._get_assignment(assignment_id)
+        assignment = await self._get_assignment(assignment_id)
+        if user is not None:
+            await self._assert_enrolled(assignment.course_id, user, assignment)
         stmt = (
             select(StudentGroup)
             .options(
@@ -318,6 +372,7 @@ class GroupService:
     ) -> List[StudentGroup]:
         """Auto-group remaining students and assign available topics after deadline."""
         assignment = await self._get_assignment(assignment_id)
+        await self._assert_instructor(assignment.course_id, instructor)
 
         enrollments_stmt = (
             select(CourseEnrollment.user_id)

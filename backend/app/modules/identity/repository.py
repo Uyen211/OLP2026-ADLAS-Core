@@ -47,8 +47,10 @@ class IdentityRepository:
         lock_duration_seconds: int = 900,
     ) -> Tuple[int, Optional[datetime]]:
         """
-        Atomically increment failed_login_count to prevent race conditions (BR-02).
-        Locks the account for `lock_duration_seconds` once threshold is reached.
+        Atomically record a failed attempt without locking the account (BR-02).
+
+        The legacy parameters remain accepted for callers during migration, but
+        request throttling belongs at the gateway and must not create account locks.
         """
         now = datetime.now(timezone.utc)
         inc_stmt = (
@@ -63,18 +65,8 @@ class IdentityRepository:
         result = await self.db.execute(inc_stmt)
         new_count = int(result.scalar_one())
 
-        locked_until: Optional[datetime] = None
-        if new_count >= lock_threshold:
-            locked_until = now + timedelta(seconds=lock_duration_seconds)
-            lock_stmt = (
-                update(User)
-                .where(User.id == user_id)
-                .values(locked_until=locked_until, updated_at=now)
-            )
-            await self.db.execute(lock_stmt)
-
         await self.db.flush()
-        return new_count, locked_until
+        return new_count, None
 
     async def reset_failed_login(self, user_id: uuid.UUID) -> None:
         """Reset failed login counter and clear any temporary lock."""

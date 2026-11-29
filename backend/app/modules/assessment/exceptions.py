@@ -21,7 +21,7 @@ class SubmissionCutoffExceededException(ADLASException):
         super().__init__(
             code="E-8",
             detail="The absolute submission deadline (Until Date) has passed. Submissions are closed.",
-            status_code=status.HTTP_400_BAD_REQUEST
+            status_code=status.HTTP_403_FORBIDDEN
         )
 
 

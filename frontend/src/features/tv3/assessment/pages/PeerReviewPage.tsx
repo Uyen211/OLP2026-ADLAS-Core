@@ -18,7 +18,14 @@ import type {
 export const PeerReviewPage: React.FC = () => {
   const { courseId, assignmentId } = useParams<{ courseId?: string; assignmentId: string }>();
   const me = useAuthStore((s) => s.me);
-  const isInstructor = me?.system_role === "TEACHER" || me?.system_role === "ADMIN";
+  const isInstructor =
+    me?.system_role === "ADMIN" ||
+    Boolean(
+      courseId &&
+        me?.course_roles?.some(
+          (cr) => cr.course_id === courseId && cr.role === "INSTRUCTOR"
+        )
+    );
 
   const [activeTab, setActiveTab] = useState<string>("evaluate");
   const [currentGroup, setCurrentGroup] = useState<StudentGroupResponse | null>(null);

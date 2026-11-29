@@ -18,6 +18,30 @@ class UserAlreadyExistsException(ADLASException):
         )
 
 
+class UserCodeDuplicateException(ADLASException):
+    """E-AUTH-02: MSSV / Ma giang vien da ton tai trong he thong."""
+
+    def __init__(self, user_code: Optional[str] = None):
+        super().__init__(
+            code="E-AUTH-02",
+            detail=f"Ma dinh danh '{user_code}' da duoc su dung boi tai khoan khac."
+            if user_code
+            else "Ma dinh danh nay da duoc su dung.",
+            status_code=status.HTTP_409_CONFLICT,
+        )
+
+
+class AccountDisabledException(ADLASException):
+    """E-AUTH-04: Tai khoan bi quan tri vien khoa vo thoi han."""
+
+    def __init__(self):
+        super().__init__(
+            code="E-AUTH-04",
+            detail="Tai khoan cua ban da bi quan tri vien khoa. Vui long lien he bo phan ho tro.",
+            status_code=status.HTTP_403_FORBIDDEN,
+        )
+
+
 class InvalidCredentialsWithAttemptsException(ADLASException):
     """E-5: Invalid credentials with remaining attempts metadata."""
 

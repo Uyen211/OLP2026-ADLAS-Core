@@ -314,10 +314,10 @@ export const GradeExportModal: React.FC<GradeExportModalProps> = ({
                 <div className="grid grid-cols-1 gap-4 border-b border-mm-divider pb-4 text-center sm:grid-cols-2">
                   <div className="space-y-0.5">
                     <p className="font-mm-mid text-xs font-semibold uppercase text-mm-heading">
-                      TRƯỜNG ĐẠI HỌC CÔNG NGHỆ THÔNG TIN
+                      TRƯỜNG ĐẠI HỌC ADLAS
                     </p>
                     <p className="font-mm-ui text-xs font-medium uppercase text-mm-text-secondary">
-                      KHOA CÔNG NGHỆ PHẦN MỀM
+                      KHOA CÔNG NGHỆ THÔNG TIN
                     </p>
                   </div>
                   <div className="space-y-0.5">

@@ -15,6 +15,8 @@ from app.modules.assessment.schemas import (
     AssignmentSummaryItem,
     PresignedUploadUrlRequest,
     SubmissionCreateRequest,
+    SubmissionGradeRequest,
+    SubmissionGradeResponse,
     SubmissionResponse,
     SubmissionReviewDetailResponse,
     SubmissionReviewSummaryItem,
@@ -93,6 +95,44 @@ async def get_submission_viva_review(
     return await submission_service.get_submission_review(
         db=db,
         submission_id=submission_id,
+        current_user=current_user.user,
+    )
+
+
+@router.post(
+    "/submissions/{submission_id}/grade",
+    response_model=SubmissionGradeResponse,
+)
+async def grade_student_submission(
+    submission_id: uuid.UUID,
+    payload: SubmissionGradeRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: CurrentUser = Depends(get_current_user),
+):
+    """Instructor grades a student assignment/project submission with score and feedback."""
+    return await submission_service.grade_submission(
+        db=db,
+        submission_id=submission_id,
+        payload=payload,
+        current_user=current_user.user,
+    )
+
+
+@router.post(
+    "/submissions/{submission_id}/grade",
+    response_model=SubmissionGradeResponse,
+)
+async def grade_submission(
+    submission_id: uuid.UUID,
+    payload: SubmissionGradeRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: CurrentUser = Depends(get_current_user),
+):
+    """Instructor grades a student assignment/project submission."""
+    return await submission_service.grade_submission(
+        db=db,
+        submission_id=submission_id,
+        payload=payload,
         current_user=current_user.user,
     )
 

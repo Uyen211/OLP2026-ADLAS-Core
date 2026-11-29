@@ -8,9 +8,12 @@ from datetime import datetime, timezone
 from decimal import Decimal
 from typing import Optional
 import uuid
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from app.modules.course.public_api import CoursePublicService
 from app.modules.examination.enums import SecurityMode
 from app.modules.examination.exceptions import ExamAiLockedException
+from app.modules.examination.models import Question
 from app.modules.examination.repository import ExaminationRepository
 
 
@@ -87,3 +90,20 @@ class ExaminationPublicService:
     ) -> Optional[Decimal]:
         """Return the highest graded `final_score` for a student across all attempts (max_attempts)."""
         return await self.repo.get_best_score_for_user(quiz_id, user_id)
+
+
+async def is_lo_referenced_by_examination(db: AsyncSession, lo_id: uuid.UUID) -> bool:
+    """BR-LO-01 callback: block deletion of LOs referenced by active examination questions."""
+    stmt = select(Question.id).where(Question.lo_id == lo_id, Question.is_active.is_(True)).limit(1)
+    return (await db.execute(stmt)).scalar_one_or_none() is not None
+
+
+def register_examination_hooks() -> None:
+    """Register cross-module hooks with CoursePublicService."""
+    CoursePublicService.register_lo_reference_checker(
+        "examination",
+        is_lo_referenced_by_examination,
+    )
+
+
+register_examination_hooks()

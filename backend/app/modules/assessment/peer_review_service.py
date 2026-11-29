@@ -118,6 +118,7 @@ class PeerReviewService:
         group_id: uuid.UUID,
         milestone_id: Optional[uuid.UUID] = None,
         raw_group_grade: float = 10.0,
+        actor: Optional[User] = None,
     ) -> PeerReviewSummaryResponse:
         """Compute Fi factors and adjusted grades for each student in the group."""
         group_stmt = (
@@ -140,6 +141,28 @@ class PeerReviewService:
             )
 
         member_ids = [m.student_id for m in members]
+        if actor is not None and str(getattr(actor, "system_role", "") or "").upper() not in {"ADMIN", "SUPER_ADMIN"}:
+            if actor.id not in member_ids:
+                from app.modules.assessment.exceptions import AssessmentAccessDeniedException
+                from app.modules.assessment.models import Assignment
+                from app.modules.course.models import CourseEnrollment
+
+                asn = (
+                    await self.db.execute(select(Assignment).where(Assignment.id == assignment_id))
+                ).scalar_one_or_none()
+                if asn is None:
+                    raise AssessmentAccessDeniedException("Khong tim thay bai tap.")
+                role = (
+                    await self.db.execute(
+                        select(CourseEnrollment.contextual_role).where(
+                            CourseEnrollment.course_id == asn.course_id,
+                            CourseEnrollment.user_id == actor.id,
+                            CourseEnrollment.enrollment_status == "ACTIVE",
+                        )
+                    )
+                ).scalar_one_or_none()
+                if role not in {"INSTRUCTOR", "TA"}:
+                    raise AssessmentAccessDeniedException("Ban khong co quyen xem he so danh gia cua nhom nay.")
 
         reviews_stmt = select(PeerReview).where(
             PeerReview.assignment_id == assignment_id,
@@ -160,7 +183,7 @@ class PeerReviewService:
             if scores:
                 avg = sum(scores) / Decimal(str(len(scores)))
             else:
-                avg = Decimal("100.0")
+                avg = Decimal("0.0")
             member_avg_scores[mid] = avg
 
         group_avg_score = sum(member_avg_scores.values()) / Decimal(str(len(member_ids)))
@@ -168,6 +191,7 @@ class PeerReviewService:
         min_f = Decimal("0.50")
         max_f = Decimal("1.20")
         raw_grade_dec = Decimal(str(raw_group_grade))
+        max_points_dec = Decimal("10.0")
 
         summaries: List[PeerReviewMemberSummary] = []
         for gm in members:
@@ -181,9 +205,9 @@ class PeerReviewService:
             f_i_rounded = f_i.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
             calc_grade = (raw_grade_dec * f_i_rounded).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-            final_grade = min(raw_grade_dec, calc_grade)
+            final_grade = min(max_points_dec, calc_grade)
 
-            student_name = f"{gm.student.first_name} {gm.student.last_name}" if gm.student else "Student"
+            student_name = (gm.student.full_name or "Student") if gm.student else "Student"
             student_email = gm.student.email if gm.student else ""
 
             summaries.append(

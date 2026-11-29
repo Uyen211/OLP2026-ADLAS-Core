@@ -37,13 +37,17 @@ class Assignment(Base):
     attachment_url = Column(String(500), nullable=True)
     submission_type = Column(String(50), nullable=False, default="FILE_UPLOAD")  # FILE_UPLOAD, GIT_REPOSITORY, HYBRID
     allowed_extensions = Column(String(100), nullable=False, default=".zip,.pdf,.docx")
-    max_file_size_mb = Column(Integer, nullable=False, default=50)
+    max_file_size_mb = Column(Integer, nullable=False, default=25)
     is_group_assignment = Column(Boolean, nullable=False, default=False)
     is_transfer_task = Column(Boolean, nullable=False, default=False)
     assignment_type = Column(String(20), nullable=False, default="standard")  # standard, milestone, group_project
-    group_min_size = Column(Integer, nullable=False, default=1)
-    group_max_size = Column(Integer, nullable=False, default=1)
+    group_formation_mode = Column(String(30), nullable=False, default="SELF_FORM")
+    group_min_size = Column(Integer, nullable=False, default=3)
+    group_max_size = Column(Integer, nullable=False, default=5)
     group_formation_deadline = Column(DateTime(timezone=True), nullable=True)
+    topic_management_mode = Column(String(30), nullable=False, default="INSTRUCTOR_PROVIDED")
+    is_peer_review_required = Column(Boolean, nullable=False, default=True)
+    submission_schedule_mode = Column(String(20), nullable=False, default="SINGLE")
     grade_group_id = Column(UUID(as_uuid=True), nullable=True)
     due_date = Column(DateTime(timezone=True), nullable=False)
     until_date = Column(DateTime(timezone=True), nullable=True)
@@ -66,7 +70,7 @@ class Assignment(Base):
 
     submissions = relationship("AssignmentSubmission", back_populates="assignment", cascade="all, delete-orphan")
     rubric = relationship("Rubric", back_populates="assignment", uselist=False, cascade="all, delete-orphan")
-    milestones = relationship("AssignmentMilestone", back_populates="assignment", cascade="all, delete-orphan", order_by="AssignmentMilestone.order_index")
+    milestones = relationship("AssignmentMilestone", back_populates="assignment", cascade="all, delete-orphan", order_by="AssignmentMilestone.sort_order")
     topics = relationship("ProjectTopic", back_populates="assignment", cascade="all, delete-orphan")
     groups = relationship("StudentGroup", back_populates="assignment", cascade="all, delete-orphan")
     course = relationship("Course")
@@ -124,7 +128,7 @@ class AssignmentSubmission(Base):
     user_id = Column(UUID(as_uuid=True), ForeignKey("identity.users.id", ondelete="RESTRICT"), nullable=False)
     milestone_id = Column(UUID(as_uuid=True), ForeignKey("assessment.assignment_milestones.id", ondelete="SET NULL"), nullable=True)
     group_id = Column(UUID(as_uuid=True), ForeignKey("assessment.student_groups.id", ondelete="SET NULL"), nullable=True)
-    github_commit_sha = Column(String(40), nullable=True)
+    github_commit_sha = Column(String(64), nullable=True)
     version = Column(Integer, nullable=False, default=1)
     project_title = Column(String(255), nullable=True)
     file_url = Column(String(500), nullable=True)
@@ -192,18 +196,12 @@ class AssignmentMilestone(Base):
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     assignment_id = Column(UUID(as_uuid=True), ForeignKey("assessment.assignments.id", ondelete="CASCADE"), nullable=False)
     title = Column(String(200), nullable=False)
-    description = Column(Text, nullable=True)
     weight_percent = Column(Numeric(5, 2), nullable=False)
     due_date = Column(DateTime(timezone=True), nullable=False)
     until_date = Column(DateTime(timezone=True), nullable=True)
-    order_index = Column(Integer, nullable=False, default=1)
+    sort_order = Column(Integer, nullable=False, default=1)
+    is_viva_required = Column(Boolean, nullable=False, default=False)
     created_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
-    updated_at = Column(
-        DateTime(timezone=True),
-        nullable=False,
-        default=lambda: datetime.now(timezone.utc),
-        onupdate=lambda: datetime.now(timezone.utc),
-    )
 
     assignment = relationship("Assignment", back_populates="milestones")
     submissions = relationship("AssignmentSubmission", back_populates="milestone")

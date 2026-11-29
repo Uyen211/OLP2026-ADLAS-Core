@@ -7,7 +7,6 @@ import React from "react";
 import { Link, useLocation } from "react-router-dom";
 import {
   BookOpen,
-  Calendar,
   ChevronRight,
   ClipboardList,
   FolderTree,
@@ -15,80 +14,115 @@ import {
   Users,
 } from "lucide-react";
 import { useAuthStore } from "../../../stores/authStore";
+import { useCourseContextStore } from "../../../stores/courseContextStore";
 import type { CourseDetail } from "../../../types/course";
+
+export type CourseNavSegment =
+  | "overview"
+  | "assignments"
+  | "exams"
+  | "question-bank"
+  | "roster"
+  | "gradebook";
 
 interface CourseSubNavProps {
   courseId: string;
   course?: CourseDetail | null;
-  activeSegment?:
-    | "overview"
-    | "assignments"
-    | "exams"
-    | "question-bank"
-    | "roster"
-    | "gradebook";
+  activeSegment?: CourseNavSegment;
 }
 
 export const CourseSubNav: React.FC<CourseSubNavProps> = ({
   courseId,
   course,
-  activeSegment = "overview",
+  activeSegment,
 }) => {
   const me = useAuthStore((s) => s.me);
+  const { activeCourseId, activeRole, activeCourseName } = useCourseContextStore();
   const location = useLocation();
 
+  const resolvedRole =
+    course?.my_role ??
+    (activeCourseId === courseId ? activeRole : null) ??
+    me?.course_roles?.find((cr) => cr.course_id === courseId)?.role ??
+    null;
+
   const isInstructor =
-    course?.my_role === "INSTRUCTOR" || me?.system_role === "ADMIN";
+    resolvedRole === "INSTRUCTOR" ||
+    resolvedRole === "TA" ||
+    me?.system_role === "ADMIN";
+
+  const courseDisplayName = course
+    ? `${course.course_code} - ${course.name}`
+    : activeCourseId === courseId && activeCourseName
+      ? activeCourseName
+      : "Không gian môn học";
 
   const navItems = [
     {
-      id: "overview",
-      label: "Đề cương & Tổng quan",
+      id: "overview" as const,
+      label: "Tổng quan & Đề cương",
       path: `/courses/${courseId}`,
       icon: BookOpen,
       show: true,
     },
     {
-      id: "assignments",
-      label: "Bài tập & Đồ án",
+      id: "assessments" as const,
+      label: "Bài tập & Kiểm tra",
       path: `/courses/${courseId}?tab=assignments`,
       icon: ClipboardList,
       show: true,
     },
     {
-      id: "question-bank",
-      label: "Ngân hàng Câu hỏi",
+      id: "question-bank" as const,
+      label: "Ngân hàng câu hỏi",
       path: `/courses/${courseId}/question-bank`,
       icon: FolderTree,
       show: isInstructor,
     },
     {
-      id: "exams",
-      label: isInstructor ? "Khảo thí & Đề thi" : "Phòng thi & Kiểm tra",
-      path: `/courses/${courseId}/exams`,
-      icon: Calendar,
-      show: true,
-    },
-    {
-      id: "roster",
-      label: isInstructor ? "Thành viên & Mã Join" : "Danh sách lớp",
+      id: "roster" as const,
+      label: isInstructor ? "Lớp học & Nhóm" : "Danh sách lớp & Nhóm",
       path: `/courses/${courseId}/roster`,
       icon: Users,
       show: true,
     },
     {
-      id: "gradebook",
-      label: isInstructor ? "Sổ điểm tổng hợp" : "Bảng điểm cá nhân",
-      path: `/courses/${courseId}/reports`,
+      id: "gradebook" as const,
+      label: isInstructor ? "Bảng điểm & Báo cáo" : "Bảng điểm của tôi",
+      path: isInstructor ? `/courses/${courseId}/reports` : `/courses/${courseId}/grades`,
       icon: GraduationCap,
       show: true,
     },
   ];
 
+  const detectActiveId = (): string => {
+    const p = location.pathname;
+    const s = location.search;
+    if (p.includes("/question-bank")) return "question-bank";
+    if (p.includes("/roster") || p.includes("/groups")) return "roster";
+    if (p.includes("/reports") || p.includes("/grades")) return "gradebook";
+    if (
+      p.includes("/assignments/") ||
+      p.includes("/exams") ||
+      s.includes("tab=assignments") ||
+      s.includes("tab=exams") ||
+      activeSegment === "assignments" ||
+      activeSegment === "exams"
+    ) {
+      return "assessments";
+    }
+    if (activeSegment === "question-bank") return "question-bank";
+    if (activeSegment === "roster") return "roster";
+    if (activeSegment === "gradebook") return "gradebook";
+    return "overview";
+  };
+
+  const currentTabId = detectActiveId();
+
   return (
     <div className="border-b border-[rgba(127,187,221,0.55)] bg-white">
       {/* Breadcrumbs */}
-      <div className="mx-auto max-w-7xl px-4 py-3 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-7xl px-4 py-2.5 sm:px-6 lg:px-8">
         <nav className="flex items-center gap-1.5 text-xs text-[#4A5F75]">
           <Link
             to="/courses"
@@ -101,33 +135,27 @@ export const CourseSubNav: React.FC<CourseSubNavProps> = ({
             to={`/courses/${courseId}`}
             className="font-mm-ui font-semibold text-[#0F2236] transition-colors hover:text-[#F58B05]"
           >
-            {course ? `${course.course_code} - ${course.name}` : "Khóa học"}
+            {courseDisplayName}
           </Link>
-          {activeSegment !== "overview" && (
+          {currentTabId !== "overview" && (
             <>
               <ChevronRight className="h-3.5 w-3.5 text-[#7FBBDD]" />
-              <span className="font-mm-ui font-medium text-[#F58B05] capitalize">
-                {navItems.find((i) => i.id === activeSegment)?.label ?? activeSegment}
+              <span className="font-mm-ui font-medium text-[#F58B05]">
+                {navItems.find((i) => i.id === currentTabId)?.label}
               </span>
             </>
           )}
         </nav>
       </div>
 
-      {/* Internal Tab Bar */}
+      {/* Unified Single-Level Course Navigation */}
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="flex gap-2 overflow-x-auto scrollbar-none py-1">
           {navItems
             .filter((item) => item.show)
             .map((item) => {
               const Icon = item.icon;
-              const isActive =
-                (activeSegment === item.id && !location.search.includes("tab=")) ||
-                (item.id === "assignments" && location.search.includes("tab=assignments")) ||
-                (item.id === "question-bank" && location.pathname.includes("/question-bank")) ||
-                (item.id === "exams" && location.pathname.includes("/exams")) ||
-                (item.id === "roster" && location.pathname.includes("/roster")) ||
-                (item.id === "gradebook" && (location.pathname.includes("/reports") || location.pathname.includes("/grades")));
+              const isActive = currentTabId === item.id;
 
               return (
                 <Link

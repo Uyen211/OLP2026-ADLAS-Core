@@ -35,19 +35,25 @@ class AssignmentCreateRequest(BaseModel):
     attachment_url: Optional[str] = Field(None, max_length=500)
     submission_type: SubmissionType = "FILE_UPLOAD"
     allowed_extensions: str = Field(".zip,.pdf,.docx", max_length=100)
-    max_file_size_mb: int = Field(50, ge=1, le=500)
+    max_file_size_mb: int = Field(25, ge=1, le=500)
     is_group_assignment: bool = False
     is_transfer_task: bool = False
     assignment_type: str = "standard"
+    grade_category: Optional[Literal["PRACTICE", "HOMEWORK", "MIDTERM", "FINAL"]] = None
+    group_formation_mode: str = "SELF_FORM"
     group_min_size: int = Field(1, ge=1, le=50)
-    group_max_size: int = Field(1, ge=1, le=50)
+    group_max_size: int = Field(5, ge=1, le=50)
     group_formation_deadline: Optional[datetime] = None
+    topic_management_mode: str = "INSTRUCTOR_PROVIDED"
+    is_peer_review_required: bool = False
+    submission_schedule_mode: str = "SINGLE"
     grade_group_id: Optional[uuid.UUID] = None
+    max_points: Decimal = Field(Decimal("10.0"), gt=0, le=1000)
     available_from: Optional[datetime] = None
     due_date: datetime
     until_date: Optional[datetime] = None
     late_penalty_percent: Decimal = Field(Decimal("5.0"), ge=0, le=100)
-    is_viva_required: bool = True
+    is_viva_required: bool = False
     viva_question_count: int = Field(3, ge=1, le=10)
     ai_policy_level: AIPolicyLevel = "YELLOW"
     max_attempts: Optional[int] = Field(None, ge=1, le=50)
@@ -71,10 +77,16 @@ class AssignmentUpdateRequest(BaseModel):
     is_group_assignment: Optional[bool] = None
     is_transfer_task: Optional[bool] = None
     assignment_type: Optional[str] = None
+    grade_category: Optional[Literal["PRACTICE", "HOMEWORK", "MIDTERM", "FINAL"]] = None
+    group_formation_mode: Optional[str] = None
     group_min_size: Optional[int] = Field(None, ge=1, le=50)
     group_max_size: Optional[int] = Field(None, ge=1, le=50)
     group_formation_deadline: Optional[datetime] = None
+    topic_management_mode: Optional[str] = None
+    is_peer_review_required: Optional[bool] = None
+    submission_schedule_mode: Optional[str] = None
     grade_group_id: Optional[uuid.UUID] = None
+    max_points: Optional[Decimal] = Field(None, gt=0, le=1000)
     available_from: Optional[datetime] = None
     due_date: Optional[datetime] = None
     until_date: Optional[datetime] = None
@@ -102,9 +114,13 @@ class AssignmentAuthoringResponse(BaseModel):
     is_group_assignment: bool
     is_transfer_task: bool
     assignment_type: Optional[str] = "standard"
-    group_min_size: Optional[int] = 1
-    group_max_size: Optional[int] = 1
+    group_formation_mode: Optional[str] = "SELF_FORM"
+    group_min_size: Optional[int] = 3
+    group_max_size: Optional[int] = 5
     group_formation_deadline: Optional[datetime] = None
+    topic_management_mode: Optional[str] = "INSTRUCTOR_PROVIDED"
+    is_peer_review_required: Optional[bool] = True
+    submission_schedule_mode: Optional[str] = "SINGLE"
     grade_group_id: Optional[uuid.UUID] = None
     available_from: Optional[datetime] = None
 
@@ -236,11 +252,11 @@ class PledgeSignResponse(PledgeStatusResponse):
 # ----------------------------------------------------------------------
 class MilestoneCreateSchema(BaseModel):
     title: str = Field(..., min_length=1, max_length=200)
-    description: Optional[str] = None
     weight_percent: Decimal = Field(..., ge=0, le=100)
     due_date: datetime
     until_date: Optional[datetime] = None
-    order_index: int = Field(1, ge=1)
+    sort_order: int = Field(1, ge=1)
+    is_viva_required: bool = False
 
     @field_validator("until_date")
     @classmethod
@@ -253,24 +269,23 @@ class MilestoneCreateSchema(BaseModel):
 
 class MilestoneUpdateSchema(BaseModel):
     title: Optional[str] = Field(None, min_length=1, max_length=200)
-    description: Optional[str] = None
     weight_percent: Optional[Decimal] = Field(None, ge=0, le=100)
     due_date: Optional[datetime] = None
     until_date: Optional[datetime] = None
-    order_index: Optional[int] = Field(None, ge=1)
+    sort_order: Optional[int] = Field(None, ge=1)
+    is_viva_required: Optional[bool] = None
 
 
 class MilestoneResponse(BaseModel):
     id: uuid.UUID
     assignment_id: uuid.UUID
     title: str
-    description: Optional[str] = None
     weight_percent: float
     due_date: datetime
     until_date: Optional[datetime] = None
-    order_index: int
+    sort_order: int
+    is_viva_required: bool = False
     created_at: datetime
-    updated_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
 

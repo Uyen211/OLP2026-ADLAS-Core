@@ -7,6 +7,7 @@ from collections import defaultdict, deque
 from datetime import datetime, timedelta, timezone
 from typing import Awaitable, Callable, Deque, Dict, List, Literal, Optional
 import uuid
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings
 from app.core.security import (
@@ -17,6 +18,7 @@ from app.core.security import (
     verify_password,
 )
 from app.modules.identity.exceptions import (
+    AccountDisabledException,
     AccountLockedException,
     InvalidCredentialsWithAttemptsException,
     InvalidMfaCodeException,
@@ -25,6 +27,7 @@ from app.modules.identity.exceptions import (
     ResetTokenInvalidException,
     UnauthorizedTokenException,
     UserAlreadyExistsException,
+    UserCodeDuplicateException,
     WeakPasswordException,
 )
 from app.modules.identity.mfa_store import IMfaSecretStore, default_mfa_store
@@ -82,14 +85,7 @@ class IpRateLimiter:
         return bucket
 
     def check_blocked(self, ip: Optional[str]) -> Optional[int]:
-        """Return remaining retry_after seconds if IP is currently blocked, else None."""
-        if not ip:
-            return None
-        now_ts = datetime.now(timezone.utc).timestamp()
-        bucket = self._prune(ip, now_ts)
-        if len(bucket) >= self.max_attempts:
-            retry_after = int(self.window_seconds - (now_ts - bucket[0]))
-            return max(1, retry_after)
+        """IP hard-lockout is disabled so shared campus Wi-Fi/NAT users are never blocked."""
         return None
 
     def record_failure(self, ip: Optional[str]) -> None:
@@ -155,20 +151,6 @@ class AuthService:
         if provider is None:
             return []
         return await provider(self.db, user_id)
-
-    def _assert_not_locked(self, user: User) -> None:
-        if user.locked_until is None:
-            return
-        now = datetime.now(timezone.utc)
-        locked_until = user.locked_until
-        if locked_until.tzinfo is None:
-            locked_until = locked_until.replace(tzinfo=timezone.utc)
-        if locked_until > now:
-            retry_after = int((locked_until - now).total_seconds())
-            raise AccountLockedException(
-                retry_after_seconds=max(1, retry_after),
-                locked_until=locked_until,
-            )
 
     async def _build_me_response(self, user: User) -> MeResponse:
         course_roles = await self._resolve_course_roles(user.id)
@@ -252,32 +234,22 @@ class AuthService:
         remember_me: bool = False,
         client_ip: Optional[str] = None,
     ) -> LoginResponse:
-        """Validate credentials, enforce BR-02 brute-force lock, and handle MFA step."""
-        ip_retry = self.ip_limiter.check_blocked(client_ip)
-        if ip_retry is not None:
-            raise AccountLockedException(retry_after_seconds=ip_retry)
+        """Validate credentials and authenticate user (without hard IP lockout)."""
+        _ = client_ip
 
         user = await self.repo.get_by_identifier(identifier)
         if user is None:
             # Constant-time defense against email/code enumeration
             verify_password(password, _DUMMY_PASSWORD_HASH)
-            self.ip_limiter.record_failure(client_ip)
             raise InvalidCredentialsWithAttemptsException()
 
-        self._assert_not_locked(user)
+        if not user.is_active:
+            raise AccountDisabledException()
 
-        if not user.is_active or not verify_password(password, user.password_hash):
-            self.ip_limiter.record_failure(client_ip)
+        if not verify_password(password, user.password_hash):
             new_count, locked_until = await self.repo.increment_failed_login(
                 user_id=user.id,
-                lock_threshold=MAX_FAILED_ATTEMPTS,
-                lock_duration_seconds=LOCK_DURATION_SECONDS,
             )
-            if locked_until is not None:
-                raise AccountLockedException(
-                    retry_after_seconds=LOCK_DURATION_SECONDS,
-                    locked_until=locked_until,
-                )
             remaining = max(0, MAX_FAILED_ATTEMPTS - new_count)
             raise InvalidCredentialsWithAttemptsException(remaining_attempts=remaining)
 
@@ -327,21 +299,12 @@ class AuthService:
         if user is None or not user.is_active:
             raise InvalidMfaCodeException()
 
-        self._assert_not_locked(user)
-
         mfa_state = await self.mfa_store.get_state(self.db, user.id)
         if not mfa_state.enabled or not mfa_state.secret or not verify_totp(mfa_state.secret, code):
             self.ip_limiter.record_failure(client_ip)
             new_count, locked_until = await self.repo.increment_failed_login(
                 user_id=user.id,
-                lock_threshold=MAX_FAILED_ATTEMPTS,
-                lock_duration_seconds=LOCK_DURATION_SECONDS,
             )
-            if locked_until is not None:
-                raise AccountLockedException(
-                    retry_after_seconds=LOCK_DURATION_SECONDS,
-                    locked_until=locked_until,
-                )
             remaining = max(0, MAX_FAILED_ATTEMPTS - new_count)
             raise InvalidMfaCodeException(remaining_attempts=remaining)
 
@@ -365,7 +328,6 @@ class AuthService:
         if user is None or not user.is_active:
             raise UnauthorizedTokenException()
 
-        self._assert_not_locked(user)
         revoke_token(refresh_token)
         remember_me = bool(payload.get("remember_me", False))
         return await self._issue_token_pair(user, remember_me=remember_me)
@@ -478,6 +440,10 @@ class AuthService:
             user.avatar_url = avatar_url.strip() if avatar_url.strip() else None
 
         self.db.add(user)
-        await self.db.commit()
+        try:
+            await self.db.commit()
+        except IntegrityError as exc:
+            await self.db.rollback()
+            raise UserCodeDuplicateException(user.user_code) from exc
         await self.db.refresh(user)
         return await self.get_me(user)

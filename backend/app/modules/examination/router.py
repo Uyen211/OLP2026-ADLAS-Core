@@ -126,7 +126,11 @@ async def extract_questions_from_text(
     db: AsyncSession = Depends(get_db),
 ) -> ExtractionPreviewResponse:
     text = body.get("text", "")
-    return await ExaminationService(db).preview_extract_from_text(text)
+    return await ExaminationService(db).preview_extract_from_text(
+        text,
+        course_id=course_id,
+        actor=current.user,
+    )
 
 
 @router.post(
@@ -140,7 +144,12 @@ async def extract_questions_from_upload(
     db: AsyncSession = Depends(get_db),
 ) -> ExtractionPreviewResponse:
     content = await file.read()
-    return await ExaminationService(db).preview_extract_from_bytes(content, filename=file.filename or "file.txt")
+    return await ExaminationService(db).preview_extract_from_bytes(
+        content,
+        filename=file.filename or "file.txt",
+        course_id=course_id,
+        actor=current.user,
+    )
 
 
 @router.post(

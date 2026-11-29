@@ -28,8 +28,10 @@ import type {
   AssignmentCreateRequest,
   AssignmentDetail,
   AssignmentUpdateRequest,
+  MilestoneCreateRequest,
   SubmissionType,
 } from "../../../../types/assessment";
+import { MilestoneBuilder } from "../../../../features/tv3/assessment/components/MilestoneBuilder";
 import { FormField, mmInputClass } from "../../components/FormField";
 import { MmButton } from "../../components/MmButton";
 import { MmModal } from "../../components/MmModal";
@@ -132,9 +134,19 @@ export const AssignmentFormModal: React.FC<AssignmentFormModalProps> = ({
   const [uploadingAttachment, setUploadingAttachment] = useState(false);
 
   const [submissionType, setSubmissionType] = useState<SubmissionType>("FILE_UPLOAD");
-  const [allowedExtensions, setAllowedExtensions] = useState(".zip,.pdf,.docx");
-  const [maxFileSizeMb, setMaxFileSizeMb] = useState(50);
+  const [allowedExtensions, setAllowedExtensions] = useState(".zip,.rar,.pdf,.docx");
+  const [maxFileSizeMb, setMaxFileSizeMb] = useState(25);
+  const [maxPoints, setMaxPoints] = useState(10);
+  const [gradeCategory, setGradeCategory] = useState<"ASSIGNMENT" | "MIDTERM" | "FINAL" | "PRACTICE">("ASSIGNMENT");
   const [isGroupAssignment, setIsGroupAssignment] = useState(false);
+  const [groupFormationMode, setGroupFormationMode] = useState<"SELF_FORM" | "INSTRUCTOR_ASSIGN">("SELF_FORM");
+  const [groupMinSize, setGroupMinSize] = useState(1);
+  const [groupMaxSize, setGroupMaxSize] = useState(5);
+  const [groupFormationDeadline, setGroupFormationDeadline] = useState("");
+  const [topicManagementMode, setTopicManagementMode] = useState<"INSTRUCTOR_PROVIDED" | "STUDENT_PROPOSED">("INSTRUCTOR_PROVIDED");
+  const [isPeerReviewRequired, setIsPeerReviewRequired] = useState(false);
+  const [submissionScheduleMode, setSubmissionScheduleMode] = useState<"SINGLE" | "MILESTONES">("SINGLE");
+  const [milestones, setMilestones] = useState<MilestoneCreateRequest[]>([]);
   const [isTransferTask, setIsTransferTask] = useState(false);
   const [maxAttempts, setMaxAttempts] = useState("");
 
@@ -144,7 +156,7 @@ export const AssignmentFormModal: React.FC<AssignmentFormModalProps> = ({
   const [latePenaltyPercent, setLatePenaltyPercent] = useState(5);
 
   const [aiPolicyLevel, setAiPolicyLevel] = useState<AIPolicyLevel>("YELLOW");
-  const [isVivaRequired, setIsVivaRequired] = useState(true);
+  const [isVivaRequired, setIsVivaRequired] = useState(false);
   const [vivaQuestionCount, setVivaQuestionCount] = useState(3);
 
   const [savingMode, setSavingMode] = useState<"draft" | "publish" | null>(null);
@@ -163,9 +175,34 @@ export const AssignmentFormModal: React.FC<AssignmentFormModalProps> = ({
       setSubmissionType(
         (editingAssignment.submission_type as SubmissionType) || "FILE_UPLOAD"
       );
-      setAllowedExtensions(editingAssignment.allowed_extensions || ".zip,.pdf,.docx");
-      setMaxFileSizeMb(editingAssignment.max_file_size_mb || 50);
+      setAllowedExtensions(editingAssignment.allowed_extensions || ".zip,.rar,.pdf,.docx");
+      setMaxFileSizeMb(editingAssignment.max_file_size_mb || 25);
+      setMaxPoints(Number(editingAssignment.max_points ?? 10));
       setIsGroupAssignment(Boolean(editingAssignment.is_group_assignment));
+      const editingAny = editingAssignment as unknown as Record<string, unknown>;
+      setGroupFormationMode((editingAny.group_formation_mode as "SELF_FORM" | "INSTRUCTOR_ASSIGN") || "SELF_FORM");
+      setGroupMinSize(Number(editingAny.group_min_size ?? 1));
+      setGroupMaxSize(Number(editingAny.group_max_size ?? 5));
+      setGroupFormationDeadline(toLocalDatetimeInput(editingAny.group_formation_deadline as string | null));
+      setTopicManagementMode((editingAny.topic_management_mode as "INSTRUCTOR_PROVIDED" | "STUDENT_PROPOSED") || "INSTRUCTOR_PROVIDED");
+      setIsPeerReviewRequired(Boolean(editingAny.is_peer_review_required));
+      const schedMode = (editingAny.submission_schedule_mode as "SINGLE" | "MILESTONES") || "SINGLE";
+      setSubmissionScheduleMode(schedMode);
+      setMilestones([]);
+      if (schedMode === "MILESTONES") {
+        void assessmentService.listMilestones(editingAssignment.id).then((list) => {
+          setMilestones(
+            list.map((m) => ({
+              title: m.title,
+              due_date: toLocalDatetimeInput(m.due_date),
+              until_date: m.until_date ? toLocalDatetimeInput(m.until_date) : null,
+              weight_percent: m.weight_percent,
+              sort_order: m.sort_order,
+              is_viva_required: Boolean(m.is_viva_required),
+            }))
+          );
+        }).catch(() => {});
+      }
       setIsTransferTask(Boolean(editingAssignment.is_transfer_task));
       setMaxAttempts(
         editingAssignment.max_attempts !== null &&
@@ -187,9 +224,19 @@ export const AssignmentFormModal: React.FC<AssignmentFormModalProps> = ({
       setInstructions("");
       setAttachmentUrl("");
       setSubmissionType("FILE_UPLOAD");
-      setAllowedExtensions(".zip,.pdf,.docx");
-      setMaxFileSizeMb(50);
+      setAllowedExtensions(".zip,.rar,.pdf,.docx");
+      setMaxFileSizeMb(25);
+      setMaxPoints(10);
+      setGradeCategory("ASSIGNMENT");
       setIsGroupAssignment(false);
+      setGroupFormationMode("SELF_FORM");
+      setGroupMinSize(1);
+      setGroupMaxSize(5);
+      setGroupFormationDeadline("");
+      setTopicManagementMode("INSTRUCTOR_PROVIDED");
+      setIsPeerReviewRequired(false);
+      setSubmissionScheduleMode("SINGLE");
+      setMilestones([]);
       setIsTransferTask(false);
       setMaxAttempts("");
       setAvailableFrom("");
@@ -197,7 +244,7 @@ export const AssignmentFormModal: React.FC<AssignmentFormModalProps> = ({
       setUntilDate("");
       setLatePenaltyPercent(5);
       setAiPolicyLevel("YELLOW");
-      setIsVivaRequired(true);
+      setIsVivaRequired(false);
       setVivaQuestionCount(3);
     }
     setTitleError(null);
@@ -323,9 +370,24 @@ export const AssignmentFormModal: React.FC<AssignmentFormModalProps> = ({
 
     const parsedAttempts =
       maxAttempts.trim() !== "" ? Number(maxAttempts.trim()) : null;
-    const clampedSize = Math.min(500, Math.max(1, Number(maxFileSizeMb) || 50));
+    const clampedSize = Math.min(500, Math.max(1, Number(maxFileSizeMb) || 25));
+    const clampedMaxPoints = Math.max(0.5, Number(maxPoints) || 10);
+    const clampedMinGroup = Math.max(1, Number(groupMinSize) || 3);
+    const clampedMaxGroup = Math.max(clampedMinGroup, Number(groupMaxSize) || 5);
     const clampedPenalty = Math.min(100, Math.max(0, Number(latePenaltyPercent) || 0));
     const clampedViva = Math.min(10, Math.max(1, Number(vivaQuestionCount) || 3));
+
+    if (submissionScheduleMode === "MILESTONES") {
+      if (milestones.length === 0) {
+        setBannerError("Vui lòng thêm ít nhất 1 giai đoạn nộp bài (Milestone) hoặc chọn Nộp 1 lần.");
+        return;
+      }
+      const totalW = milestones.reduce((s, m) => s + (Number(m.weight_percent) || 0), 0);
+      if (Math.abs(totalW - 100) >= 0.01) {
+        setBannerError(`Tổng trọng số các giai đoạn phải bằng 100% (hiện tại: ${totalW}%).`);
+        return;
+      }
+    }
 
     setSavingMode(shouldPublish ? "publish" : "draft");
     setBannerError(null);
@@ -339,9 +401,18 @@ export const AssignmentFormModal: React.FC<AssignmentFormModalProps> = ({
           instructions,
           attachment_url: attachmentUrl.trim() || null,
           submission_type: submissionType,
-          allowed_extensions: allowedExtensions.trim() || ".zip,.pdf,.docx",
+          allowed_extensions: allowedExtensions.trim() || ".zip,.rar,.pdf,.docx",
           max_file_size_mb: clampedSize,
+          max_points: clampedMaxPoints,
           is_group_assignment: isGroupAssignment,
+          group_formation_mode: groupFormationMode,
+          group_min_size: clampedMinGroup,
+          group_max_size: clampedMaxGroup,
+          group_formation_deadline: toIsoOrNull(groupFormationDeadline),
+          topic_management_mode: topicManagementMode,
+          is_peer_review_required: isPeerReviewRequired,
+          grade_category: gradeCategory === "ASSIGNMENT" ? "HOMEWORK" : gradeCategory,
+          submission_schedule_mode: submissionScheduleMode,
           is_transfer_task: isTransferTask,
           available_from: toIsoOrNull(availableFrom),
           due_date: dueIso,
@@ -359,21 +430,24 @@ export const AssignmentFormModal: React.FC<AssignmentFormModalProps> = ({
         if (shouldPublish && !saved.is_published) {
           saved = await assessmentService.publishAssignment(saved.id);
         }
-        showToast(
-          "success",
-          shouldPublish && editingAssignment.is_published === false
-            ? "Đã lưu và xuất bản bài tập cho sinh viên."
-            : "Đã cập nhật cấu hình bài tập thành công."
-        );
       } else {
         const createPayload: AssignmentCreateRequest = {
           title: title.trim(),
           instructions,
           attachment_url: attachmentUrl.trim() || null,
           submission_type: submissionType,
-          allowed_extensions: allowedExtensions.trim() || ".zip,.pdf,.docx",
+          allowed_extensions: allowedExtensions.trim() || ".zip,.rar,.pdf,.docx",
           max_file_size_mb: clampedSize,
+          max_points: clampedMaxPoints,
           is_group_assignment: isGroupAssignment,
+          group_formation_mode: groupFormationMode,
+          group_min_size: clampedMinGroup,
+          group_max_size: clampedMaxGroup,
+          group_formation_deadline: toIsoOrNull(groupFormationDeadline),
+          topic_management_mode: topicManagementMode,
+          is_peer_review_required: isPeerReviewRequired,
+          grade_category: gradeCategory === "ASSIGNMENT" ? "HOMEWORK" : gradeCategory,
+          submission_schedule_mode: submissionScheduleMode,
           is_transfer_task: isTransferTask,
           available_from: toIsoOrNull(availableFrom),
           due_date: dueIso,
@@ -386,13 +460,28 @@ export const AssignmentFormModal: React.FC<AssignmentFormModalProps> = ({
           publish: shouldPublish,
         };
         saved = await assessmentService.createAssignment(courseId, createPayload);
-        showToast(
-          "success",
-          shouldPublish
+      }
+
+      if (submissionScheduleMode === "MILESTONES" && milestones.length > 0) {
+        const normalizedMilestones: MilestoneCreateRequest[] = milestones.map((m, idx) => ({
+          title: m.title.trim() || `Giai đoạn ${idx + 1}`,
+          due_date: toIsoOrNull(m.due_date) || dueIso,
+          until_date: m.until_date ? toIsoOrNull(m.until_date) : null,
+          weight_percent: Number(m.weight_percent) || 0,
+          sort_order: idx + 1,
+          is_viva_required: Boolean(m.is_viva_required),
+        }));
+        await assessmentService.saveMilestones(saved.id, normalizedMilestones);
+      }
+
+      showToast(
+        "success",
+        editingAssignment
+          ? "Đã cập nhật cấu hình bài tập thành công."
+          : shouldPublish
             ? "Đã tạo và xuất bản bài tập thành công."
             : "Đã lưu bài tập ở trạng thái bản nháp."
-        );
-      }
+      );
 
       onSaved(saved);
       onClose();
@@ -628,6 +717,48 @@ export const AssignmentFormModal: React.FC<AssignmentFormModalProps> = ({
             </FormField>
           </div>
 
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <FormField
+              label="Phân loại cột điểm Sổ điểm"
+              htmlFor="assignment-grade-category"
+              required
+            >
+              <select
+                id="assignment-grade-category"
+                value={gradeCategory}
+                onChange={(e) =>
+                  setGradeCategory(
+                    e.target.value as "ASSIGNMENT" | "MIDTERM" | "FINAL" | "PRACTICE"
+                  )
+                }
+                className={mmInputClass(false)}
+              >
+                <option value="ASSIGNMENT">Bài tập quá trình (Nhóm Bài tập)</option>
+                <option value="MIDTERM">Bài tập / Đồ án Giữa kỳ</option>
+                <option value="FINAL">Đồ án Cuối kỳ</option>
+                <option value="PRACTICE">Bài luyện tập không tính điểm</option>
+              </select>
+            </FormField>
+
+            <FormField
+              label="Thang điểm tối đa"
+              htmlFor="assignment-max-points"
+              required
+              helper="Mặc định 10.0 (Rubric sẽ tự quy đổi theo tỷ lệ)"
+            >
+              <input
+                id="assignment-max-points"
+                type="number"
+                min={0.5}
+                max={1000}
+                step="0.5"
+                value={maxPoints}
+                onChange={(e) => setMaxPoints(Number(e.target.value))}
+                className={mmInputClass(false)}
+              />
+            </FormField>
+          </div>
+
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <label className="flex cursor-pointer items-start gap-3 rounded-mm-panel border border-mm-border bg-mm-bg p-3.5 transition-colors hover:border-mm-blue-hover">
               <input
@@ -662,6 +793,138 @@ export const AssignmentFormModal: React.FC<AssignmentFormModalProps> = ({
                 </span>
               </div>
             </label>
+          </div>
+
+          {isGroupAssignment && (
+            <div className="space-y-4 rounded-mm-card border border-mm-blue-hover/40 bg-mm-blue-light/15 p-4">
+              <h4 className="font-mm-display text-sm font-semibold text-mm-heading">
+                Cấu hình Nhóm, Đề tài &amp; Đánh giá chéo (T2-P-M3-01)
+              </h4>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <FormField label="Cách lập nhóm" htmlFor="group-formation-mode">
+                  <select
+                    id="group-formation-mode"
+                    value={groupFormationMode}
+                    onChange={(e) =>
+                      setGroupFormationMode(
+                        e.target.value as "SELF_FORM" | "INSTRUCTOR_ASSIGN"
+                      )
+                    }
+                    className={mmInputClass(false)}
+                  >
+                    <option value="SELF_FORM">Sinh viên tự lập nhóm</option>
+                    <option value="INSTRUCTOR_ASSIGN">Giảng viên tự phân nhóm</option>
+                  </select>
+                </FormField>
+
+                <FormField label="Thành viên tối thiểu" htmlFor="group-min-size">
+                  <input
+                    id="group-min-size"
+                    type="number"
+                    min={1}
+                    max={20}
+                    value={groupMinSize}
+                    onChange={(e) => setGroupMinSize(Number(e.target.value))}
+                    className={mmInputClass(false)}
+                  />
+                </FormField>
+
+                <FormField label="Thành viên tối đa" htmlFor="group-max-size">
+                  <input
+                    id="group-max-size"
+                    type="number"
+                    min={groupMinSize}
+                    max={20}
+                    value={groupMaxSize}
+                    onChange={(e) => setGroupMaxSize(Number(e.target.value))}
+                    className={mmInputClass(false)}
+                  />
+                </FormField>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <FormField label="Hạn chót lập nhóm" htmlFor="group-formation-deadline">
+                  <input
+                    id="group-formation-deadline"
+                    type="datetime-local"
+                    value={groupFormationDeadline}
+                    onChange={(e) => setGroupFormationDeadline(e.target.value)}
+                    className={mmInputClass(false)}
+                  />
+                </FormField>
+
+                <FormField label="Quản lý Đề tài đồ án" htmlFor="topic-management-mode">
+                  <select
+                    id="topic-management-mode"
+                    value={topicManagementMode}
+                    onChange={(e) =>
+                      setTopicManagementMode(
+                        e.target.value as "INSTRUCTOR_PROVIDED" | "STUDENT_PROPOSED"
+                      )
+                    }
+                    className={mmInputClass(false)}
+                  >
+                    <option value="INSTRUCTOR_PROVIDED">
+                      Giảng viên cung cấp danh sách đề tài sẵn
+                    </option>
+                    <option value="STUDENT_PROPOSED">
+                      Sinh viên tự đề xuất đề tài
+                    </option>
+                  </select>
+                </FormField>
+              </div>
+
+              <label className="flex cursor-pointer items-center gap-2.5">
+                <input
+                  type="checkbox"
+                  checked={isPeerReviewRequired}
+                  onChange={(e) => setIsPeerReviewRequired(e.target.checked)}
+                  className="h-4 w-4 rounded border-mm-border text-mm-blue-hover"
+                />
+                <span className="font-mm-ui text-xs font-medium text-mm-heading">
+                  Yêu cầu thành viên nhóm đánh giá chéo % đóng góp của nhau (Peer Review)
+                </span>
+              </label>
+            </div>
+          )}
+
+          {/* Chế độ nộp 1 lần vs Chia nhiều giai đoạn (Milestones) */}
+          <div className="space-y-3 rounded-mm-panel border border-mm-border bg-mm-bg p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-mm-ui text-sm font-medium text-mm-heading">
+                Chế độ phân kỳ nộp bài
+              </span>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setSubmissionScheduleMode("SINGLE")}
+                  className={clsx(
+                    "rounded-mm-btn border px-3 py-1.5 text-xs font-semibold transition-colors",
+                    submissionScheduleMode === "SINGLE"
+                      ? "border-mm-blue-hover bg-mm-blue-light/40 text-mm-blue-deep"
+                      : "border-mm-border bg-white text-mm-text-secondary"
+                  )}
+                >
+                  Nộp 1 lần duy nhất
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSubmissionScheduleMode("MILESTONES")}
+                  className={clsx(
+                    "rounded-mm-btn border px-3 py-1.5 text-xs font-semibold transition-colors",
+                    submissionScheduleMode === "MILESTONES"
+                      ? "border-mm-blue-hover bg-mm-blue-light/40 text-mm-blue-deep"
+                      : "border-mm-border bg-white text-mm-text-secondary"
+                  )}
+                >
+                  Chia nhiều giai đoạn (Milestones)
+                </button>
+              </div>
+            </div>
+
+            {submissionScheduleMode === "MILESTONES" && (
+              <MilestoneBuilder milestones={milestones} onChange={setMilestones} />
+            )}
           </div>
         </section>
 

@@ -245,10 +245,12 @@ export const CourseListPage: React.FC = () => {
               {canCreateCourse ? " hoặc tạo môn học mới để bắt đầu giảng dạy." : "."}
             </p>
             <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-              <MmButton variant="secondary" onClick={() => setJoinOpen(true)}>
-                <KeyRound className="h-4 w-4" />
-                <span>Nhập mã vào lớp</span>
-              </MmButton>
+              {!canCreateCourse && (
+                <MmButton variant="secondary" onClick={() => setJoinOpen(true)}>
+                  <KeyRound className="h-4 w-4" />
+                  <span>Nhập mã vào lớp</span>
+                </MmButton>
+              )}
               {canCreateCourse && (
                 <MmButton variant="brand" onClick={() => setCreateOpen(true)}>
                   <Plus className="h-4 w-4" />

@@ -97,16 +97,17 @@ def compute_student_rows(
         lo_sums: Dict[str, Decimal] = {}
         for group in groups.values():
             normalized: List[Decimal] = []
+            has_missing_column = False
             for column in group["columns"]:
                 cell = cells.get((column.column_id, student.user_id))
                 if cell is not None and cell.rubric_scores:
                     for key, score in _extract_lo_scores(cell.rubric_scores).items():
                         lo_sums[key] = lo_sums.get(key, Decimal("0")) + score
                 if cell is None or cell.official_score is None or column.max_points <= 0:
-                    normalized = []
-                    break
+                    has_missing_column = True
+                    continue
                 normalized.append(cell.official_score / column.max_points * Decimal("10"))
-            if not normalized:
+            if has_missing_column or not normalized:
                 group_scores[group["name"]] = None
                 missing = True
                 continue
@@ -125,7 +126,7 @@ def compute_student_rows(
             if raw is None or profile.criterion_max_points <= 0:
                 lo_attainment[profile.lo.code] = None
             else:
-                lo_attainment[profile.lo.code] = round_score(raw / profile.criterion_max_points * 100)
+                lo_attainment[profile.lo.code] = round_score(raw / profile.criterion_max_points * Decimal("10"))
         rows.append(
             StudentGradeRow(
                 user_id=student.user_id,

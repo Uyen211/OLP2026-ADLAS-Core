@@ -181,15 +181,13 @@ async def test_login_wrong_password_increments_counter_and_returns_e5():
 
 
 @pytest.mark.asyncio
-async def test_fifth_failure_locks_account_for_900_seconds():
-    """BR-02 / E-6: 5th consecutive failed login locks account for 900 seconds."""
+async def test_fifth_failure_does_not_lock_account():
+    """BR-02: Failed attempts are counted, while throttling stays outside account state."""
     mock_db = AsyncMock()
     user = _make_user(password="Correct@2026", failed_login_count=4)
-    lock_until = datetime.now(timezone.utc) + timedelta(seconds=LOCK_DURATION_SECONDS)
-
     repo = MagicMock()
     repo.get_by_identifier = AsyncMock(return_value=user)
-    repo.increment_failed_login = AsyncMock(return_value=(5, lock_until))
+    repo.increment_failed_login = AsyncMock(return_value=(5, None))
 
     service = AuthService(
         db=mock_db,
@@ -199,18 +197,16 @@ async def test_fifth_failure_locks_account_for_900_seconds():
         course_roles_provider=AsyncMock(return_value=[]),
     )
 
-    with pytest.raises(AccountLockedException) as exc_info:
+    with pytest.raises(InvalidCredentialsWithAttemptsException) as exc_info:
         await service.authenticate("gv01@adlas.edu.vn", "Wrong@2026", client_ip="10.0.0.2")
 
-    assert exc_info.value.status_code == 429
-    assert exc_info.value.detail["code"] == "E-6"
-    assert exc_info.value.detail["retry_after_seconds"] == 900
-    assert "locked_until" in exc_info.value.detail
+    assert exc_info.value.status_code == 401
+    assert exc_info.value.detail["remaining_attempts"] == 0
 
 
 @pytest.mark.asyncio
-async def test_locked_account_rejected_even_with_correct_password():
-    """BR-02: Locked account must still be rejected with E-6 even if password is valid."""
+async def test_legacy_locked_until_does_not_block_valid_login():
+    """BR-02: Legacy lock timestamps must not continue blocking a valid login."""
     mock_db = AsyncMock()
     user = _make_user(
         password="Correct@2026",
@@ -230,13 +226,11 @@ async def test_locked_account_rejected_even_with_correct_password():
         course_roles_provider=AsyncMock(return_value=[]),
     )
 
-    with pytest.raises(AccountLockedException) as exc_info:
-        await service.authenticate("gv01@adlas.edu.vn", "Correct@2026", client_ip="10.0.0.3")
+    result = await service.authenticate("gv01@adlas.edu.vn", "Correct@2026", client_ip="10.0.0.3")
 
-    assert exc_info.value.status_code == 429
-    assert exc_info.value.detail["code"] == "E-6"
-    assert exc_info.value.detail["retry_after_seconds"] >= 1
-    repo.reset_failed_login.assert_not_awaited()
+    assert result.requires_mfa is False
+    assert result.access_token
+    repo.reset_failed_login.assert_awaited_once()
 
 
 @pytest.mark.asyncio

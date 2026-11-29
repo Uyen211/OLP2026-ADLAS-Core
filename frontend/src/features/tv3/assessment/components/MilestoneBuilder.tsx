@@ -31,6 +31,7 @@ export const MilestoneBuilder: React.FC<MilestoneBuilderProps> = ({
         until_date: null,
         weight_percent: remainingWeight > 0 ? remainingWeight : 20,
         sort_order: nextOrder,
+        is_viva_required: false,
       },
     ]);
   };
@@ -142,6 +143,31 @@ export const MilestoneBuilder: React.FC<MilestoneBuilderProps> = ({
                     onChange={(e) => handleUpdate(idx, { weight_percent: Number(e.target.value) || 0 })}
                     disabled={disabled}
                   />
+                </div>
+
+                <div className="sm:col-span-12 flex flex-wrap items-center justify-between gap-3 pt-1">
+                  <div className="flex items-center gap-2">
+                    <label className="text-xs font-medium text-[#4a5f75]">Hạn chót (Until Date):</label>
+                    <input
+                      type="datetime-local"
+                      value={m.until_date ? m.until_date.slice(0, 16) : ""}
+                      onChange={(e) =>
+                        handleUpdate(idx, { until_date: e.target.value ? e.target.value : null })
+                      }
+                      disabled={disabled}
+                      className="px-2.5 py-1 text-xs rounded-lg border border-[rgba(15,34,54,0.18)] bg-white text-[#0f2236]"
+                    />
+                  </div>
+                  <label className="inline-flex items-center gap-2 text-xs font-medium text-[#0f2236] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(m.is_viva_required)}
+                      onChange={(e) => handleUpdate(idx, { is_viva_required: e.target.checked })}
+                      disabled={disabled}
+                      className="h-4 w-4 rounded border-[#cbd5e1]"
+                    />
+                    <span>Kích hoạt Viva Sandbox cho giai đoạn này</span>
+                  </label>
                 </div>
               </div>
 

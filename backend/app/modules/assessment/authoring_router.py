@@ -156,8 +156,9 @@ async def create_milestones(
 async def list_milestones(
     assignment_id: uuid.UUID,
     db: AsyncSession = Depends(get_db),
+    current_user: CurrentUser = Depends(get_current_user),
 ):
-    return await AssignmentAuthoringService(db).list_milestones(assignment_id)
+    return await AssignmentAuthoringService(db).list_milestones(assignment_id, current_user.user)
 
 
 # ----------------------------------------------------------------------
@@ -191,8 +192,9 @@ async def create_topic(
 async def list_topics(
     assignment_id: uuid.UUID,
     db: AsyncSession = Depends(get_db),
+    current_user: CurrentUser = Depends(get_current_user),
 ):
-    return await GroupService(db).list_topics(assignment_id)
+    return await GroupService(db).list_topics(assignment_id, current_user.user)
 
 
 def _to_student_group_response(group) -> StudentGroupResponse:
@@ -232,7 +234,7 @@ async def list_groups(
     db: AsyncSession = Depends(get_db),
     current_user: CurrentUser = Depends(get_current_user),
 ):
-    groups = await GroupService(db).list_groups(assignment_id)
+    groups = await GroupService(db).list_groups(assignment_id, current_user.user)
     return [_to_student_group_response(g) for g in groups]
 
 
@@ -376,4 +378,5 @@ async def get_peer_review_factors(
         group_id=group_id,
         milestone_id=milestone_id,
         raw_group_grade=raw_group_grade,
+        actor=current_user.user,
     )

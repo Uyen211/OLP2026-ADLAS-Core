@@ -16,8 +16,6 @@ import {
   ClipboardList,
   Copy,
   Edit3,
-  FileCheck2,
-  FileSpreadsheet,
   Lock,
   Plus,
   Save,
@@ -29,11 +27,13 @@ import {
 } from "lucide-react";
 import { RichTextEditor } from "../../../../components/editors/RichTextEditor";
 import { assessmentService } from "../../../../services/assessmentService";
+import { examinationService } from "../../../../services/examinationService";
 import { courseService } from "../../../../services/courseService";
 import { ApiError } from "../../../../services/httpClient";
 import { useAuthStore } from "../../../../stores/authStore";
 import { useCourseContextStore } from "../../../../stores/courseContextStore";
 import type { AssignmentSummaryItem } from "../../../../types/assessment";
+import type { QuestionBankResponse, QuestionResponse, QuizSummaryResponse } from "../../../../types/examination";
 import type { CourseDetail, CourseStatus, LOResponse } from "../../../../types/course";
 import { BloomBadge } from "../../components/BloomBadge";
 import { ConfirmModal } from "../../components/ConfirmModal";
@@ -43,9 +43,11 @@ import { MmCard } from "../../components/MmCard";
 import { PillTabs, type PillTabItem } from "../../components/PillTabs";
 import { RoleBadge } from "../../components/RoleBadge";
 import { showToast } from "../../components/Toast";
-import { StudentLayout } from "../../layouts/StudentLayout";
-import { TeacherLayout } from "../../layouts/TeacherLayout";
+import { CourseWorkspaceLayout } from "../../layouts/CourseWorkspaceLayout";
 import { AssignmentFormModal } from "../assessment/AssignmentFormModal";
+import { CreateQuizMatrixModal } from "../examination/CreateQuizMatrixModal";
+import { QuizAttemptReviewModal } from "../examination/QuizAttemptReviewModal";
+import { QuizSecuritySettingsModal } from "../examination/QuizSecuritySettingsModal";
 import { CloneTemplateModal } from "./CloneTemplateModal";
 import { LoFormModal } from "./LoFormModal";
 import { StudentRosterPage } from "./StudentRosterPage";
@@ -79,6 +81,13 @@ export const CourseDetailPage: React.FC = () => {
 
   const [course, setCourse] = useState<CourseDetail | null>(null);
   const [assignments, setAssignments] = useState<AssignmentSummaryItem[]>([]);
+  const [quizzes, setQuizzes] = useState<QuizSummaryResponse[]>([]);
+  const [banks, setBanks] = useState<QuestionBankResponse[]>([]);
+  const [questions, setQuestions] = useState<QuestionResponse[]>([]);
+  const [hubFilter, setHubFilter] = useState<"ALL" | "ASSIGNMENT" | "QUIZ">("ALL");
+  const [quizModalOpen, setQuizModalOpen] = useState(false);
+  const [reviewingQuiz, setReviewingQuiz] = useState<QuizSummaryResponse | null>(null);
+  const [securityQuiz, setSecurityQuiz] = useState<QuizSummaryResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const tabParam = searchParams.get("tab") as DetailTab | null;
   const [activeTab, setActiveTabState] = useState<DetailTab>(
@@ -139,6 +148,9 @@ export const CourseDetailPage: React.FC = () => {
         .listCourseAssignments(courseId)
         .then((items) => setAssignments(items))
         .catch(() => setAssignments([]));
+      examinationService.listQuizzes(courseId).then(setQuizzes).catch(() => setQuizzes([]));
+      examinationService.listQuestionBanks(courseId).then(setBanks).catch(() => setBanks([]));
+      examinationService.listQuestions(courseId).then(setQuestions).catch(() => setQuestions([]));
     } catch (err) {
       showToast(
         "error",
@@ -269,9 +281,7 @@ export const CourseDetailPage: React.FC = () => {
     }
   };
 
-  const Layout = isInstructor ? TeacherLayout : StudentLayout;
-
-  const tabs: PillTabItem<DetailTab>[] = [
+  const overviewTabs: PillTabItem<DetailTab>[] = [
     {
       value: "syllabus",
       label: "Đề cương",
@@ -279,21 +289,9 @@ export const CourseDetailPage: React.FC = () => {
     },
     {
       value: "los",
-      label: "Chuẩn đầu ra",
+      label: "Chuẩn đầu ra (CLO)",
       count: course?.learning_objectives.length ?? 0,
       icon: <Target className="h-4 w-4" />,
-    },
-    {
-      value: "assignments",
-      label: "Bài tập & Đồ án",
-      count: assignments.length,
-      icon: <FileCheck2 className="h-4 w-4" />,
-    },
-    {
-      value: "roster",
-      label: "Danh sách lớp và Nhóm",
-      count: course?.student_count ?? 0,
-      icon: <Users className="h-4 w-4" />,
     },
   ];
 
@@ -317,7 +315,7 @@ export const CourseDetailPage: React.FC = () => {
   };
 
   return (
-    <Layout>
+    <CourseWorkspaceLayout course={course} activeSegment={activeTab === "assignments" ? "assignments" : activeTab === "roster" ? "roster" : "overview"}>
       {loading ? (
         <div className="space-y-4">
           <div className="h-10 w-64 animate-pulse rounded-mm-btn bg-mm-divider" />
@@ -374,21 +372,7 @@ export const CourseDetailPage: React.FC = () => {
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                <Link to={`/courses/${course.id}/exams`}>
-                  <MmButton variant="secondary">
-                    <ClipboardCheck className="h-4 w-4" />
-                    <span>Ngân hàng đề & Khảo thí</span>
-                  </MmButton>
-                </Link>
 
-                {isInstructor && (
-                  <Link to={`/courses/${course.id}/reports`}>
-                    <MmButton variant="secondary">
-                      <FileSpreadsheet className="h-4 w-4" />
-                      <span>Xuất bảng điểm &amp; Báo cáo</span>
-                    </MmButton>
-                  </Link>
-                )}
 
                 {canEdit && !course.is_template && (
                   <>
@@ -435,7 +419,50 @@ export const CourseDetailPage: React.FC = () => {
             </div>
           </div>
 
-          <PillTabs items={tabs} value={activeTab} onChange={setActiveTab} />
+          {canEdit && course.status === "UNPUBLISHED" && (
+            <div className="flex flex-col justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50/90 px-4 py-3 text-sm text-amber-900 sm:flex-row sm:items-center">
+              <div>
+                <p className="font-semibold">Môn học đang ở trạng thái Nháp</p>
+                <p className="text-xs text-amber-800">
+                  Sinh viên chưa thể tham gia bằng mã lớp. Hãy thêm ít nhất 1 Chuẩn đầu ra (CLO) ở mục bên dưới rồi bấm <strong>Xuất bản môn học</strong>.
+                </p>
+              </div>
+              <MmButton
+                variant="brand"
+                size="sm"
+                onClick={() => setPendingStatusTarget("PUBLISHED")}
+              >
+                <CheckCircle2 className="h-4 w-4" />
+                <span>Xuất bản ngay</span>
+              </MmButton>
+            </div>
+          )}
+
+          {canEdit && course.status === "UNPUBLISHED" && (
+            <div className="flex flex-col justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50/90 px-4 py-3 text-sm text-amber-900 sm:flex-row sm:items-center">
+              <div className="space-y-0.5">
+                <p className="font-semibold">Môn học đang ở trạng thái Nháp</p>
+                <p className="text-xs text-amber-800">
+                  Sinh viên chưa thể nhập mã lớp để tham gia. Sau khi thêm ít nhất 1 Chuẩn đầu ra (CLO), hãy bấm <strong>Xuất bản môn học</strong> để mở lớp.
+                </p>
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                {course.learning_objectives.length === 0 && (
+                  <MmButton size="sm" variant="secondary" onClick={() => setActiveTab("los")}>
+                    <span>+ Thêm CLO</span>
+                  </MmButton>
+                )}
+                <MmButton size="sm" variant="brand" onClick={() => setPendingStatusTarget("PUBLISHED")}>
+                  <CheckCircle2 className="h-4 w-4" />
+                  <span>Xuất bản ngay</span>
+                </MmButton>
+              </div>
+            </div>
+          )}
+
+          {(activeTab === "syllabus" || activeTab === "los") && (
+            <PillTabs items={overviewTabs} value={activeTab} onChange={setActiveTab} />
+          )}
 
           {activeTab === "syllabus" && (
             <MmCard variant="standard" radius="card" padding="lg">
@@ -658,101 +685,196 @@ export const CourseDetailPage: React.FC = () => {
               <div className="flex flex-col justify-between gap-3 border-b border-mm-divider pb-3 sm:flex-row sm:items-center">
                 <div>
                   <h2 className="font-mm-display text-lg font-semibold text-mm-heading">
-                    Danh sách Bài tập &amp; Đồ án
+                    Bài tập, Đồ án &amp; Kiểm tra
                   </h2>
                   <p className="font-mm-ui text-xs text-mm-text-muted">
-                    Truy cập nhiệm vụ học tập, nộp sản phẩm, khai báo AI và tham gia vấn đáp Viva Sandbox
+                    Quản lý tập trung bài tập nộp sản phẩm và bài kiểm tra từ ngân hàng câu hỏi
                   </p>
                 </div>
                 {canEdit && (
-                  <MmButton
-                    variant="brand"
-                    size="sm"
-                    onClick={() => setAssignmentModalOpen(true)}
-                  >
-                    <Plus className="h-4 w-4" />
-                    <span>Tạo bài tập mới</span>
-                  </MmButton>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <MmButton
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => setQuizModalOpen(true)}
+                    >
+                      <ClipboardCheck className="h-4 w-4" />
+                      <span>Tạo bài kiểm tra</span>
+                    </MmButton>
+                    <MmButton
+                      variant="brand"
+                      size="sm"
+                      onClick={() => setAssignmentModalOpen(true)}
+                    >
+                      <Plus className="h-4 w-4" />
+                      <span>Tạo bài tập / Đồ án</span>
+                    </MmButton>
+                  </div>
                 )}
               </div>
-              {assignments.length === 0 ? (
+
+              <div className="flex flex-wrap items-center gap-2">
+                {(
+                  [
+                    { id: "ALL", label: `Tất cả (${assignments.length + quizzes.length})` },
+                    { id: "ASSIGNMENT", label: `Bài tập / Đồ án (${assignments.length})` },
+                    { id: "QUIZ", label: `Kiểm tra / Thi (${quizzes.length})` },
+                  ] as const
+                ).map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setHubFilter(tab.id)}
+                    className={`rounded-full px-3.5 py-1.5 font-mm-ui text-xs font-semibold transition-colors ${
+                      hubFilter === tab.id
+                        ? "bg-mm-blue-primary text-white"
+                        : "bg-mm-btn-secondary text-mm-text-secondary hover:bg-mm-divider"
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+
+              {assignments.length === 0 && quizzes.length === 0 ? (
                 <p className="py-8 text-center font-mm-ui text-sm text-mm-text-muted">
-                  Chưa có bài tập nào được giao trong môn học này.
+                  Chưa có bài tập hoặc bài kiểm tra nào trong môn học này.
                 </p>
               ) : (
                 <div className="grid gap-3">
-                  {assignments.map((item) => {
-                    const isDraft = item.is_published === false;
-                    return (
+                  {(hubFilter === "ALL" || hubFilter === "ASSIGNMENT") &&
+                    assignments.map((item) => {
+                      const isDraft = item.is_published === false;
+                      return (
+                        <div
+                          key={`asg-${item.id}`}
+                          className="flex flex-col justify-between gap-3 rounded-mm-card border border-mm-divider bg-white p-4 transition-colors hover:border-mm-blue-hover/60 lg:flex-row lg:items-center"
+                        >
+                          <div className="space-y-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="rounded-md bg-sky-50 px-2 py-0.5 text-[11px] font-semibold text-sky-700">
+                                Bài tập / Đồ án
+                              </span>
+                              <Link
+                                to={`/courses/${course.id}/assignments/${item.id}`}
+                                className="font-mm-display text-base font-semibold text-mm-heading transition-colors hover:text-mm-blue-hover"
+                              >
+                                {item.title}
+                              </Link>
+                              {isDraft && (
+                                <span className="rounded-full bg-mm-btn-secondary px-2.5 py-0.5 font-mm-ui text-xs font-medium text-mm-text-secondary">
+                                  Bản nháp
+                                </span>
+                              )}
+                              {item.is_viva_required && (
+                                <span className="rounded-full bg-mm-blue-light/35 px-2.5 py-0.5 font-mm-ui text-xs font-medium text-mm-blue-deep">
+                                  Vấn đáp Viva ({item.viva_question_count} câu)
+                                </span>
+                              )}
+                            </div>
+                            <p className="font-mm-data text-xs text-mm-text-secondary">
+                              Hạn nộp: {new Date(item.due_date).toLocaleString("vi-VN")} · Đã nộp: {item.submission_count} phiên bản
+                            </p>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-2">
+                            <Link to={`/courses/${course.id}/assignments/${item.id}/groups`}>
+                              <MmButton variant="secondary" size="sm">
+                                <Users className="h-3.5 w-3.5 text-[#F58B05]" />
+                                <span>Nhóm &amp; Đề tài</span>
+                              </MmButton>
+                            </Link>
+                            {canEdit && isDraft && (
+                              <MmButton
+                                variant="brand"
+                                size="sm"
+                                loading={publishingAssignmentId === item.id}
+                                onClick={() => void handlePublishAssignment(item.id)}
+                              >
+                                <Send className="h-3.5 w-3.5" />
+                                <span>Xuất bản</span>
+                              </MmButton>
+                            )}
+                            {isInstructor && (
+                              <Link to={`/courses/${course.id}/assignments/${item.id}/rubric`}>
+                                <MmButton variant="secondary" size="sm">
+                                  <ClipboardList className="h-3.5 w-3.5" />
+                                  <span>Rubric</span>
+                                </MmButton>
+                              </Link>
+                            )}
+                            <Link to={`/courses/${course.id}/assignments/${item.id}`}>
+                              <MmButton variant="secondary" size="sm">
+                                <span>{isInstructor ? "Xem & Chấm bài" : "Mở bài tập"}</span>
+                              </MmButton>
+                            </Link>
+                          </div>
+                        </div>
+                      );
+                    })}
+
+                  {(hubFilter === "ALL" || hubFilter === "QUIZ") &&
+                    quizzes.map((quiz) => (
                       <div
-                        key={item.id}
+                        key={`quiz-${quiz.id}`}
                         className="flex flex-col justify-between gap-3 rounded-mm-card border border-mm-divider bg-white p-4 transition-colors hover:border-mm-blue-hover/60 lg:flex-row lg:items-center"
                       >
                         <div className="space-y-1">
                           <div className="flex flex-wrap items-center gap-2">
-                            <Link
-                              to={`/courses/${course.id}/assignments/${item.id}`}
-                              className="font-mm-display text-base font-semibold text-mm-heading transition-colors hover:text-mm-blue-hover"
-                            >
-                              {item.title}
-                            </Link>
-                            {isDraft && (
-                              <span className="rounded-full bg-mm-btn-secondary px-2.5 py-0.5 font-mm-ui text-xs font-medium text-mm-text-secondary">
-                                Bản nháp
-                              </span>
-                            )}
-                            {item.is_viva_required && (
-                              <span className="rounded-full bg-mm-blue-light/35 px-2.5 py-0.5 font-mm-ui text-xs font-medium text-mm-blue-deep">
-                                Kèm vấn đáp Viva ({item.viva_question_count} câu)
-                              </span>
-                            )}
+                            <span className="rounded-md bg-violet-50 px-2 py-0.5 text-[11px] font-semibold text-violet-700">
+                              Kiểm tra / Thi
+                            </span>
+                            <span className="font-mm-display text-base font-semibold text-mm-heading">
+                              {quiz.title}
+                            </span>
+                            <span className="rounded-full bg-mm-btn-secondary px-2.5 py-0.5 font-mm-ui text-xs font-medium text-mm-text-secondary">
+                              {quiz.status === "PUBLISHED" ? "Đang mở" : quiz.status === "CLOSED" ? "Đã đóng" : "Bản nháp"}
+                            </span>
                           </div>
                           <p className="font-mm-data text-xs text-mm-text-secondary">
-                            Hạn nộp: {new Date(item.due_date).toLocaleString("vi-VN")} · Đã nộp: {item.submission_count} phiên bản
-                            {item.latest_status ? ` · Trạng thái: ${item.latest_status}` : ""}
+                            Thời lượng: {quiz.time_limit_mins} phút · Chế độ: {quiz.security_mode === "PRACTICE" ? "Luyện tập" : quiz.security_mode === "REMOTE_PROCTORED" ? "Giám sát từ xa" : "Tiêu chuẩn"} · Tối đa {quiz.max_attempts} lượt
                           </p>
                         </div>
 
                         <div className="flex flex-wrap items-center gap-2">
-                          <Link to={`/courses/${course.id}/assignments/${item.id}/groups`}>
-                            <MmButton variant="secondary" size="sm">
-                              <Users className="h-3.5 w-3.5 text-[#F58B05]" />
-                              <span>Nhóm &amp; Đề tài</span>
-                            </MmButton>
-                          </Link>
-                          {canEdit && isDraft && (
-                            <MmButton
-                              variant="brand"
-                              size="sm"
-                              loading={publishingAssignmentId === item.id}
-                              onClick={() => void handlePublishAssignment(item.id)}
-                            >
-                              <Send className="h-3.5 w-3.5" />
-                              <span>Xuất bản</span>
-                            </MmButton>
-                          )}
-                          {isInstructor && (
-                            <Link to={`/courses/${course.id}/assignments/${item.id}/rubric`}>
-                              <MmButton variant="secondary" size="sm">
-                                <ClipboardList className="h-3.5 w-3.5" />
-                                <span>Thiết kế Rubric</span>
+                          {isInstructor ? (
+                            <>
+                              <MmButton
+                                variant="secondary"
+                                size="sm"
+                                onClick={() => setSecurityQuiz(quiz)}
+                              >
+                                <Lock className="h-3.5 w-3.5" />
+                                <span>Cấu hình</span>
+                              </MmButton>
+                              <MmButton
+                                variant="secondary"
+                                size="sm"
+                                onClick={() => setReviewingQuiz(quiz)}
+                              >
+                                <ClipboardCheck className="h-3.5 w-3.5" />
+                                <span>Giám sát &amp; Hủy bài</span>
+                              </MmButton>
+                              <Link to={`/courses/${course.id}/exams`}>
+                                <MmButton variant="secondary" size="sm">
+                                  <span>Quản lý đề</span>
+                                </MmButton>
+                              </Link>
+                            </>
+                          ) : (
+                            <Link to={`/courses/${course.id}/exams/${quiz.id}/take`}>
+                              <MmButton variant="brand" size="sm">
+                                <span>Vào làm bài</span>
                               </MmButton>
                             </Link>
                           )}
-                          <Link to={`/courses/${course.id}/assignments/${item.id}`}>
-                            <MmButton variant="secondary" size="sm">
-                              <span>Mở bài tập</span>
-                            </MmButton>
-                          </Link>
                         </div>
                       </div>
-                    );
-                  })}
+                    ))}
                 </div>
               )}
             </MmCard>
           )}
-
           {activeTab === "roster" && (
             <StudentRosterPage
               courseIdProp={course.id}
@@ -788,7 +910,7 @@ export const CourseDetailPage: React.FC = () => {
           <ConfirmModal
             open={Boolean(deletingLo)}
             title={`Xóa chuẩn đầu ra ${deletingLo?.code ?? ""}?`}
-            description="Chuẩn đầu ra sẽ bị xóa khỏi môn học nếu chưa được tham chiếu bởi học liệu hoặc bài kiểm tra (BR-LO-01)."
+            description="Chuẩn đầu ra sẽ bị xóa khỏi môn học nếu chưa được tham chiếu bởi học liệu hoặc bài kiểm tra."
             confirmLabel="Xóa chuẩn đầu ra"
             danger
             loading={deletingLoLoading}
@@ -802,7 +924,25 @@ export const CourseDetailPage: React.FC = () => {
             onClose={() => setAssignmentModalOpen(false)}
             onSaved={() => void loadCourse()}
           />
+          <CreateQuizMatrixModal
+            open={quizModalOpen}
+            courseId={course.id}
+            banks={banks}
+            questions={questions}
+            learningObjectives={course.learning_objectives}
+            onClose={() => setQuizModalOpen(false)}
+            onCreated={() => {
+              setQuizModalOpen(false);
+              void loadCourse();
+            }}
+          />
+          <QuizSecuritySettingsModal open={Boolean(securityQuiz)} quiz={securityQuiz} onClose={() => setSecurityQuiz(null)} onUpdated={() => { setSecurityQuiz(null); void loadCourse(); }} />
 
+          <QuizAttemptReviewModal
+            open={Boolean(reviewingQuiz)}
+            quiz={reviewingQuiz}
+            onClose={() => setReviewingQuiz(null)}
+          />
           <ConfirmModal
             open={Boolean(pendingStatusTarget)}
             title={
@@ -819,6 +959,6 @@ export const CourseDetailPage: React.FC = () => {
           />
         </>
       )}
-    </Layout>
+    </CourseWorkspaceLayout>
   );
 };

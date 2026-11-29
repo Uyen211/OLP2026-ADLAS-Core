@@ -26,7 +26,8 @@ import { ConfirmModal } from "../../components/ConfirmModal";
 import { MmButton } from "../../components/MmButton";
 import { MmCard } from "../../components/MmCard";
 import { showToast } from "../../components/Toast";
-import { TeacherLayout } from "../../layouts/TeacherLayout";
+import { CourseWorkspaceLayout } from "../../layouts/CourseWorkspaceLayout";
+import { AddStudentModal } from "./AddStudentModal";
 import { GroupPartitionModal } from "./GroupPartitionModal";
 import { RosterExportButton } from "../../../../features/tv3/course/components/RosterExportButton";
 
@@ -63,6 +64,7 @@ export const StudentRosterPage: React.FC<StudentRosterPageProps> = ({
   const [loadingGroups, setLoadingGroups] = useState(false);
 
   const [partitionOpen, setPartitionOpen] = useState(false);
+  const [addStudentOpen, setAddStudentOpen] = useState(false);
 
   const [confirmRegenerate, setConfirmRegenerate] = useState(false);
   const [regenerating, setRegenerating] = useState(false);
@@ -163,6 +165,15 @@ export const StudentRosterPage: React.FC<StudentRosterPageProps> = ({
       const res = await courseService.regenerateJoinCode(courseId);
       setJoinCode(res.join_code ?? null);
       setEnrollmentOpen(res.is_enrollment_open);
+      if (course) {
+        const updatedCourse: CourseDetail = {
+          ...course,
+          join_code: res.join_code ?? null,
+          is_enrollment_open: res.is_enrollment_open,
+        };
+        setCourse(updatedCourse);
+        onCourseUpdated?.(updatedCourse);
+      }
       showToast("success", `Đã cấp mã vào lớp mới: ${res.join_code ?? ""}`);
       setConfirmRegenerate(false);
     } catch (err) {
@@ -356,6 +367,7 @@ export const StudentRosterPage: React.FC<StudentRosterPageProps> = ({
             </div>
 
             <div className="mt-5 flex flex-wrap gap-2.5">
+
               <RosterExportButton courseId={courseId} courseCode={course?.course_code} />
               <MmButton
                 variant="secondary"
@@ -568,6 +580,15 @@ export const StudentRosterPage: React.FC<StudentRosterPageProps> = ({
         )}
       </MmCard>
 
+      <AddStudentModal
+        open={addStudentOpen}
+        courseId={courseId}
+        onClose={() => setAddStudentOpen(false)}
+        onAdded={() => {
+          void loadRoster();
+        }}
+      />
+
       <GroupPartitionModal
         open={partitionOpen}
         courseId={courseId}
@@ -604,5 +625,5 @@ export const StudentRosterPage: React.FC<StudentRosterPageProps> = ({
 
   if (embedded) return content;
 
-  return <TeacherLayout>{content}</TeacherLayout>;
+  return <CourseWorkspaceLayout course={course} activeSegment="roster">{content}</CourseWorkspaceLayout>;
 };

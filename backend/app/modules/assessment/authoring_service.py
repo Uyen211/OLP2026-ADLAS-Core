@@ -108,13 +108,14 @@ class AssignmentAuthoringService:
     ) -> AssignmentAuthoringResponse:
         await self._assert_instructor(course_id, user)
         validate_schedule(payload.available_from, payload.due_date, payload.until_date)
-        data = payload.model_dump(exclude={"publish"})
+        data = payload.model_dump(exclude={"publish", "grade_category"})
+        if payload.grade_category:
+            data["assignment_type"] = payload.grade_category
         assignment = Assignment(
             id=uuid.uuid4(),
             course_id=course_id,
             created_by=user.id,
             is_published=bool(payload.publish),
-            max_points=10.0,
             **data,
         )
         await self.repo.create_assignment(assignment)
@@ -132,6 +133,9 @@ class AssignmentAuthoringService:
         assignment = await self._load_assignment(assignment_id)
         await self._assert_instructor(assignment.course_id, user)
         changes = payload.model_dump(exclude_unset=True)
+        grade_cat = changes.pop("grade_category", None)
+        if grade_cat:
+            changes["assignment_type"] = grade_cat
         # Non-nullable columns must not be reset to None.
         for key in list(changes):
             if changes[key] is None and key not in {
@@ -205,11 +209,11 @@ class AssignmentAuthoringService:
             ms = AssignmentMilestone(
                 assignment_id=assignment.id,
                 title=item.title,
-                description=item.description,
                 weight_percent=item.weight_percent,
                 due_date=item.due_date,
                 until_date=item.until_date,
-                order_index=item.order_index,
+                sort_order=item.sort_order,
+                is_viva_required=item.is_viva_required,
             )
             self.db.add(ms)
             created.append(ms)
@@ -220,14 +224,22 @@ class AssignmentAuthoringService:
 
         return [MilestoneResponse.model_validate(m) for m in created]
 
-    async def list_milestones(self, assignment_id: uuid.UUID) -> list[MilestoneResponse]:
+    async def list_milestones(self, assignment_id: uuid.UUID, user: Any = None) -> list[MilestoneResponse]:
         """List all milestones for an assignment in order."""
         from sqlalchemy import select
-        await self._load_assignment(assignment_id)
+        assignment = await self._load_assignment(assignment_id)
+        if user is not None and not is_system_admin(user):
+            role = await self.course_service.assert_course_role(
+                course_id=assignment.course_id,
+                user_id=user.id,
+                allowed_roles=[ContextualRole.INSTRUCTOR, ContextualRole.TA, ContextualRole.STUDENT],
+            )
+            if role == ContextualRole.STUDENT and not assignment.is_published:
+                raise AssessmentNotFoundException("Bai tap khong ton tai hoac chua duoc xuat ban.")
         stmt = (
             select(AssignmentMilestone)
             .where(AssignmentMilestone.assignment_id == assignment_id)
-            .order_by(AssignmentMilestone.order_index.asc())
+            .order_by(AssignmentMilestone.sort_order.asc())
         )
         res = await self.db.execute(stmt)
         milestones = list(res.scalars().all())

@@ -112,11 +112,12 @@ async def test_submission_late_penalty_br11_calculation():
         due_date=now - timedelta(hours=36),  # 1.5 days late -> rounded up to 2 days
         until_date=now + timedelta(days=3),   # Still open
         late_penalty_percent=5.0,
-        is_viva_required=False
+        is_viva_required=False,
+        is_published=True,
     )
 
     db = AsyncMock()
-    # Mock sequence of db.execute calls: 1. Assignment, 2. Version check, 3. Rubric check
+    # Mock sequence of db.execute calls: 1. Assignment, 2. Role, 3. Pledge, 4. Version check, 5. Rubric check
     call_count = 0
     def mock_execute_side_effect(*args, **kwargs):
         nonlocal call_count
@@ -125,8 +126,12 @@ async def test_submission_late_penalty_br11_calculation():
         if call_count == 1:
             res.scalar_one_or_none.return_value = mock_assignment
         elif call_count == 2:
-            res.scalar_one_or_none.return_value = None  # No prior version -> v1
+            res.scalar_one_or_none.return_value = "STUDENT"
         elif call_count == 3:
+            res.scalar_one_or_none.return_value = uuid.uuid4()
+        elif call_count == 4:
+            res.scalar_one_or_none.return_value = None  # No prior version -> v1
+        elif call_count == 5:
             res.scalar_one_or_none.return_value = None  # No rubric
         return res
 
@@ -166,7 +171,8 @@ async def test_submission_freezes_rubric_on_first_submission():
         due_date=now + timedelta(days=2),
         until_date=now + timedelta(days=5),
         late_penalty_percent=5.0,
-        is_viva_required=False
+        is_viva_required=False,
+        is_published=True,
     )
     mock_rubric = Rubric(
         id=uuid.uuid4(),
@@ -184,8 +190,12 @@ async def test_submission_freezes_rubric_on_first_submission():
         if call_count == 1:
             res.scalar_one_or_none.return_value = mock_assignment
         elif call_count == 2:
-            res.scalar_one_or_none.return_value = None  # First submission -> version 1
+            res.scalar_one_or_none.return_value = "STUDENT"
         elif call_count == 3:
+            res.scalar_one_or_none.return_value = uuid.uuid4()
+        elif call_count == 4:
+            res.scalar_one_or_none.return_value = None  # First submission -> version 1
+        elif call_count == 5:
             res.scalar_one_or_none.return_value = mock_rubric
         return res
 

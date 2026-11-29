@@ -461,6 +461,8 @@ export interface AttemptReviewSummaryResponse {
   is_flagged: boolean;
   auto_score?: number | null;
   final_score?: number | null;
+  status?: string;
+  started_at?: string | null;
   violation_logs?: Array<Record<string, unknown>> | null;
   review_decision?: string | null;
   instructor_note?: string | null;

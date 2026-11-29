@@ -105,6 +105,16 @@ export interface AssignmentCreateRequest {
   max_file_size_mb?: number;
   is_group_assignment?: boolean;
   is_transfer_task?: boolean;
+  group_formation_mode?: string;
+  group_min_size?: number;
+  group_max_size?: number;
+  group_formation_deadline?: string | null;
+  topic_management_mode?: string;
+  is_peer_review_required?: boolean;
+  submission_schedule_mode?: string;
+  grade_group_id?: string | null;
+  grade_category?: "PRACTICE" | "HOMEWORK" | "MIDTERM" | "FINAL";
+  max_points?: number;
   available_from?: string | null;
   due_date: string;
   until_date?: string | null;
@@ -125,6 +135,16 @@ export interface AssignmentUpdateRequest {
   max_file_size_mb?: number;
   is_group_assignment?: boolean;
   is_transfer_task?: boolean;
+  group_formation_mode?: string;
+  group_min_size?: number;
+  group_max_size?: number;
+  group_formation_deadline?: string | null;
+  topic_management_mode?: string;
+  is_peer_review_required?: boolean;
+  submission_schedule_mode?: string;
+  grade_group_id?: string | null;
+  grade_category?: "PRACTICE" | "HOMEWORK" | "MIDTERM" | "FINAL";
+  max_points?: number;
   available_from?: string | null;
   due_date?: string;
   until_date?: string | null;
@@ -146,6 +166,15 @@ export interface AssignmentAuthoringResponse {
   max_file_size_mb: number;
   is_group_assignment: boolean;
   is_transfer_task: boolean;
+  group_formation_mode?: string;
+  group_min_size?: number;
+  group_max_size?: number;
+  group_formation_deadline?: string | null;
+  topic_management_mode?: string;
+  is_peer_review_required?: boolean;
+  submission_schedule_mode?: string;
+  grade_group_id?: string | null;
+  grade_category?: "PRACTICE" | "HOMEWORK" | "MIDTERM" | "FINAL";
   available_from?: string | null;
   due_date: string;
   until_date?: string | null;
@@ -319,6 +348,9 @@ export interface SubmissionReviewSummaryItem {
   viva_status?: string | null;
   has_ai_digest: boolean;
   violation_count: number;
+  teacher_score?: number | null;
+  teacher_feedback?: string | null;
+  graded_at?: string | null;
 }
 
 export interface VivaAnswerEntry {
@@ -365,6 +397,25 @@ export interface SubmissionReviewDetailResponse {
   questions: VivaQuestion[];
   answers: Record<string, VivaAnswerEntry>;
   violation_logs: VivaViolationLog[];
+  teacher_score?: number | null;
+  teacher_feedback?: string | null;
+  rubric_scores?: Record<string, number>;
+  graded_at?: string | null;
+}
+
+export interface SubmissionGradeRequest {
+  score: number;
+  feedback?: string | null;
+  rubric_scores?: Record<string, number>;
+}
+
+export interface SubmissionGradeResponse {
+  submission_id: string;
+  status: string;
+  score: number;
+  feedback?: string | null;
+  rubric_scores: Record<string, number>;
+  graded_at: string;
 }
 
 // ----------------------------------------------------------------------
@@ -376,6 +427,7 @@ export interface MilestoneCreateRequest {
   until_date?: string | null;
   weight_percent: number;
   sort_order?: number;
+  is_viva_required?: boolean;
 }
 
 export interface MilestoneResponse {
@@ -386,6 +438,7 @@ export interface MilestoneResponse {
   until_date?: string | null;
   weight_percent: number;
   sort_order: number;
+  is_viva_required?: boolean;
   created_at: string;
 }
 
@@ -405,7 +458,7 @@ export interface TopicResponse {
   max_groups: number;
   current_groups_count: number;
   is_active: boolean;
-  created_at: string;
+  created_at?: string;
 }
 
 export interface GroupMemberResponse {
@@ -422,7 +475,7 @@ export interface StudentGroupResponse {
   id: string;
   assignment_id: string;
   group_name: string;
-  join_code: string;
+  join_code: string | null;
   topic_id?: string | null;
   topic_title?: string | null;
   leader_student_id: string;

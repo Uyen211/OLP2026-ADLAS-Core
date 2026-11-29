@@ -44,6 +44,8 @@ class StudentGradeRow:
             return "Thiếu điểm"
         if self.hurdle_failed:
             return "Điểm liệt"
+        if not self.letter_grade or self.total_score is None:
+            return "Chưa có điểm"
         return "Đạt" if self.letter_grade != "F" else "Không đạt"
 
 

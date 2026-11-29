@@ -26,6 +26,8 @@ import type {
   StudentGroupResponse,
   Submission,
   SubmissionCreateRequest,
+  SubmissionGradeRequest,
+  SubmissionGradeResponse,
   SubmissionReviewDetailResponse,
   SubmissionReviewSummaryItem,
   TopicCreateRequest,
@@ -165,6 +167,19 @@ export const assessmentService = {
     );
   },
 
+  gradeSubmission(
+    submissionId: string,
+    payload: SubmissionGradeRequest
+  ): Promise<SubmissionGradeResponse> {
+    return httpRequest<SubmissionGradeResponse>(
+      `/assessments/submissions/${submissionId}/grade`,
+      {
+        method: "POST",
+        body: payload,
+      }
+    );
+  },
+
   /**
    * [Giảng viên] Tạo mới bài tập / đồ án (Bản nháp hoặc Xuất bản ngay)
    */
@@ -279,9 +294,9 @@ export const assessmentService = {
   },
 
   saveMilestones(assignmentId: string, milestones: MilestoneCreateRequest[]): Promise<MilestoneResponse[]> {
-    return httpRequest<MilestoneResponse[]>(`/assessments/assignments/${assignmentId}/milestones`, {
+    return httpRequest<MilestoneResponse[]>(`/assessments/assignments/${assignmentId}/milestones/batch`, {
       method: "POST",
-      body: milestones,
+      body: { milestones },
     });
   },
 
@@ -333,8 +348,8 @@ export const assessmentService = {
     return httpRequest<StudentGroupResponse[]>(`/assessments/assignments/${assignmentId}/groups`);
   },
 
-  getMyGroup(assignmentId: string): Promise<StudentGroupResponse> {
-    return httpRequest<StudentGroupResponse>(`/assessments/assignments/${assignmentId}/groups/my-group`);
+  getMyGroup(assignmentId: string): Promise<StudentGroupResponse | null> {
+    return httpRequest<StudentGroupResponse | null>(`/assessments/assignments/${assignmentId}/groups/my-group`);
   },
 
   submitPeerReview(assignmentId: string, payload: PeerReviewSubmitRequest): Promise<PeerReviewResponse> {
@@ -344,8 +359,16 @@ export const assessmentService = {
     });
   },
 
-  getPeerReviewFactors(assignmentId: string, groupId: string, milestoneId?: string): Promise<PeerReviewSummaryResponse> {
-    const qs = milestoneId ? `?milestone_id=${encodeURIComponent(milestoneId)}` : "";
+  getPeerReviewFactors(
+    assignmentId: string,
+    groupId: string,
+    milestoneId?: string,
+    rawGroupGrade?: number
+  ): Promise<PeerReviewSummaryResponse> {
+    const params = new URLSearchParams();
+    if (milestoneId) params.set("milestone_id", milestoneId);
+    if (rawGroupGrade !== undefined) params.set("raw_group_grade", String(rawGroupGrade));
+    const qs = params.toString() ? `?${params.toString()}` : "";
     return httpRequest<PeerReviewSummaryResponse>(
       `/assessments/assignments/${assignmentId}/groups/${groupId}/peer-reviews/factors${qs}`
     );

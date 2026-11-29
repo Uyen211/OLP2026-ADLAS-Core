@@ -250,6 +250,6 @@ export const courseService = {
   },
 
   exportRosterXlsx(courseId: string, filename = "danh-sach-lop.xlsx"): Promise<void> {
-    return httpDownloadBlob(`/courses/${courseId}/enrollments/export-roster`, filename);
+    return httpDownloadBlob(`/courses/${courseId}/roster/export-xlsx`, filename);
   },
 };

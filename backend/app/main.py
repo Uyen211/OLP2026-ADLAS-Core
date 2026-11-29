@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
 from app.modules.analytics.reporting.router import router as reporting_router
 from app.modules.assessment import public_api as _assessment_public_api  # noqa: F401 - registers LO checker
+from app.modules.examination import public_api as _examination_public_api  # noqa: F401 - registers LO checker
 from app.modules.assessment.authoring_router import router as assessment_authoring_router
 from app.modules.assessment.router import router as assessment_router
 from app.modules.course.router import router as course_router

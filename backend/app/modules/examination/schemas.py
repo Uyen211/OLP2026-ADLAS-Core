@@ -154,7 +154,7 @@ class QuestionUpdate(BaseModel):
     question_text: Optional[str] = Field(None, min_length=3)
     question_type: Optional[QuestionType] = None
     default_points: Optional[Decimal] = Field(None, gt=0, le=Decimal("99.99"))
-    options: Optional[List[QuestionOptionSchema]] = Field(None, min_length=2)
+    options: Optional[List[QuestionOptionSchema]] = None
     explanation: Optional[str] = None
 
     @field_validator("question_text")
@@ -276,7 +276,7 @@ class QuizCreate(BaseModel):
     grade_multiplier: Decimal = Decimal("1.00")
     selection_mode: str = "manual"  # manual, random_draw
     draw_rules: List[DrawRuleSchema] = Field(default_factory=list)
-    strict_mode_enabled: bool = False
+    strict_mode_enabled: bool = True
     max_strikes: int = 3
 
     @field_validator("title")
@@ -588,6 +588,10 @@ class QuestionFolderStatsItem(BaseModel):
 
 class QuestionFolderStatsResponse(BaseModel):
     folders: List[QuestionFolderStatsItem]
+    total_questions: int = 0
+    folders_count: int = 0
+    by_folder: Dict[str, int] = Field(default_factory=dict)
+    by_difficulty: Dict[str, int] = Field(default_factory=dict)
 
 
 class ViolationRecordRequest(BaseModel):

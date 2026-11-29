@@ -74,14 +74,18 @@ export const AppSidebar: React.FC = () => {
           icon: Users,
           active: location.pathname.includes("/roster"),
         },
-        {
-          label: isInstructorInCourse ? "Sổ điểm & Báo cáo" : "Bảng điểm cá nhân",
-          to: `/courses/${currentCourseId}/reports`,
-          icon: GraduationCap,
-          active:
-            location.pathname.includes("/reports") ||
-            location.pathname.includes("/grades"),
-        },
+        ...(isInstructorInCourse
+          ? [
+              {
+                label: "Sổ điểm & Báo cáo",
+                to: `/courses/${currentCourseId}/reports`,
+                icon: GraduationCap,
+                active:
+                  location.pathname.includes("/reports") ||
+                  location.pathname.includes("/grades"),
+              },
+            ]
+          : []),
       ]
     : [];
 

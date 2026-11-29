@@ -759,13 +759,14 @@ class RosterService:
                 status_code=404,
             )
 
-        if (
-            course.is_template
-            or course.status != CourseStatus.PUBLISHED.value
-            or not course.is_enrollment_open
-        ):
+        if course.is_template or not course.is_enrollment_open:
             raise JoinCodeInvalidException(
                 detail="Lop hoc hien da dong cong tu ghi danh bang ma.",
+                status_code=403,
+            )
+        if course.status != CourseStatus.PUBLISHED.value:
+            raise JoinCodeInvalidException(
+                detail="Mon hoc dang o che do Nhap (chua xuat ban). Vui long bao Giang vien xuat ban mon hoc truoc khi tham gia.",
                 status_code=403,
             )
 

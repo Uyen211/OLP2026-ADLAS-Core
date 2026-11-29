@@ -19,7 +19,7 @@ export const StrictModeBanner: React.FC<StrictModeBannerProps> = ({
   onRequestFullscreen,
   isOnline = true,
 }) => {
-  const isDanger = strikes >= 2;
+  const isDanger = strikes >= maxStrikes;
 
   return (
     <div

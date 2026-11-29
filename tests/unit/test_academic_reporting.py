@@ -244,7 +244,7 @@ async def test_reporting_service_authorization_missing_grades_and_export():
     assert groups == ["Quá trình", "Cuối kỳ"]
     assert rows[0].total_score == Decimal("8.6")
     assert rows[0].letter_grade == "A"
-    assert rows[0].lo_attainment["LO1"] == Decimal("80.0")
+    assert rows[0].lo_attainment["LO1"] == Decimal("8.0")
     assert rows[1].missing is True
 
     provider = AsyncMock()

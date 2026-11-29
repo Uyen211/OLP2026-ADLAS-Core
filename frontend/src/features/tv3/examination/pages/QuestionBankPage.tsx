@@ -56,10 +56,14 @@ export const QuestionBankPage: React.FC = () => {
       setStats(sData);
 
       if (bList.length > 0) {
-        const qList = await examinationService
-          .listQuestions(courseId, { bank_id: bList[0].id })
-          .catch(() => []);
-        setQuestions(qList);
+        const allLists = await Promise.all(
+          bList.map((b) =>
+            examinationService.listQuestions(courseId, { bank_id: b.id }).catch(() => [])
+          )
+        );
+        setQuestions(allLists.flat());
+      } else {
+        setQuestions([]);
       }
     } finally {
       setIsLoading(false);

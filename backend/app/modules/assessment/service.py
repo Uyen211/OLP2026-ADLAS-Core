@@ -34,6 +34,8 @@ from app.modules.assessment.schemas import (
     AssignmentDetailResponse,
     AssignmentSummaryItem,
     SubmissionCreateRequest,
+    SubmissionGradeRequest,
+    SubmissionGradeResponse,
     SubmissionResponse,
     SubmissionReviewDetailResponse,
     SubmissionReviewSummaryItem,
@@ -155,6 +157,9 @@ class AssessmentSubmissionService:
             user_id=user_id,
             system_role=current_user.system_role if current_user else None,
         )
+        if my_role is None:
+            from app.modules.assessment.exceptions import AssessmentAccessDeniedException
+            raise AssessmentAccessDeniedException("Ban khong thuoc lop hoc phan nay.")
         # Draft assignments are invisible to students.
         if my_role == "STUDENT" and assignment.is_published is False:
             raise AssessmentNotFoundException(str(assignment_id))
@@ -227,6 +232,7 @@ class AssessmentSubmissionService:
             qa_data = (transcript.questions_answers or {}) if transcript else {}
             digest_text = str(qa_data.get("ai_digest_summary") or "").strip()
             student = sub.user
+            grade_info = (sub.ai_disclosure_data or {}).get("_teacher_grade") or {}
             items.append(
                 SubmissionReviewSummaryItem(
                     id=sub.id,
@@ -246,6 +252,9 @@ class AssessmentSubmissionService:
                     viva_status=transcript.status if transcript else None,
                     has_ai_digest=bool(digest_text),
                     violation_count=len(transcript.violation_logs or []) if transcript else 0,
+                    teacher_score=grade_info.get("score"),
+                    teacher_feedback=grade_info.get("feedback"),
+                    graded_at=grade_info.get("graded_at"),
                 )
             )
         return items
@@ -324,6 +333,60 @@ class AssessmentSubmissionService:
             questions=questions,
             answers=answers,
             violation_logs=list(transcript.violation_logs or []) if transcript else [],
+            teacher_score=((sub.ai_disclosure_data or {}).get("_teacher_grade") or {}).get("score"),
+            teacher_feedback=((sub.ai_disclosure_data or {}).get("_teacher_grade") or {}).get("feedback"),
+            rubric_scores=((sub.ai_disclosure_data or {}).get("_teacher_grade") or {}).get("rubric_scores") or {},
+            graded_at=((sub.ai_disclosure_data or {}).get("_teacher_grade") or {}).get("graded_at"),
+        )
+
+    async def grade_submission(
+        self,
+        db: AsyncSession,
+        submission_id: uuid.UUID,
+        payload: SubmissionGradeRequest,
+        current_user: User,
+    ) -> SubmissionGradeResponse:
+        """Allow instructor to grade a student's assignment submission and store feedback/rubric scores."""
+        stmt = (
+            select(AssignmentSubmission)
+            .where(AssignmentSubmission.id == submission_id)
+            .options(selectinload(AssignmentSubmission.assignment))
+        )
+        res = await db.execute(stmt)
+        sub = res.scalar_one_or_none()
+        if not sub or not sub.assignment:
+            raise AssessmentNotFoundException(str(submission_id))
+
+        role = await self._get_user_course_role(
+            db=db,
+            course_id=sub.assignment.course_id,
+            user_id=current_user.id,
+            system_role=current_user.system_role,
+        )
+        if role != "INSTRUCTOR":
+            raise AssessmentAccessDeniedException()
+
+        graded_at = datetime.now(timezone.utc).isoformat()
+        disclosure = dict(sub.ai_disclosure_data or {})
+        disclosure["_teacher_grade"] = {
+            "score": float(payload.score),
+            "feedback": (payload.feedback or "").strip() or None,
+            "rubric_scores": dict(payload.rubric_scores or {}),
+            "graded_by": str(current_user.id),
+            "graded_at": graded_at,
+        }
+        sub.ai_disclosure_data = disclosure
+        sub.status = "GRADED"
+        await db.commit()
+        await db.refresh(sub)
+
+        return SubmissionGradeResponse(
+            submission_id=sub.id,
+            status=sub.status,
+            score=float(payload.score),
+            feedback=(payload.feedback or "").strip() or None,
+            rubric_scores=dict(payload.rubric_scores or {}),
+            graded_at=graded_at,
         )
 
     async def create_submission(
@@ -346,6 +409,13 @@ class AssessmentSubmissionService:
         if not assignment:
             raise AssessmentNotFoundException(str(assignment_id))
 
+        my_role = await self._get_user_course_role(db=db, course_id=assignment.course_id, user_id=user_id)
+        if my_role is None:
+            from app.modules.assessment.exceptions import AssessmentAccessDeniedException
+            raise AssessmentAccessDeniedException("Ban khong thuoc lop hoc phan nay.")
+        if not assignment.is_published and my_role == "STUDENT":
+            raise AssessmentNotFoundException(str(assignment_id))
+
         now = datetime.now(timezone.utc)
 
         # 1b. Check availability window (E-ASN-02)
@@ -366,8 +436,12 @@ class AssessmentSubmissionService:
             penalty_rate = float(assignment.late_penalty_percent)
             late_penalty_applied = min(100.0, days_late * penalty_rate)
 
-        # 4. Validate payload completeness and academic integrity pledge (E-7 / E-1)
+        # 4. Validate payload completeness and persisted academic integrity pledge (BR-PLG-02 / E-PLG-01)
         if not payload.is_pledge_signed:
+            raise IntegrityPledgeRequiredException()
+        from app.modules.assessment.repository import AssessmentRepository
+        has_db_pledge = await AssessmentRepository(db).has_pledge(assignment_id, user_id)
+        if not has_db_pledge:
             raise IntegrityPledgeRequiredException()
 
         if not payload.file_url and not payload.git_repo_url:

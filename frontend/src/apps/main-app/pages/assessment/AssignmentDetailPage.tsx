@@ -196,7 +196,11 @@ export const AssignmentDetailPage: React.FC = () => {
       }
     }
 
-    if (aiUsageDescription.trim().length < 20) {
+    if (
+      normalizedAiPolicy !== "RED" &&
+      (selectedAiTools.length > 0 || selfContributionPct < 100) &&
+      aiUsageDescription.trim().length < 20
+    ) {
       errors.aiDescription = "Mô tả giải trình sử dụng AI phải đạt tối thiểu 20 ký tự.";
     }
 
@@ -240,11 +244,10 @@ export const AssignmentDetailPage: React.FC = () => {
       const result = await assessmentService.createSubmission(assignmentId, payload);
       toast.success(`Nộp bài thành công (Phiên bản v${result.version})!`);
 
-      // Reset form fields
+      // Reset form fields (keep pledge status synced with DB)
       setSelectedFile(null);
       setGitRepoUrl("");
       setStudentComments("");
-      setIsPledgeSigned(false);
       setFormErrors({});
 
       // Refresh list
@@ -266,7 +269,7 @@ export const AssignmentDetailPage: React.FC = () => {
     }
 
     if (deadlineStatus?.isPastCutoff) {
-      toast.error(resolveErrorMessage("E-SUB-01"));
+      toast.error(resolveErrorMessage("E-8"));
       return;
     }
 
@@ -314,8 +317,7 @@ export const AssignmentDetailPage: React.FC = () => {
     ? `/courses/${resolvedCourseId}/assignments/${assignment.id}/rubric`
     : undefined;
   const normalizedAiPolicy = (assignment.ai_policy_level || "YELLOW").toUpperCase();
-  const requiresIntegrityModal =
-    normalizedAiPolicy === "YELLOW" || normalizedAiPolicy === "RED";
+  const requiresIntegrityModal = true;
   const isUploadLocked =
     !isInstructor && requiresIntegrityModal && !pledgeStatus?.signed;
 
@@ -435,6 +437,40 @@ export const AssignmentDetailPage: React.FC = () => {
               value={instructorViewMode}
               onChange={(val) => setInstructorViewMode(val as "review" | "preview")}
             />
+          </div>
+        </div>
+      )}
+
+      {!isInstructor && assignment.is_group_assignment && (
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#7fbbdd]/60 bg-[#e6f5fc] px-5 py-3.5">
+          <span className="font-mm-ui text-sm font-semibold text-[#0f2236]">
+            Bài tập thực hiện theo nhóm — Quản lý nhóm &amp; đánh giá chéo thành viên
+          </span>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Link
+              to={
+                resolvedCourseId
+                  ? `/courses/${resolvedCourseId}/assignments/${assignment.id}/groups`
+                  : `/assignments/${assignment.id}/groups`
+              }
+            >
+              <MmButton variant="secondary" size="sm">
+                <Users className="h-4 w-4" />
+                <span>Không gian Nhóm &amp; Đề tài</span>
+              </MmButton>
+            </Link>
+            <Link
+              to={
+                resolvedCourseId
+                  ? `/courses/${resolvedCourseId}/assignments/${assignment.id}/peer-review`
+                  : `/assignments/${assignment.id}/peer-review`
+              }
+            >
+              <MmButton variant="brand" size="sm">
+                <CheckCircle2 className="h-4 w-4" />
+                <span>Đánh giá chéo thành viên</span>
+              </MmButton>
+            </Link>
           </div>
         </div>
       )}

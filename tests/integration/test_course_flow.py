@@ -404,8 +404,8 @@ async def test_4_student_join_by_code_and_rejected_when_closed(integration_clien
 
 
 @pytest.mark.asyncio
-async def test_5_five_failed_logins_sets_locked_until_and_returns_e6(integration_client):
-    """Scenario 5 (BR-02): 5 wrong password attempts set locked_until in DB and return 429 E-6."""
+async def test_5_five_failed_logins_are_counted_without_account_lock(integration_client):
+    """Scenario 5 (BR-02): failed attempts are counted without locking the account."""
     client, session = integration_client
     suffix = uuid.uuid4().hex[:6].upper()
     email = f"lock_{suffix}@adlas.edu.vn"
@@ -430,8 +430,8 @@ async def test_5_five_failed_logins_sets_locked_until_and_returns_e6(integration
         "/api/v1/auth/login",
         json={"identifier": email, "password": "WrongPassword!1"},
     )
-    assert fifth_res.status_code == 429, fifth_res.text
-    assert fifth_res.json()["detail"]["code"] == "E-6"
+    assert fifth_res.status_code == 401, fifth_res.text
+    assert fifth_res.json()["detail"]["code"] == "E-5"
 
     row = await session.execute(
         text("SELECT failed_login_count, locked_until FROM identity.users WHERE id = :uid"),
@@ -439,7 +439,7 @@ async def test_5_five_failed_logins_sets_locked_until_and_returns_e6(integration
     )
     count, locked_until = row.one()
     assert count >= 5
-    assert locked_until is not None
+    assert locked_until is None
 
 
 @pytest.mark.asyncio

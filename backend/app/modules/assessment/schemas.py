@@ -207,6 +207,9 @@ class SubmissionReviewSummaryItem(BaseModel):
     viva_status: Optional[str] = None
     has_ai_digest: bool = False
     violation_count: int = 0
+    teacher_score: Optional[float] = None
+    teacher_feedback: Optional[str] = None
+    graded_at: Optional[str] = None
 
 
 class VivaAnswerEntrySchema(BaseModel):
@@ -252,3 +255,26 @@ class SubmissionReviewDetailResponse(BaseModel):
     questions: List[VivaQuestionSchema] = Field(default_factory=list)
     answers: Dict[str, VivaAnswerEntrySchema] = Field(default_factory=dict)
     violation_logs: List[Dict[str, Any]] = Field(default_factory=list)
+    teacher_score: Optional[float] = None
+    teacher_feedback: Optional[str] = None
+    rubric_scores: Dict[str, float] = Field(default_factory=dict)
+    graded_at: Optional[str] = None
+
+
+class SubmissionGradeRequest(BaseModel):
+    """Instructor manual/rubric grading payload for a student submission."""
+
+    score: float = Field(..., ge=0.0, le=1000.0)
+    feedback: Optional[str] = Field(None, max_length=4000)
+    rubric_scores: Dict[str, float] = Field(default_factory=dict)
+
+
+class SubmissionGradeResponse(BaseModel):
+    """Response returned after grading a student submission."""
+
+    submission_id: uuid.UUID
+    status: str
+    score: float
+    feedback: Optional[str] = None
+    rubric_scores: Dict[str, float] = Field(default_factory=dict)
+    graded_at: str

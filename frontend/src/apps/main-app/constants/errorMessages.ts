@@ -11,8 +11,12 @@ export const ERROR_MESSAGES: Record<string, string> = {
   "E-5": "Tên đăng nhập hoặc mật khẩu không chính xác.",
   "E-6": "Tài khoản tạm thời bị khóa do nhập sai quá 5 lần liên tiếp. Vui lòng thử lại sau 15 phút.",
   "E-7": "Tệp tải lên vượt quá dung lượng tối đa cho phép (5MB).",
-  "E-AUTH-03": "Mã xác thực 2 lớp không hợp lệ hoặc đã hết hạn.",
-  "E-MFA-UNAVAILABLE": "Tính năng xác thực 2 lớp chưa được kích hoạt trên máy chủ.",
+  "E-AUTH-02": "Email hoặc mã định danh (MSSV / Mã giảng viên) đã được sử dụng.",
+  "E-AUTH-04": "Tài khoản của bạn đã bị quản trị viên khóa. Vui lòng liên hệ bộ phận hỗ trợ.",
+  "E-8": "Bài nộp đã quá hạn chót đóng cổng (Until Date).",
+  "E-14": "Sổ điểm đã khóa vĩnh viễn, không thể thay đổi danh sách lớp hoặc điểm số.",
+  "E-ROSTER-03": "Mã tham gia lớp không tồn tại hoặc không đúng định dạng 6 ký tự.",
+  "E-ROSTER-04": "Lớp học phần hiện đã đóng cổng tự ghi danh bằng mã.",
   "E-RESET-INVALID": "Liên kết đặt lại mật khẩu không hợp lệ hoặc đã hết hạn.",
   "E-LO-IN-USE": "Chuẩn đầu ra đang được sử dụng trong học liệu hoặc bài kiểm tra, không thể xóa.",
   "E-COURSE-STATE": "Không thể thực hiện thao tác này ở trạng thái hiện tại của môn học.",
@@ -60,6 +64,9 @@ export const ERROR_MESSAGES: Record<string, string> = {
 };
 
 export function resolveErrorMessage(code?: string, fallback?: string): string {
+  if (code === "E-EXAM-03" && fallback && fallback.trim().length > 0) {
+    return fallback;
+  }
   if (code && ERROR_MESSAGES[code]) {
     return ERROR_MESSAGES[code];
   }

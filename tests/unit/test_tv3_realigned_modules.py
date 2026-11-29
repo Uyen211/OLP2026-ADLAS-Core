@@ -189,12 +189,23 @@ class TestGroupsAndTopics:
             course_id=uuid.uuid4(),
             title="Project Task",
             instructions="Inst",
+            group_max_size=5,
             due_date=datetime.now(timezone.utc) + timedelta(days=30),
             group_formation_deadline=datetime.now(timezone.utc) + timedelta(days=7),
         )
-        db_mock.execute = AsyncMock(return_value=MagicMock(scalar_one_or_none=MagicMock(return_value=assignment)))
+        db_mock.execute = AsyncMock(
+            side_effect=[
+                MagicMock(scalar_one_or_none=MagicMock(return_value=uuid.uuid4())),
+                MagicMock(scalar_one_or_none=MagicMock(return_value=None)),
+                MagicMock(scalar_one_or_none=MagicMock(return_value=uuid.uuid4())),
+                MagicMock(scalar_one_or_none=MagicMock(return_value=None)),
+            ]
+        )
 
         service = GroupService(db_mock)
+        service._get_assignment = AsyncMock(return_value=assignment)
+        service._assert_enrolled = AsyncMock(return_value="STUDENT")
+        service._assert_enrolled = AsyncMock(return_value="STUDENT")
         service.get_group = AsyncMock(return_value=StudentGroup(id=uuid.uuid4(), group_name="Alpha", leader_student_id=uuid.uuid4()))
 
         leader = MagicMock(id=uuid.uuid4())
@@ -294,6 +305,7 @@ class TestGroupsAndTopics:
         )
         service = GroupService(db_mock)
         service._get_assignment = AsyncMock(return_value=assignment)
+        service._assert_enrolled = AsyncMock(return_value="STUDENT")
 
         with pytest.raises(GroupFormationDeadlinePassedException) as exc_info:
             await service.create_group(assignment.id, MagicMock(id=uuid.uuid4()), "Delta")
@@ -349,8 +361,8 @@ class TestPeerReview:
         s2_id = uuid.uuid4()
 
         group = StudentGroup(id=uuid.uuid4(), assignment_id=uuid.uuid4(), group_name="Team 1")
-        m1 = MagicMock(student_id=s1_id, student=MagicMock(first_name="Alice", last_name="A", email="alice@adlas.vn"))
-        m2 = MagicMock(student_id=s2_id, student=MagicMock(first_name="Bob", last_name="B", email="bob@adlas.vn"))
+        m1 = MagicMock(student_id=s1_id, student=MagicMock(full_name="Alice A", email="alice@adlas.vn"))
+        m2 = MagicMock(student_id=s2_id, student=MagicMock(full_name="Bob B", email="bob@adlas.vn"))
         group.members = [m1, m2]
 
         # s1 received 100, s2 received 20 -> group avg 60 -> s1 ratio 100/60 = 1.67 -> clamp 1.20
@@ -367,7 +379,7 @@ class TestPeerReview:
         res = await service.calculate_peer_review_factors(group.assignment_id, group.id, raw_group_grade=9.0)
         alice_summary = next(s for s in res.summaries if s.student_id == s1_id)
         assert alice_summary.factor_f == 1.20
-        assert alice_summary.adjusted_grade <= alice_summary.raw_grade
+        assert alice_summary.adjusted_grade == 10.0
 
     @pytest.mark.asyncio
     async def test_tc_rev_04_fi_factor_clamped_to_min_0_50(self):
@@ -377,8 +389,8 @@ class TestPeerReview:
         s2_id = uuid.uuid4()
 
         group = StudentGroup(id=uuid.uuid4(), assignment_id=uuid.uuid4(), group_name="Team 2")
-        m1 = MagicMock(student_id=s1_id, student=MagicMock(first_name="Alice", last_name="A", email="alice@adlas.vn"))
-        m2 = MagicMock(student_id=s2_id, student=MagicMock(first_name="Bob", last_name="B", email="bob@adlas.vn"))
+        m1 = MagicMock(student_id=s1_id, student=MagicMock(full_name="Alice A", email="alice@adlas.vn"))
+        m2 = MagicMock(student_id=s2_id, student=MagicMock(full_name="Bob B", email="bob@adlas.vn"))
         group.members = [m1, m2]
 
         # s1 received 100, s2 received 10 -> group avg 55 -> s2 ratio 10/55 = 0.18 -> clamp 0.50
@@ -403,7 +415,7 @@ class TestPeerReview:
         db_mock = MagicMock()
         s1_id = uuid.uuid4()
         group = StudentGroup(id=uuid.uuid4(), assignment_id=uuid.uuid4(), group_name="Team 3")
-        m1 = MagicMock(student_id=s1_id, student=MagicMock(first_name="Solo", last_name="S", email="solo@adlas.vn"))
+        m1 = MagicMock(student_id=s1_id, student=MagicMock(full_name="Solo S", email="solo@adlas.vn"))
         group.members = [m1]
 
         db_mock.execute = AsyncMock(
@@ -768,7 +780,7 @@ class TestExaminationGapFeatures:
         service.repo.get_best_score_for_user = AsyncMock(return_value=Decimal("8.50"))
         service.repo.enqueue_outbox_event = AsyncMock()
 
-        user_mock = MagicMock(first_name="Nguyen", last_name="An", email="an@adlas.edu.vn")
+        user_mock = MagicMock(full_name="Nguyen An", email="an@adlas.edu.vn")
         u_res = MagicMock()
         u_res.scalar_one_or_none.return_value = user_mock
         db.execute = AsyncMock(return_value=u_res)
@@ -809,7 +821,7 @@ class TestExaminationGapFeatures:
         service.repo.get_best_score_for_user = AsyncMock(return_value=Decimal("0.00"))
         service.repo.enqueue_outbox_event = AsyncMock()
 
-        user_mock = MagicMock(first_name="Tran", last_name="Binh", email="binh@adlas.edu.vn")
+        user_mock = MagicMock(full_name="Tran Binh", email="binh@adlas.edu.vn")
         u_res = MagicMock()
         u_res.scalar_one_or_none.return_value = user_mock
         db.execute = AsyncMock(return_value=u_res)

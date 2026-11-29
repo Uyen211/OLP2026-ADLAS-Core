@@ -36,7 +36,7 @@ class QuestionFolder(Base):
         ForeignKey("course.courses.id", ondelete="CASCADE"),
         nullable=False,
     )
-    folder_name = Column(String(100), nullable=False)
+    folder_name = Column(String(150), nullable=False)
     parent_folder_id = Column(
         UUID(as_uuid=True),
         ForeignKey("examination.question_folders.id", ondelete="CASCADE"),
@@ -100,8 +100,8 @@ class Question(Base):
         nullable=True,
     )
     bloom_level = Column(String(30), nullable=False, default="UNDERSTAND")
-    difficulty = Column(String(20), nullable=False, default="medium")  # easy, medium, hard
-    source_ref = Column(String(100), nullable=True)
+    difficulty = Column(String(20), nullable=False, default="MEDIUM")  # EASY, MEDIUM, HARD
+    source_ref = Column(String(255), nullable=True)
     question_text = Column(Text, nullable=False)
     question_type = Column(String(30), nullable=False, default="MULTIPLE_CHOICE")
     default_points = Column(Numeric(4, 2), nullable=False, default=Decimal("1.00"))

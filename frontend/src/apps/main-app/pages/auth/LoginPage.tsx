@@ -93,7 +93,13 @@ export const LoginPage: React.FC = () => {
           user: response.user,
         });
         showToast("success", "Đăng nhập thành công!");
-        navigate(resolveLandingPath(response.user.landing), { replace: true });
+        const params = new URLSearchParams(window.location.search);
+        const redirectTarget = params.get("redirect");
+        if (redirectTarget && redirectTarget.startsWith("/") && !redirectTarget.startsWith("//")) {
+          navigate(redirectTarget, { replace: true });
+        } else {
+          navigate(resolveLandingPath(response.user.landing), { replace: true });
+        }
       }
     } catch (err) {
       if (err instanceof ApiError) {

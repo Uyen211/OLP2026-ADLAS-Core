@@ -153,11 +153,11 @@ export const OneClickExtractorWizard: React.FC<OneClickExtractorWizardProps> = (
                 Kéo thả file đề thi vào đây, hoặc bấm để duyệt file
               </p>
               <p className="text-xs text-[#4a5f75] mt-1 mb-4">
-                Hỗ trợ định dạng .docx, .doc, .pdf (Dung lượng tối đa 15MB)
+                Hỗ trợ định dạng .docx, .pdf, .txt (Dung lượng tối đa 25MB)
               </p>
               <input
                 type="file"
-                accept=".docx,.doc,.pdf"
+                accept=".docx,.pdf,.txt"
                 id="file-upload"
                 className="hidden"
                 onChange={(e) => {

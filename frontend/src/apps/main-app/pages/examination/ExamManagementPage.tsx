@@ -43,6 +43,7 @@ import { mmInputClass } from "../../components/FormField";
 import { MathCodeContent } from "../../components/MathCodeContent";
 import { MmButton } from "../../components/MmButton";
 import { MmCard } from "../../components/MmCard";
+import { QuizAttemptReviewModal } from "./QuizAttemptReviewModal";
 import { PillTabs, type PillTabItem } from "../../components/PillTabs";
 import { showToast } from "../../components/Toast";
 import { StudentLayout } from "../../layouts/StudentLayout";
@@ -98,6 +99,7 @@ export const ExamManagementPage: React.FC = () => {
   const [quizzes, setQuizzes] = useState<QuizSummaryResponse[]>([]);
   const [createQuizOpen, setCreateQuizOpen] = useState(false);
   const [settingsQuiz, setSettingsQuiz] = useState<QuizSummaryResponse | null>(null);
+  const [reviewingAttemptsQuiz, setReviewingAttemptsQuiz] = useState<QuizSummaryResponse | null>(null);
   const [publishingQuizId, setPublishingQuizId] = useState<string | null>(null);
   const [publishingGradesId, setPublishingGradesId] = useState<string | null>(null);
 
@@ -752,6 +754,17 @@ export const ExamManagementPage: React.FC = () => {
                                 <span>Cấu hình phòng thi</span>
                               </MmButton>
 
+                              {quiz.status !== "DRAFT" && (
+                                <MmButton
+                                  variant="secondary"
+                                  size="sm"
+                                  onClick={() => setReviewingAttemptsQuiz(quiz)}
+                                >
+                                  <ShieldCheck className="h-4 w-4" />
+                                  <span>Giám sát &amp; Phán quyết</span>
+                                </MmButton>
+                              )}
+
                               {quiz.status === "DRAFT" && (
                                 <MmButton
                                   variant="brand"
@@ -1017,6 +1030,12 @@ export const ExamManagementPage: React.FC = () => {
             quiz={settingsQuiz}
             onClose={() => setSettingsQuiz(null)}
             onUpdated={() => void loadInstructorData()}
+          />
+
+          <QuizAttemptReviewModal
+            open={Boolean(reviewingAttemptsQuiz)}
+            quiz={reviewingAttemptsQuiz}
+            onClose={() => setReviewingAttemptsQuiz(null)}
           />
 
           <RegradeReviewModal
