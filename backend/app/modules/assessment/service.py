@@ -4,6 +4,7 @@
 """Assessment and submission lifecycle service enforcing deadlines, late penalties and versioning."""
 
 import asyncio
+import base64
 import hashlib
 from datetime import datetime, timezone
 from decimal import Decimal
@@ -117,7 +118,7 @@ class AssessmentSubmissionService:
         for artifact in submission.artifacts:
             path = self._artifact_path(artifact.storage_key)
             files: List[Dict[str, object]] = []
-            if path and os.path.isfile(path) and os.path.splitext(artifact.original_name or path)[1].lower() == ".zip":
+            if artifact.artifact_type == "FILE" and path and os.path.isfile(path) and os.path.splitext(artifact.original_name or path)[1].lower() == ".zip":
                 try:
                     with zipfile.ZipFile(path) as archive:
                         for info in archive.infolist():
@@ -142,6 +143,7 @@ class AssessmentSubmissionService:
                 size_bytes=size_bytes, source_url=artifact.source_url,
                 sha256_checksum=artifact.sha256_checksum,
                 github_commit_sha=artifact.github_commit_sha,
+                scan_status=artifact.scan_status,
                 paths=files, can_preview=bool(path and os.path.isfile(path)),
             ))
         return items
@@ -184,6 +186,31 @@ class AssessmentSubmissionService:
                 raise HTTPException(status_code=413, detail={"code": "E-VIEW-03", "message": "File vượt giới hạn preview 512 KB; hãy tải artifact gốc."})
             with open(path, "rb") as handle:
                 content = handle.read(512 * 1024 + 1)
+        extension = os.path.splitext(shown_path)[1].lower()
+        media_type = mimetypes.guess_type(shown_path)[0] or "application/octet-stream"
+        raster_extensions = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".tif", ".tiff"}
+        if extension == ".pdf" or extension in raster_extensions:
+            return SubmissionArtifactFileResponse(
+                artifact_id=artifact.id, path=shown_path,
+                content_base64=base64.b64encode(content).decode("ascii"),
+                size_bytes=len(content), media_type=media_type,
+            )
+        if extension == ".docx":
+            try:
+                from io import BytesIO
+                from docx import Document
+
+                document = Document(BytesIO(content))
+                paragraphs = [item.text for item in document.paragraphs if item.text.strip()]
+                for table in document.tables:
+                    paragraphs.extend(" | ".join(cell.text.strip() for cell in row.cells) for row in table.rows)
+                decoded = "\n\n".join(paragraphs)
+            except Exception as exc:
+                raise HTTPException(status_code=415, detail={"code": "E-VIEW-02", "message": "Không thể đọc nội dung DOCX này."}) from exc
+            return SubmissionArtifactFileResponse(
+                artifact_id=artifact.id, path=shown_path, content=decoded,
+                size_bytes=len(content), media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            )
         if b"\x00" in content:
             raise HTTPException(status_code=415, detail={"code": "E-VIEW-02", "message": "File nhị phân chỉ có thể tải về, không thể xem dạng text."})
         try:
@@ -195,7 +222,7 @@ class AssessmentSubmissionService:
             ".js", ".jsx", ".json", ".md", ".php", ".py", ".rb", ".rs", ".sh", ".sql",
             ".svg", ".toml", ".ts", ".tsx", ".txt", ".xml", ".yaml", ".yml",
         }
-        media_type = mimetypes.guess_type(shown_path)[0] or "text/plain"
+        media_type = media_type if media_type != "application/octet-stream" else "text/plain"
         if os.path.splitext(shown_path)[1].lower() not in text_extensions:
             raise HTTPException(status_code=415, detail={"code": "E-VIEW-02", "message": "Chỉ hỗ trợ preview file văn bản."})
         return SubmissionArtifactFileResponse(

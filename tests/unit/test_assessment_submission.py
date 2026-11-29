@@ -4,6 +4,9 @@
 """Unit tests for Assessment submission lifecycle, late penalty BR-11, and cutoff rules."""
 
 from datetime import datetime, timedelta, timezone
+import base64
+from types import SimpleNamespace
+import zipfile
 from unittest.mock import AsyncMock, MagicMock
 import uuid
 import pytest
@@ -19,6 +22,77 @@ from app.modules.assessment.schemas import (
     SubmissionCreateRequest,
 )
 from app.modules.assessment.service import AssessmentSubmissionService
+
+
+@pytest.mark.asyncio
+async def test_artifact_pdf_preview_returns_authorized_binary_payload(tmp_path, monkeypatch):
+    artifact_id = uuid.uuid4()
+    file_path = tmp_path / "report.pdf"
+    file_path.write_bytes(b"%PDF-1.4\x00fixture")
+    artifact = SimpleNamespace(
+        id=artifact_id, storage_key=str(file_path), original_name="report.pdf",
+        artifacts=None, media_type="application/pdf",
+    )
+    submission = SimpleNamespace(artifacts=[artifact])
+    service = AssessmentSubmissionService()
+    monkeypatch.setattr(service, "_instructor_submission_artifacts", AsyncMock(return_value=submission))
+    monkeypatch.setattr(service, "_artifact_path", lambda _key: str(file_path))
+
+    preview = await service.get_submission_artifact_file(
+        AsyncMock(), uuid.uuid4(), artifact_id, None, SimpleNamespace(id=uuid.uuid4())
+    )
+
+    assert preview.media_type == "application/pdf"
+    assert preview.content is None
+    assert base64.b64decode(preview.content_base64) == file_path.read_bytes()
+
+
+@pytest.mark.asyncio
+async def test_artifact_docx_preview_extracts_readable_text(tmp_path, monkeypatch):
+    from docx import Document
+
+    file_path = tmp_path / "report.docx"
+    document = Document()
+    document.add_paragraph("Milestone evidence")
+    table = document.add_table(rows=1, cols=2)
+    table.rows[0].cells[0].text = "Criterion"
+    table.rows[0].cells[1].text = "Score 8"
+    document.save(file_path)
+    artifact_id = uuid.uuid4()
+    artifact = SimpleNamespace(id=artifact_id, storage_key=str(file_path), original_name="report.docx")
+    service = AssessmentSubmissionService()
+    monkeypatch.setattr(service, "_instructor_submission_artifacts", AsyncMock(return_value=SimpleNamespace(artifacts=[artifact])))
+    monkeypatch.setattr(service, "_artifact_path", lambda _key: str(file_path))
+
+    preview = await service.get_submission_artifact_file(
+        AsyncMock(), uuid.uuid4(), artifact_id, None, SimpleNamespace(id=uuid.uuid4())
+    )
+
+    assert "Milestone evidence" in preview.content
+    assert "Criterion | Score 8" in preview.content
+    assert preview.content_base64 is None
+
+
+@pytest.mark.asyncio
+async def test_github_snapshot_artifact_does_not_expose_archive_file_tree(tmp_path, monkeypatch):
+    archive_path = tmp_path / "snapshot.zip"
+    with zipfile.ZipFile(archive_path, "w") as archive:
+        archive.writestr("src/main.py", "print('hi')")
+    artifact = SimpleNamespace(
+        id=uuid.uuid4(), storage_key=str(archive_path), artifact_type="GIT_SNAPSHOT",
+        original_name="snapshot.zip", media_type="application/zip", byte_size=archive_path.stat().st_size,
+        source_url="https://github.com/example/repo", sha256_checksum=None,
+        github_commit_sha="abcdef", scan_status="NOT_APPLICABLE",
+    )
+    service = AssessmentSubmissionService()
+    monkeypatch.setattr(service, "_instructor_submission_artifacts", AsyncMock(return_value=SimpleNamespace(artifacts=[artifact])))
+    monkeypatch.setattr(service, "_artifact_path", lambda _key: str(archive_path))
+
+    items = await service.list_submission_artifacts(AsyncMock(), uuid.uuid4(), SimpleNamespace(id=uuid.uuid4()))
+
+    assert items[0].paths == []
+    assert items[0].source_url == "https://github.com/example/repo"
+    assert items[0].github_commit_sha == "abcdef"
 
 
 def test_ai_disclosure_validation_length():

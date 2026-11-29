@@ -310,6 +310,7 @@ class SubmissionArtifactItem(BaseModel):
     source_url: Optional[str] = None
     sha256_checksum: Optional[str] = None
     github_commit_sha: Optional[str] = None
+    scan_status: str = "PENDING"
     paths: List[Dict[str, Any]] = Field(default_factory=list)
     can_preview: bool = False
 
@@ -317,6 +318,7 @@ class SubmissionArtifactItem(BaseModel):
 class SubmissionArtifactFileResponse(BaseModel):
     artifact_id: uuid.UUID
     path: str
-    content: str
+    content: Optional[str] = None
+    content_base64: Optional[str] = None
     size_bytes: int
     media_type: str
