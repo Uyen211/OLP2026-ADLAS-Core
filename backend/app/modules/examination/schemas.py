@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 from app.modules.course.enums import BloomLevel
 from app.modules.examination.enums import (
     GradeReleasePolicy,
+    LateEntryPolicy,
     QuestionType,
     QuizStatus,
     RegradeScope,
@@ -270,10 +271,10 @@ class QuizCreate(BaseModel):
     time_limit_mins: int = Field(45, ge=1, le=600)
     available_from: datetime
     available_until: datetime
+    late_entry_minutes: int = Field(0, ge=0, le=120)
+    late_entry_policy: LateEntryPolicy = LateEntryPolicy.SHRINK_TO_CLOSE
     passcode: Optional[str] = Field(None, max_length=50)
-    ip_filter_range: Optional[str] = Field(None, max_length=100)
     grade_release_policy: GradeReleasePolicy = GradeReleasePolicy.AFTER_CLOSE
-    is_ai_locked: bool = True
     security_mode: SecurityMode = SecurityMode.CONTROLLED
     max_attempts: int = Field(1, ge=1, le=100)
     shuffle_questions: bool = True
@@ -309,13 +310,13 @@ class QuizSettingsUpdate(BaseModel):
     time_limit_mins: int = Field(..., ge=1, le=600)
     available_from: datetime
     available_until: datetime
+    late_entry_minutes: int = Field(0, ge=0, le=120)
+    late_entry_policy: LateEntryPolicy = LateEntryPolicy.SHRINK_TO_CLOSE
     passcode: Optional[str] = Field(None, max_length=50)
     remove_passcode: bool = False
-    ip_filter_range: Optional[str] = Field(None, max_length=100)
     security_mode: SecurityMode = SecurityMode.CONTROLLED
     max_attempts: int = Field(1, ge=1, le=100)
     grade_release_policy: GradeReleasePolicy = GradeReleasePolicy.AFTER_CLOSE
-    is_ai_locked: bool = True
     shuffle_questions: bool = True
     shuffle_options: bool = True
     grade_group_id: Optional[uuid.UUID] = None
@@ -355,15 +356,15 @@ class QuizSummaryResponse(BaseModel):
     time_limit_mins: int
     available_from: datetime
     available_until: datetime
+    late_entry_minutes: int = 0
+    late_entry_policy: LateEntryPolicy = LateEntryPolicy.SHRINK_TO_CLOSE
     security_mode: SecurityMode
     strict_mode_enabled: bool = True
     max_attempts: int
     grade_release_policy: GradeReleasePolicy
     grades_published_at: Optional[datetime] = None
-    is_ai_locked: bool
     has_passcode: bool
     passcode: Optional[str] = None
-    ip_filter_range: Optional[str] = None
     shuffle_questions: bool
     shuffle_options: bool
     snapshot_mode: bool
@@ -429,7 +430,6 @@ class AttemptStartResponse(BaseModel):
     flagged_questions: List[str] = Field(default_factory=list)
     security_mode: SecurityMode
     strict_mode_enabled: bool = True
-    is_ai_locked: bool
     questions: List[AttemptQuestionResponse]
 
 
@@ -490,7 +490,6 @@ class ActiveSessionResponse(BaseModel):
     """Lightweight session status for GET /quizzes/{quiz_id}/active-session (E-13)."""
 
     has_active_session: bool
-    is_ai_locked: bool
     quiz_id: uuid.UUID
     submission_id: Optional[uuid.UUID] = None
     expires_at: Optional[datetime] = None

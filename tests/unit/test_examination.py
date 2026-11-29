@@ -15,6 +15,7 @@ from pydantic import ValidationError
 from app.modules.course.enums import BloomLevel, ContextualRole
 from app.modules.examination.enums import (
     GradeReleasePolicy,
+    LateEntryPolicy,
     QuestionType,
     QuizStatus,
     RegradeScope,
@@ -233,6 +234,20 @@ class TestSecurityRules:
         with pytest.raises(ExamClosedException) as exc:
             compute_effective_deadline(until, 45, until)
         assert exc.value.detail["code"] == "E-EXAM-CLOSED"
+
+    def test_late_entry_window_and_deadline_policies(self):
+        close = datetime(2026, 11, 25, 9, 0, tzinfo=timezone.utc)
+        late_start = close + timedelta(minutes=5)
+        assert compute_effective_deadline(
+            late_start, 45, close, 10, LateEntryPolicy.SHRINK_TO_CLOSE
+        ) == close + timedelta(minutes=10)
+        assert compute_effective_deadline(
+            late_start, 45, close, 10, LateEntryPolicy.FULL_DURATION
+        ) == late_start + timedelta(minutes=45)
+        with pytest.raises(ExamClosedException):
+            compute_effective_deadline(close + timedelta(minutes=10), 45, close, 10)
+        with pytest.raises(InvalidExamWindowException):
+            compute_effective_deadline(close, 45, close, 121)
 
     def test_grace_period_5_minutes_br_autosave_02(self):
         exp = datetime(2026, 11, 25, 9, 0, tzinfo=timezone.utc)

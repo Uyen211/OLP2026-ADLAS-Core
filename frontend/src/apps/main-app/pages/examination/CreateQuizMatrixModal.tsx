@@ -10,6 +10,7 @@ import { ApiError } from "../../../../services/httpClient";
 import type { BloomLevel, LOResponse } from "../../../../types/course";
 import type {
   GradeReleasePolicy,
+  LateEntryPolicy,
   QuestionBankResponse,
   QuestionResponse,
   QuizDetailResponse,
@@ -58,13 +59,13 @@ export const CreateQuizMatrixModal: React.FC<CreateQuizMatrixModalProps> = ({
   const [timeLimitMins, setTimeLimitMins] = useState(45);
   const [availableFrom, setAvailableFrom] = useState("");
   const [availableUntil, setAvailableUntil] = useState("");
+  const [lateEntryMinutes, setLateEntryMinutes] = useState(0);
+  const [lateEntryPolicy, setLateEntryPolicy] = useState<LateEntryPolicy>("SHRINK_TO_CLOSE");
   const [securityMode, setSecurityMode] = useState<SecurityMode>("CONTROLLED");
   const [maxAttempts, setMaxAttempts] = useState(1);
   const [gradeReleasePolicy, setGradeReleasePolicy] =
     useState<GradeReleasePolicy>("AFTER_CLOSE");
   const [passcode, setPasscode] = useState("");
-  const [ipFilterRange, setIpFilterRange] = useState("");
-  const [isAiLocked, setIsAiLocked] = useState(true);
   const [strictModeEnabled, setStrictModeEnabled] = useState(true);
   const [shuffleQuestions, setShuffleQuestions] = useState(true);
   const [shuffleOptions, setShuffleOptions] = useState(true);
@@ -84,8 +85,8 @@ export const CreateQuizMatrixModal: React.FC<CreateQuizMatrixModalProps> = ({
     setMaxAttempts(1);
     setGradeReleasePolicy("AFTER_CLOSE");
     setPasscode("");
-    setIpFilterRange("");
-    setIsAiLocked(true);
+    setLateEntryMinutes(0);
+    setLateEntryPolicy("SHRINK_TO_CLOSE");
     setStrictModeEnabled(true);
     setShuffleQuestions(true);
     setShuffleOptions(true);
@@ -166,10 +167,10 @@ export const CreateQuizMatrixModal: React.FC<CreateQuizMatrixModalProps> = ({
         time_limit_mins: timeLimitMins,
         available_from: fromLocalDateTimeInput(availableFrom),
         available_until: fromLocalDateTimeInput(availableUntil),
+        late_entry_minutes: lateEntryMinutes,
+        late_entry_policy: lateEntryPolicy,
         passcode: passcode.trim() || null,
-        ip_filter_range: ipFilterRange.trim() || null,
         grade_release_policy: gradeReleasePolicy,
-        is_ai_locked: isAiLocked,
         security_mode: securityMode,
         strict_mode_enabled: strictModeEnabled,
         max_attempts: securityMode === "PRACTICE" ? maxAttempts : 1,
@@ -277,6 +278,18 @@ export const CreateQuizMatrixModal: React.FC<CreateQuizMatrixModalProps> = ({
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <FormField label="Thời gian cho phép vào muộn (phút)" htmlFor="quiz-late-entry" helper="Số phút bổ sung sau giờ đóng để bắt đầu lượt thi; tối đa 120 phút.">
+            <input id="quiz-late-entry" type="number" min={0} max={120} value={lateEntryMinutes} onChange={(e)=>setLateEntryMinutes(Number(e.target.value))} className={mmInputClass(false)} />
+          </FormField>
+          <FormField label="Thời điểm kết thúc lượt vào muộn" htmlFor="quiz-late-policy" required>
+            <select id="quiz-late-policy" value={lateEntryPolicy} onChange={(e)=>setLateEntryPolicy(e.target.value as LateEntryPolicy)} className={mmInputClass(false)}>
+              <option value="SHRINK_TO_CLOSE">Co tới giờ đóng + phút cho phép</option>
+              <option value="FULL_DURATION">Cấp đủ thời lượng làm bài</option>
+            </select>
+          </FormField>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <FormField label="Chế độ giám sát an ninh" htmlFor="quiz-sec-mode" required>
             <select
               id="quiz-sec-mode"
@@ -333,21 +346,6 @@ export const CreateQuizMatrixModal: React.FC<CreateQuizMatrixModalProps> = ({
           </FormField>
 
           <FormField
-            label="Dải IP phòng Lab (CIDR)"
-            htmlFor="quiz-cidr"
-            helper="Ví dụ: 192.168.10.0/24"
-          >
-            <input
-              id="quiz-cidr"
-              type="text"
-              value={ipFilterRange}
-              onChange={(e) => setIpFilterRange(e.target.value)}
-              placeholder="Không giới hạn IP"
-              className={`${mmInputClass(false)} font-mm-mono`}
-            />
-          </FormField>
-
-          <FormField
             label="Số lượt làm bài tối đa"
             htmlFor="quiz-attempts"
             helper={securityMode === "PRACTICE" ? "Chế độ luyện tập cho phép nhiều lượt" : "Chế độ thi chính thức khóa 1 lượt"}
@@ -383,15 +381,6 @@ export const CreateQuizMatrixModal: React.FC<CreateQuizMatrixModalProps> = ({
               className="h-4 w-4 accent-mm-blue-hover"
             />
             <span>Xáo trộn thứ tự đáp án A-B-C-D</span>
-          </label>
-          <label className="inline-flex cursor-pointer items-center gap-2 font-mm-ui text-sm text-mm-heading">
-            <input
-              type="checkbox"
-              checked={isAiLocked}
-              onChange={(e) => setIsAiLocked(e.target.checked)}
-              className="h-4 w-4 accent-mm-blue-hover"
-            />
-            <span>Khóa Gia sư AI trong giờ thi (E-13)</span>
           </label>
           <label className="inline-flex cursor-pointer items-center gap-2 font-mm-ui text-sm text-mm-heading">
             <input

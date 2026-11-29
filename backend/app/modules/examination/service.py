@@ -16,6 +16,7 @@ from app.modules.course.enums import BloomLevel, ContextualRole
 from app.modules.course.public_api import CoursePublicService
 from app.modules.examination.enums import (
     GradeReleasePolicy,
+    LateEntryPolicy,
     QuestionType,
     QuizStatus,
     RegradeScope,
@@ -92,13 +93,11 @@ from app.modules.examination.scoring import (
     score_question_from_snapshot,
 )
 from app.modules.examination.security_rules import (
-    assert_ip_allowed,
     assert_within_grace_period,
     compute_effective_deadline,
     generate_passcode,
     hash_exam_passcode,
     verify_exam_passcode,
-    validate_cidr_expression,
     validate_exam_window,
 )
 from app.modules.examination.extractor_service import QuestionExtractorService
@@ -308,15 +307,15 @@ def _to_quiz_summary(
         time_limit_mins=quiz.time_limit_mins,
         available_from=quiz.available_from,
         available_until=quiz.available_until,
+        late_entry_minutes=getattr(quiz, "late_entry_minutes", 0),
+        late_entry_policy=getattr(quiz, "late_entry_policy", LateEntryPolicy.SHRINK_TO_CLOSE.value),
         security_mode=SecurityMode(quiz.security_mode),
         strict_mode_enabled=bool(getattr(quiz, "strict_mode_enabled", True)),
         max_attempts=quiz.max_attempts,
         grade_release_policy=GradeReleasePolicy(quiz.grade_release_policy),
         grades_published_at=quiz.grades_published_at,
-        is_ai_locked=quiz.is_ai_locked,
         has_passcode=bool(quiz.passcode_hash or quiz.passcode),
         passcode=None,
-        ip_filter_range=quiz.ip_filter_range if include_sensitive else None,
         shuffle_questions=quiz.shuffle_questions,
         shuffle_options=quiz.shuffle_options,
         snapshot_mode=quiz.snapshot_mode,
@@ -878,7 +877,6 @@ class ExaminationService:
             payload.time_limit_mins,
         )
         _validate_security_and_attempts(payload.security_mode, payload.max_attempts)
-        normalized_cidr = validate_cidr_expression(payload.ip_filter_range)
 
         selected_questions: List[Question] = []
         if payload.selection_mode == "random_draw" and payload.draw_rules:
@@ -925,11 +923,11 @@ class ExaminationService:
             time_limit_mins=payload.time_limit_mins,
             available_from=payload.available_from,
             available_until=payload.available_until,
+            late_entry_minutes=payload.late_entry_minutes,
+            late_entry_policy=payload.late_entry_policy.value,
             passcode=None,
             passcode_hash=await hash_exam_passcode(passcode_clean),
-            ip_filter_range=normalized_cidr,
             grade_release_policy=payload.grade_release_policy.value,
-            is_ai_locked=payload.is_ai_locked,
             status=QuizStatus.DRAFT.value,
             security_mode=payload.security_mode.value,
             max_attempts=payload.max_attempts,
@@ -1008,24 +1006,23 @@ class ExaminationService:
             payload.time_limit_mins,
         )
         _validate_security_and_attempts(payload.security_mode, payload.max_attempts)
-        normalized_cidr = validate_cidr_expression(payload.ip_filter_range)
 
         if payload.title is not None:
             quiz.title = payload.title.strip()
         quiz.time_limit_mins = payload.time_limit_mins
         quiz.available_from = payload.available_from
         quiz.available_until = payload.available_until
+        quiz.late_entry_minutes = payload.late_entry_minutes
+        quiz.late_entry_policy = payload.late_entry_policy.value
         if payload.remove_passcode:
             quiz.passcode = None
             quiz.passcode_hash = None
         elif payload.passcode is not None:
             quiz.passcode = None
             quiz.passcode_hash = await hash_exam_passcode(payload.passcode)
-        quiz.ip_filter_range = normalized_cidr
         quiz.security_mode = payload.security_mode.value
         quiz.max_attempts = payload.max_attempts
         quiz.grade_release_policy = payload.grade_release_policy.value
-        quiz.is_ai_locked = payload.is_ai_locked
         quiz.shuffle_questions = payload.shuffle_questions
         quiz.shuffle_options = payload.shuffle_options
         if payload.grade_group_id is not None:
@@ -1371,10 +1368,9 @@ class ExaminationService:
         current_time = _ensure_utc(now or datetime.now(timezone.utc))
         avail_from = _ensure_utc(quiz.available_from)
         avail_until = _ensure_utc(quiz.available_until)
-        if current_time < avail_from or current_time >= avail_until:
+        entry_deadline = avail_until + timedelta(minutes=getattr(quiz, "late_entry_minutes", 0))
+        if current_time < avail_from or current_time >= entry_deadline:
             raise ExamClosedException("Ngoai khung gio mo de thi cho phep.")
-
-        assert_ip_allowed(client_ip, quiz.ip_filter_range)
 
         # Check for an existing IN_PROGRESS submission (Idempotent Resume Exam) BEFORE passcode check
         existing = await self.repo.get_in_progress_submission(quiz.id, actor.id)
@@ -1401,7 +1397,6 @@ class ExaminationService:
                     flagged_questions=list(existing.flagged_questions or []),
                     security_mode=SecurityMode(quiz.security_mode),
                     strict_mode_enabled=bool(getattr(quiz, "strict_mode_enabled", True)),
-                    is_ai_locked=quiz.is_ai_locked,
                     questions=[_to_attempt_question_response(aq) for aq in attempt_qs],
                 )
             # Previous in-progress attempt expired -> auto-grade it before opening a new one
@@ -1446,6 +1441,8 @@ class ExaminationService:
             started_at=current_time,
             time_limit_mins=quiz.time_limit_mins,
             available_until=avail_until,
+            late_entry_minutes=getattr(quiz, "late_entry_minutes", 0),
+            late_entry_policy=getattr(quiz, "late_entry_policy", LateEntryPolicy.SHRINK_TO_CLOSE.value),
         )
 
         submission = QuizSubmission(
@@ -1488,7 +1485,6 @@ class ExaminationService:
             flagged_questions=[],
             security_mode=SecurityMode(quiz.security_mode),
             strict_mode_enabled=bool(getattr(quiz, "strict_mode_enabled", True)),
-            is_ai_locked=quiz.is_ai_locked,
             questions=[_to_attempt_question_response(aq) for aq in tier2_questions],
         )
 
@@ -1682,7 +1678,6 @@ class ExaminationService:
         if sub is None:
             return ActiveSessionResponse(
                 has_active_session=False,
-                is_ai_locked=False,
                 quiz_id=quiz.id,
             )
 
@@ -1694,20 +1689,11 @@ class ExaminationService:
         if current_time >= exp_utc:
             return ActiveSessionResponse(
                 has_active_session=False,
-                is_ai_locked=False,
                 quiz_id=quiz.id,
             )
 
-        locked = bool(
-            quiz.is_ai_locked
-            and quiz.security_mode in (
-                SecurityMode.CONTROLLED.value,
-                SecurityMode.REMOTE_PROCTORED.value,
-            )
-        )
         return ActiveSessionResponse(
             has_active_session=True,
-            is_ai_locked=locked,
             quiz_id=quiz.id,
             submission_id=sub.id,
             expires_at=exp_utc,

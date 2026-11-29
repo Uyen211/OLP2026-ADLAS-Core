@@ -730,9 +730,9 @@ export const ExamManagementPage: React.FC = () => {
                                   Công bố điểm:{" "}
                                   {GRADE_RELEASE_LABELS[quiz.grade_release_policy]}
                                 </span>
-                                {quiz.ip_filter_range && (
-                                  <span className="font-mm-mono">
-                                    IP Lab: {quiz.ip_filter_range}
+                                {quiz.late_entry_minutes > 0 && (
+                                  <span>
+                                    Cho vào muộn: {quiz.late_entry_minutes} phút ({quiz.late_entry_policy === "FULL_DURATION" ? "đủ thời lượng" : "co tới hạn vào muộn"})
                                   </span>
                                 )}
                                 {quiz.grades_published_at && (

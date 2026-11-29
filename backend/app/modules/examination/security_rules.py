@@ -16,6 +16,7 @@ from app.modules.examination.exceptions import (
     InvalidExamWindowException,
     IpNotAllowedException,
 )
+from app.modules.examination.enums import LateEntryPolicy
 
 GRACE_PERIOD_MINUTES = 5
 PASSCODE_LENGTH = 6
@@ -63,6 +64,8 @@ def compute_effective_deadline(
     started_at: datetime,
     time_limit_mins: int,
     available_until: datetime,
+    late_entry_minutes: int = 0,
+    late_entry_policy: LateEntryPolicy | str = LateEntryPolicy.SHRINK_TO_CLOSE,
 ) -> datetime:
     """
     Enforce BR-08 (late entry time shrinkage):
@@ -74,12 +77,21 @@ def compute_effective_deadline(
 
     start_utc = _ensure_utc(started_at)
     until_utc = _ensure_utc(available_until)
+    if late_entry_minutes < 0 or late_entry_minutes > 120:
+        raise InvalidExamWindowException("Khoảng vào muộn phải nằm trong 0 đến 120 phút.")
+    try:
+        policy = LateEntryPolicy(late_entry_policy)
+    except ValueError as exc:
+        raise InvalidExamWindowException("Chính sách vào muộn không hợp lệ.") from exc
+    entry_deadline = until_utc + timedelta(minutes=late_entry_minutes)
 
-    if start_utc >= until_utc:
+    if start_utc >= entry_deadline:
         raise ExamClosedException("Ky thi da dong, khong the bat dau luot thi moi.")
 
     nominal_deadline = start_utc + timedelta(minutes=time_limit_mins)
-    return min(nominal_deadline, until_utc)
+    if policy is LateEntryPolicy.FULL_DURATION:
+        return nominal_deadline
+    return min(nominal_deadline, entry_deadline)
 
 
 def is_within_grace_period(

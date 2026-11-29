@@ -26,7 +26,9 @@ export type SubmissionStatus =
 
 export type RegradeStatus = "PENDING" | "APPROVED" | "REJECTED";
 
+// Keep ENTIRE_CLASS readable for legacy regrade records and the existing review flow.
 export type RegradeScope = "SINGLE_STUDENT" | "ENTIRE_CLASS";
+export type LateEntryPolicy = "SHRINK_TO_CLOSE" | "FULL_DURATION";
 
 export type ExaminationErrorCode =
   | "E-EXAM-03"
@@ -137,10 +139,10 @@ export interface QuizCreate {
   time_limit_mins: number;
   available_from: string;
   available_until: string;
+  late_entry_minutes: number;
+  late_entry_policy: LateEntryPolicy;
   passcode?: string | null;
-  ip_filter_range?: string | null;
   grade_release_policy: GradeReleasePolicy;
-  is_ai_locked: boolean;
   security_mode: SecurityMode;
   strict_mode_enabled: boolean;
   max_attempts: number;
@@ -156,14 +158,14 @@ export interface QuizSettingsUpdate {
   time_limit_mins: number;
   available_from: string;
   available_until: string;
+  late_entry_minutes: number;
+  late_entry_policy: LateEntryPolicy;
   passcode?: string | null;
   remove_passcode?: boolean;
-  ip_filter_range?: string | null;
   security_mode: SecurityMode;
   strict_mode_enabled: boolean;
   max_attempts: number;
   grade_release_policy: GradeReleasePolicy;
-  is_ai_locked: boolean;
   shuffle_questions: boolean;
   shuffle_options: boolean;
 }
@@ -188,15 +190,15 @@ export interface QuizSummaryResponse {
   time_limit_mins: number;
   available_from: string;
   available_until: string;
+  late_entry_minutes: number;
+  late_entry_policy: LateEntryPolicy;
   security_mode: SecurityMode;
   strict_mode_enabled: boolean;
   max_attempts: number;
   grade_release_policy: GradeReleasePolicy;
   grades_published_at?: string | null;
-  is_ai_locked: boolean;
   has_passcode: boolean;
   passcode?: string | null;
-  ip_filter_range?: string | null;
   shuffle_questions: boolean;
   shuffle_options: boolean;
   snapshot_mode: boolean;
@@ -253,7 +255,6 @@ export interface AttemptStartResponse {
   flagged_questions: string[];
   security_mode: SecurityMode;
   strict_mode_enabled: boolean;
-  is_ai_locked: boolean;
   questions: AttemptQuestionResponse[];
 }
 
@@ -298,7 +299,6 @@ export interface SubmitAttemptResponse {
 
 export interface ActiveSessionResponse {
   has_active_session: boolean;
-  is_ai_locked: boolean;
   quiz_id: string;
   submission_id?: string | null;
   expires_at?: string | null;

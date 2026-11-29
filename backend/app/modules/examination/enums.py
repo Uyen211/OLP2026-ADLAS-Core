@@ -38,6 +38,13 @@ class GradeReleasePolicy(str, Enum):
     MANUAL = "MANUAL"
 
 
+class LateEntryPolicy(str, Enum):
+    """Deadline behavior when a candidate starts inside the late-entry grace window."""
+
+    SHRINK_TO_CLOSE = "SHRINK_TO_CLOSE"
+    FULL_DURATION = "FULL_DURATION"
+
+
 class SubmissionStatus(str, Enum):
     """State machine states for a student's quiz attempt."""
 

@@ -661,11 +661,6 @@ export const ExamTakingPage: React.FC = () => {
                     <li>
                       Đáp án được tự động lưu tức thì trên thiết bị và đồng bộ liên tục lên máy chủ (Autosave 2 tầng).
                     </li>
-                    {quizInfo.is_ai_locked && (
-                      <li>
-                        Gia sư AI và tài liệu môn học được tạm khóa trong suốt thời gian làm bài (E-13).
-                      </li>
-                    )}
                   </ul>
                 </div>
 

@@ -129,6 +129,8 @@ class Quiz(Base):
         CheckConstraint("available_until > available_from", name="chk_quiz_availability"),
         CheckConstraint("time_limit_mins > 0", name="chk_exam_quiz_time_limit_positive"),
         CheckConstraint("max_attempts >= 1", name="chk_exam_quiz_max_attempts_positive"),
+        CheckConstraint("late_entry_minutes BETWEEN 0 AND 120", name="chk_quiz_late_entry_minutes"),
+        CheckConstraint("late_entry_policy IN ('SHRINK_TO_CLOSE', 'FULL_DURATION')", name="chk_quiz_late_entry_policy"),
         {"schema": "examination"},
     )
 
@@ -142,6 +144,8 @@ class Quiz(Base):
     time_limit_mins = Column(Integer, nullable=False, default=45)
     available_from = Column(DateTime(timezone=True), nullable=False)
     available_until = Column(DateTime(timezone=True), nullable=False)
+    late_entry_minutes = Column(Integer, nullable=False, default=0)
+    late_entry_policy = Column(String(30), nullable=False, default="SHRINK_TO_CLOSE")
     passcode = Column(String(50), nullable=True)
     passcode_hash = Column(String(160), nullable=True)
     ip_filter_range = Column(String(100), nullable=True)
