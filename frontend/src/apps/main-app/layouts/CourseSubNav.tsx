@@ -23,6 +23,7 @@ export type CourseNavSegment =
   | "exams"
   | "question-bank"
   | "roster"
+  | "attendance"
   | "gradebook";
 
 interface CourseSubNavProps {
@@ -87,6 +88,13 @@ export const CourseSubNav: React.FC<CourseSubNavProps> = ({
       show: true,
     },
     {
+      id: "attendance" as const,
+      label: "Điểm danh",
+      path: `/courses/${courseId}/attendance`,
+      icon: ClipboardList,
+      show: true,
+    },
+    {
       id: "gradebook" as const,
       label: isInstructor ? "Bảng điểm & Báo cáo" : "Bảng điểm của tôi",
       path: isInstructor ? `/courses/${courseId}/reports` : `/courses/${courseId}/grades`,
@@ -100,6 +108,7 @@ export const CourseSubNav: React.FC<CourseSubNavProps> = ({
     const s = location.search;
     if (p.includes("/question-bank")) return "question-bank";
     if (p.includes("/roster") || p.includes("/groups")) return "roster";
+    if (p.includes("/attendance")) return "attendance";
     if (p.includes("/reports") || p.includes("/grades")) return "gradebook";
     if (
       p.includes("/assignments/") ||

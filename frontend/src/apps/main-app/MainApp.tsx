@@ -34,6 +34,7 @@ const ResetPasswordPage = React.lazy(() => import("./pages/auth/ResetPasswordPag
 const CourseDetailPage = React.lazy(() => import("./pages/course/CourseDetailPage").then((module) => ({ default: module.CourseDetailPage })));
 const CourseListPage = React.lazy(() => import("./pages/course/CourseListPage").then((module) => ({ default: module.CourseListPage })));
 const StudentRosterPage = React.lazy(() => import("./pages/course/StudentRosterPage").then((module) => ({ default: module.StudentRosterPage })));
+const AttendancePage = React.lazy(() => import("./pages/course/AttendancePage").then((module) => ({ default: module.AttendancePage })));
 const AssignmentDetailPage = React.lazy(() => import("./pages/assessment/AssignmentDetailPage").then((module) => ({ default: module.AssignmentDetailPage })));
 const RubricBuilderPage = React.lazy(() => import("./pages/assessment/RubricBuilderPage").then((module) => ({ default: module.RubricBuilderPage })));
 const VivaSandboxPage = React.lazy(() => import("./pages/assessment/VivaSandboxPage").then((module) => ({ default: module.VivaSandboxPage })));
@@ -113,6 +114,7 @@ export const MainApp: React.FC = () => {
             </ProtectedRoute>
           }
         />
+        <Route path="/courses/:courseId/attendance" element={<ProtectedRoute><AttendancePage /></ProtectedRoute>} />
         <Route
           path="/courses/:courseId/assignments/:assignmentId"
           element={
