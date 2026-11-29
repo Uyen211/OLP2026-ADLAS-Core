@@ -5,6 +5,8 @@
 
 from datetime import datetime, timezone
 from decimal import Decimal
+import hashlib
+import json
 from typing import Dict, List, Optional, Sequence, Tuple
 import uuid
 from fastapi import HTTPException
@@ -22,10 +24,11 @@ from app.modules.gradebook.calculation import (
 )
 from app.modules.gradebook.models import (
     CourseFinalGrade,
-    CourseGradebookLock,
     CourseGradebookVersion,
     Grade,
     GradeAuditLog,
+    GradeCalculationComponent,
+    GradeCalculationRun,
     GradebookColumn,
     GradebookGroup,
 )
@@ -38,7 +41,6 @@ from app.modules.gradebook.schemas import (
     GradeColumnCreate,
     GradeColumnResponse,
     GradeColumnUpdate,
-    GradeGroupInput,
     GradeGroupResponse,
     GradeHistoryItem,
     GradebookPageResponse,
@@ -506,6 +508,139 @@ class GradebookService:
             for group in groups
         ]
 
+    async def _record_calculation_run(
+        self,
+        *,
+        course_id: uuid.UUID,
+        user_id: uuid.UUID,
+        groups: Sequence[GradebookGroup],
+        columns: Sequence[GradebookColumn],
+        grades: Dict[uuid.UUID, Grade],
+        result: CalculationResult,
+        structure_version: int,
+        calculation_version: int,
+        triggered_by: str,
+        calculated_at: datetime,
+    ) -> GradeCalculationRun:
+        digest = self._input_digest(groups, columns, grades, structure_version)
+        hurdle_status = (
+            "FAILED" if result.hurdle_failed
+            else "PASSED" if any(group.is_hurdle for group in groups)
+            else "NOT_APPLICABLE"
+        )
+        run = GradeCalculationRun(
+            course_id=course_id,
+            user_id=user_id,
+            structure_version=structure_version,
+            calculation_version=calculation_version,
+            input_digest_sha256=digest,
+            process_score_10=result.process_score_10,
+            final_score_10=result.final_score_10,
+            total_score_10=result.total_score_10,
+            letter_grade=result.letter_grade,
+            gpa_4=result.gpa_4,
+            hurdle_status=hurdle_status,
+            is_provisional=result.is_provisional,
+            missing_count=result.missing_columns_count,
+            triggered_by=triggered_by,
+            calculated_at=calculated_at,
+        )
+        self.db.add(run)
+        await self.db.flush()
+        group_results = {item.group_id: item for item in result.groups}
+        column_by_id = {str(item.id): item for item in columns}
+        for group in groups:
+            group_result = group_results[str(group.id)]
+            self.db.add(GradeCalculationComponent(
+                run_id=run.id,
+                group_id=group.id,
+                source_level="GROUP",
+                source_type="GRADEBOOK_GROUP",
+                source_id=group.id,
+                group_title=group.group_name,
+                normalized_score_10=group_result.score_10,
+                group_weight=group.weight_percent,
+                contribution_to_total=group_result.contribution_to_total,
+                is_hurdle_source=group.is_hurdle,
+                explanation_json={
+                    "category_scope": group.category_scope,
+                    "distribution_mode": group.distribution_mode,
+                    "rounding_rule": "ROUND_HALF_UP_1DP",
+                    "dropped_column_ids": list(group_result.dropped_column_ids),
+                },
+            ))
+            for column_result in group_result.columns:
+                source_column = column_by_id.get(column_result.column_id)
+                if source_column is None:
+                    continue
+                contribution_to_total = column_result.contribution_to_group * Decimal(str(group.weight_percent)) / HUNDRED
+                self.db.add(GradeCalculationComponent(
+                    run_id=run.id,
+                    group_id=group.id,
+                    column_id=source_column.id,
+                    source_level="COLUMN",
+                    source_type=source_column.item_type,
+                    source_id=source_column.item_id,
+                    group_title=group.group_name,
+                    column_title=source_column.title,
+                    raw_score=column_result.raw_score,
+                    max_points=column_result.max_points,
+                    normalized_score_10=column_result.normalized_score_10,
+                    component_weight=column_result.effective_weight_percent,
+                    group_weight=group.weight_percent,
+                    peer_factor=column_result.peer_factor,
+                    contribution_to_group=column_result.contribution_to_group,
+                    contribution_to_total=contribution_to_total,
+                    is_missing=column_result.is_missing,
+                    is_dropped=column_result.is_dropped,
+                    is_hurdle_source=group.is_hurdle,
+                    explanation_json={
+                        "category_scope": group.category_scope,
+                        "distribution_mode": group.distribution_mode,
+                        "rounding_rule": "ROUND_HALF_UP_1DP",
+                    },
+                ))
+        return run
+
+    @classmethod
+    def _input_digest(
+        cls,
+        groups: Sequence[GradebookGroup],
+        columns: Sequence[GradebookColumn],
+        grades: Dict[uuid.UUID, Grade],
+        structure_version: int,
+    ) -> str:
+        inputs = cls._as_calc_inputs(groups, columns, grades)
+        snapshot = {
+            "structure_version": structure_version,
+            "groups": [
+                {
+                    "group_id": group.group_id,
+                    "scope": group.category_scope,
+                    "weight_percent": group.weight_percent,
+                    "distribution_mode": group.distribution_mode,
+                    "drop_lowest_count": group.drop_lowest_count,
+                    "is_hurdle": group.is_hurdle,
+                    "hurdle_min_score": group.hurdle_min_score,
+                    "columns": [
+                        {
+                            "column_id": column.column_id,
+                            "max_points": column.max_points,
+                            "score": column.score,
+                            "weight_within_group": column.weight_within_group,
+                            "multiplier": column.multiplier,
+                            "peer_factor": column.peer_factor,
+                        }
+                        for column in group.columns
+                    ],
+                }
+                for group in inputs
+            ],
+        }
+        return hashlib.sha256(
+            json.dumps(snapshot, sort_keys=True, separators=(",", ":"), default=str).encode("utf-8")
+        ).hexdigest()
+
     async def _calculate_one(
         self,
         course_id: uuid.UUID,
@@ -531,6 +666,16 @@ class GradebookService:
             raise self._error(404, "E-GB-STUDENT", "Không tìm thấy sinh viên đang học môn này.")
         groups, columns, grades = await self._load_calculation_inputs(course_id, user_id)
         result = await self._calculate_one(course_id, user_id, groups, columns, grades)
+        version = await self.repo.get_structure_version(course_id)
+        structure_version = version.structure_version if version else 1
+        current_digest = self._input_digest(groups, columns, grades, structure_version)
+        persisted = await self.db.execute(
+            select(GradeCalculationRun)
+            .where(GradeCalculationRun.course_id == course_id, GradeCalculationRun.user_id == user_id)
+            .order_by(GradeCalculationRun.calculation_version.desc())
+            .limit(1)
+        )
+        latest_run = persisted.scalar_one_or_none()
         return CalculationBreakdownResponse(
             course_id=course_id,
             user_id=user_id,
@@ -543,6 +688,10 @@ class GradebookService:
             exam_banned=result.exam_banned,
             is_provisional=result.is_provisional,
             missing_columns_count=result.missing_columns_count,
+            calculation_run_id=None if latest_run is None else latest_run.id,
+            input_digest_sha256=None if latest_run is None else latest_run.input_digest_sha256,
+            current_input_digest_sha256=current_digest,
+            calculation_is_current=latest_run is not None and latest_run.input_digest_sha256 == current_digest,
             groups=self._group_breakdown(groups, columns, result),
         )
 
@@ -560,6 +709,8 @@ class GradebookService:
             (grade.user_id, grade.column_id): grade for grade in all_grades
         }
         now = datetime.now(timezone.utc)
+        version = await self.repo.get_structure_version_for_update(course_id)
+        structure_version = version.structure_version if version else 1
         provisional = 0
         for student in students:
             cells = {column.id: grade_map[(student.user_id, column.id)] for column in columns if (student.user_id, column.id) in grade_map}
@@ -568,7 +719,7 @@ class GradebookService:
                 provisional += 1
             final = await self.db.get(CourseFinalGrade, (course_id, student.user_id))
             if final is None:
-                final = CourseFinalGrade(course_id=course_id, user_id=student.user_id)
+                final = CourseFinalGrade(course_id=course_id, user_id=student.user_id, calculation_version=0)
                 self.db.add(final)
             final.process_score_10 = result.process_score_10
             final.final_score_10 = result.final_score_10
@@ -583,9 +734,19 @@ class GradebookService:
             final.is_provisional = result.is_provisional
             final.calculation_version = (final.calculation_version or 0) + 1
             final.calculated_at = now
+            await self._record_calculation_run(
+                course_id=course_id,
+                user_id=student.user_id,
+                groups=groups,
+                columns=columns,
+                grades=cells,
+                result=result,
+                structure_version=structure_version,
+                calculation_version=final.calculation_version,
+                triggered_by="RECALCULATE",
+                calculated_at=now,
+            )
 
-        version = await self.repo.get_structure_version_for_update(course_id)
-        structure_version = version.structure_version if version else 1
         await self.repo.add_audit(
             actor_id=actor.id,
             course_id=course_id,
@@ -728,16 +889,35 @@ class GradebookService:
             result = await self._calculate_one(course_id, payload.user_id, groups, columns, grades)
             final = await self.db.get(CourseFinalGrade, (course_id, payload.user_id))
             if final is None:
-                final = CourseFinalGrade(course_id=course_id, user_id=payload.user_id)
+                final = CourseFinalGrade(course_id=course_id, user_id=payload.user_id, calculation_version=0)
                 self.db.add(final)
             final.process_score_10 = result.process_score_10
             final.final_score_10 = result.final_score_10
             final.total_score_10 = result.total_score_10
             final.gpa_4 = result.gpa_4
             final.letter_grade = result.letter_grade
+            final.hurdle_status = (
+                "FAILED" if result.hurdle_failed
+                else "PASSED" if any(group.is_hurdle for group in groups)
+                else "NOT_APPLICABLE"
+            )
             final.is_provisional = result.is_provisional
             final.calculation_version = (final.calculation_version or 0) + 1
-            final.calculated_at = datetime.now(timezone.utc)
+            calculated_at = datetime.now(timezone.utc)
+            final.calculated_at = calculated_at
+            version = await self.repo.get_structure_version(course_id)
+            await self._record_calculation_run(
+                course_id=course_id,
+                user_id=payload.user_id,
+                groups=groups,
+                columns=columns,
+                grades=grades,
+                result=result,
+                structure_version=version.structure_version if version else 1,
+                calculation_version=final.calculation_version,
+                triggered_by="GRADE_UPDATED",
+                calculated_at=calculated_at,
+            )
         await self.db.flush()
         await self.db.commit()
         final = await self.db.get(CourseFinalGrade, (course_id, payload.user_id))

@@ -6,7 +6,7 @@
 from datetime import datetime, timezone
 import uuid
 
-from sqlalchemy import Boolean, CheckConstraint, Column, DateTime, ForeignKey, Integer, Numeric, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, CheckConstraint, Column, DateTime, ForeignKey, Index, Integer, Numeric, String, Text, UniqueConstraint
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from app.core.database import Base
 import app.modules.course.models  # noqa: F401
@@ -196,3 +196,66 @@ class AIGradingSuggestion(Base):
     requested_by = Column(UUID(as_uuid=True), ForeignKey("identity.users.id", ondelete="SET NULL"), nullable=True)
     created_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
     completed_at = Column(DateTime(timezone=True), nullable=True)
+
+
+class GradeCalculationRun(Base):
+    """Immutable snapshot of one student's complete Gradebook calculation."""
+
+    __tablename__ = "grade_calculation_runs"
+    __table_args__ = (
+        UniqueConstraint("course_id", "user_id", "calculation_version", name="uq_grade_calculation_run_version"),
+        Index("ix_grade_calculation_runs_student_created", "course_id", "user_id", "calculated_at"),
+        {"schema": "gradebook"},
+    )
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    course_id = Column(UUID(as_uuid=True), ForeignKey("course.courses.id", ondelete="CASCADE"), nullable=False)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("identity.users.id", ondelete="RESTRICT"), nullable=False)
+    structure_version = Column(Integer, nullable=False)
+    calculation_version = Column(Integer, nullable=False)
+    input_digest_sha256 = Column(String(64), nullable=False)
+    process_score_10 = Column(Numeric(4, 1), nullable=True)
+    final_score_10 = Column(Numeric(4, 1), nullable=True)
+    total_score_10 = Column(Numeric(4, 1), nullable=True)
+    letter_grade = Column(String(2), nullable=True)
+    gpa_4 = Column(Numeric(2, 1), nullable=True)
+    hurdle_status = Column(String(20), nullable=False)
+    is_provisional = Column(Boolean, nullable=False)
+    missing_count = Column(Integer, nullable=False, default=0)
+    triggered_by = Column(String(30), nullable=False)
+    calculated_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+
+
+class GradeCalculationComponent(Base):
+    """Immutable group and column evidence rows for a calculation run."""
+
+    __tablename__ = "grade_calculation_components"
+    __table_args__ = (
+        CheckConstraint("source_level IN ('GROUP', 'COLUMN')", name="chk_grade_calculation_component_source_level"),
+        Index("ix_grade_calculation_components_run", "run_id"),
+        {"schema": "gradebook"},
+    )
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    run_id = Column(UUID(as_uuid=True), ForeignKey("gradebook.grade_calculation_runs.id", ondelete="CASCADE"), nullable=False)
+    group_id = Column(UUID(as_uuid=True), nullable=False)
+    column_id = Column(UUID(as_uuid=True), nullable=True)
+    source_level = Column(String(20), nullable=False)
+    source_type = Column(String(30), nullable=False)
+    source_id = Column(UUID(as_uuid=True), nullable=True)
+    group_title = Column(String(100), nullable=False)
+    column_title = Column(String(150), nullable=True)
+    raw_score = Column(Numeric(8, 2), nullable=True)
+    max_points = Column(Numeric(8, 2), nullable=True)
+    normalized_score_10 = Column(Numeric(8, 4), nullable=True)
+    component_weight = Column(Numeric(8, 4), nullable=True)
+    group_weight = Column(Numeric(5, 2), nullable=False)
+    late_penalty = Column(Numeric(8, 2), nullable=True)
+    peer_factor = Column(Numeric(8, 4), nullable=True)
+    contribution_to_group = Column(Numeric(8, 4), nullable=True)
+    contribution_to_total = Column(Numeric(8, 4), nullable=True)
+    is_missing = Column(Boolean, nullable=False, default=False)
+    is_dropped = Column(Boolean, nullable=False, default=False)
+    is_hurdle_source = Column(Boolean, nullable=False, default=False)
+    rounding_rule = Column(String(40), nullable=False, default="ROUND_HALF_UP_1DP")
+    explanation_json = Column(JSONB, nullable=False, default=dict)

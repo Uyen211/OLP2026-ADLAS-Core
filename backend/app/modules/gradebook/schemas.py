@@ -276,6 +276,10 @@ class CalculationBreakdownResponse(BaseModel):
     exam_banned: bool = False
     is_provisional: bool = True
     missing_columns_count: int = 0
+    calculation_run_id: Optional[uuid.UUID] = None
+    input_digest_sha256: Optional[str] = None
+    current_input_digest_sha256: Optional[str] = None
+    calculation_is_current: bool = False
     groups: List[GroupBreakdownItem] = Field(default_factory=list)
 
 
