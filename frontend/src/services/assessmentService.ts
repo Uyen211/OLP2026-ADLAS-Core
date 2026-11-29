@@ -140,10 +140,22 @@ export const assessmentService = {
   /**
    * Tải tệp bài nộp trực tiếp lên máy chủ để trích xuất nội dung văn bản / mã nguồn
    */
-  uploadFile(file: File): Promise<{ file_url: string; file_name: string }> {
+  uploadFile(file: File): Promise<{
+    file_url: string;
+    file_name: string;
+    storage_key: string;
+    byte_size: number;
+    sha256_checksum: string;
+  }> {
     const formData = new FormData();
     formData.append("file", file);
-    return httpRequest<{ file_url: string; file_name: string }>("/assessments/upload", {
+    return httpRequest<{
+      file_url: string;
+      file_name: string;
+      storage_key: string;
+      byte_size: number;
+      sha256_checksum: string;
+    }>("/assessments/upload", {
       method: "POST",
       formData,
     });

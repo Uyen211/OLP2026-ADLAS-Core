@@ -15,6 +15,7 @@ export interface SubmissionCreateRequest {
   file_name?: string;
   git_repo_url?: string;
   comments?: string;
+  artifacts?: Array<{ artifact_type: "FILE" | "LINK"; url: string; file_name?: string }>;
   ai_disclosure: AIDisclosure;
   is_pledge_signed: boolean;
 }
@@ -40,6 +41,20 @@ export interface Submission {
   is_late: boolean;
   late_penalty_applied: number;
   status: "PENDING_VIVA" | "IN_VIVA" | "VIVA_COMPLETED" | "SUBMITTED" | "GRADED" | string;
+  artifacts?: SubmissionArtifact[];
+}
+
+export interface SubmissionArtifact {
+  id: string;
+  artifact_type: "FILE" | "LINK" | "GIT_SNAPSHOT" | string;
+  storage_key?: string | null;
+  original_name?: string | null;
+  source_url?: string | null;
+  media_type?: string | null;
+  byte_size?: number | null;
+  sha256_checksum?: string | null;
+  github_commit_sha?: string | null;
+  scan_status: string;
 }
 
 export type AIPolicyLevel = "GREEN" | "YELLOW" | "RED";

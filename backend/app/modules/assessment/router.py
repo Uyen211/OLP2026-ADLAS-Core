@@ -4,6 +4,7 @@
 """REST API router for Assignments, Submissions, AI Disclosure, and Viva Sandbox."""
 
 import os
+import hashlib
 from typing import List
 import uuid
 from fastapi import APIRouter, BackgroundTasks, Depends, File, UploadFile, status
@@ -13,7 +14,6 @@ from app.modules.assessment.exceptions import InvalidSubmissionPayloadException
 from app.modules.assessment.schemas import (
     AssignmentDetailResponse,
     AssignmentSummaryItem,
-    PresignedUploadUrlRequest,
     SubmissionCreateRequest,
     SubmissionGradeRequest,
     SubmissionGradeResponse,
@@ -244,14 +244,17 @@ async def upload_submission_file(
     current_user: CurrentUser = Depends(get_current_user)
 ):
     """Directly save submission file (PDF, DOCX, ZIP) to shared volume for ingestion."""
-    filename = os.path.basename(file.filename or "submission")
+    filename = os.path.basename((file.filename or "submission").replace("\\", "/"))
     ext = os.path.splitext(filename)[1].lower()
     if ext not in ALLOWED_UPLOAD_EXTS:
         raise InvalidSubmissionPayloadException(f"Unsupported upload file format: {ext}")
 
+    user_upload_dir = os.path.join(UPLOAD_DIR, str(current_user.id))
+    os.makedirs(user_upload_dir, exist_ok=True)
     safe_name = f"{uuid.uuid4()}-{filename}"
-    local_path = os.path.join(UPLOAD_DIR, safe_name)
+    local_path = os.path.join(user_upload_dir, safe_name)
     total_written = 0
+    digest = hashlib.sha256()
     with open(local_path, "wb") as buffer:
         while chunk := await file.read(1024 * 1024):
             total_written += len(chunk)
@@ -261,22 +264,13 @@ async def upload_submission_file(
                     os.remove(local_path)
                 raise InvalidSubmissionPayloadException("Uploaded file exceeds maximum 50MB limit.")
             buffer.write(chunk)
+            digest.update(chunk)
     return {
         "file_url": local_path,
         "file_name": filename,
+        "storage_key": os.path.relpath(local_path, UPLOAD_DIR).replace(os.sep, "/"),
+        "byte_size": total_written,
+        "sha256_checksum": digest.hexdigest(),
     }
 
 
-@router.post("/presigned-upload-url")
-async def generate_presigned_upload_url(
-    payload: PresignedUploadUrlRequest,
-    current_user: CurrentUser = Depends(get_current_user)
-):
-    """Provide signed S3 upload URL for direct client multipart material upload."""
-    unique_key = f"submissions/{current_user.id}/{uuid.uuid4()}-{payload.file_name}"
-    # In local Docker without active MinIO TLS, return pre-configured upload endpoint
-    return {
-        "upload_url": f"http://localhost:9000/adlas-submissions/{unique_key}",
-        "file_url": f"/storage/adlas-submissions/{unique_key}",
-        "file_key": unique_key
-    }

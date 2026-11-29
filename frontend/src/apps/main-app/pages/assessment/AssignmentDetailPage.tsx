@@ -67,9 +67,8 @@ export const AssignmentDetailPage: React.FC = () => {
 
   // Form State
   const [projectTitle, setProjectTitle] = useState<string>("");
-  const [submissionTab, setSubmissionTab] = useState<string>("file"); // "file" | "git"
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [gitRepoUrl, setGitRepoUrl] = useState<string>("");
+  const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
+  const [linkUrls, setLinkUrls] = useState<string[]>([""]);
   const [studentComments, setStudentComments] = useState<string>("");
 
   // AI Disclosure Form State
@@ -150,8 +149,9 @@ export const AssignmentDetailPage: React.FC = () => {
       text = "Đã quá hạn chót cho phép nộp bài";
     } else if (isPastDue) {
       const lateDays = Math.ceil((now.getTime() - dueDate.getTime()) / (1000 * 60 * 60 * 24));
-      const penaltyEst = Math.min(100, lateDays * (assignment.late_penalty_percent || 0));
-      text = `Trễ hạn ${lateDays} ngày (Trừ ước tính ${penaltyEst}%)`;
+      const maxPoints = assignment.max_points || 10;
+      const penaltyEst = Math.min(maxPoints, lateDays * ((assignment.late_penalty_percent || 0) / 100) * maxPoints);
+      text = `Trễ hạn ${lateDays} ngày (Trừ ước tính ${penaltyEst.toFixed(2)} điểm)`;
     } else {
       const days = Math.floor(diffMs / (1000 * 60 * 60 * 24));
       const hours = Math.floor((diffMs % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
@@ -175,24 +175,28 @@ export const AssignmentDetailPage: React.FC = () => {
       errors.projectTitle = "Vui lòng nhập tên đề tài / đề án cụ thể của bạn (tối thiểu 5 ký tự).";
     }
 
-    if (submissionTab === "file") {
-      if (!selectedFile) {
-        errors.file = "Vui lòng chọn tệp bài làm cần nộp.";
-      } else if (assignment) {
+    const normalizedLinks = linkUrls.map((value) => value.trim()).filter(Boolean);
+    if (selectedFiles.length === 0 && normalizedLinks.length === 0) {
+      errors.file = "Vui lòng thêm ít nhất một tệp hoặc liên kết.";
+    }
+    if (assignment) {
+      const totalBytes = selectedFiles.reduce((sum, file) => sum + file.size, 0);
+      if (totalBytes > assignment.max_file_size_mb * 1024 * 1024) {
+        errors.file = `Tổng dung lượng vượt quá giới hạn ${assignment.max_file_size_mb} MB.`;
+      }
+      for (const selectedFile of selectedFiles) {
         const ext = `.${selectedFile.name.split(".").pop()?.toLowerCase()}`;
         const allowed = assignment.allowed_extensions.split(",").map((e) => e.trim().toLowerCase());
         if (!allowed.includes(ext) && !allowed.includes("*")) {
           errors.file = `Định dạng tệp không hợp lệ. Chỉ chấp nhận: ${assignment.allowed_extensions}`;
-        }
-        if (selectedFile.size > assignment.max_file_size_mb * 1024 * 1024) {
-          errors.file = `Dung lượng tệp vượt quá giới hạn ${assignment.max_file_size_mb} MB.`;
+          break;
         }
       }
-    } else {
-      if (!gitRepoUrl.trim()) {
-        errors.git = "Vui lòng nhập đường dẫn kho mã nguồn Git.";
-      } else if (!/^https?:\/\//i.test(gitRepoUrl.trim()) && !/^git@/i.test(gitRepoUrl.trim())) {
-        errors.git = "Đường dẫn Git không hợp lệ (Phải bắt đầu bằng https:// hoặc git@).";
+    }
+    for (const link of normalizedLinks) {
+      if (!/^https:\/\//i.test(link)) {
+        errors.git = "Liên kết phải bắt đầu bằng https://.";
+        break;
       }
     }
 
@@ -218,20 +222,18 @@ export const AssignmentDetailPage: React.FC = () => {
       setSubmitting(true);
       setShowResubmitConfirm(false);
 
-      let fileUrl = "";
-      let fileName = "";
-
-      if (submissionTab === "file" && selectedFile) {
-        const uploadRes = await assessmentService.uploadFile(selectedFile);
-        fileUrl = uploadRes.file_url;
-        fileName = uploadRes.file_name || selectedFile.name;
-      }
+      const uploadedArtifacts = await Promise.all(selectedFiles.map(async (file) => {
+        const uploaded = await assessmentService.uploadFile(file);
+        return { artifact_type: "FILE" as const, url: uploaded.file_url, file_name: uploaded.file_name || file.name };
+      }));
+      const submittedLinks = linkUrls.map((value) => value.trim()).filter(Boolean);
 
       const payload = {
         project_title: projectTitle.trim(),
-        file_url: submissionTab === "file" ? fileUrl : undefined,
-        file_name: submissionTab === "file" ? fileName : undefined,
-        git_repo_url: submissionTab === "git" ? gitRepoUrl.trim() : undefined,
+        file_url: uploadedArtifacts[0]?.url,
+        file_name: uploadedArtifacts[0]?.file_name,
+        git_repo_url: submittedLinks.find((url) => /github\.com\//i.test(url)),
+        artifacts: [...uploadedArtifacts, ...submittedLinks.map((url) => ({ artifact_type: "LINK" as const, url }))],
         comments: studentComments.trim() || undefined,
         ai_disclosure: {
           self_contribution_pct: selfContributionPct,
@@ -245,8 +247,8 @@ export const AssignmentDetailPage: React.FC = () => {
       toast.success(`Nộp bài thành công (Phiên bản v${result.version})!`);
 
       // Reset form fields (keep pledge status synced with DB)
-      setSelectedFile(null);
-      setGitRepoUrl("");
+        setSelectedFiles([]);
+        setLinkUrls([""]);
       setStudentComments("");
       setFormErrors({});
 
@@ -580,23 +582,7 @@ export const AssignmentDetailPage: React.FC = () => {
                 )}
               </div>
 
-              {/* Submission Mode Selector */}
-              <div>
-                <label className="mb-2 block text-xs font-semibold uppercase tracking-wider text-[#6b7280]">
-                  Phương thức gửi bài
-                </label>
-                <PillTabs
-                  items={[
-                    { value: "file", label: "Tải lên tệp dự án" },
-                    { value: "git", label: "Kho lưu trữ Git" },
-                  ]}
-                  value={submissionTab}
-                  onChange={setSubmissionTab}
-                />
-              </div>
-
               {/* File Upload Zone (Khóa bởi AcademicIntegrityModal nếu chính sách Vàng/Đỏ chưa ký) */}
-              {submissionTab === "file" && (
                 <div>
                   {isUploadLocked ? (
                     <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-mm-border bg-mm-divider/45 p-8 text-center">
@@ -623,6 +609,7 @@ export const AssignmentDetailPage: React.FC = () => {
                       </MmButton>
                     </div>
                   ) : (
+                  <>
                   <div
                     className={clsx(
                       "relative flex flex-col items-center justify-center rounded-2xl border-2 border-dashed p-8 text-center transition-all",
@@ -634,82 +621,82 @@ export const AssignmentDetailPage: React.FC = () => {
                     <input
                       type="file"
                       id="assignment-file-input"
+                      multiple
                       className="hidden"
                       onChange={(e) => {
-                        if (e.target.files && e.target.files[0]) {
-                          setSelectedFile(e.target.files[0]);
+                        if (e.target.files?.length) {
+                          setSelectedFiles((current) => [...current, ...Array.from(e.target.files || [])]);
                           setFormErrors((prev) => ({ ...prev, file: "" }));
                         }
+                        e.currentTarget.value = "";
                       }}
                     />
                     <div className="rounded-xl bg-white p-3 shadow-xs border border-[#e5e7eb] text-mm-blue-primary">
                       <UploadCloud className="h-6 w-6" />
                     </div>
-                    {selectedFile ? (
-                      <div className="mt-3">
-                        <p className="font-mm-ui text-sm font-semibold text-mm-dark">{selectedFile.name}</p>
-                        <p className="text-xs text-[#6b7280]">
-                          {(selectedFile.size / (1024 * 1024)).toFixed(2)} MB
-                        </p>
-                        <button
-                          type="button"
-                          onClick={() => setSelectedFile(null)}
-                          className="mt-2 inline-flex items-center gap-1 text-xs text-rose-600 hover:underline"
-                        >
-                          Xóa tệp đã chọn
-                        </button>
-                      </div>
-                    ) : (
-                      <div className="mt-3">
+                    <div className="mt-3">
                         <label
                           htmlFor="assignment-file-input"
                           className="cursor-pointer font-mm-ui text-sm font-medium text-mm-blue-primary hover:underline"
                         >
-                          Nhấp để duyệt tệp
+                          Chọn một hoặc nhiều tệp
                         </label>
-                        <span className="text-xs text-[#6b7280]"> hoặc kéo thả vào đây</span>
                         <p className="mt-1 text-xs text-[#9ca3af]">
-                          Định dạng: {assignment.allowed_extensions} (Tối đa {assignment.max_file_size_mb} MB)
+                          Định dạng: {assignment.allowed_extensions} · Tổng dung lượng tối đa {assignment.max_file_size_mb} MB
                         </p>
-                      </div>
-                    )}
+                    </div>
                   </div>
+                  {selectedFiles.length > 0 && (
+                    <ul className="mt-3 divide-y divide-mm-border rounded-xl border border-mm-border bg-white text-left">
+                      {selectedFiles.map((file, index) => (
+                        <li key={`${file.name}-${file.lastModified}-${index}`} className="flex items-center justify-between gap-4 px-4 py-3">
+                          <div className="min-w-0">
+                            <p className="truncate font-mm-ui text-sm font-medium text-mm-heading">{file.name}</p>
+                            <p className="text-xs text-mm-text-secondary">{(file.size / (1024 * 1024)).toFixed(2)} MB</p>
+                          </div>
+                          <button type="button" onClick={() => setSelectedFiles((items) => items.filter((_, i) => i !== index))} className="shrink-0 text-xs font-semibold text-rose-700 hover:underline">
+                            Xóa
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  </>
                   )}
                   {formErrors.file && (
                     <p className="mt-1.5 text-xs text-rose-600">{formErrors.file}</p>
                   )}
                 </div>
-              )}
 
-              {/* Git Repository Zone */}
-              {submissionTab === "git" && (
-                <div className="space-y-1.5">
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-[#6b7280]">
-                    Địa chỉ Git Repository (GitHub, GitLab)
+              <div className="space-y-3 rounded-2xl border border-mm-border bg-white p-4">
+                <div className="flex items-center justify-between gap-3">
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-mm-text-secondary">
+                    Liên kết bài nộp
                   </label>
-                  <div className="relative">
-                    <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-[#9ca3af]">
-                      <GitBranch className="h-4 w-4" />
-                    </div>
-                    <input
-                      type="url"
-                      value={gitRepoUrl}
-                      onChange={(e) => {
-                        setGitRepoUrl(e.target.value);
-                        setFormErrors((prev) => ({ ...prev, git: "" }));
-                      }}
-                      placeholder="https://github.com/organization/repo-name.git"
-                      className={clsx(
-                        "w-full rounded-xl border bg-white py-2.5 pl-10 pr-4 text-sm font-mm-ui text-mm-dark transition-colors focus:outline-none focus:ring-2 focus:ring-mm-blue-primary/20",
-                        formErrors.git ? "border-rose-400" : "border-[#e5e7eb]"
-                      )}
-                    />
-                  </div>
-                  {formErrors.git && (
-                    <p className="text-xs text-rose-600">{formErrors.git}</p>
-                  )}
+                  <button type="button" onClick={() => setLinkUrls((items) => [...items, ""])} className="text-xs font-semibold text-mm-blue-primary hover:underline">
+                    + Thêm liên kết
+                  </button>
                 </div>
-              )}
+                {linkUrls.map((link, index) => (
+                  <div key={`submission-link-${index}`} className="flex items-center gap-2">
+                    <div className="relative min-w-0 flex-1">
+                      <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-mm-text-muted">
+                        <GitBranch className="h-4 w-4" />
+                      </div>
+                      <input
+                        type="url"
+                        value={link}
+                        onChange={(e) => setLinkUrls((items) => items.map((value, i) => i === index ? e.target.value : value))}
+                        placeholder="https://github.com/organization/repository hoặc https://..."
+                        className={clsx("w-full rounded-xl border bg-white py-2.5 pl-10 pr-4 text-sm font-mm-ui text-mm-dark focus:outline-none focus:ring-2 focus:ring-mm-blue-primary/20", formErrors.git ? "border-rose-400" : "border-mm-border")}
+                      />
+                    </div>
+                    {linkUrls.length > 1 && <button type="button" onClick={() => setLinkUrls((items) => items.filter((_, i) => i !== index))} className="shrink-0 px-2 text-xs font-semibold text-rose-700 hover:underline">Xóa</button>}
+                  </div>
+                ))}
+                <p className="text-xs text-mm-text-secondary">Liên kết GitHub công khai sẽ được chụp snapshot theo commit khi nộp bài.</p>
+                {formErrors.git && <p className="text-xs text-rose-600">{formErrors.git}</p>}
+              </div>
 
               {/* Student Comments */}
               <div className="space-y-1.5">
@@ -968,7 +955,7 @@ export const AssignmentDetailPage: React.FC = () => {
               <div className="border-t border-[#f3f4f6] pt-3">
                 <span className="text-[#6b7280]">Quy định nộp trễ (BR-11):</span>
                 <p className="font-medium text-mm-dark mt-0.5">
-                  Trừ {assignment.late_penalty_percent}% / mỗi ngày nộp muộn
+                  Trừ {assignment.late_penalty_percent}% điểm tối đa / mỗi ngày nộp muộn
                 </p>
               </div>
             </div>
@@ -1004,7 +991,7 @@ export const AssignmentDetailPage: React.FC = () => {
                             : "bg-[#ecfdf5] text-[#047857] border border-[#a7f3d0]"
                         )}
                       >
-                        {sub.is_late ? `Trễ (-${sub.late_penalty_applied}%)` : "Đúng hạn"}
+                        {sub.is_late ? `Trễ (-${sub.late_penalty_applied} điểm)` : "Đúng hạn"}
                       </span>
                     </div>
 

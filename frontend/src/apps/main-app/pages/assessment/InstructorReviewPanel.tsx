@@ -276,7 +276,7 @@ export const InstructorReviewPanel: React.FC<InstructorReviewPanelProps> = ({
                     )}
                   >
                     {reviewDetail.is_late
-                      ? `Trễ hạn (-${reviewDetail.late_penalty_applied}%)`
+                      ? `Trễ hạn (-${reviewDetail.late_penalty_applied} điểm)`
                       : "Đúng hạn"}
                   </span>
                 </div>

@@ -4,6 +4,7 @@
 """Assessment and submission lifecycle service enforcing deadlines, late penalties and versioning."""
 
 import asyncio
+import hashlib
 from datetime import datetime, timezone
 import logging
 import math
@@ -11,6 +12,7 @@ import os
 import shutil
 from typing import List, Optional
 import uuid
+from urllib.parse import urlparse
 from fastapi import BackgroundTasks
 from sqlalchemy import desc, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -29,11 +31,13 @@ from app.modules.assessment.exceptions import (
     SubmissionCutoffExceededException,
 )
 from app.modules.assessment.ingestion.digest_builder import UniversalDigestBuilder
-from app.modules.assessment.models import Assignment, AssignmentSubmission, Rubric, VivaTranscript
+from app.modules.assessment.github_snapshot import GitHubSnapshotError, create_github_snapshot
+from app.modules.assessment.models import Assignment, AssignmentSubmission, Rubric, SubmissionArtifact, VivaTranscript
 from app.modules.assessment.schemas import (
     AssignmentDetailResponse,
     AssignmentSummaryItem,
     SubmissionCreateRequest,
+    SubmissionArtifactInput,
     SubmissionGradeRequest,
     SubmissionGradeResponse,
     SubmissionResponse,
@@ -46,6 +50,7 @@ from app.modules.course.models import CourseEnrollment
 from app.modules.system.models import User
 
 logger = logging.getLogger(__name__)
+SUBMISSION_STORAGE_ROOT = "/app/uploads/submissions"
 
 
 class AssessmentSubmissionService:
@@ -77,7 +82,8 @@ class AssessmentSubmissionService:
             select(Assignment)
             .where(Assignment.course_id == course_id)
             .options(
-                selectinload(Assignment.submissions.and_(AssignmentSubmission.user_id == user_id)),
+                selectinload(Assignment.submissions.and_(AssignmentSubmission.user_id == user_id))
+                .selectinload(AssignmentSubmission.artifacts),
                 selectinload(Assignment.rubric),
             )
             .order_by(Assignment.due_date.asc())
@@ -142,7 +148,8 @@ class AssessmentSubmissionService:
             select(Assignment)
             .where(Assignment.id == assignment_id)
             .options(
-                selectinload(Assignment.submissions.and_(AssignmentSubmission.user_id == user_id)),
+                selectinload(Assignment.submissions.and_(AssignmentSubmission.user_id == user_id))
+                .selectinload(AssignmentSubmission.artifacts),
                 selectinload(Assignment.rubric),
             )
         )
@@ -366,10 +373,13 @@ class AssessmentSubmissionService:
         if role != "INSTRUCTOR":
             raise AssessmentAccessDeniedException()
 
+        if payload.score > float(sub.assignment.max_points or 10):
+            raise InvalidSubmissionPayloadException("Grade exceeds the assignment maximum score.")
+        grade_after_penalty = max(0.0, float(payload.score) - float(sub.late_penalty_applied or 0))
         graded_at = datetime.now(timezone.utc).isoformat()
         disclosure = dict(sub.ai_disclosure_data or {})
         disclosure["_teacher_grade"] = {
-            "score": float(payload.score),
+            "score": grade_after_penalty,
             "feedback": (payload.feedback or "").strip() or None,
             "rubric_scores": dict(payload.rubric_scores or {}),
             "graded_by": str(current_user.id),
@@ -383,7 +393,7 @@ class AssessmentSubmissionService:
         return SubmissionGradeResponse(
             submission_id=sub.id,
             status=sub.status,
-            score=float(payload.score),
+            score=grade_after_penalty,
             feedback=(payload.feedback or "").strip() or None,
             rubric_scores=dict(payload.rubric_scores or {}),
             graded_at=graded_at,
@@ -403,6 +413,7 @@ class AssessmentSubmissionService:
             select(Assignment)
             .where(Assignment.id == assignment_id)
             .options(selectinload(Assignment.course))
+            .with_for_update()
         )
         res = await db.execute(stmt)
         assignment = res.scalar_one_or_none()
@@ -434,7 +445,8 @@ class AssessmentSubmissionService:
             delta_seconds = (now - assignment.due_date).total_seconds()
             days_late = math.ceil(delta_seconds / 86400.0)
             penalty_rate = float(assignment.late_penalty_percent)
-            late_penalty_applied = min(100.0, days_late * penalty_rate)
+            max_points = float(assignment.max_points or 10)
+            late_penalty_applied = min(max_points, days_late * (penalty_rate / 100.0) * max_points)
 
         # 4. Validate payload completeness and persisted academic integrity pledge (BR-PLG-02 / E-PLG-01)
         if not payload.is_pledge_signed:
@@ -444,32 +456,112 @@ class AssessmentSubmissionService:
         if not has_db_pledge:
             raise IntegrityPledgeRequiredException()
 
-        if not payload.file_url and not payload.git_repo_url:
-            raise InvalidSubmissionPayloadException("Submission must provide either a file upload URL or a Git repository link.")
+        artifact_inputs = list(payload.artifacts)
+        if not artifact_inputs:
+            if payload.file_url:
+                artifact_inputs.append(SubmissionArtifactInput(
+                    artifact_type="FILE", url=payload.file_url, file_name=payload.file_name
+                ))
+            if payload.git_repo_url:
+                artifact_inputs.append(SubmissionArtifactInput(
+                    artifact_type="LINK", url=payload.git_repo_url
+                ))
+        if not artifact_inputs:
+            raise InvalidSubmissionPayloadException("Submission must contain at least one file or link.")
 
         sub_type = (assignment.submission_type or "HYBRID").upper()
-        if sub_type == "FILE_UPLOAD" and not payload.file_url:
+        has_file = any(item.artifact_type == "FILE" for item in artifact_inputs)
+        has_link = any(item.artifact_type == "LINK" for item in artifact_inputs)
+        if sub_type == "FILE_UPLOAD" and not has_file:
             raise InvalidSubmissionPayloadException("This assignment requires a file upload.")
-        if sub_type == "GIT_REPOSITORY" and not payload.git_repo_url:
+        if sub_type == "GIT_REPOSITORY" and not has_link:
             raise InvalidSubmissionPayloadException("This assignment requires a Git repository URL.")
 
-        if payload.file_url and assignment.allowed_extensions:
-            target_name = payload.file_name or payload.file_url
-            ext = os.path.splitext(target_name)[1].lower()
-            allowed = [e.strip().lower() for e in assignment.allowed_extensions.split(",") if e.strip()]
-            if allowed and "*" not in allowed and ext and ext not in allowed:
+        allowed = [e.strip().lower() for e in (assignment.allowed_extensions or "").split(",") if e.strip()]
+        local_files: list[tuple[SubmissionArtifactInput, str, Optional[int], Optional[str]]] = []
+        total_file_bytes = 0
+        for item in artifact_inputs:
+            parsed = urlparse(item.url)
+            if item.artifact_type == "LINK":
+                if parsed.scheme != "https" or not parsed.hostname:
+                    raise InvalidSubmissionPayloadException("External links must use HTTPS.")
+                continue
+            filename = item.file_name or os.path.basename(parsed.path or item.url)
+            extension = os.path.splitext(filename)[1].lower()
+            if allowed and "*" not in allowed and extension and extension not in allowed:
                 raise InvalidSubmissionPayloadException(
-                    f"Unsupported file extension '{ext}'. Allowed: {assignment.allowed_extensions}"
+                    f"Unsupported upload file format: {extension}. Allowed: {assignment.allowed_extensions}"
                 )
+            size: Optional[int] = None
+            checksum: Optional[str] = None
+            if os.path.isabs(item.url) and os.path.isfile(item.url):
+                upload_root = os.path.realpath(os.path.join(SUBMISSION_STORAGE_ROOT, str(user_id)))
+                real_file = os.path.realpath(item.url)
+                if os.path.commonpath([upload_root, real_file]) != upload_root:
+                    raise InvalidSubmissionPayloadException("Tệp tải lên không thuộc phiên tải của sinh viên này.")
+                size = os.path.getsize(real_file)
+                digest = hashlib.sha256()
+                with open(real_file, "rb") as uploaded:
+                    for chunk in iter(lambda: uploaded.read(1024 * 1024), b""):
+                        digest.update(chunk)
+                checksum = digest.hexdigest()
+            if size is not None:
+                total_file_bytes += size
+            local_files.append((item, filename, size, checksum))
 
-        # 5. Validate Git URL if provided (E-GIT-01)
-        if payload.git_repo_url:
-            if not (payload.git_repo_url.startswith("https://") or payload.git_repo_url.startswith("http://")):
-                raise PublicGitRepositoryException(payload.git_repo_url)
-            if background_tasks is not None:
-                is_accessible = await self._verify_public_git_repo(payload.git_repo_url)
-                if not is_accessible:
-                    raise PublicGitRepositoryException(payload.git_repo_url)
+        max_total_bytes = int(assignment.max_file_size_mb or 25) * 1024 * 1024
+        if total_file_bytes > max_total_bytes:
+            raise InvalidSubmissionPayloadException(
+                f"Tổng dung lượng tệp vượt quá giới hạn {assignment.max_file_size_mb} MB."
+            )
+
+        # Snapshot every GitHub link by commit; other HTTPS links remain typed LINK artifacts.
+        artifact_records: list[SubmissionArtifact] = []
+        first_file_path: Optional[str] = None
+        git_repo_url = payload.git_repo_url
+        git_commit_sha: Optional[str] = None
+        for item, filename, size, checksum in local_files:
+            parsed = urlparse(item.url)
+            if item.artifact_type == "LINK":
+                is_github = parsed.hostname == "github.com"
+                if is_github:
+                    destination = os.path.join(
+                        SUBMISSION_STORAGE_ROOT, str(user_id), str(assignment_id),
+                        f"snapshot-{uuid.uuid4().hex}.zip",
+                    )
+                    try:
+                        snapshot = await create_github_snapshot(item.url, destination)
+                    except GitHubSnapshotError as exc:
+                        raise PublicGitRepositoryException(item.url) from exc
+                    git_repo_url = snapshot.repo_url
+                    git_commit_sha = snapshot.commit_sha
+                    first_file_path = first_file_path or snapshot.file_path
+                    artifact_records.append(SubmissionArtifact(
+                        id=uuid.uuid4(),
+                        artifact_type="GIT_SNAPSHOT",
+                        storage_key=os.path.relpath(snapshot.file_path, SUBMISSION_STORAGE_ROOT).replace(os.sep, "/"),
+                        original_name=f"{snapshot.commit_sha[:12]}.zip", source_url=snapshot.repo_url,
+                        media_type="application/zip", byte_size=snapshot.byte_size,
+                        sha256_checksum=snapshot.sha256_checksum, github_commit_sha=snapshot.commit_sha,
+                        scan_status="PENDING",
+                    ))
+                else:
+                    artifact_records.append(SubmissionArtifact(
+                        id=uuid.uuid4(),
+                        artifact_type="LINK", source_url=item.url,
+                        original_name=item.file_name, scan_status="NOT_APPLICABLE",
+                    ))
+                continue
+            local_path = item.url if os.path.isabs(item.url) else None
+            if local_path and os.path.isfile(local_path):
+                first_file_path = first_file_path or local_path
+            artifact_records.append(SubmissionArtifact(
+                id=uuid.uuid4(),
+                artifact_type="FILE",
+                storage_key=os.path.relpath(local_path, SUBMISSION_STORAGE_ROOT).replace(os.sep, "/") if local_path else item.url,
+                original_name=filename, source_url=None if local_path else item.url,
+                byte_size=size, sha256_checksum=checksum, scan_status="PENDING",
+            ))
 
         # 6. Validate AI disclosure length (E-1)
         if not payload.ai_disclosure or len(payload.ai_disclosure.usage_description.strip()) < 20:
@@ -506,8 +598,10 @@ class AssessmentSubmissionService:
             user_id=user_id,
             version=new_version,
             project_title=payload.project_title,
-            file_url=payload.file_url,
-            git_repo_url=payload.git_repo_url,
+            file_url=first_file_path or payload.file_url,
+            git_repo_url=git_repo_url,
+            github_commit_sha=git_commit_sha,
+            rubric_version=rubric.version if rubric else None,
             comments=payload.comments,
             ai_disclosure_data=payload.ai_disclosure.model_dump(),
             self_contribution_pct=payload.ai_disclosure.self_contribution_pct,
@@ -517,6 +611,9 @@ class AssessmentSubmissionService:
             late_penalty_applied=late_penalty_applied,
             status="PENDING_VIVA" if assignment.is_viva_required else "SUBMITTED"
         )
+        for artifact in artifact_records:
+            artifact.submission_id = submission.id
+            submission.artifacts.append(artifact)
         db.add(submission)
         await db.flush()
 
@@ -548,8 +645,8 @@ class AssessmentSubmissionService:
                     question_count=assignment.viva_question_count,
                     course_name=course_name,
                     project_title=submission.project_title or "",
-                    file_url=payload.file_url,
-                    git_repo_url=payload.git_repo_url,
+                    file_url=first_file_path or payload.file_url,
+                    git_repo_url=None,
                     file_name=payload.file_name,
                     ai_disclosure=payload.ai_disclosure.model_dump(),
                 )
