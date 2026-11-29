@@ -74,7 +74,32 @@ python scripts/seed_data.py
 
 ---
 
-## 5. Development Standards and Governance
+## 5. Applying Database Changes to Existing Volumes
+
+PostgreSQL runs files in `infra/database/init-scripts` automatically only when its data volume is initialized for the first time. A database that already has a `postgres_data` volume does not pick up newly added init scripts when containers restart.
+
+Before updating an existing environment, place the application in maintenance/read-only mode and save a PostgreSQL backup outside the database container:
+
+```bash
+docker compose exec -T postgres sh -lc 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' > adlas-before-gradebook-lock.dump
+```
+
+Apply migrations in order and stop on the first SQL error:
+
+```bash
+docker compose exec -T postgres sh -lc 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f /docker-entrypoint-initdb.d/16-gradebook-publication-locking.sql'
+docker compose exec -T postgres sh -lc 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f /docker-entrypoint-initdb.d/17-gradebook-lock-write-serialization.sql'
+```
+
+Verify that the request table and grade/roster guard triggers exist before deploying the backend that exposes publication and emergency-unlock endpoints:
+
+```bash
+docker compose exec -T postgres sh -lc 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "SELECT to_regclass('\''gradebook.gradebook_unlock_requests'\''); SELECT count(*) FROM pg_trigger WHERE NOT tgisinternal AND tgname LIKE '\''trg_guard_lock_%'\'';"'
+```
+
+There are no destructive down migrations for scripts 16–17. If deployment must be rolled back, stop application writes and restore the pre-migration backup into a separately verified database, then switch the application back only after checking the restored schema and data. Do not manually drop the unlock table or lock triggers from a database that may contain approved requests or locked grades. Fresh/replay rehearsal passed on an isolated database; run the same procedure against an anonymized production snapshot before a real deployment.
+
+## 6. Development Standards and Governance
 
 - Formatting: Ruff (Backend) and ESLint/Prettier (Frontend).
 - Commit Convention: Conventional Commits (`feat`, `fix`, `docs`, `refactor`, `test`, `chore`).
