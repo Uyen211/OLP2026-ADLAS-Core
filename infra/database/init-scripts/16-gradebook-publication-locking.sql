@@ -1,4 +1,22 @@
 -- Gradebook publication, emergency unlock workflow, and database-level lock guard.
+BEGIN;
+
+DO $$
+BEGIN
+    IF to_regclass('gradebook.course_gradebook_locks') IS NULL
+       OR to_regclass('gradebook.gradebook_groups') IS NULL
+       OR to_regclass('gradebook.gradebook_columns') IS NULL
+       OR to_regclass('gradebook.grades') IS NULL
+       OR to_regclass('gradebook.course_final_grades') IS NULL
+       OR to_regclass('gradebook.course_gradebook_versions') IS NULL
+       OR to_regclass('course.course_enrollments') IS NULL
+       OR to_regclass('course.course_groups') IS NULL
+       OR to_regclass('course.course_group_members') IS NULL THEN
+        RAISE EXCEPTION 'Migration 16 requires the complete Gradebook schema from migrations 09 and 14';
+    END IF;
+END;
+$$;
+
 ALTER TABLE gradebook.course_gradebook_locks
     ADD COLUMN IF NOT EXISTS unlock_expires_at TIMESTAMPTZ NULL;
 
@@ -101,3 +119,5 @@ DROP TRIGGER IF EXISTS trg_guard_locked_gradebook_group_members ON course.course
 CREATE TRIGGER trg_guard_locked_gradebook_group_members
 BEFORE INSERT OR UPDATE OR DELETE ON course.course_group_members
 FOR EACH ROW EXECUTE FUNCTION gradebook.reject_locked_course_writes();
+
+COMMIT;

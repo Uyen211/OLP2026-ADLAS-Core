@@ -4,6 +4,7 @@
 """Pure unit tests for Academic Grade Reporting (T2-P-M6-03): Sanitizer, TT08, Excel, CSV, PDF."""
 
 from datetime import datetime, timezone
+from dataclasses import replace
 from decimal import Decimal
 import io
 from unittest.mock import AsyncMock, MagicMock
@@ -170,6 +171,8 @@ def test_excel_builder_two_sheets_watermark_and_sanitization():
     all_values = [cell.value for row in ws_grades.iter_rows() for cell in row if cell.value is not None]
     assert WATERMARK_TEXT in all_values
     assert "'=SUM(A1:A2) Nguyễn Văn A" in all_values
+    lo_values = [cell.value for row in wb[SHEET_LO].iter_rows() for cell in row if cell.value is not None]
+    assert WATERMARK_TEXT in lo_values
     wb.close()
 
     # Locked -> NO Watermark
@@ -178,6 +181,8 @@ def test_excel_builder_two_sheets_watermark_and_sanitization():
     assert wb_locked.sheetnames == [SHEET_GRADES, SHEET_LO]
     locked_vals = [cell.value for row in wb_locked[SHEET_GRADES].iter_rows() for cell in row if cell.value is not None]
     assert WATERMARK_TEXT not in locked_vals
+    locked_lo_values = [cell.value for row in wb_locked[SHEET_LO].iter_rows() for cell in row if cell.value is not None]
+    assert WATERMARK_TEXT not in locked_lo_values
     wb_locked.close()
 
 
@@ -187,21 +192,31 @@ def test_csv_builder_utf8_bom_and_formula_sanitized():
     text = csv_bytes.decode("utf-8-sig")
     assert "'=SUM(A1:A2) Nguyễn Văn A" in text
     assert "DU_KIEN" in text
+    official_text = build_csv(_sample_report(is_locked=True)).decode("utf-8-sig")
+    assert "CHINH_THUC" in official_text
+    assert WATERMARK_TEXT not in official_text
 
 
 def test_pdf_builder_valid_a4_landscape_and_watermark():
-    draft_pdf = build_pdf(_sample_report(is_locked=False))
+    base_report = _sample_report(is_locked=False)
+    draft_report = replace(base_report, rows=base_report.rows * 20)
+    draft_pdf = build_pdf(draft_report)
     assert draft_pdf.startswith(b"%PDF-")
     doc = fitz.open(stream=draft_pdf, filetype="pdf")
-    assert doc.page_count >= 1
+    assert doc.page_count > 1
     rect = doc[0].rect
     assert rect.width > rect.height  # A4 landscape
-    page_text = doc[0].get_text()
-    assert "IT3080" in page_text
+    for page in doc:
+        page_text = page.get_text()
+        assert WATERMARK_TEXT in page_text
+    assert "IT3080" in doc[0].get_text()
     doc.close()
 
     locked_pdf = build_pdf(_sample_report(is_locked=True))
     assert locked_pdf.startswith(b"%PDF-")
+    official_doc = fitz.open(stream=locked_pdf, filetype="pdf")
+    assert all(WATERMARK_TEXT not in page.get_text() for page in official_doc)
+    official_doc.close()
 
 
 # ----------------------------------------------------------------------

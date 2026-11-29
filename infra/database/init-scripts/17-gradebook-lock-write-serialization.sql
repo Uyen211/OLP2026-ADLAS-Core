@@ -1,5 +1,21 @@
 -- Serialize even direct SQL gradebook writes with lock/unlock transactions.
 -- Application write paths use the same key before taking row locks.
+BEGIN;
+
+DO $$
+BEGIN
+    IF to_regclass('gradebook.gradebook_unlock_requests') IS NULL
+       OR to_regclass('gradebook.course_gradebook_locks') IS NULL
+       OR to_regclass('gradebook.gradebook_groups') IS NULL
+       OR to_regclass('gradebook.gradebook_columns') IS NULL
+       OR to_regclass('gradebook.grades') IS NULL
+       OR to_regclass('gradebook.course_final_grades') IS NULL
+       OR to_regclass('gradebook.course_gradebook_versions') IS NULL THEN
+        RAISE EXCEPTION 'Migration 17 requires migration 16 and the Gradebook schema from migrations 09 and 14';
+    END IF;
+END;
+$$;
+
 CREATE OR REPLACE FUNCTION gradebook.reject_locked_course_writes()
 RETURNS TRIGGER AS $$
 DECLARE
@@ -48,7 +64,10 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
--- Migration 09 installed a second grade-only guard with a separate bypass
--- setting and legacy error code. The new guard covers this table as well and
--- must be the sole source of lock/temporary-unlock semantics.
+-- Earlier bootstrap and migration 09 both installed grade-only guards with
+-- independent bypass settings and error semantics. The new guard covers this
+-- table as well and must be the sole source of lock/temporary-unlock semantics.
+DROP TRIGGER IF EXISTS trg_prevent_locked_grade_mutation ON gradebook.grades;
 DROP TRIGGER IF EXISTS trg_grades_respect_course_lock ON gradebook.grades;
+
+COMMIT;

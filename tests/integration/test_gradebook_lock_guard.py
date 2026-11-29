@@ -29,6 +29,12 @@ async def test_locked_grade_and_roster_writes_are_blocked_and_unlock_expiry_relo
 
     course_id, instructor_id, student_id = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
     try:
+        grade_guards = await conn.fetch(
+            """SELECT tgname FROM pg_trigger
+               WHERE tgrelid = 'gradebook.grades'::regclass AND NOT tgisinternal
+               ORDER BY tgname"""
+        )
+        assert [row["tgname"] for row in grade_guards] == ["trg_guard_lock_grades"]
         await conn.executemany(
             """INSERT INTO identity.users (id, email, full_name, password_hash)
                VALUES ($1, $2, $3, $4)""",

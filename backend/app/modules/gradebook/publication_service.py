@@ -274,6 +274,13 @@ class GradebookPublicationService:
     async def request_unlock(self, course_id: uuid.UUID, payload: GradebookUnlockRequestCreate,
                              actor: User) -> GradebookUnlockRequestResponse:
         await self._authorize_instructor(course_id, actor)
+        # Keep a single lock order with gradebook finalization and unlock decisions:
+        # course advisory lock first, then the course lock row, then request rows.
+        # Otherwise an unlock request can hold the lock row while an admin decision
+        # holds the request row, leaving the two transactions waiting on each other.
+        await self.db.execute(select(func.pg_advisory_xact_lock(
+            func.hashtextextended(f"gradebook-final-lock:{course_id}", 0)
+        )))
         lock = await self.repo.get_course_lock(course_id, for_update=True)
         if not self._effective_locked(lock):
             raise self._error(409, "E-GB-NOT-LOCKED", "Chỉ có thể yêu cầu mở khóa khi sổ điểm đang khóa.")

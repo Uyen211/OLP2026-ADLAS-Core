@@ -3,6 +3,8 @@
 
 """Grade publication visibility and emergency unlock API integration tests."""
 
+import asyncio
+from contextvars import ContextVar
 import os
 import uuid
 
@@ -10,12 +12,13 @@ from httpx import ASGITransport, AsyncClient
 import pytest
 import pytest_asyncio
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from app.core.database import get_db
 from app.main import app
 from app.modules.identity.dependencies import CurrentUser, get_current_user
 from app.modules.system.models import User
+from dotenv import load_dotenv
 
 
 @pytest_asyncio.fixture
@@ -139,3 +142,122 @@ async def test_publish_student_visibility_rbac_and_emergency_unlock(publication_
     lock_state = (await session.execute(text("SELECT is_locked, unlock_expires_at FROM gradebook.course_gradebook_locks WHERE course_id = :course"),
                                         {"course": course_id})).one()
     assert lock_state.is_locked is False and lock_state.unlock_expires_at is not None
+
+
+@pytest.mark.asyncio
+async def test_unlock_request_races_with_admin_decision_without_deadlock():
+    """Concurrent public API writes must follow the same course lock order."""
+    env_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".env"))
+    load_dotenv(env_path)
+    url = os.environ.get("DATABASE_URL")
+    if not url:
+        pytest.skip("DATABASE_URL is not configured for PostgreSQL integration tests")
+    if url.startswith("postgresql://"):
+        url = url.replace("postgresql://", "postgresql+asyncpg://", 1)
+
+    engine = create_async_engine(url, pool_pre_ping=True, pool_size=4)
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    course_id, instructor_id, admin_id = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+    suffix = course_id.hex[:8]
+    instructor = User(id=instructor_id, email=f"instructor-{suffix}@example.test", full_name="Instructor",
+                      password_hash="test-only", system_role="USER")
+    admin = User(id=admin_id, email=f"admin-{suffix}@example.test", full_name="Admin",
+                 password_hash="test-only", system_role="ADMIN")
+    actor_context: ContextVar[User] = ContextVar("gradebook_unlock_race_actor")
+    saved_overrides = app.dependency_overrides.copy()
+
+    async def _get_db():
+        async with sessions() as session:
+            yield session
+
+    async def _get_user():
+        return CurrentUser(user=actor_context.get(), token="integration-test-token")
+
+    try:
+        async with engine.begin() as connection:
+            await connection.execute(text("""INSERT INTO identity.users
+                (id, email, full_name, password_hash, system_role)
+                VALUES (:id, :email, :name, 'test-only', :role)"""), [
+                {"id": instructor_id, "email": instructor.email, "name": "Instructor", "role": "USER"},
+                {"id": admin_id, "email": admin.email, "name": "Admin", "role": "ADMIN"},
+            ])
+            await connection.execute(text("""INSERT INTO course.courses
+                (id, course_code, section_code, name, semester, credits, start_date, end_date, created_by, status)
+                VALUES (:id, 'UNLOCKRACE', :section, 'Unlock Race Test', '2026-1', 3,
+                        CURRENT_DATE, CURRENT_DATE + 14, :instructor, 'PUBLISHED')"""),
+                {"id": course_id, "section": suffix, "instructor": instructor_id})
+            await connection.execute(text("""INSERT INTO course.course_enrollments
+                (course_id, user_id, contextual_role)
+                VALUES (:course, :instructor, 'INSTRUCTOR')"""),
+                {"course": course_id, "instructor": instructor_id})
+            await connection.execute(text("""INSERT INTO gradebook.course_gradebook_locks
+                (course_id, is_locked) VALUES (:course, TRUE)"""), {"course": course_id})
+
+        app.dependency_overrides[get_db] = _get_db
+        app.dependency_overrides[get_current_user] = _get_user
+        transport = ASGITransport(app=app)
+        async with AsyncClient(transport=transport, base_url="http://testserver") as client:
+            for attempt in range(3):
+                async with engine.begin() as connection:
+                    request_id = (await connection.execute(text("""INSERT INTO gradebook.gradebook_unlock_requests
+                        (course_id, requester_id, reference_code, request_reason, status, expires_at)
+                        VALUES (:course, :requester, :reference, 'Race test decision reason is sufficiently detailed.',
+                                'PENDING', NOW() + INTERVAL '7 days') RETURNING id"""), {
+                        "course": course_id, "requester": instructor_id, "reference": f"RACE-{suffix}-{attempt}",
+                    })).scalar_one()
+
+                async def request_again():
+                    token = actor_context.set(instructor)
+                    try:
+                        return await client.post(f"/api/v1/gradebook/courses/{course_id}/unlock-requests", json={
+                            "reference_code": f"DUP-{suffix}-{attempt}",
+                            "request_reason": "Concurrent duplicate request used to verify transaction lock ordering.",
+                        })
+                    finally:
+                        actor_context.reset(token)
+
+                async def decide():
+                    token = actor_context.set(admin)
+                    try:
+                        return await client.post(f"/api/v1/gradebook/unlock-requests/{request_id}/decision", json={
+                            "decision": "APPROVE",
+                            "decision_reason": "Concurrent integration decision by a different administrator.",
+                        })
+                    finally:
+                        actor_context.reset(token)
+
+                duplicate_response, decision_response = await asyncio.wait_for(
+                    asyncio.gather(request_again(), decide()), timeout=15,
+                )
+                assert decision_response.status_code == 200, decision_response.text
+                assert duplicate_response.status_code == 409, duplicate_response.text
+                async with engine.connect() as connection:
+                    pending_count = (await connection.execute(text("""SELECT count(*) FROM gradebook.gradebook_unlock_requests
+                        WHERE course_id = :course AND status = 'PENDING'"""), {"course": course_id})).scalar_one()
+                assert pending_count == 0
+                if attempt < 2:
+                    async with engine.begin() as connection:
+                        await connection.execute(text("""UPDATE gradebook.course_gradebook_locks
+                            SET is_locked = TRUE, unlock_expires_at = NULL WHERE course_id = :course"""),
+                            {"course": course_id})
+    finally:
+        app.dependency_overrides.clear()
+        app.dependency_overrides.update(saved_overrides)
+        async with engine.begin() as connection:
+            await connection.execute(text("ALTER TABLE gradebook.grade_audit_logs DISABLE TRIGGER trg_grade_audit_logs_immutable"))
+            await connection.execute(text("DELETE FROM gradebook.grade_audit_logs WHERE course_id = :course"),
+                                     {"course": course_id})
+            await connection.execute(text("""DELETE FROM system.outbox_events WHERE aggregate_id IN
+                (SELECT id FROM gradebook.gradebook_unlock_requests WHERE course_id = :course)
+                OR aggregate_id = :course"""), {"course": course_id})
+            await connection.execute(text("DELETE FROM gradebook.gradebook_unlock_requests WHERE course_id = :course"),
+                                     {"course": course_id})
+            await connection.execute(text("DELETE FROM gradebook.course_gradebook_locks WHERE course_id = :course"),
+                                     {"course": course_id})
+            await connection.execute(text("DELETE FROM course.course_enrollments WHERE course_id = :course"),
+                                     {"course": course_id})
+            await connection.execute(text("DELETE FROM course.courses WHERE id = :course"), {"course": course_id})
+            await connection.execute(text("DELETE FROM identity.users WHERE id IN (:instructor, :admin)"),
+                                     {"instructor": instructor_id, "admin": admin_id})
+            await connection.execute(text("ALTER TABLE gradebook.grade_audit_logs ENABLE TRIGGER trg_grade_audit_logs_immutable"))
+        await engine.dispose()

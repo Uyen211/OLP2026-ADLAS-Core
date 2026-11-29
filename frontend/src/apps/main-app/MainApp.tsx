@@ -22,29 +22,29 @@ import "./theme/minimax.css";
 import { authService } from "../../services/authService";
 import { useAuthStore } from "../../stores/authStore";
 import { ToastContainer } from "./components/Toast";
-import { ForgotPasswordPage } from "./pages/auth/ForgotPasswordPage";
-import { LoginPage } from "./pages/auth/LoginPage";
-import { ProfileSettingsPage } from "./pages/auth/ProfileSettingsPage";
-import { RegisterPage } from "../../features/tv3/auth/pages/RegisterPage";
-import { ProjectGroupWorkspacePage } from "../../features/tv3/assessment/pages/ProjectGroupWorkspacePage";
-import { PeerReviewPage } from "../../features/tv3/assessment/pages/PeerReviewPage";
-import { QuestionBankPage } from "../../features/tv3/examination/pages/QuestionBankPage";
-import { MfaVerifyPage } from "./pages/auth/MfaVerifyPage";
-import { ResetPasswordPage } from "./pages/auth/ResetPasswordPage";
-import { CourseDetailPage } from "./pages/course/CourseDetailPage";
-import { CourseListPage } from "./pages/course/CourseListPage";
-import { StudentRosterPage } from "./pages/course/StudentRosterPage";
-import { AssignmentDetailPage } from "./pages/assessment/AssignmentDetailPage";
-import { RubricBuilderPage } from "./pages/assessment/RubricBuilderPage";
-import { VivaSandboxPage } from "./pages/assessment/VivaSandboxPage";
-import { ExamManagementPage } from "./pages/examination/ExamManagementPage";
-import { ExamResultPage } from "./pages/examination/ExamResultPage";
-import { ExamTakingPage } from "./pages/examination/ExamTakingPage";
-import { GradeReportPage } from "./pages/reports/GradeReportPage";
-import { GradebookPage } from "./pages/gradebook/GradebookPage";
-import { SpeedGraderPage } from "./pages/assessment/SpeedGraderPage";
-import { MyGradesPage } from "./pages/gradebook/MyGradesPage";
-import { GradebookUnlockAdminPage } from "./pages/gradebook/GradebookUnlockAdminPage";
+const ForgotPasswordPage = React.lazy(() => import("./pages/auth/ForgotPasswordPage").then((module) => ({ default: module.ForgotPasswordPage })));
+const LoginPage = React.lazy(() => import("./pages/auth/LoginPage").then((module) => ({ default: module.LoginPage })));
+const ProfileSettingsPage = React.lazy(() => import("./pages/auth/ProfileSettingsPage").then((module) => ({ default: module.ProfileSettingsPage })));
+const RegisterPage = React.lazy(() => import("../../features/tv3/auth/pages/RegisterPage").then((module) => ({ default: module.RegisterPage })));
+const ProjectGroupWorkspacePage = React.lazy(() => import("../../features/tv3/assessment/pages/ProjectGroupWorkspacePage").then((module) => ({ default: module.ProjectGroupWorkspacePage })));
+const PeerReviewPage = React.lazy(() => import("../../features/tv3/assessment/pages/PeerReviewPage").then((module) => ({ default: module.PeerReviewPage })));
+const QuestionBankPage = React.lazy(() => import("../../features/tv3/examination/pages/QuestionBankPage").then((module) => ({ default: module.QuestionBankPage })));
+const MfaVerifyPage = React.lazy(() => import("./pages/auth/MfaVerifyPage").then((module) => ({ default: module.MfaVerifyPage })));
+const ResetPasswordPage = React.lazy(() => import("./pages/auth/ResetPasswordPage").then((module) => ({ default: module.ResetPasswordPage })));
+const CourseDetailPage = React.lazy(() => import("./pages/course/CourseDetailPage").then((module) => ({ default: module.CourseDetailPage })));
+const CourseListPage = React.lazy(() => import("./pages/course/CourseListPage").then((module) => ({ default: module.CourseListPage })));
+const StudentRosterPage = React.lazy(() => import("./pages/course/StudentRosterPage").then((module) => ({ default: module.StudentRosterPage })));
+const AssignmentDetailPage = React.lazy(() => import("./pages/assessment/AssignmentDetailPage").then((module) => ({ default: module.AssignmentDetailPage })));
+const RubricBuilderPage = React.lazy(() => import("./pages/assessment/RubricBuilderPage").then((module) => ({ default: module.RubricBuilderPage })));
+const VivaSandboxPage = React.lazy(() => import("./pages/assessment/VivaSandboxPage").then((module) => ({ default: module.VivaSandboxPage })));
+const ExamManagementPage = React.lazy(() => import("./pages/examination/ExamManagementPage").then((module) => ({ default: module.ExamManagementPage })));
+const ExamResultPage = React.lazy(() => import("./pages/examination/ExamResultPage").then((module) => ({ default: module.ExamResultPage })));
+const ExamTakingPage = React.lazy(() => import("./pages/examination/ExamTakingPage").then((module) => ({ default: module.ExamTakingPage })));
+const GradeReportPage = React.lazy(() => import("./pages/reports/GradeReportPage").then((module) => ({ default: module.GradeReportPage })));
+const GradebookPage = React.lazy(() => import("./pages/gradebook/GradebookPage").then((module) => ({ default: module.GradebookPage })));
+const SpeedGraderPage = React.lazy(() => import("./pages/assessment/SpeedGraderPage").then((module) => ({ default: module.SpeedGraderPage })));
+const MyGradesPage = React.lazy(() => import("./pages/gradebook/MyGradesPage").then((module) => ({ default: module.MyGradesPage })));
+const GradebookUnlockAdminPage = React.lazy(() => import("./pages/gradebook/GradebookUnlockAdminPage").then((module) => ({ default: module.GradebookUnlockAdminPage })));
 
 const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const accessToken = useAuthStore((s) => s.accessToken);
@@ -73,6 +73,7 @@ export const MainApp: React.FC = () => {
   return (
     <div className="mm-root">
       <ToastContainer />
+      <React.Suspense fallback={<div role="status" className="p-6 text-sm text-mm-text-secondary">Đang tải trang…</div>}>
       <Routes>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
@@ -268,6 +269,7 @@ export const MainApp: React.FC = () => {
           }
         />
       </Routes>
+      </React.Suspense>
     </div>
   );
 };
