@@ -15,6 +15,12 @@ from app.modules.assessment.authoring_schemas import (
     AssignmentUpdateRequest,
     GroupJoinDecisionRequest,
     GroupJoinRequestResponse,
+    GroupMemberManageRequest,
+    GroupLeaderAssignRequest,
+    AssignmentRosterStudentResponse,
+    LeaderNominationRequest,
+    LeaderVoteRequest,
+    LeaderElectionStatusResponse,
     MilestoneResponse,
     MilestonesBatchCreateRequest,
     PeerReviewResponse,
@@ -28,6 +34,7 @@ from app.modules.assessment.authoring_schemas import (
     StudentGroupCreateRequest,
     StudentGroupJoinRequest,
     StudentGroupResponse,
+    StudentGroupUpdateRequest,
     TopicCreateRequest,
     TopicResponse,
     TopicSelectRequest,
@@ -142,6 +149,12 @@ async def sign_integrity_pledge(
     response_model=list[MilestoneResponse],
     status_code=status.HTTP_201_CREATED,
 )
+@router.post(
+    "/assignments/{assignment_id}/milestones/batch",
+    response_model=list[MilestoneResponse],
+    status_code=status.HTTP_201_CREATED,
+    include_in_schema=False,
+)
 async def create_milestones(
     assignment_id: uuid.UUID,
     payload: MilestonesBatchCreateRequest,
@@ -210,6 +223,7 @@ def _to_student_group_response(group) -> StudentGroupResponse:
         topic_title=group.topic.title if group.topic else None,
         leader_student_id=group.leader_student_id,
         is_finalized=group.is_finalized,
+        is_archived=group.is_archived,
         created_at=group.created_at,
         updated_at=group.updated_at,
         members=[
@@ -218,7 +232,8 @@ def _to_student_group_response(group) -> StudentGroupResponse:
                 "group_id": m.group_id,
                 "student_id": m.student_id,
                 "student_name": m.student.full_name if m.student else None,
-                "student_email": m.student.email if m.student else None,
+                # Group membership is visible to enrolled peers; contact details stay private.
+                "student_email": None,
                 "role": m.role,
                 "joined_at": m.joined_at,
             }
@@ -238,6 +253,15 @@ async def list_groups(
 ):
     groups = await GroupService(db).list_groups(assignment_id, current_user.user)
     return [_to_student_group_response(g) for g in groups]
+
+
+@router.get("/assignments/{assignment_id}/group-roster", response_model=list[AssignmentRosterStudentResponse])
+async def list_assignment_group_roster(
+    assignment_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    current_user: CurrentUser = Depends(get_current_user),
+):
+    return await GroupService(db).list_assignment_students(assignment_id, current_user.user)
 
 
 @router.get(
@@ -272,6 +296,92 @@ async def create_group(
         topic_id=payload.topic_id,
     )
     return _to_student_group_response(group)
+
+
+@router.put("/groups/{group_id}", response_model=StudentGroupResponse)
+async def update_group(
+    group_id: uuid.UUID,
+    payload: StudentGroupUpdateRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: CurrentUser = Depends(get_current_user),
+):
+    group = await GroupService(db).manage_group(
+        group_id, current_user.user, group_name=payload.group_name, is_finalized=payload.is_finalized,
+    )
+    return _to_student_group_response(group)
+
+
+@router.delete("/groups/{group_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def archive_group(
+    group_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    current_user: CurrentUser = Depends(get_current_user),
+):
+    await GroupService(db).archive_group(group_id, current_user.user)
+
+
+@router.post("/groups/{group_id}/members", response_model=StudentGroupResponse)
+async def add_group_member(
+    group_id: uuid.UUID,
+    payload: GroupMemberManageRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: CurrentUser = Depends(get_current_user),
+):
+    group = await GroupService(db).add_group_member(group_id, payload.student_id, current_user.user)
+    return _to_student_group_response(group)
+
+
+@router.delete("/groups/{group_id}/members/{student_id}", response_model=StudentGroupResponse)
+async def remove_group_member(
+    group_id: uuid.UUID,
+    student_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    current_user: CurrentUser = Depends(get_current_user),
+):
+    group = await GroupService(db).remove_group_member(group_id, student_id, current_user.user)
+    return _to_student_group_response(group)
+
+
+@router.put("/groups/{group_id}/leader", response_model=StudentGroupResponse)
+async def assign_group_leader(
+    group_id: uuid.UUID,
+    payload: GroupLeaderAssignRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: CurrentUser = Depends(get_current_user),
+):
+    group = await GroupService(db).assign_group_leader(group_id, payload.student_id, current_user.user)
+    return _to_student_group_response(group)
+
+
+@router.post("/groups/{group_id}/leader-nominations", response_model=LeaderElectionStatusResponse, status_code=status.HTTP_201_CREATED)
+async def nominate_group_leader(
+    group_id: uuid.UUID,
+    payload: LeaderNominationRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: CurrentUser = Depends(get_current_user),
+):
+    service = GroupService(db)
+    await service.nominate_leader(group_id, current_user.user, payload.candidate_id)
+    return await service.get_leader_election(group_id, current_user.user)
+
+
+@router.get("/groups/{group_id}/leader-election", response_model=LeaderElectionStatusResponse)
+async def get_group_leader_election(
+    group_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    current_user: CurrentUser = Depends(get_current_user),
+):
+    return await GroupService(db).get_leader_election(group_id, current_user.user)
+
+
+@router.post("/groups/{group_id}/leader-votes", response_model=LeaderElectionStatusResponse)
+async def vote_group_leader(
+    group_id: uuid.UUID,
+    payload: LeaderVoteRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: CurrentUser = Depends(get_current_user),
+):
+    return await GroupService(db).vote_for_leader(group_id, payload.nomination_id, current_user.user, payload.approved)
 
 
 @router.post(
@@ -329,6 +439,34 @@ async def list_group_join_requests(
         status=row.status, requested_at=row.requested_at, decided_at=row.decided_at,
         decision_note=row.decision_note,
     ) for row in requests]
+
+
+@router.get("/assignments/{assignment_id}/groups/join-requests/me", response_model=list[GroupJoinRequestResponse])
+async def list_my_group_join_requests(
+    assignment_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    current_user: CurrentUser = Depends(get_current_user),
+):
+    rows = await GroupService(db).list_my_join_requests(assignment_id, current_user.user)
+    return [GroupJoinRequestResponse(
+        id=row.id, group_id=row.group_id, requester_id=row.requester_id,
+        status=row.status, requested_at=row.requested_at, decided_at=row.decided_at,
+        decision_note=row.decision_note,
+    ) for row in rows]
+
+
+@router.post("/groups/join-requests/{request_id}/withdraw", response_model=GroupJoinRequestResponse)
+async def withdraw_group_join_request(
+    request_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    current_user: CurrentUser = Depends(get_current_user),
+):
+    row = await GroupService(db).withdraw_group_join_request(request_id, current_user.user)
+    return GroupJoinRequestResponse(
+        id=row.id, group_id=row.group_id, requester_id=row.requester_id,
+        status=row.status, requested_at=row.requested_at, decided_at=row.decided_at,
+        decision_note=row.decision_note,
+    )
 
 
 @router.post("/groups/join-requests/{request_id}/decision", response_model=GroupJoinRequestResponse)

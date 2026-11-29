@@ -128,7 +128,8 @@ export interface AssignmentCreateRequest {
   is_peer_review_required?: boolean;
   submission_schedule_mode?: string;
   grade_group_id?: string | null;
-  grade_category?: "PRACTICE" | "HOMEWORK" | "MIDTERM" | "FINAL";
+  grade_category?: "ASSIGNMENT" | "PRACTICE" | "HOMEWORK" | "MIDTERM" | "FINAL" | null;
+  is_graded?: boolean;
   max_points?: number;
   available_from?: string | null;
   due_date: string;
@@ -158,7 +159,8 @@ export interface AssignmentUpdateRequest {
   is_peer_review_required?: boolean;
   submission_schedule_mode?: string;
   grade_group_id?: string | null;
-  grade_category?: "PRACTICE" | "HOMEWORK" | "MIDTERM" | "FINAL";
+  grade_category?: "ASSIGNMENT" | "PRACTICE" | "HOMEWORK" | "MIDTERM" | "FINAL" | null;
+  is_graded?: boolean;
   max_points?: number;
   available_from?: string | null;
   due_date?: string;
@@ -189,7 +191,8 @@ export interface AssignmentAuthoringResponse {
   is_peer_review_required?: boolean;
   submission_schedule_mode?: string;
   grade_group_id?: string | null;
-  grade_category?: "PRACTICE" | "HOMEWORK" | "MIDTERM" | "FINAL";
+  grade_category?: "ASSIGNMENT" | "PRACTICE" | "HOMEWORK" | "MIDTERM" | "FINAL" | null;
+  is_graded?: boolean;
   available_from?: string | null;
   due_date: string;
   until_date?: string | null;
@@ -464,10 +467,15 @@ export interface SubmissionGradeResponse {
 // Milestones, Collaborative Groups, and Peer Review (TV3 Realigned)
 // ----------------------------------------------------------------------
 export interface MilestoneCreateRequest {
+  id?: string;
   title: string;
+  note?: string | null;
+  guide_artifact_key?: string | null;
   due_date: string;
   until_date?: string | null;
   weight_percent: number;
+  is_graded?: boolean;
+  grade_category?: "ASSIGNMENT" | "MIDTERM" | "FINAL" | null;
   sort_order?: number;
   is_viva_required?: boolean;
 }
@@ -476,9 +484,13 @@ export interface MilestoneResponse {
   id: string;
   assignment_id: string;
   title: string;
+  note?: string | null;
+  guide_artifact_key?: string | null;
   due_date: string;
   until_date?: string | null;
   weight_percent: number;
+  is_graded?: boolean;
+  grade_category?: string | null;
   sort_order: number;
   is_viva_required?: boolean;
   created_at: string;
@@ -522,6 +534,7 @@ export interface StudentGroupResponse {
   topic_title?: string | null;
   leader_student_id: string;
   is_finalized: boolean;
+  is_archived?: boolean;
   members: GroupMemberResponse[];
   created_at: string;
 }
@@ -538,9 +551,24 @@ export interface GroupJoinRequestResponse {
 }
 
 export interface GroupCreateRequest {
-  group_name: string;
+  group_name?: string;
   member_ids?: string[];
   topic_id?: string;
+}
+
+export interface AssignmentGroupRosterStudent {
+  id: string;
+  full_name: string;
+  email: string;
+  is_grouped: boolean;
+}
+
+export interface GroupLeaderNominationStatus {
+  group_id: string;
+  member_count: number;
+  nominations: Array<{ id: string; candidate_id: string; status: string; votes: number }>;
+  confirmed_leader_id?: string | null;
+  unresolved: boolean;
 }
 
 export interface PeerReviewSubmitRequest {

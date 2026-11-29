@@ -1,8 +1,8 @@
 // Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
 // SPDX-License-Identifier: MIT
 
-import React, { useState } from "react";
-import { Shuffle } from "lucide-react";
+import React, { useEffect, useState } from "react";
+import { Archive, Check, Pencil, Shuffle, UserMinus, Users, X } from "lucide-react";
 import { EduButton, EduCard, EduConfirmDialog } from "../../../../design-system";
 import type { StudentGroupResponse } from "../../../../types/assessment";
 import { assessmentService } from "../../../../services/assessmentService";
@@ -20,6 +20,46 @@ export const InstructorGroupMatrix: React.FC<InstructorGroupMatrixProps> = ({
 }) => {
   const [isAutoAssigning, setIsAutoAssigning] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [roster, setRoster] = useState<Awaited<ReturnType<typeof assessmentService.listAssignmentGroupRoster>>>([]);
+  const [selectedStudents, setSelectedStudents] = useState<string[]>([]);
+  const [groupName, setGroupName] = useState("");
+  const [editingGroupId, setEditingGroupId] = useState<string | null>(null);
+  const [editingName, setEditingName] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    assessmentService.listAssignmentGroupRoster(assignmentId).then(setRoster).catch((e) => setError(e?.message || "Không tải được danh sách sinh viên."));
+  }, [assignmentId, groups]);
+
+  const createInstructorGroup = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!selectedStudents.length) return;
+    setBusy(true); setError(null);
+    try {
+      await assessmentService.createGroup(assignmentId, { group_name: groupName.trim() || undefined, member_ids: selectedStudents });
+      setGroupName(""); setSelectedStudents([]);
+      await onRefresh?.();
+    } catch (e: any) { setError(e?.message || "Không thể phân nhóm các sinh viên đã chọn."); }
+    finally { setBusy(false); }
+  };
+
+  const archive = async (group: StudentGroupResponse) => {
+    if (!window.confirm(`Lưu trữ ${group.group_name}? Lịch sử nộp bài và điểm sẽ được giữ nguyên.`)) return;
+    try { await assessmentService.archiveGroup(group.id); await onRefresh?.(); }
+    catch (e: any) { setError(e?.message || "Không thể lưu trữ nhóm."); }
+  };
+
+  const saveName = async (groupId: string) => {
+    try { await assessmentService.updateGroup(groupId, { group_name: editingName }); setEditingGroupId(null); await onRefresh?.(); }
+    catch (e: any) { setError(e?.message || "Không thể đổi tên nhóm."); }
+  };
+
+  const removeMember = async (group: StudentGroupResponse, studentId: string) => {
+    if (studentId === group.leader_student_id) { setError("Hãy chuyển leader trước khi xóa thành viên này."); return; }
+    try { await assessmentService.removeGroupMember(group.id, studentId); await onRefresh?.(); }
+    catch (e: any) { setError(e?.message || "Không thể gỡ thành viên."); }
+  };
 
   const handleAutoAssign = async () => {
     setIsAutoAssigning(true);
@@ -56,6 +96,24 @@ export const InstructorGroupMatrix: React.FC<InstructorGroupMatrixProps> = ({
         </EduButton>
       </div>
 
+      {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div>}
+
+      <form onSubmit={createInstructorGroup} className="rounded-2xl border border-sky-200 bg-white p-4 space-y-3">
+        <div className="flex items-center gap-2 font-bold"><Users className="h-4 w-4" /> Giảng viên phân nhóm</div>
+        <p className="text-xs text-slate-600">Chọn sinh viên chưa thuộc nhóm. Tên để trống sẽ tự tạo theo thứ tự Nhóm 1, Nhóm 2…</p>
+        <input aria-label="Tên nhóm mới" value={groupName} onChange={(e) => setGroupName(e.target.value)} placeholder="Tên nhóm (không bắt buộc)" className="w-full rounded-lg border border-slate-300 p-2 text-sm" />
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-48 overflow-auto">
+          {roster.filter((student) => !student.is_grouped).map((student) => (
+            <label key={student.id} className="flex items-center gap-2 rounded-lg border border-slate-200 p-2 text-sm">
+              <input type="checkbox" checked={selectedStudents.includes(student.id)} onChange={(e) => setSelectedStudents((items) => e.target.checked ? [...items, student.id] : items.filter((id) => id !== student.id))} />
+              <span>{student.full_name}<small className="block text-slate-500">{student.email}</small></span>
+            </label>
+          ))}
+          {!roster.some((student) => !student.is_grouped) && <p className="text-sm text-slate-500">Tất cả sinh viên hiện đã có nhóm.</p>}
+        </div>
+        <EduButton type="submit" variant="sky" size="sm" disabled={busy || !selectedStudents.length}>Tạo nhóm từ lựa chọn ({selectedStudents.length})</EduButton>
+      </form>
+
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {groups.map((g) => (
           <EduCard key={g.id} variant="surface" padding="sm" className="flex flex-col justify-between">
@@ -69,7 +127,9 @@ export const InstructorGroupMatrix: React.FC<InstructorGroupMatrixProps> = ({
                 </span>
               </div>
 
-              <h4 className="text-sm font-bold text-[#0f2236] truncate">{g.group_name}</h4>
+              {editingGroupId === g.id ? (
+                <div className="flex gap-2"><input aria-label={`Tên nhóm ${g.group_name}`} value={editingName} onChange={(e) => setEditingName(e.target.value)} className="min-w-0 flex-1 rounded border p-1 text-sm" /><button type="button" onClick={() => void saveName(g.id)} aria-label="Lưu tên nhóm"><Check className="h-4 w-4" /></button><button type="button" onClick={() => setEditingGroupId(null)} aria-label="Hủy sửa tên"><X className="h-4 w-4" /></button></div>
+              ) : <div className="flex items-center gap-1"><h4 className="text-sm font-bold text-[#0f2236] truncate">{g.group_name}</h4><button type="button" onClick={() => { setEditingGroupId(g.id); setEditingName(g.group_name); }} aria-label={`Đổi tên ${g.group_name}`}><Pencil className="h-3.5 w-3.5" /></button></div>}
               <p className="text-xs text-[#4a5f75] mt-1 truncate">
                 Đề tài: {g.topic_title || "Chưa chọn đề tài"}
               </p>
@@ -80,6 +140,15 @@ export const InstructorGroupMatrix: React.FC<InstructorGroupMatrixProps> = ({
               <span className="font-semibold text-[#0f2236]">
                 {g.members?.find((m) => m.role === "LEADER")?.student_name || "Chưa xác định"}
               </span>
+            </div>
+            <div className="mt-3 space-y-2">
+              {g.members?.map((member) => <div key={member.id} className="flex items-center justify-between gap-2 text-xs"><span>{member.student_name || member.student_email || member.student_id}{member.role === "LEADER" && " · Leader"}</span>{member.role !== "LEADER" && <button type="button" onClick={() => void removeMember(g, member.student_id)} aria-label={`Gỡ ${member.student_name || member.student_id}`} className="text-rose-700"><UserMinus className="h-4 w-4" /></button>}</div>)}
+              <label className="block text-xs font-medium">Chuyển leader
+                <select aria-label={`Chọn leader ${g.group_name}`} value={g.leader_student_id} onChange={(e) => void assessmentService.assignGroupLeader(g.id, e.target.value).then(() => onRefresh?.()).catch((err) => setError(err?.message || "Không thể chuyển leader."))} className="mt-1 w-full rounded border p-2">
+                  {g.members?.map((member) => <option key={member.student_id} value={member.student_id}>{member.student_name || member.student_email || member.student_id}</option>)}
+                </select>
+              </label>
+              <button type="button" onClick={() => void archive(g)} className="inline-flex items-center gap-1 text-xs text-rose-700"><Archive className="h-3.5 w-3.5" /> Lưu trữ nhóm</button>
             </div>
           </EduCard>
         ))}

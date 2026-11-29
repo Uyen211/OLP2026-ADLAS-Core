@@ -3,10 +3,11 @@
 
 """Assignment authoring service (T2-P-M3-01): schedule rules, Draft/Publish, Outbox events."""
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Any, Dict, Optional
 import uuid
+from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.modules.assessment.authoring_schemas import (
     AssignmentAuthoringResponse,
@@ -23,13 +24,19 @@ from app.modules.assessment.exceptions import (
     InvalidMilestoneDatesException,
     InvalidMilestoneWeightsException,
 )
-from app.modules.assessment.models import Assignment, AssignmentMilestone
+from app.modules.assessment.models import Assignment, AssignmentMilestone, AssignmentSubmission
 from app.modules.assessment.repository import AssessmentRepository
 from app.modules.course.enums import ContextualRole
 from app.modules.course.public_api import CoursePublicService
 
 ADMIN_ROLES = {"ADMIN", "SUPER_ADMIN"}
 EVENT_ASSIGNMENT_PUBLISHED = "assessment.assignment_published"
+
+
+def _canonical_grade_category(value: Optional[str]) -> Optional[str]:
+    if value == "HOMEWORK":
+        return "ASSIGNMENT"
+    return value
 
 
 def is_system_admin(user: Any) -> bool:
@@ -89,8 +96,15 @@ class AssignmentAuthoringService:
         return assignment
 
     async def _emit_published(self, assignment: Assignment, actor_id: uuid.UUID) -> None:
-        if assignment.grade_group_id:
+        if assignment.is_graded and assignment.grade_category not in {None, "PRACTICE"} and not assignment.grade_group_id:
+            raise HTTPException(status_code=422, detail="Chọn nhóm cột điểm tương ứng trước khi xuất bản bài có tính điểm.")
+        if assignment.grade_group_id and assignment.is_graded and assignment.grade_category != "PRACTICE":
             from app.modules.gradebook.public_api import GradebookPublicService
+            from app.modules.gradebook.models import GradebookGroup
+            group = await self.db.get(GradebookGroup, assignment.grade_group_id)
+            expected_scope = {"ASSIGNMENT": "assignments", "MIDTERM": "midterm", "FINAL": "final"}.get(assignment.grade_category)
+            if group is None or group.course_id != assignment.course_id or (expected_scope and group.category_scope != expected_scope):
+                raise HTTPException(status_code=422, detail="Nhóm điểm đã chọn không đúng với loại điểm của bài tập.")
             await GradebookPublicService(self.db).register_source_column(
                 course_id=assignment.course_id,
                 group_id=assignment.grade_group_id,
@@ -118,10 +132,14 @@ class AssignmentAuthoringService:
         payload: AssignmentCreateRequest,
     ) -> AssignmentAuthoringResponse:
         await self._assert_instructor(course_id, user)
-        validate_schedule(payload.available_from, payload.due_date, payload.until_date)
+        until_date = payload.until_date or (payload.due_date + timedelta(days=5))
+        validate_schedule(payload.available_from, payload.due_date, until_date)
         data = payload.model_dump(exclude={"publish", "grade_category"})
+        data["until_date"] = until_date
+        data["is_graded"] = payload.grade_category != "PRACTICE"
         if payload.grade_category:
-            data["assignment_type"] = payload.grade_category
+            data["grade_category"] = _canonical_grade_category(payload.grade_category)
+            data["is_graded"] = payload.grade_category != "PRACTICE"
         assignment = Assignment(
             id=uuid.uuid4(),
             course_id=course_id,
@@ -146,16 +164,22 @@ class AssignmentAuthoringService:
         changes = payload.model_dump(exclude_unset=True)
         grade_cat = changes.pop("grade_category", None)
         if grade_cat:
-            changes["assignment_type"] = grade_cat
+            changes["grade_category"] = _canonical_grade_category(grade_cat)
+            changes["is_graded"] = grade_cat != "PRACTICE"
         # Non-nullable columns must not be reset to None.
         for key in list(changes):
             if changes[key] is None and key not in {
                 "available_from",
                 "until_date",
                 "attachment_url",
+                "grade_group_id",
                 "max_attempts",
             }:
                 changes.pop(key)
+        if "due_date" in changes and "until_date" not in changes and assignment.until_date:
+            old_default = _aware(assignment.due_date) + timedelta(days=5)
+            if _aware(assignment.until_date) == old_default:
+                changes["until_date"] = changes["due_date"] + timedelta(days=5)
         validate_schedule(
             changes.get("available_from", assignment.available_from),
             changes.get("due_date", assignment.due_date),
@@ -201,8 +225,10 @@ class AssignmentAuthoringService:
         assignment = await self._load_assignment(assignment_id)
         await self._assert_instructor(assignment.course_id, user)
 
-        total_weight = sum(m.weight_percent for m in payload.milestones)
-        if total_weight != 100:
+        total_weight = sum(m.weight_percent for m in payload.milestones if m.is_graded)
+        if any(not m.is_graded and m.weight_percent != 0 for m in payload.milestones):
+            raise InvalidMilestoneWeightsException(float(total_weight))
+        if any(m.is_graded for m in payload.milestones) and total_weight != 100:
             raise InvalidMilestoneWeightsException(float(total_weight))
 
         for m in payload.milestones:
@@ -211,22 +237,45 @@ class AssignmentAuthoringService:
             if until and due and until < due:
                 raise InvalidMilestoneDatesException("Milestone until_date cannot be earlier than due_date.")
 
-        # Remove existing milestones for fresh set
-        from sqlalchemy import delete
-        await self.db.execute(delete(AssignmentMilestone).where(AssignmentMilestone.assignment_id == assignment_id))
-
+        from sqlalchemy import delete, select, func
+        existing_result = await self.db.execute(
+            select(AssignmentMilestone)
+            .where(AssignmentMilestone.assignment_id == assignment_id)
+            .with_for_update()
+        )
+        existing = {row.id: row for row in existing_result.scalars().all()}
+        supplied_ids = {m.id for m in payload.milestones if m.id is not None}
+        removed_ids = set(existing) - supplied_ids
+        for removed_id in removed_ids:
+            submission_count = await self.db.scalar(
+                select(func.count(AssignmentSubmission.id)).where(
+                    AssignmentSubmission.milestone_id == removed_id
+                )
+            )
+            if submission_count:
+                raise InvalidMilestoneDatesException(
+                    "Không thể xóa mốc đã có bài nộp; hãy giữ mốc và chuyển sang không tính điểm nếu cần."
+                )
+        if removed_ids:
+            await self.db.execute(delete(AssignmentMilestone).where(AssignmentMilestone.id.in_(removed_ids)))
         created: list[AssignmentMilestone] = []
         for item in payload.milestones:
-            ms = AssignmentMilestone(
-                assignment_id=assignment.id,
-                title=item.title,
-                weight_percent=item.weight_percent,
-                due_date=item.due_date,
-                until_date=item.until_date,
-                sort_order=item.sort_order,
-                is_viva_required=item.is_viva_required,
-            )
-            self.db.add(ms)
+            if item.id is not None and item.id not in existing:
+                raise InvalidMilestoneDatesException("Mốc bài tập không thuộc bài tập này.")
+            ms = existing.get(item.id) if item.id else None
+            if ms is None:
+                ms = AssignmentMilestone(assignment_id=assignment.id)
+                self.db.add(ms)
+            ms.title = item.title
+            ms.note = item.note
+            ms.guide_artifact_key = item.guide_artifact_key
+            ms.weight_percent = item.weight_percent if item.is_graded else Decimal("0")
+            ms.is_graded = item.is_graded
+            ms.grade_category = item.grade_category if item.is_graded else None
+            ms.due_date = item.due_date
+            ms.until_date = item.until_date or (item.due_date + timedelta(days=5))
+            ms.sort_order = item.sort_order
+            ms.is_viva_required = item.is_viva_required
             created.append(ms)
 
         await self.db.commit()

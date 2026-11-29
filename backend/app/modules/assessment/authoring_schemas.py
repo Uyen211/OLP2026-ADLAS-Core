@@ -3,7 +3,7 @@
 
 """Pydantic DTOs for assignment authoring, Mastery rubric and integrity pledge (TV3)."""
 
-from datetime import datetime
+from datetime import datetime, timezone
 from decimal import Decimal
 from typing import Any, Dict, List, Literal, Optional
 import uuid
@@ -39,7 +39,7 @@ class AssignmentCreateRequest(BaseModel):
     is_group_assignment: bool = False
     is_transfer_task: bool = False
     assignment_type: str = "standard"
-    grade_category: Optional[Literal["PRACTICE", "HOMEWORK", "MIDTERM", "FINAL"]] = None
+    grade_category: Optional[Literal["ASSIGNMENT", "PRACTICE", "HOMEWORK", "MIDTERM", "FINAL"]] = None
     group_formation_mode: str = "SELF_FORM"
     group_min_size: int = Field(1, ge=1, le=50)
     group_max_size: int = Field(5, ge=1, le=50)
@@ -77,7 +77,7 @@ class AssignmentUpdateRequest(BaseModel):
     is_group_assignment: Optional[bool] = None
     is_transfer_task: Optional[bool] = None
     assignment_type: Optional[str] = None
-    grade_category: Optional[Literal["PRACTICE", "HOMEWORK", "MIDTERM", "FINAL"]] = None
+    grade_category: Optional[Literal["ASSIGNMENT", "PRACTICE", "HOMEWORK", "MIDTERM", "FINAL"]] = None
     group_formation_mode: Optional[str] = None
     group_min_size: Optional[int] = Field(None, ge=1, le=50)
     group_max_size: Optional[int] = Field(None, ge=1, le=50)
@@ -122,6 +122,8 @@ class AssignmentAuthoringResponse(BaseModel):
     is_peer_review_required: Optional[bool] = True
     submission_schedule_mode: Optional[str] = "SINGLE"
     grade_group_id: Optional[uuid.UUID] = None
+    is_graded: bool = True
+    grade_category: Optional[str] = None
     available_from: Optional[datetime] = None
 
     @field_validator("assignment_type", mode="before")
@@ -251,8 +253,13 @@ class PledgeSignResponse(PledgeStatusResponse):
 # Milestones (TV3 Feature)
 # ----------------------------------------------------------------------
 class MilestoneCreateSchema(BaseModel):
+    id: Optional[uuid.UUID] = None
     title: str = Field(..., min_length=1, max_length=200)
+    note: Optional[str] = Field(None, max_length=10000)
+    guide_artifact_key: Optional[str] = Field(None, max_length=500)
     weight_percent: Decimal = Field(..., ge=0, le=100)
+    is_graded: bool = True
+    grade_category: Optional[Literal["ASSIGNMENT", "MIDTERM", "FINAL"]] = None
     due_date: datetime
     until_date: Optional[datetime] = None
     sort_order: int = Field(1, ge=1)
@@ -262,8 +269,11 @@ class MilestoneCreateSchema(BaseModel):
     @classmethod
     def _validate_dates(cls, until_date: Optional[datetime], info: Any) -> Optional[datetime]:
         due_date = info.data.get("due_date")
-        if due_date and until_date and until_date < due_date:
-            raise ValueError("Milestone until_date cannot be earlier than due_date.")
+        if due_date and until_date:
+            due_utc = due_date if due_date.tzinfo else due_date.replace(tzinfo=timezone.utc)
+            until_utc = until_date if until_date.tzinfo else until_date.replace(tzinfo=timezone.utc)
+            if until_utc < due_utc:
+                raise ValueError("Milestone until_date cannot be earlier than due_date.")
         return until_date
 
 
@@ -280,7 +290,11 @@ class MilestoneResponse(BaseModel):
     id: uuid.UUID
     assignment_id: uuid.UUID
     title: str
+    note: Optional[str] = None
+    guide_artifact_key: Optional[str] = None
     weight_percent: float
+    is_graded: bool = True
+    grade_category: Optional[str] = None
     due_date: datetime
     until_date: Optional[datetime] = None
     sort_order: int
@@ -298,7 +312,11 @@ class MilestonesBatchCreateRequest(BaseModel):
     def _validate_weights_sum(cls, v: List[MilestoneCreateSchema]) -> List[MilestoneCreateSchema]:
         if not v:
             return v
-        total = sum(m.weight_percent for m in v)
+        if any(not m.is_graded and m.weight_percent != 0 for m in v):
+            raise ValueError("Milestones marked no-grade must have weight_percent=0.")
+        total = sum((m.weight_percent for m in v if m.is_graded), Decimal("0"))
+        if not any(m.is_graded for m in v):
+            return v
         if total != Decimal("100.0"):
             raise ValueError(f"Total weight of milestones must be exactly 100% (got {total}%).")
         return v
@@ -344,9 +362,46 @@ class GroupMemberResponse(BaseModel):
 
 
 class StudentGroupCreateRequest(BaseModel):
-    group_name: str = Field(..., min_length=1, max_length=100)
+    group_name: Optional[str] = Field(None, min_length=1, max_length=100)
     topic_id: Optional[uuid.UUID] = None
     member_ids: List[uuid.UUID] = Field(default_factory=list)
+
+
+class StudentGroupUpdateRequest(BaseModel):
+    group_name: Optional[str] = Field(None, min_length=1, max_length=100)
+    is_finalized: Optional[bool] = None
+
+
+class GroupMemberManageRequest(BaseModel):
+    student_id: uuid.UUID
+
+
+class GroupLeaderAssignRequest(BaseModel):
+    student_id: uuid.UUID
+
+
+class AssignmentRosterStudentResponse(BaseModel):
+    id: uuid.UUID
+    full_name: str
+    email: str
+    is_grouped: bool
+
+
+class LeaderNominationRequest(BaseModel):
+    candidate_id: uuid.UUID
+
+
+class LeaderVoteRequest(BaseModel):
+    nomination_id: uuid.UUID
+    approved: bool = True
+
+
+class LeaderElectionStatusResponse(BaseModel):
+    group_id: uuid.UUID
+    member_count: int
+    nominations: List[Dict[str, Any]] = Field(default_factory=list)
+    confirmed_leader_id: Optional[uuid.UUID] = None
+    unresolved: bool = False
 
 
 class StudentGroupResponse(BaseModel):
@@ -359,6 +414,7 @@ class StudentGroupResponse(BaseModel):
     topic_title: Optional[str] = None
     leader_student_id: uuid.UUID
     is_finalized: bool
+    is_archived: bool = False
     members: List[GroupMemberResponse] = Field(default_factory=list)
     created_at: datetime
     updated_at: datetime

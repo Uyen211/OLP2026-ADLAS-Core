@@ -52,6 +52,8 @@ class Assignment(Base):
     is_peer_review_required = Column(Boolean, nullable=False, default=True)
     submission_schedule_mode = Column(String(20), nullable=False, default="SINGLE")
     grade_group_id = Column(UUID(as_uuid=True), nullable=True)
+    is_graded = Column(Boolean, nullable=False, default=True)
+    grade_category = Column(String(20), nullable=True)
     due_date = Column(DateTime(timezone=True), nullable=False)
     until_date = Column(DateTime(timezone=True), nullable=True)
     late_penalty_percent = Column(Numeric(4, 2), nullable=False, default=5.0)
@@ -239,6 +241,10 @@ class AssignmentMilestone(Base):
     until_date = Column(DateTime(timezone=True), nullable=True)
     sort_order = Column(Integer, nullable=False, default=1)
     is_viva_required = Column(Boolean, nullable=False, default=False)
+    note = Column(Text, nullable=True)
+    guide_artifact_key = Column(String(500), nullable=True)
+    grade_category = Column(String(20), nullable=True)
+    is_graded = Column(Boolean, nullable=False, default=True)
     created_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
 
     assignment = relationship("Assignment", back_populates="milestones")
@@ -278,6 +284,7 @@ class StudentGroup(Base):
     topic_id = Column(UUID(as_uuid=True), ForeignKey("assessment.project_topics.id", ondelete="SET NULL"), nullable=True)
     leader_student_id = Column(UUID(as_uuid=True), ForeignKey("identity.users.id", ondelete="RESTRICT"), nullable=False)
     is_finalized = Column(Boolean, nullable=False, default=False)
+    is_archived = Column(Boolean, nullable=False, default=False)
     created_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
     updated_at = Column(
         DateTime(timezone=True),
@@ -290,6 +297,49 @@ class StudentGroup(Base):
     topic = relationship("ProjectTopic", back_populates="groups")
     leader = relationship("User", foreign_keys=[leader_student_id])
     members = relationship("GroupMember", back_populates="group", cascade="all, delete-orphan")
+
+
+class GroupLeaderNomination(Base):
+    __tablename__ = "group_leader_nominations"
+    __table_args__ = (
+        UniqueConstraint("group_id", "candidate_id", name="uq_group_leader_nomination"),
+        {"schema": "assessment"},
+    )
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    group_id = Column(UUID(as_uuid=True), ForeignKey("assessment.student_groups.id", ondelete="RESTRICT"), nullable=False)
+    candidate_id = Column(UUID(as_uuid=True), ForeignKey("identity.users.id", ondelete="RESTRICT"), nullable=False)
+    nominated_by = Column(UUID(as_uuid=True), ForeignKey("identity.users.id", ondelete="RESTRICT"), nullable=False)
+    status = Column(String(20), nullable=False, default="OPEN")
+    created_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+    closed_at = Column(DateTime(timezone=True), nullable=True)
+
+
+class GroupLeaderVote(Base):
+    __tablename__ = "group_leader_votes"
+    __table_args__ = (
+        UniqueConstraint("nomination_id", "voter_id", name="uq_group_leader_vote"),
+        {"schema": "assessment"},
+    )
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    group_id = Column(UUID(as_uuid=True), ForeignKey("assessment.student_groups.id", ondelete="RESTRICT"), nullable=False)
+    nomination_id = Column(UUID(as_uuid=True), ForeignKey("assessment.group_leader_nominations.id", ondelete="RESTRICT"), nullable=False)
+    voter_id = Column(UUID(as_uuid=True), ForeignKey("identity.users.id", ondelete="RESTRICT"), nullable=False)
+    decision = Column(String(8), nullable=False, default="YES")
+    voted_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+
+
+class GroupManagementAudit(Base):
+    __tablename__ = "group_management_audit"
+    __table_args__ = {"schema": "assessment"}
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    group_id = Column(UUID(as_uuid=True), ForeignKey("assessment.student_groups.id", ondelete="RESTRICT"), nullable=False)
+    actor_id = Column(UUID(as_uuid=True), ForeignKey("identity.users.id", ondelete="RESTRICT"), nullable=False)
+    action = Column(String(40), nullable=False)
+    details = Column(JSONB, nullable=False, default=dict)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
 
 
 class GroupMember(Base):

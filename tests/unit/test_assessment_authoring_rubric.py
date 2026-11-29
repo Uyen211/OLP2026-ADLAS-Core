@@ -80,6 +80,8 @@ def _make_assignment(**overrides) -> Assignment:
         viva_question_count=3,
         ai_policy_level="YELLOW",
         is_published=False,
+        is_graded=True,
+        grade_category=None,
         max_points=Decimal("10.0"),
         max_attempts=None,
     )
@@ -161,6 +163,38 @@ async def test_create_draft_and_publish_emits_outbox_event():
     await svc.publish_assignment(stored.id, user)
     repo.add_outbox_event.assert_not_awaited()
 
+
+@pytest.mark.asyncio
+async def test_assignment_until_defaults_to_five_days_and_tracks_due_only_while_defaulted():
+    db = AsyncMock()
+    repo = AsyncMock()
+    course_svc = AsyncMock(spec=CoursePublicService)
+    course_svc.assert_course_role.return_value = ContextualRole.INSTRUCTOR
+    user = _make_user()
+    course_id = uuid.uuid4()
+    due = datetime(2027, 1, 10, 12, tzinfo=timezone.utc)
+    service = AssignmentAuthoringService(db=db, repo=repo, course_service=course_svc)
+
+    created = await service.create_assignment(
+        course_id,
+        user,
+        AssignmentCreateRequest(title="Bài tập cấu trúc dữ liệu", instructions="Mô tả", due_date=due),
+    )
+    created_assignment = repo.create_assignment.await_args.args[0]
+    assert created_assignment.until_date == due + timedelta(days=5)
+    assert created.until_date == due + timedelta(days=5)
+
+    existing = _make_assignment(due_date=due, until_date=due + timedelta(days=5))
+    repo.get_assignment.return_value = existing
+    moved_due = due + timedelta(days=2)
+    await service.update_assignment(existing.id, user, AssignmentUpdateRequest(due_date=moved_due))
+    fields = repo.update_assignment.await_args.kwargs
+    assert fields["until_date"] == moved_due + timedelta(days=5)
+
+    repo.update_assignment.reset_mock()
+    existing.until_date = due + timedelta(days=8)
+    await service.update_assignment(existing.id, user, AssignmentUpdateRequest(due_date=moved_due))
+    assert "until_date" not in repo.update_assignment.await_args.kwargs
 
 @pytest.mark.asyncio
 async def test_update_and_delete_assignment_guards():

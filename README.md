@@ -96,7 +96,7 @@ Before updating an existing environment, place the application in maintenance/re
 docker compose exec -T postgres sh -lc 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' > adlas-before-gradebook-lock.dump
 ```
 
-Apply migrations in order and stop on the first SQL error. The latest additive migrations add notifications and group requests, submission summaries and member Viva records, attendance sessions and attempt timelines, plus grade provenance and objective mappings. The scripts are safe to replay; existing rows are retained and pre-migration grades are marked `LEGACY`:
+Apply migrations in order and stop on the first SQL error. The latest additive migrations add notifications and group requests, submission summaries and member Viva records, attendance sessions and attempt timelines, grade provenance and objective mappings, plus milestone metadata and auditable group leader elections. The scripts are safe to replay; existing rows are retained and pre-migration grades are marked `LEGACY`:
 
 ```bash
 docker compose exec -T postgres sh -lc 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f /docker-entrypoint-initdb.d/16-gradebook-publication-locking.sql'
@@ -109,6 +109,8 @@ docker compose exec -T postgres sh -lc 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_US
 docker compose exec -T postgres sh -lc 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f /docker-entrypoint-initdb.d/25-gradebook-four-categories.sql'
 docker compose exec -T postgres sh -lc 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f /docker-entrypoint-initdb.d/26-gradebook-category-calculation-evidence.sql'
 docker compose exec -T postgres sh -lc 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f /docker-entrypoint-initdb.d/27-attendance-policy.sql'
+docker compose exec -T postgres sh -lc 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f /docker-entrypoint-initdb.d/28-milestone-group-workflows.sql'
+docker compose exec -T postgres sh -lc 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f /docker-entrypoint-initdb.d/29-group-history-delete-policy.sql'
 ```
 
 Verify that the request table and grade/roster guard triggers exist before deploying the backend that exposes publication and emergency-unlock endpoints:

@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { RichTextEditor } from "../../../../components/editors/RichTextEditor";
 import { assessmentService } from "../../../../services/assessmentService";
+import { gradebookService } from "../../../../services/gradebookService";
 import { ApiError } from "../../../../services/httpClient";
 import type {
   AIPolicyLevel,
@@ -31,6 +32,7 @@ import type {
   MilestoneCreateRequest,
   SubmissionType,
 } from "../../../../types/assessment";
+import type { GradeGroup } from "../../../../types/gradebook";
 import { MilestoneBuilder } from "../../../../features/tv3/assessment/components/MilestoneBuilder";
 import { FormField, mmInputClass } from "../../components/FormField";
 import { MmButton } from "../../components/MmButton";
@@ -138,6 +140,8 @@ export const AssignmentFormModal: React.FC<AssignmentFormModalProps> = ({
   const [maxFileSizeMb, setMaxFileSizeMb] = useState(25);
   const [maxPoints, setMaxPoints] = useState(10);
   const [gradeCategory, setGradeCategory] = useState<"ASSIGNMENT" | "MIDTERM" | "FINAL" | "PRACTICE">("ASSIGNMENT");
+  const [gradeGroupId, setGradeGroupId] = useState("");
+  const [gradeGroups, setGradeGroups] = useState<GradeGroup[]>([]);
   const [isGroupAssignment, setIsGroupAssignment] = useState(false);
   const [groupFormationMode, setGroupFormationMode] = useState<"SELF_FORM" | "INSTRUCTOR_ASSIGN">("SELF_FORM");
   const [groupMinSize, setGroupMinSize] = useState(1);
@@ -180,6 +184,9 @@ export const AssignmentFormModal: React.FC<AssignmentFormModalProps> = ({
       setMaxPoints(Number(editingAssignment.max_points ?? 10));
       setIsGroupAssignment(Boolean(editingAssignment.is_group_assignment));
       const editingAny = editingAssignment as unknown as Record<string, unknown>;
+      const existingGradeCategory = String(editingAny.grade_category || "ASSIGNMENT");
+      setGradeCategory(existingGradeCategory === "HOMEWORK" ? "ASSIGNMENT" : existingGradeCategory as "ASSIGNMENT" | "MIDTERM" | "FINAL" | "PRACTICE");
+      setGradeGroupId(String(editingAny.grade_group_id || ""));
       setGroupFormationMode((editingAny.group_formation_mode as "SELF_FORM" | "INSTRUCTOR_ASSIGN") || "SELF_FORM");
       setGroupMinSize(Number(editingAny.group_min_size ?? 1));
       setGroupMaxSize(Number(editingAny.group_max_size ?? 5));
@@ -193,10 +200,15 @@ export const AssignmentFormModal: React.FC<AssignmentFormModalProps> = ({
         void assessmentService.listMilestones(editingAssignment.id).then((list) => {
           setMilestones(
             list.map((m) => ({
+              id: m.id,
               title: m.title,
+              note: m.note ?? "",
+              guide_artifact_key: m.guide_artifact_key ?? "",
               due_date: toLocalDatetimeInput(m.due_date),
               until_date: m.until_date ? toLocalDatetimeInput(m.until_date) : null,
               weight_percent: m.weight_percent,
+              is_graded: m.is_graded !== false,
+              grade_category: (m.grade_category as "ASSIGNMENT" | "MIDTERM" | "FINAL" | null) || "ASSIGNMENT",
               sort_order: m.sort_order,
               is_viva_required: Boolean(m.is_viva_required),
             }))
@@ -228,6 +240,7 @@ export const AssignmentFormModal: React.FC<AssignmentFormModalProps> = ({
       setMaxFileSizeMb(25);
       setMaxPoints(10);
       setGradeCategory("ASSIGNMENT");
+      setGradeGroupId("");
       setIsGroupAssignment(false);
       setGroupFormationMode("SELF_FORM");
       setGroupMinSize(1);
@@ -254,6 +267,20 @@ export const AssignmentFormModal: React.FC<AssignmentFormModalProps> = ({
     setBannerError(null);
     setSavingMode(null);
   }, [open, editingAssignment]);
+
+  useEffect(() => {
+    if (!open || !courseId) return;
+    let active = true;
+    gradebookService.get(courseId).then((data) => {
+      if (!active) return;
+      const groups = data.groups.filter((group) => group.is_active);
+      setGradeGroups(groups);
+      const scope = gradeCategory === "ASSIGNMENT" ? "assignments" : gradeCategory.toLowerCase();
+      const matches = groups.filter((group) => group.category_scope === scope);
+      if (!gradeGroupId && matches.length === 1) setGradeGroupId(matches[0].id);
+    }).catch(() => { if (active) setGradeGroups([]); });
+    return () => { active = false; };
+  }, [open, courseId, gradeCategory, gradeGroupId]);
 
   // Kiểm tra tức thì ràng buộc lịch nộp bài E-ASN-01: available_from <= due_date <= until_date
   const scheduleValidation = useMemo(() => {
@@ -411,7 +438,8 @@ export const AssignmentFormModal: React.FC<AssignmentFormModalProps> = ({
           group_formation_deadline: toIsoOrNull(groupFormationDeadline),
           topic_management_mode: topicManagementMode,
           is_peer_review_required: isPeerReviewRequired,
-          grade_category: gradeCategory === "ASSIGNMENT" ? "HOMEWORK" : gradeCategory,
+          grade_category: submissionScheduleMode === "SINGLE" ? gradeCategory : null,
+          grade_group_id: submissionScheduleMode !== "SINGLE" || gradeCategory === "PRACTICE" ? null : gradeGroupId || null,
           submission_schedule_mode: submissionScheduleMode,
           is_transfer_task: isTransferTask,
           available_from: toIsoOrNull(availableFrom),
@@ -446,7 +474,8 @@ export const AssignmentFormModal: React.FC<AssignmentFormModalProps> = ({
           group_formation_deadline: toIsoOrNull(groupFormationDeadline),
           topic_management_mode: topicManagementMode,
           is_peer_review_required: isPeerReviewRequired,
-          grade_category: gradeCategory === "ASSIGNMENT" ? "HOMEWORK" : gradeCategory,
+          grade_category: submissionScheduleMode === "SINGLE" ? gradeCategory : null,
+          grade_group_id: submissionScheduleMode !== "SINGLE" || gradeCategory === "PRACTICE" ? null : gradeGroupId || null,
           submission_schedule_mode: submissionScheduleMode,
           is_transfer_task: isTransferTask,
           available_from: toIsoOrNull(availableFrom),
@@ -464,10 +493,15 @@ export const AssignmentFormModal: React.FC<AssignmentFormModalProps> = ({
 
       if (submissionScheduleMode === "MILESTONES" && milestones.length > 0) {
         const normalizedMilestones: MilestoneCreateRequest[] = milestones.map((m, idx) => ({
+          id: m.id,
           title: m.title.trim() || `Giai đoạn ${idx + 1}`,
+          note: m.note?.trim() || null,
+          guide_artifact_key: m.guide_artifact_key?.trim() || null,
           due_date: toIsoOrNull(m.due_date) || dueIso,
           until_date: m.until_date ? toIsoOrNull(m.until_date) : null,
           weight_percent: Number(m.weight_percent) || 0,
+          is_graded: m.is_graded !== false,
+          grade_category: m.is_graded === false ? null : (m.grade_category || "ASSIGNMENT"),
           sort_order: idx + 1,
           is_viva_required: Boolean(m.is_viva_required),
         }));
@@ -718,6 +752,7 @@ export const AssignmentFormModal: React.FC<AssignmentFormModalProps> = ({
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            {submissionScheduleMode === "SINGLE" && <>
             <FormField
               label="Phân loại cột điểm Sổ điểm"
               htmlFor="assignment-grade-category"
@@ -727,9 +762,8 @@ export const AssignmentFormModal: React.FC<AssignmentFormModalProps> = ({
                 id="assignment-grade-category"
                 value={gradeCategory}
                 onChange={(e) =>
-                  setGradeCategory(
-                    e.target.value as "ASSIGNMENT" | "MIDTERM" | "FINAL" | "PRACTICE"
-                  )
+                  { const value = e.target.value as "ASSIGNMENT" | "MIDTERM" | "FINAL" | "PRACTICE";
+                    setGradeCategory(value); setGradeGroupId(""); }
                 }
                 className={mmInputClass(false)}
               >
@@ -739,6 +773,20 @@ export const AssignmentFormModal: React.FC<AssignmentFormModalProps> = ({
                 <option value="PRACTICE">Bài luyện tập không tính điểm</option>
               </select>
             </FormField>
+
+            {gradeCategory !== "PRACTICE" && (
+              <FormField label="Nhóm cột điểm trong danh mục" htmlFor="assignment-grade-group" required>
+                <select id="assignment-grade-group" value={gradeGroupId}
+                  onChange={(e) => setGradeGroupId(e.target.value)} className={mmInputClass(false)}>
+                  <option value="">Chọn nhóm điểm phù hợp</option>
+                  {gradeGroups.filter((group) => group.category_scope === (gradeCategory === "ASSIGNMENT" ? "assignments" : gradeCategory.toLowerCase())).map((group) => (
+                    <option key={group.id} value={group.id}>{group.group_name} · {group.category_scope} · {group.weight_percent}%</option>
+                  ))}
+                </select>
+                <p className="mt-1 text-xs text-slate-500">Bài có điểm cần nhóm cột để tạo nguồn Gradebook; bài luyện tập không tạo cột điểm.</p>
+              </FormField>
+            )}
+            </>}
 
             <FormField
               label="Thang điểm tối đa"
@@ -982,7 +1030,12 @@ export const AssignmentFormModal: React.FC<AssignmentFormModalProps> = ({
                 type="datetime-local"
                 value={dueDate}
                 onChange={(e) => {
+                  const oldAuto = dueDate && untilDate && Math.abs(new Date(untilDate).getTime() - (new Date(dueDate).getTime() + 5 * 86400000)) < 60000;
                   setDueDate(e.target.value);
+                  if (!untilDate || oldAuto) {
+                    const nextUntil = new Date(new Date(e.target.value).getTime() + 5 * 86400000);
+                    setUntilDate(toLocalDatetimeInput(nextUntil.toISOString()));
+                  }
                   if (dueDateError) setDueDateError(null);
                 }}
                 className={mmInputClass(
@@ -995,7 +1048,7 @@ export const AssignmentFormModal: React.FC<AssignmentFormModalProps> = ({
               label="Hạn đóng cổng (Until Date)"
               htmlFor="assignment-until-date"
               error={scheduleValidation.untilError}
-              helper="Phải lớn hơn hoặc bằng Due Date"
+              helper="Tự đề xuất sau Due Date 5 ngày; có thể chỉnh riêng. Nộp muộn được nhận tới thời điểm này."
             >
               <input
                 id="assignment-until-date"

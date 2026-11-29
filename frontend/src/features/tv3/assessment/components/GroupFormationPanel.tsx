@@ -4,7 +4,7 @@
 import React, { useEffect, useState } from "react";
 import { Copy, Check, UserPlus, KeyRound, ArrowRight, Users, Crown, BookOpen } from "lucide-react";
 import { EduButton, EduCard, EduInput } from "../../../../design-system";
-import type { GroupJoinRequestResponse, StudentGroupResponse } from "../../../../types/assessment";
+import type { GroupJoinRequestResponse, GroupLeaderNominationStatus, StudentGroupResponse } from "../../../../types/assessment";
 import { assessmentService } from "../../../../services/assessmentService";
 
 export interface GroupFormationPanelProps {
@@ -29,8 +29,11 @@ export const GroupFormationPanel: React.FC<GroupFormationPanelProps> = ({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [joinRequests, setJoinRequests] = useState<GroupJoinRequestResponse[]>([]);
+  const [myJoinRequests, setMyJoinRequests] = useState<GroupJoinRequestResponse[]>([]);
   const [decidingRequestId, setDecidingRequestId] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [leaderElection, setLeaderElection] = useState<GroupLeaderNominationStatus | null>(null);
+  const [electionError, setElectionError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!currentGroup || currentGroup.leader_student_id !== userId) {
@@ -43,6 +46,38 @@ export const GroupFormationPanel: React.FC<GroupFormationPanelProps> = ({
       .catch(() => { if (active) setJoinRequests([]); });
     return () => { active = false; };
   }, [currentGroup, userId]);
+
+  useEffect(() => {
+    if (!currentGroup) { setLeaderElection(null); return; }
+    let active = true;
+    assessmentService.getGroupLeaderElection(currentGroup.id).then((value) => { if (active) setLeaderElection(value); }).catch(() => { if (active) setLeaderElection(null); });
+    return () => { active = false; };
+  }, [currentGroup?.id]);
+
+  useEffect(() => {
+    if (currentGroup) { setMyJoinRequests([]); return; }
+    let active = true;
+    assessmentService.listMyGroupJoinRequests(assignmentId).then((rows) => { if (active) setMyJoinRequests(rows); }).catch(() => { if (active) setMyJoinRequests([]); });
+    return () => { active = false; };
+  }, [assignmentId, currentGroup?.id]);
+
+  const refreshElection = async () => {
+    if (!currentGroup) return;
+    try { setLeaderElection(await assessmentService.getGroupLeaderElection(currentGroup.id)); setElectionError(null); }
+    catch (error: any) { setElectionError(error?.message || "Không thể tải trạng thái bầu leader."); }
+  };
+
+  const nominateSelf = async () => {
+    if (!currentGroup || !userId) return;
+    try { setLeaderElection(await assessmentService.nominateGroupLeader(currentGroup.id, userId)); setElectionError(null); }
+    catch (error: any) { setElectionError(error?.message || "Không thể gửi ứng cử."); }
+  };
+
+  const castLeaderVote = async (nominationId: string, approved: boolean) => {
+    if (!currentGroup) return;
+    try { setLeaderElection(await assessmentService.voteGroupLeader(currentGroup.id, nominationId, approved)); setElectionError(null); }
+    catch (error: any) { setElectionError(error?.message || "Không thể ghi nhận phiếu."); }
+  };
 
   const decideJoinRequest = async (requestId: string, approved: boolean) => {
     setDecidingRequestId(requestId);
@@ -89,8 +124,9 @@ export const GroupFormationPanel: React.FC<GroupFormationPanelProps> = ({
     setIsLoading(true);
     setErrorMsg(null);
     try {
-      await assessmentService.joinGroupByCode(assignmentId, cleanCode);
+      const request = await assessmentService.joinGroupByCode(assignmentId, cleanCode);
       setJoinCode("");
+      setMyJoinRequests((rows) => [request, ...rows.filter((item) => item.id !== request.id)]);
       setSuccessMsg("Đã gửi yêu cầu tham gia nhóm. Bạn chỉ trở thành thành viên sau khi trưởng nhóm chấp nhận.");
     } catch (err: any) {
       setErrorMsg(err?.message || "Không thể gia nhập nhóm bằng mã này.");
@@ -103,13 +139,22 @@ export const GroupFormationPanel: React.FC<GroupFormationPanelProps> = ({
     setJoiningGroupId(groupId);
     setErrorMsg(null);
     try {
-      await assessmentService.joinGroupById(groupId);
+      const request = await assessmentService.joinGroupById(groupId);
+      setMyJoinRequests((rows) => [request, ...rows.filter((item) => item.id !== request.id)]);
       setSuccessMsg("Đã gửi yêu cầu tham gia. Danh sách thành viên sẽ cập nhật sau khi trưởng nhóm duyệt.");
     } catch (err: any) {
       setErrorMsg(err?.message || "Không thể gia nhập nhóm này. Nhóm có thể đã đủ người hoặc đã chốt.");
     } finally {
       setJoiningGroupId(null);
     }
+  };
+
+  const withdrawJoinRequest = async (requestId: string) => {
+    try {
+      const result = await assessmentService.withdrawGroupJoinRequest(requestId);
+      setMyJoinRequests((rows) => rows.map((row) => row.id === result.id ? result : row));
+      setSuccessMsg("Đã rút yêu cầu tham gia nhóm.");
+    } catch (err: any) { setErrorMsg(err?.message || "Không thể rút yêu cầu."); }
   };
 
   const handleCopyCode = (code: string) => {
@@ -219,6 +264,36 @@ export const GroupFormationPanel: React.FC<GroupFormationPanelProps> = ({
             </div>
           </div>
 
+          {currentGroup.members?.some((member) => member.student_id === userId) && (
+            <section className="mt-6 rounded-xl border border-sky-200 bg-sky-50 p-4" aria-label="Bầu trưởng nhóm">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h4 className="text-sm font-bold text-slate-900">Ứng cử và xác nhận trưởng nhóm</h4>
+                  <p className="text-xs text-slate-600">Ứng viên tự ứng cử; tất cả thành viên còn lại phải chấp thuận thì vai trò mới được chuyển.</p>
+                </div>
+                <EduButton variant="secondary" size="sm" onClick={() => void nominateSelf()} disabled={Boolean(leaderElection?.nominations.some((item) => item.status === "OPEN"))}>
+                  Tự ứng cử làm leader
+                </EduButton>
+              </div>
+              {electionError && <p role="alert" className="mt-2 text-xs text-rose-700">{electionError}</p>}
+              {leaderElection?.nominations.filter((item) => item.status === "OPEN").map((nomination) => {
+                const candidate = currentGroup.members?.find((member) => member.student_id === nomination.candidate_id);
+                const eligibleVotes = Math.max(0, leaderElection.member_count - 1);
+                const canVote = userId !== nomination.candidate_id;
+                return <div key={nomination.id} className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white p-3 text-sm">
+                  <span>{candidate?.student_name || "Thành viên"} đang ứng cử · {nomination.votes}/{eligibleVotes} lượt đồng ý</span>
+                  {canVote ? <div className="flex gap-2">
+                    <button type="button" onClick={() => void castLeaderVote(nomination.id, true)} className="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white">Đồng ý</button>
+                    <button type="button" onClick={() => void castLeaderVote(nomination.id, false)} className="rounded-lg border border-rose-300 px-3 py-1.5 text-xs font-semibold text-rose-700">Không đồng ý</button>
+                  </div> : <span className="text-xs text-slate-500">Bạn không bỏ phiếu cho chính mình</span>}
+                </div>;
+              })}
+              {!leaderElection?.nominations.some((item) => item.status === "OPEN") && leaderElection?.unresolved && <p className="mt-3 text-xs text-amber-800">Ứng cử trước đó chưa được thông qua. Có thể mở lượt ứng cử mới.</p>}
+              {leaderElection?.nominations.some((item) => item.status === "CONFIRMED") && <p className="mt-3 text-xs font-semibold text-emerald-800">Leader hiện tại đã được nhóm xác nhận.</p>}
+              <button type="button" onClick={() => void refreshElection()} className="mt-2 text-xs text-sky-800 underline">Làm mới trạng thái</button>
+            </section>
+          )}
+
           {isLeader && joinRequests.length > 0 && (
             <div className="mt-6 border-t border-[rgba(127,187,221,0.5)] pt-5">
               <h4 className="mb-3 text-sm font-bold text-[#0f2236]">Yêu cầu tham gia đang chờ ({joinRequests.length})</h4>
@@ -267,7 +342,7 @@ export const GroupFormationPanel: React.FC<GroupFormationPanelProps> = ({
               <h3 className="text-base font-bold text-[#0f2236]">Tạo nhóm làm bài mới</h3>
             </div>
             <p className="text-xs sm:text-sm text-[#4a5f75] mb-4">
-              Bạn sẽ trở thành <strong>Trưởng nhóm (Leader)</strong> và nhận mã mời 6 ký tự để chia sẻ cho các thành viên khác.
+              Bạn sẽ trở thành <strong>Trưởng nhóm (Leader)</strong> và nhận mã mời 6 ký tự. Thành viên khác chỉ vào nhóm sau khi bạn duyệt yêu cầu.
             </p>
           </div>
 
@@ -300,7 +375,7 @@ export const GroupFormationPanel: React.FC<GroupFormationPanelProps> = ({
               <h3 className="text-base font-bold text-[#0f2236]">Gia nhập nhóm bằng mã mời</h3>
             </div>
             <p className="text-xs sm:text-sm text-[#4a5f75] mb-4">
-              Nhập mã mời 6 ký tự được Trưởng nhóm cung cấp để gia nhập nhóm ngay lập tức.
+              Nhập mã mời 6 ký tự để gửi yêu cầu tham gia. Bạn chỉ trở thành thành viên sau khi leader chấp thuận.
             </p>
           </div>
 
@@ -326,6 +401,17 @@ export const GroupFormationPanel: React.FC<GroupFormationPanelProps> = ({
           </form>
         </EduCard>
       </div>
+
+      {myJoinRequests.length > 0 && <section className="rounded-2xl border border-amber-200 bg-amber-50 p-4">
+        <h3 className="font-bold text-slate-900">Yêu cầu tham gia nhóm của bạn</h3>
+        <ul className="mt-2 space-y-2">{myJoinRequests.map((request) => {
+          const group = allGroups.find((item) => item.id === request.group_id);
+          return <li key={request.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white p-3 text-sm">
+            <span>{group?.group_name || "Nhóm"} · <strong>{request.status === "PENDING" ? "Đang chờ leader duyệt" : request.status === "ACCEPTED" ? "Đã chấp nhận" : request.status === "REJECTED" ? "Bị từ chối" : "Đã rút"}</strong></span>
+            {request.status === "PENDING" && <button type="button" onClick={() => void withdrawJoinRequest(request.id)} className="text-xs font-semibold text-rose-700 underline">Rút yêu cầu</button>}
+          </li>;
+        })}</ul>
+      </section>}
 
       {/* Bottom Directory: Existing Groups in Class */}
       <div className="rounded-[22px] bg-white border-2 border-[rgba(127,187,221,0.55)] p-6 shadow-md space-y-4">

@@ -153,6 +153,16 @@ class TestMilestones:
         )
         assert sum(m.weight_percent for m in payload.milestones) == Decimal("100.0")
 
+    def test_no_grade_milestone_carries_no_gradebook_weight(self):
+        payload = MilestonesBatchCreateRequest(milestones=[
+            MilestoneCreateSchema(title="Practice", weight_percent=0, is_graded=False, due_date=datetime.now(timezone.utc)),
+        ])
+        assert payload.milestones[0].weight_percent == 0
+        with pytest.raises(ValidationError):
+            MilestonesBatchCreateRequest(milestones=[
+                MilestoneCreateSchema(title="Practice", weight_percent=100, is_graded=False, due_date=datetime.now(timezone.utc)),
+            ])
+
     def test_tc_mls_02_invalid_weights_sum_raises_validation_error(self):
         """TC-MLS-02: Milestone weights not totaling 100% raise ValidationError."""
         now = datetime.now(timezone.utc)
@@ -636,6 +646,8 @@ class TestGroupJoinByCode:
         res_check.scalar_one_or_none.return_value = None
 
         db.execute = AsyncMock(side_effect=[res_group, res_check])
+        db.scalar.return_value = group
+        service.get_group = AsyncMock(return_value=group)
         join_request = GroupJoinRequest(id=uuid.uuid4(), group_id=group.id, requester_id=user.id, status="PENDING")
         service._create_join_request = AsyncMock(return_value=join_request)
 
@@ -680,6 +692,8 @@ class TestGroupJoinByCode:
         res_check.scalar_one_or_none.return_value = MagicMock()
 
         db.execute = AsyncMock(side_effect=[res_group, res_check])
+        db.scalar.return_value = group
+        service.get_group = AsyncMock(return_value=group)
 
         with pytest.raises(StudentAlreadyInGroupException) as exc:
             await service.join_group_by_code(aid, user, "ABC123")
@@ -709,6 +723,8 @@ class TestGroupJoinByCode:
         res_check.scalar_one_or_none.return_value = None
 
         db.execute = AsyncMock(side_effect=[res_group, res_check])
+        db.scalar.return_value = group
+        service.get_group = AsyncMock(return_value=group)
 
         with pytest.raises(GroupFullException) as exc:
             await service.join_group_by_code(aid, user, "ABC123")

@@ -10,6 +10,8 @@ import type {
   AssignmentDetail,
   AssignmentSummaryItem,
   AssignmentUpdateRequest,
+  AssignmentGroupRosterStudent,
+  GroupLeaderNominationStatus,
   GroupCreateRequest,
   GroupJoinRequestResponse,
   MilestoneCreateRequest,
@@ -363,6 +365,14 @@ export const assessmentService = {
     return httpRequest<GroupJoinRequestResponse[]>(`/assessments/groups/${groupId}/join-requests`);
   },
 
+  listMyGroupJoinRequests(assignmentId: string): Promise<GroupJoinRequestResponse[]> {
+    return httpRequest<GroupJoinRequestResponse[]>(`/assessments/assignments/${assignmentId}/groups/join-requests/me`);
+  },
+
+  withdrawGroupJoinRequest(requestId: string): Promise<GroupJoinRequestResponse> {
+    return httpRequest<GroupJoinRequestResponse>(`/assessments/groups/join-requests/${requestId}/withdraw`, { method: "POST" });
+  },
+
   decideGroupJoinRequest(requestId: string, approved: boolean, note?: string): Promise<GroupJoinRequestResponse> {
     return httpRequest<GroupJoinRequestResponse>(`/assessments/groups/join-requests/${requestId}/decision`, {
       method: "POST",
@@ -385,6 +395,42 @@ export const assessmentService = {
 
   listGroups(assignmentId: string): Promise<StudentGroupResponse[]> {
     return httpRequest<StudentGroupResponse[]>(`/assessments/assignments/${assignmentId}/groups`);
+  },
+
+  listAssignmentGroupRoster(assignmentId: string): Promise<AssignmentGroupRosterStudent[]> {
+    return httpRequest<AssignmentGroupRosterStudent[]>(`/assessments/assignments/${assignmentId}/group-roster`);
+  },
+
+  updateGroup(groupId: string, payload: { group_name?: string; is_finalized?: boolean }): Promise<StudentGroupResponse> {
+    return httpRequest<StudentGroupResponse>(`/assessments/groups/${groupId}`, { method: "PUT", body: payload });
+  },
+
+  archiveGroup(groupId: string): Promise<void> {
+    return httpRequest<void>(`/assessments/groups/${groupId}`, { method: "DELETE" });
+  },
+
+  addGroupMember(groupId: string, studentId: string): Promise<StudentGroupResponse> {
+    return httpRequest<StudentGroupResponse>(`/assessments/groups/${groupId}/members`, { method: "POST", body: { student_id: studentId } });
+  },
+
+  removeGroupMember(groupId: string, studentId: string): Promise<StudentGroupResponse> {
+    return httpRequest<StudentGroupResponse>(`/assessments/groups/${groupId}/members/${studentId}`, { method: "DELETE" });
+  },
+
+  assignGroupLeader(groupId: string, studentId: string): Promise<StudentGroupResponse> {
+    return httpRequest<StudentGroupResponse>(`/assessments/groups/${groupId}/leader`, { method: "PUT", body: { student_id: studentId } });
+  },
+
+  nominateGroupLeader(groupId: string, candidateId: string): Promise<GroupLeaderNominationStatus> {
+    return httpRequest<GroupLeaderNominationStatus>(`/assessments/groups/${groupId}/leader-nominations`, { method: "POST", body: { candidate_id: candidateId } });
+  },
+
+  getGroupLeaderElection(groupId: string): Promise<GroupLeaderNominationStatus> {
+    return httpRequest<GroupLeaderNominationStatus>(`/assessments/groups/${groupId}/leader-election`);
+  },
+
+  voteGroupLeader(groupId: string, nominationId: string, approved = true): Promise<GroupLeaderNominationStatus> {
+    return httpRequest<GroupLeaderNominationStatus>(`/assessments/groups/${groupId}/leader-votes`, { method: "POST", body: { nomination_id: nominationId, approved } });
   },
 
   getMyGroup(assignmentId: string): Promise<StudentGroupResponse | null> {

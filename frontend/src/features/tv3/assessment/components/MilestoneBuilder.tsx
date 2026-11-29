@@ -5,6 +5,7 @@ import React from "react";
 import { Plus, Trash2, AlertCircle } from "lucide-react";
 import { EduButton, EduCard, EduInput } from "../../../../design-system";
 import type { MilestoneCreateRequest } from "../../../../types/assessment";
+import { assessmentService } from "../../../../services/assessmentService";
 
 export interface MilestoneBuilderProps {
   milestones: MilestoneCreateRequest[];
@@ -17,19 +18,32 @@ export const MilestoneBuilder: React.FC<MilestoneBuilderProps> = ({
   onChange,
   disabled = false,
 }) => {
-  const totalWeight = milestones.reduce((sum, m) => sum + (Number(m.weight_percent) || 0), 0);
-  const isValidWeight = Math.abs(totalWeight - 100) < 0.01;
+  const [uploadingIndex, setUploadingIndex] = React.useState<number | null>(null);
+  const [uploadError, setUploadError] = React.useState<string | null>(null);
+  const totalWeight = milestones.reduce((sum, m) => sum + (m.is_graded === false ? 0 : (Number(m.weight_percent) || 0)), 0);
+  const gradedMilestoneCount = milestones.filter((m) => m.is_graded !== false).length;
+  const isValidWeight = gradedMilestoneCount === 0 || Math.abs(totalWeight - 100) < 0.01;
 
   const handleAdd = () => {
     const nextOrder = milestones.length + 1;
     const remainingWeight = Math.max(0, 100 - totalWeight);
+    const dueDate = new Date(Date.now() + nextOrder * 7 * 86400000);
+    const untilDate = new Date(dueDate.getTime() + 5 * 86400000);
+    const toLocalInput = (value: Date) => {
+      const local = new Date(value.getTime() - value.getTimezoneOffset() * 60000);
+      return local.toISOString().slice(0, 16);
+    };
     onChange([
       ...milestones,
       {
         title: `Giai đoạn ${nextOrder}`,
-        due_date: new Date(Date.now() + nextOrder * 7 * 86400000).toISOString().slice(0, 16),
-        until_date: null,
+        note: "",
+        guide_artifact_key: "",
+        due_date: toLocalInput(dueDate),
+        until_date: toLocalInput(untilDate),
         weight_percent: remainingWeight > 0 ? remainingWeight : 20,
+        is_graded: true,
+        grade_category: "ASSIGNMENT",
         sort_order: nextOrder,
         is_viva_required: false,
       },
@@ -42,8 +56,44 @@ export const MilestoneBuilder: React.FC<MilestoneBuilderProps> = ({
   };
 
   const handleUpdate = (index: number, patch: Partial<MilestoneCreateRequest>) => {
-    const updated = milestones.map((m, idx) => (idx === index ? { ...m, ...patch } : m));
+    const updated = milestones.map((m, idx) => {
+      if (idx !== index) return m;
+      const next = { ...m, ...patch };
+      if (patch.due_date && m.due_date && m.until_date) {
+        const previousDefault = new Date(m.due_date).getTime() + 5 * 86400000;
+        if (Math.abs(new Date(m.until_date).getTime() - previousDefault) < 60000) {
+          const autoUntil = new Date(new Date(patch.due_date).getTime() + 5 * 86400000);
+          const local = new Date(autoUntil.getTime() - autoUntil.getTimezoneOffset() * 60000);
+          next.until_date = local.toISOString().slice(0, 16);
+        }
+      }
+      return next;
+    });
     onChange(updated);
+  };
+
+  const handleGradeToggle = (index: number, checked: boolean) => {
+    const allocatedByOthers = milestones.reduce((sum, item, itemIndex) =>
+      itemIndex !== index && item.is_graded !== false ? sum + (Number(item.weight_percent) || 0) : sum, 0);
+    handleUpdate(index, {
+      is_graded: checked,
+      weight_percent: checked ? Math.max(0, 100 - allocatedByOthers) : 0,
+      grade_category: checked ? (milestones[index].grade_category || "ASSIGNMENT") : null,
+    });
+  };
+
+  const handleGuideUpload = async (index: number, file?: File) => {
+    if (!file) return;
+    setUploadingIndex(index);
+    setUploadError(null);
+    try {
+      const uploaded = await assessmentService.uploadFile(file);
+      handleUpdate(index, { guide_artifact_key: uploaded.storage_key });
+    } catch (error: any) {
+      setUploadError(error?.message || "Không thể tải file hướng dẫn lên hệ thống.");
+    } finally {
+      setUploadingIndex(null);
+    }
   };
 
   return (
@@ -53,8 +103,8 @@ export const MilestoneBuilder: React.FC<MilestoneBuilderProps> = ({
           <h4 className="text-sm font-bold text-[#0f2236]">
             Cơ cấu các mốc nộp bài (Milestones)
           </h4>
-          <p className="text-xs text-[#4a5f75] mt-0.5">
-            Tổng trọng số các giai đoạn bắt buộc đạt đúng 100%.
+            <p className="text-xs text-[#4a5f75] mt-0.5">
+            Tổng trọng số các mốc đạt 100%. Hạn đóng mặc định sau hạn nộp 5 ngày và có thể chỉnh riêng.
           </p>
         </div>
 
@@ -89,7 +139,7 @@ export const MilestoneBuilder: React.FC<MilestoneBuilderProps> = ({
           <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
           <span>
             {totalWeight < 100
-              ? `Còn thiếu ${(100 - totalWeight).toFixed(1)}% nữa để đạt tổng 100%.`
+              ? gradedMilestoneCount === 0 ? "Chưa có mốc nào được bật tính điểm." : `Còn thiếu ${(100 - totalWeight).toFixed(1)}% nữa để đạt tổng 100%.`
               : `Tổng trọng số đang vượt quá ${(totalWeight - 100).toFixed(1)}%. Vui lòng điều chỉnh lại.`}
           </span>
         </div>
@@ -136,12 +186,12 @@ export const MilestoneBuilder: React.FC<MilestoneBuilderProps> = ({
                   <EduInput
                     label="Trọng số (%)"
                     type="number"
-                    min={1}
+                    min={0}
                     max={100}
                     step={1}
                     value={m.weight_percent}
                     onChange={(e) => handleUpdate(idx, { weight_percent: Number(e.target.value) || 0 })}
-                    disabled={disabled}
+                    disabled={disabled || m.is_graded === false}
                   />
                 </div>
 
@@ -168,6 +218,48 @@ export const MilestoneBuilder: React.FC<MilestoneBuilderProps> = ({
                     />
                     <span>Kích hoạt Viva Sandbox cho giai đoạn này</span>
                   </label>
+                </div>
+                <div className="sm:col-span-12 grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <label className="text-xs font-semibold text-[#0f2236]">
+                    Ghi chú / yêu cầu của mốc
+                    <textarea
+                      value={m.note || ""}
+                      onChange={(e) => handleUpdate(idx, { note: e.target.value })}
+                      disabled={disabled}
+                      maxLength={10000}
+                      rows={3}
+                      className="mt-1 w-full rounded-xl border border-slate-300 bg-white p-3 text-xs font-normal"
+                      placeholder="Mô tả phần cần nộp ở giai đoạn này"
+                    />
+                  </label>
+                  <div className="space-y-3">
+                    <label className="text-xs font-semibold text-[#0f2236] block">
+                      Tải file hướng dẫn (PDF/DOCX)
+                      <input type="file" accept=".pdf,.doc,.docx,.zip" disabled={disabled || uploadingIndex === idx}
+                        onChange={(e) => { void handleGuideUpload(idx, e.target.files?.[0]); e.target.value = ""; }}
+                        className="mt-1 block w-full rounded-xl border border-slate-300 bg-white p-2 text-xs font-normal" />
+                      {uploadingIndex === idx ? <span className="mt-1 block text-sky-700">Đang tải lên…</span> : m.guide_artifact_key && <span className="mt-1 block break-all text-slate-500">Đã lưu: {m.guide_artifact_key}</span>}
+                      {uploadError && <span role="alert" className="mt-1 block text-rose-700">{uploadError}</span>}
+                    </label>
+                    <label className="flex items-center gap-2 text-xs font-medium">
+                      <input type="checkbox" checked={m.is_graded !== false}
+                        onChange={(e) => handleGradeToggle(idx, e.target.checked)}
+                        disabled={disabled} /> Mốc này được tính điểm
+                    </label>
+                    {m.is_graded !== false && (
+                      <label className="text-xs font-semibold text-[#0f2236] block">
+                        Nhóm điểm
+                        <select value={m.grade_category || "ASSIGNMENT"}
+                          onChange={(e) => handleUpdate(idx, { grade_category: e.target.value as "ASSIGNMENT" | "MIDTERM" | "FINAL" })}
+                          disabled={disabled}
+                          className="mt-1 w-full rounded-xl border border-slate-300 bg-white p-2.5 text-xs">
+                          <option value="ASSIGNMENT">Bài tập (assignments)</option>
+                          <option value="MIDTERM">Giữa kỳ (midterm)</option>
+                          <option value="FINAL">Cuối kỳ (final)</option>
+                        </select>
+                      </label>
+                    )}
+                  </div>
                 </div>
               </div>
 
