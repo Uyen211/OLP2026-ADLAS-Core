@@ -10,7 +10,12 @@ import uuid
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.modules.assessment.public_api import AssessmentPublicService
 from app.modules.course.public_api import CoursePublicService, LODTO
-from app.modules.gradebook.contracts import CourseGradeMatrixDTO, GradebookLockDTO
+from app.modules.gradebook.contracts import (
+    CourseGradeMatrixDTO,
+    GradebookLockDTO,
+    GradeCellDTO,
+    GradeColumnDTO,
+)
 from app.modules.gradebook.public_api import GradebookPublicService
 
 

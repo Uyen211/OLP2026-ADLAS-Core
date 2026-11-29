@@ -771,8 +771,6 @@ class RosterService:
                 status_code=404,
             )
 
-        await self.course_svc._assert_roster_unlocked(course.id)
-
         if course.is_template or not course.is_enrollment_open:
             raise JoinCodeInvalidException(
                 detail="Lop hoc hien da dong cong tu ghi danh bang ma.",
@@ -787,10 +785,12 @@ class RosterService:
         existing = await self.repo.get_enrollment(course.id, actor.id)
         if existing is not None:
             if existing.enrollment_status == EnrollmentStatus.DROPPED.value:
+                await self.course_svc._assert_roster_unlocked(course.id)
                 existing.enrollment_status = EnrollmentStatus.ACTIVE.value
                 await self.db.flush()
             my_role = existing.contextual_role
         else:
+            await self.course_svc._assert_roster_unlocked(course.id)
             await self.repo.create_enrollment(
                 CourseEnrollment(
                     course_id=course.id,
@@ -871,7 +871,6 @@ class RosterService:
         actor: User,
     ) -> RosterItemResponse:
         course = await self.course_svc._assert_instructor(course_id, actor)
-        await self.course_svc._assert_roster_unlocked(course_id)
         assert_mutable(CourseStatus(course.status))
         if course.is_template:
             raise InvalidCourseStateException("Khong the them sinh vien vao mon hoc mau.")
@@ -1117,7 +1116,6 @@ class GroupService:
         actor: User,
     ) -> GroupSetResponse:
         course = await self.course_svc._assert_instructor(course_id, actor)
-        await self.course_svc._assert_roster_unlocked(course_id)
         assert_mutable(CourseStatus(course.status))
 
         students = await self.repo.list_all_active_students(course_id)
@@ -1130,6 +1128,7 @@ class GroupService:
         if not clean_set_name:
             raise CourseValidationException("Ten bo nhom khong duoc de trong.", field="group_set_name")
 
+        await self.course_svc._assert_roster_unlocked(course_id)
         await self.repo.replace_group_set(course_id, clean_set_name, pairs)
         all_sets = await self.list_group_sets(course_id, actor)
         for item in all_sets:

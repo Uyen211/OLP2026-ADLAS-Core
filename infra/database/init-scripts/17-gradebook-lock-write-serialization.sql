@@ -47,3 +47,8 @@ BEGIN
     IF TG_OP = 'DELETE' THEN RETURN OLD; ELSE RETURN NEW; END IF;
 END;
 $$ LANGUAGE plpgsql;
+
+-- Migration 09 installed a second grade-only guard with a separate bypass
+-- setting and legacy error code. The new guard covers this table as well and
+-- must be the sole source of lock/temporary-unlock semantics.
+DROP TRIGGER IF EXISTS trg_grades_respect_course_lock ON gradebook.grades;

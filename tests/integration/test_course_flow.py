@@ -317,7 +317,7 @@ async def test_3_import_50_students_xlsx_and_reimport_skips_duplicates(integrati
 
 @pytest.mark.asyncio
 async def test_4_student_join_by_code_and_rejected_when_closed(integration_client):
-    """Scenario 4: Student joins via join code; closing enrollment causes 403 E-JOIN-01."""
+    """Scenario 4: Student joins via join code; closing enrollment causes 403 E-ROSTER-04."""
     client, session = integration_client
     suffix = uuid.uuid4().hex[:6].upper()
     gv_email = f"gv_join_{suffix}@adlas.edu.vn"
@@ -400,7 +400,7 @@ async def test_4_student_join_by_code_and_rejected_when_closed(integration_clien
         json={"join_code": join_code},
     )
     assert join_closed.status_code == 403, join_closed.text
-    assert join_closed.json()["detail"]["code"] == "E-JOIN-01"
+    assert join_closed.json()["detail"]["code"] == "E-ROSTER-04"
 
 
 @pytest.mark.asyncio
