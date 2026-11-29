@@ -38,6 +38,7 @@ from app.modules.examination.exceptions import (
 )
 from app.modules.examination.extractor_service import QuestionExtractorService
 from app.modules.examination.models import (
+    Quiz,
     QuizQuestion,
     QuizSubmission,
 )
@@ -746,6 +747,8 @@ class TestExaminationGapFeatures:
             status="IN_PROGRESS",
         )
         service.repo.get_submission_by_id = AsyncMock(return_value=sub)
+        service.repo.get_submission_by_id_for_update = AsyncMock(return_value=sub)
+        service.repo.list_attempt_questions = AsyncMock(return_value=[])
         service.repo.get_quiz_by_id = AsyncMock(return_value=quiz)
 
         payload = ViolationRecordRequest(violation_type="TAB_SWITCH")
@@ -762,10 +765,19 @@ class TestExaminationGapFeatures:
         sid = uuid.uuid4()
         cid = uuid.uuid4()
         actor = User(id=uuid.uuid4(), email="teacher@adlas.edu.vn")
-        quiz = MagicMock(id=uuid.uuid4(), course_id=cid)
+        quiz_id = uuid.uuid4()
+        now = datetime.now(timezone.utc)
+        quiz = Quiz(
+            id=quiz_id, course_id=cid, title="Review quiz", time_limit_mins=45,
+            available_from=now, available_until=now + timedelta(hours=2),
+            status="PUBLISHED", security_mode="CONTROLLED", max_attempts=1,
+            grade_release_policy="MANUAL", is_ai_locked=True,
+            shuffle_questions=True, shuffle_options=True, snapshot_mode=True,
+            matrix_config=[], strict_mode_enabled=True,
+        )
         sub = QuizSubmission(
             id=sid,
-            quiz_id=quiz.id,
+            quiz_id=quiz_id,
             user_id=uuid.uuid4(),
             attempt_number=1,
             started_at=datetime.now(timezone.utc),
@@ -775,6 +787,8 @@ class TestExaminationGapFeatures:
             status="SUBMITTED",
         )
         service.repo.get_submission_by_id = AsyncMock(return_value=sub)
+        service.repo.get_submission_by_id_for_update = AsyncMock(return_value=sub)
+        service.repo.list_attempt_questions = AsyncMock(return_value=[])
         service.repo.get_quiz_by_id = AsyncMock(return_value=quiz)
         service._assert_instructor = AsyncMock()
         service.repo.get_best_score_for_user = AsyncMock(return_value=Decimal("8.50"))
@@ -787,13 +801,13 @@ class TestExaminationGapFeatures:
 
         payload = FinalizeReviewRequest(
             review_decision="ACCEPTED",
-            essay_scores={"q1": 2.0},
+            essay_scores={},
             instructor_note="Bai thi hop le sau kiem tra.",
         )
         resp = await service.finalize_attempt_review(sid, payload, actor)
         assert resp.review_decision == "ACCEPTED"
-        assert resp.final_score == Decimal("8.50")
-        assert sub.final_score == Decimal("8.50")
+        assert resp.final_score == Decimal("6.50")
+        assert sub.final_score == Decimal("6.50")
         assert sub.status == "FINALIZED"
 
     @pytest.mark.asyncio
@@ -803,10 +817,19 @@ class TestExaminationGapFeatures:
         sid = uuid.uuid4()
         cid = uuid.uuid4()
         actor = User(id=uuid.uuid4(), email="teacher@adlas.edu.vn")
-        quiz = MagicMock(id=uuid.uuid4(), course_id=cid)
+        quiz_id = uuid.uuid4()
+        now = datetime.now(timezone.utc)
+        quiz = Quiz(
+            id=quiz_id, course_id=cid, title="Review quiz", time_limit_mins=45,
+            available_from=now, available_until=now + timedelta(hours=2),
+            status="PUBLISHED", security_mode="CONTROLLED", max_attempts=1,
+            grade_release_policy="MANUAL", is_ai_locked=True,
+            shuffle_questions=True, shuffle_options=True, snapshot_mode=True,
+            matrix_config=[], strict_mode_enabled=True,
+        )
         sub = QuizSubmission(
             id=sid,
-            quiz_id=quiz.id,
+            quiz_id=quiz_id,
             user_id=uuid.uuid4(),
             attempt_number=1,
             started_at=datetime.now(timezone.utc),
@@ -816,6 +839,8 @@ class TestExaminationGapFeatures:
             status="SUBMITTED",
         )
         service.repo.get_submission_by_id = AsyncMock(return_value=sub)
+        service.repo.get_submission_by_id_for_update = AsyncMock(return_value=sub)
+        service.repo.list_attempt_questions = AsyncMock(return_value=[])
         service.repo.get_quiz_by_id = AsyncMock(return_value=quiz)
         service._assert_instructor = AsyncMock()
         service.repo.get_best_score_for_user = AsyncMock(return_value=Decimal("0.00"))

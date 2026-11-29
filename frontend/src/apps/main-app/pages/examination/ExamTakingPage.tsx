@@ -283,7 +283,7 @@ export const ExamTakingPage: React.FC = () => {
     setGateError(null);
     setStarting(true);
 
-    await requestFullscreenSafely();
+    if (quizInfo?.strict_mode_enabled) await requestFullscreenSafely();
 
     try {
       const started = await examinationService.startOrResumeAttempt(quizId, {
@@ -439,6 +439,7 @@ export const ExamTakingPage: React.FC = () => {
   useEffect(() => {
     if (!attempt) return;
     const submissionId = attempt.submission_id;
+    if (!attempt.strict_mode_enabled) return;
     const isControlled = attempt.security_mode === "CONTROLLED";
 
     const reportViolation = (

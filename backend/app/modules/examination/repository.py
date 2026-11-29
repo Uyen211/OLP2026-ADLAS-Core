@@ -3,11 +3,11 @@
 
 """Async SQLAlchemy repository restricted strictly to examination.* tables and system.outbox_events."""
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Any, Dict, List, Optional, Sequence
 import uuid
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.modules.examination.enums import RegradeStatus, SubmissionStatus
 from app.modules.examination.models import (
@@ -379,6 +379,25 @@ class ExaminationRepository:
         result = await self.db.execute(stmt)
         return result.scalar_one_or_none()
 
+    async def get_submission_by_id_for_update(
+        self,
+        submission_id: uuid.UUID,
+    ) -> Optional[QuizSubmission]:
+        """Serialize finalization/review transitions on one attempt row."""
+        result = await self.db.execute(
+            select(QuizSubmission)
+            .where(QuizSubmission.id == submission_id)
+            .with_for_update()
+        )
+        return result.scalar_one_or_none()
+
+    async def lock_quiz_attempt_slot(self, quiz_id: uuid.UUID, user_id: uuid.UUID) -> None:
+        """Serialize attempt number allocation for one student and one quiz."""
+        lock_key = f"{quiz_id}:{user_id}"
+        await self.db.execute(
+            select(func.pg_advisory_xact_lock(func.hashtextextended(lock_key, 0)))
+        )
+
     async def list_submissions_for_user(
         self,
         quiz_id: uuid.UUID,
@@ -476,6 +495,10 @@ class ExaminationRepository:
                 QuizSubmission.id == submission_id,
                 QuizSubmission.status == SubmissionStatus.IN_PROGRESS.value,
                 QuizSubmission.seq_num < incoming_seq_num,
+                or_(
+                    QuizSubmission.expires_at.is_(None),
+                    QuizSubmission.expires_at >= func.now() - timedelta(minutes=5),
+                ),
             )
             .values(**values)
             .returning(QuizSubmission.id)

@@ -20,6 +20,15 @@ from app.modules.examination.enums import (
 )
 
 
+def _normalize_room_passcode(value: Optional[str]) -> Optional[str]:
+    if value is None or not value.strip():
+        return None
+    cleaned = value.strip().upper()
+    if len(cleaned) != 6 or not cleaned.isascii() or not cleaned.isalnum():
+        raise ValueError("Mật khẩu phòng thi phải gồm đúng 6 chữ cái hoặc chữ số ASCII.")
+    return cleaned
+
+
 # ------------------------------------------------------------------
 # Question Banks
 # ------------------------------------------------------------------
@@ -279,6 +288,11 @@ class QuizCreate(BaseModel):
     strict_mode_enabled: bool = True
     max_strikes: int = 3
 
+    @field_validator("passcode")
+    @classmethod
+    def normalize_passcode(cls, value: Optional[str]) -> Optional[str]:
+        return _normalize_room_passcode(value)
+
     @field_validator("title")
     @classmethod
     def strip_title(cls, value: str) -> str:
@@ -296,6 +310,7 @@ class QuizSettingsUpdate(BaseModel):
     available_from: datetime
     available_until: datetime
     passcode: Optional[str] = Field(None, max_length=50)
+    remove_passcode: bool = False
     ip_filter_range: Optional[str] = Field(None, max_length=100)
     security_mode: SecurityMode = SecurityMode.CONTROLLED
     max_attempts: int = Field(1, ge=1, le=100)
@@ -309,6 +324,11 @@ class QuizSettingsUpdate(BaseModel):
     draw_rules: Optional[List[DrawRuleSchema]] = None
     strict_mode_enabled: Optional[bool] = None
     max_strikes: Optional[int] = None
+
+    @field_validator("passcode")
+    @classmethod
+    def normalize_passcode(cls, value: Optional[str]) -> Optional[str]:
+        return _normalize_room_passcode(value)
 
 
 class QuizQuestionSnapshotResponse(BaseModel):
@@ -336,6 +356,7 @@ class QuizSummaryResponse(BaseModel):
     available_from: datetime
     available_until: datetime
     security_mode: SecurityMode
+    strict_mode_enabled: bool = True
     max_attempts: int
     grade_release_policy: GradeReleasePolicy
     grades_published_at: Optional[datetime] = None
@@ -407,6 +428,7 @@ class AttemptStartResponse(BaseModel):
     student_answers: Dict[str, Any] = Field(default_factory=dict)
     flagged_questions: List[str] = Field(default_factory=list)
     security_mode: SecurityMode
+    strict_mode_enabled: bool = True
     is_ai_locked: bool
     questions: List[AttemptQuestionResponse]
 

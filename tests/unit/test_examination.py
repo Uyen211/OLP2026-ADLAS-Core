@@ -11,6 +11,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 import uuid
 import pytest
+from pydantic import ValidationError
 from app.modules.course.enums import BloomLevel, ContextualRole
 from app.modules.examination.enums import (
     GradeReleasePolicy,
@@ -62,9 +63,11 @@ from app.modules.examination.security_rules import (
     assert_within_grace_period,
     compute_effective_deadline,
     generate_passcode,
+    hash_exam_passcode,
     is_within_grace_period,
     validate_cidr_expression,
     validate_exam_window,
+    verify_exam_passcode,
     validate_ip_in_cidr,
 )
 from app.modules.examination.service import (
@@ -177,6 +180,28 @@ class TestScoringEngine:
         assert compute_quiz_score_scale_10([Decimal("2.55")], [Decimal("10")]) == Decimal("2.6")
         assert compute_quiz_score_scale_10([], []) == Decimal("0.0")
 
+    def test_manual_essay_score_uses_whole_exam_denominator(self):
+        objective = SimpleNamespace(
+            id=uuid.uuid4(), question_type=QuestionType.MULTIPLE_CHOICE.value,
+            question_order=1, question_text="Choose", default_points=Decimal("2.00"),
+            options_snapshot=[{"key": "A", "is_correct": True}],
+            question_id=None, lo_id=None, explanation_snapshot=None,
+        )
+        essay_id = uuid.uuid4()
+        essay = SimpleNamespace(
+            id=essay_id, question_type=QuestionType.ESSAY.value,
+            question_order=2, question_text="Explain", default_points=Decimal("4.00"),
+            options_snapshot=[], question_id=None, lo_id=None, explanation_snapshot=None,
+        )
+        score, analyses, outcomes = ExaminationService(MagicMock())._evaluate_submission(
+            [objective, essay],
+            {str(objective.id): ["A"], str(essay_id): "Reasoning"},
+            {str(essay_id): "2.00"},
+        )
+        assert score == Decimal("6.7")
+        assert analyses[1].earned_points == Decimal("2.00")
+        assert outcomes[1]["pending_manual_grading"] is False
+
 
 # ============================================================================
 # 2. Security & Timing Rules Tests (BR-08, BR-AUTOSAVE-02, E-SEC-01..03)
@@ -235,6 +260,27 @@ class TestSecurityRules:
         code = generate_passcode()
         assert len(code) == 6
         assert all(ch in PASSCODE_ALPHABET for ch in code)
+
+    def test_passcodes_are_salted_hashed_and_case_insensitive(self):
+        first = asyncio.run(hash_exam_passcode("ab12cd"))
+        second = asyncio.run(hash_exam_passcode("AB12CD"))
+        assert first and second and first != second
+        assert "AB12CD" not in first
+        assert asyncio.run(verify_exam_passcode(first, "ab12cd")) is True
+        assert asyncio.run(verify_exam_passcode(first, "wrong1")) is False
+
+    def test_room_passcode_must_be_six_ascii_alphanumeric_characters(self):
+        assert QuizCreate(
+            title="Quiz", available_from=datetime.now(timezone.utc),
+            available_until=datetime.now(timezone.utc) + timedelta(hours=1),
+            passcode=" ab12cd ",
+        ).passcode == "AB12CD"
+        with pytest.raises(ValidationError):
+            QuizCreate(
+                title="Quiz", available_from=datetime.now(timezone.utc),
+                available_until=datetime.now(timezone.utc) + timedelta(hours=1),
+                passcode="longer-than-six",
+            )
 
 
 # ============================================================================
@@ -396,6 +442,28 @@ class TestExaminationAdminServiceRules:
         quiz.status = QuizStatus.DRAFT.value
         with pytest.raises(ExaminationForbiddenException):
             asyncio.run(svc.get_quiz_detail(quiz_id, _make_user()))
+
+    def test_instructor_quiz_detail_never_returns_stored_passcode(self):
+        quiz = Quiz(
+            id=uuid.uuid4(), course_id=uuid.uuid4(), title="Hidden code", time_limit_mins=45,
+            available_from=datetime.now(timezone.utc),
+            available_until=datetime.now(timezone.utc) + timedelta(hours=1),
+            passcode="SECRET", status=QuizStatus.DRAFT.value,
+            security_mode=SecurityMode.CONTROLLED.value,
+            grade_release_policy=GradeReleasePolicy.AFTER_CLOSE.value,
+            max_attempts=1, is_ai_locked=True, shuffle_questions=True,
+            shuffle_options=True, snapshot_mode=True,
+            created_at=datetime.now(timezone.utc), updated_at=datetime.now(timezone.utc),
+        )
+        db = MagicMock()
+        repo = MagicMock()
+        repo.get_quiz_by_id = AsyncMock(return_value=quiz)
+        repo.list_quiz_questions = AsyncMock(return_value=[])
+        course_public = MagicMock()
+        course_public.assert_course_role = AsyncMock(return_value=ContextualRole.INSTRUCTOR)
+        detail = asyncio.run(ExaminationService(db, repo, course_public).get_quiz_detail(quiz.id, _make_user()))
+        assert detail.has_passcode is True
+        assert detail.passcode is None
 
     def test_update_quiz_settings_rejects_e_sec_01_and_invalid_attempts(self):
         course_id = uuid.uuid4()

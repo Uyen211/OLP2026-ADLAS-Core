@@ -4,12 +4,13 @@
  */
 
 import React, { useCallback, useEffect, useState } from "react";
-import { Eye, RotateCcw, ShieldAlert, XCircle } from "lucide-react";
+import { Eye, ShieldAlert, XCircle } from "lucide-react";
 import { examinationService } from "../../../../services/examinationService";
 import { ApiError } from "../../../../services/httpClient";
 import type {
   AttemptReviewSummaryResponse,
   QuizSummaryResponse,
+  ResultQuestionAnalysis,
 } from "../../../../types/examination";
 import { AlertTimelineDrawer } from "../../../../features/tv3/examination/components/AlertTimelineDrawer";
 import type { StrictViolationEvent } from "../../../../features/tv3/examination/hooks/useStrictExamGuard";
@@ -33,6 +34,9 @@ export const QuizAttemptReviewModal: React.FC<QuizAttemptReviewModalProps> = ({
   const [loading, setLoading] = useState(false);
   const [submittingId, setSubmittingId] = useState<string | null>(null);
   const [timelineAttempt, setTimelineAttempt] = useState<AttemptReviewSummaryResponse | null>(null);
+  const [gradingAttemptId, setGradingAttemptId] = useState<string | null>(null);
+  const [essayQuestions, setEssayQuestions] = useState<ResultQuestionAnalysis[]>([]);
+  const [essayScores, setEssayScores] = useState<Record<string, number>>({});
 
   const loadAttempts = useCallback(async () => {
     if (!open || !quiz) return;
@@ -56,12 +60,14 @@ export const QuizAttemptReviewModal: React.FC<QuizAttemptReviewModalProps> = ({
 
   const handleDecision = async (
     attempt: AttemptReviewSummaryResponse,
-    decision: "ACCEPTED" | "INVALIDATED"
+    decision: "ACCEPTED" | "INVALIDATED",
+    scores: Record<string, number> = {}
   ) => {
     setSubmittingId(attempt.id);
     try {
       await examinationService.finalizeAttemptReview(attempt.id, {
         review_decision: decision,
+        essay_scores: scores,
         instructor_note:
           decision === "INVALIDATED"
             ? "Hủy kết quả do vi phạm quy chế phòng thi."
@@ -79,6 +85,24 @@ export const QuizAttemptReviewModal: React.FC<QuizAttemptReviewModalProps> = ({
         "error",
         err instanceof ApiError ? err.message : "Không thể lưu phán quyết."
       );
+    } finally {
+      setSubmittingId(null);
+    }
+  };
+
+  const openEssayGrading = async (attempt: AttemptReviewSummaryResponse) => {
+    setSubmittingId(attempt.id);
+    try {
+      const result = await examinationService.getAttemptResult(attempt.id);
+      const essays = result.questions.filter((question) => question.question_type === "ESSAY");
+      setEssayQuestions(essays);
+      setEssayScores(Object.fromEntries(essays.map((question) => [
+        question.attempt_question_id,
+        Number(question.earned_points ?? 0),
+      ])));
+      setGradingAttemptId(attempt.id);
+    } catch (err) {
+      showToast("error", err instanceof ApiError ? err.message : "Không thể tải bài tự luận.");
     } finally {
       setSubmittingId(null);
     }
@@ -170,6 +194,16 @@ export const QuizAttemptReviewModal: React.FC<QuizAttemptReviewModalProps> = ({
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
+                    {a.status !== "FINALIZED" && (
+                      <MmButton
+                        variant="secondary"
+                        size="sm"
+                        loading={submittingId === a.id}
+                        onClick={() => void openEssayGrading(a)}
+                      >
+                        Chấm tự luận
+                      </MmButton>
+                    )}
                     <MmButton
                       variant="secondary"
                       size="sm"
@@ -178,18 +212,7 @@ export const QuizAttemptReviewModal: React.FC<QuizAttemptReviewModalProps> = ({
                       <Eye className="h-3.5 w-3.5" />
                       <span>Alert Timeline ({(a.violation_logs ?? []).length})</span>
                     </MmButton>
-                    {a.review_decision === "INVALIDATED" && (
-                      <MmButton
-                        variant="secondary"
-                        size="sm"
-                        loading={submittingId === a.id}
-                        onClick={() => void handleDecision(a, "ACCEPTED")}
-                      >
-                        <RotateCcw className="h-3.5 w-3.5" />
-                        <span>Khôi phục hợp lệ</span>
-                      </MmButton>
-                    )}
-                    <MmButton
+                    {a.is_flagged && a.status !== "FINALIZED" && <MmButton
                       variant="danger"
                       size="sm"
                       loading={submittingId === a.id}
@@ -197,8 +220,52 @@ export const QuizAttemptReviewModal: React.FC<QuizAttemptReviewModalProps> = ({
                     >
                       <XCircle className="h-3.5 w-3.5" />
                       <span>Hủy bài</span>
-                    </MmButton>
+                    </MmButton>}
                   </div>
+                  {gradingAttemptId === a.id && (
+                    <div className="basis-full space-y-4 rounded-mm-panel border border-mm-border bg-mm-bg p-4">
+                      {essayQuestions.length === 0 ? (
+                        <p className="text-sm text-mm-text-secondary">Bài thi không có câu tự luận cần chấm.</p>
+                      ) : essayQuestions.map((question) => (
+                        <div key={question.attempt_question_id} className="space-y-2">
+                          <div className="flex justify-between gap-4 text-sm font-semibold text-mm-heading">
+                            <span>{question.question_order}. {question.question_text}</span>
+                            <span className="shrink-0 font-mm-data">Tối đa {question.default_points}</span>
+                          </div>
+                          <div className="whitespace-pre-wrap rounded border border-mm-border bg-white p-3 text-sm text-mm-body">
+                            {question.essay_answer || "(Sinh viên để trống câu trả lời)"}
+                          </div>
+                          <label className="flex items-center gap-2 text-sm text-mm-heading">
+                            Điểm đạt được
+                            <input
+                              type="number"
+                              min={0}
+                              max={Number(question.default_points)}
+                              step="0.1"
+                              value={essayScores[question.attempt_question_id] ?? 0}
+                              onChange={(event) => setEssayScores((current) => ({
+                                ...current,
+                                [question.attempt_question_id]: Number(event.target.value),
+                              }))}
+                              className="w-24 rounded border border-mm-border px-2 py-1 font-mm-data"
+                            />
+                          </label>
+                        </div>
+                      ))}
+                      <div className="flex justify-end gap-2">
+                        <MmButton variant="secondary" size="sm" onClick={() => setGradingAttemptId(null)}>Đóng</MmButton>
+                        {essayQuestions.length > 0 && (
+                          <MmButton
+                            size="sm"
+                            loading={submittingId === a.id}
+                            onClick={() => void handleDecision(a, "ACCEPTED", essayScores)}
+                          >
+                            Lưu điểm tự luận
+                          </MmButton>
+                        )}
+                      </div>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>

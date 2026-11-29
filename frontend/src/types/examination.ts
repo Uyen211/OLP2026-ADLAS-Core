@@ -142,6 +142,7 @@ export interface QuizCreate {
   grade_release_policy: GradeReleasePolicy;
   is_ai_locked: boolean;
   security_mode: SecurityMode;
+  strict_mode_enabled: boolean;
   max_attempts: number;
   shuffle_questions: boolean;
   shuffle_options: boolean;
@@ -156,8 +157,10 @@ export interface QuizSettingsUpdate {
   available_from: string;
   available_until: string;
   passcode?: string | null;
+  remove_passcode?: boolean;
   ip_filter_range?: string | null;
   security_mode: SecurityMode;
+  strict_mode_enabled: boolean;
   max_attempts: number;
   grade_release_policy: GradeReleasePolicy;
   is_ai_locked: boolean;
@@ -186,6 +189,7 @@ export interface QuizSummaryResponse {
   available_from: string;
   available_until: string;
   security_mode: SecurityMode;
+  strict_mode_enabled: boolean;
   max_attempts: number;
   grade_release_policy: GradeReleasePolicy;
   grades_published_at?: string | null;
@@ -248,6 +252,7 @@ export interface AttemptStartResponse {
   student_answers: StudentAnswersMap;
   flagged_questions: string[];
   security_mode: SecurityMode;
+  strict_mode_enabled: boolean;
   is_ai_locked: boolean;
   questions: AttemptQuestionResponse[];
 }

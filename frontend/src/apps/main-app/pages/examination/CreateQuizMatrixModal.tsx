@@ -65,6 +65,7 @@ export const CreateQuizMatrixModal: React.FC<CreateQuizMatrixModalProps> = ({
   const [passcode, setPasscode] = useState("");
   const [ipFilterRange, setIpFilterRange] = useState("");
   const [isAiLocked, setIsAiLocked] = useState(true);
+  const [strictModeEnabled, setStrictModeEnabled] = useState(true);
   const [shuffleQuestions, setShuffleQuestions] = useState(true);
   const [shuffleOptions, setShuffleOptions] = useState(true);
   const [rows, setRows] = useState<MatrixRowDraft[]>([]);
@@ -85,6 +86,7 @@ export const CreateQuizMatrixModal: React.FC<CreateQuizMatrixModalProps> = ({
     setPasscode("");
     setIpFilterRange("");
     setIsAiLocked(true);
+    setStrictModeEnabled(true);
     setShuffleQuestions(true);
     setShuffleOptions(true);
     setRows([
@@ -169,6 +171,7 @@ export const CreateQuizMatrixModal: React.FC<CreateQuizMatrixModalProps> = ({
         grade_release_policy: gradeReleasePolicy,
         is_ai_locked: isAiLocked,
         security_mode: securityMode,
+        strict_mode_enabled: strictModeEnabled,
         max_attempts: securityMode === "PRACTICE" ? maxAttempts : 1,
         shuffle_questions: shuffleQuestions,
         shuffle_options: shuffleOptions,
@@ -324,7 +327,7 @@ export const CreateQuizMatrixModal: React.FC<CreateQuizMatrixModalProps> = ({
               type="text"
               value={passcode}
               onChange={(e) => setPasscode(e.target.value)}
-              placeholder="vd: LAB2026"
+              placeholder="vd: LAB026"
               className={`${mmInputClass(false)} font-mm-mono`}
             />
           </FormField>
@@ -389,6 +392,15 @@ export const CreateQuizMatrixModal: React.FC<CreateQuizMatrixModalProps> = ({
               className="h-4 w-4 accent-mm-blue-hover"
             />
             <span>Khóa Gia sư AI trong giờ thi (E-13)</span>
+          </label>
+          <label className="inline-flex cursor-pointer items-center gap-2 font-mm-ui text-sm text-mm-heading">
+            <input
+              type="checkbox"
+              checked={strictModeEnabled}
+              onChange={(e) => setStrictModeEnabled(e.target.checked)}
+              className="h-4 w-4 accent-mm-blue-hover"
+            />
+            <span>Bật giám sát nghiêm ngặt (mặc định bật, tối đa 3 cảnh báo)</span>
           </label>
         </div>
 
