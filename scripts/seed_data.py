@@ -50,6 +50,7 @@ from app.modules.gradebook.models import (  # noqa: E402
 from seed_assessment_demo import seed_assessment_demo  # noqa: E402
 from seed_comprehensive_demo import seed_comprehensive  # noqa: E402
 from seed_course_demo import seed_course_demo  # noqa: E402
+from seed_gradebook_golden import seed_gradebook_golden, verify_gradebook_golden  # noqa: E402
 from seed_tv3_demo import seed_tv3_demo  # noqa: E402
 
 
@@ -257,6 +258,7 @@ async def verify_seed(profile: str = "demo") -> dict[str, int]:
             raise RuntimeError(f"Seed verification failed: missing_users={missing}, courses={sorted(course_codes)}")
         if profile in {"demo", "volume"} and counts["submissions"] == 0:
             raise RuntimeError("Demo verification failed: expected at least one assignment submission.")
+    await verify_gradebook_golden()
     return counts
 
 
@@ -264,6 +266,7 @@ async def seed_database(profile: str = "demo", students: int = 40, verify: bool 
     print(f"Seeding ADLAS profile={profile} (idempotent; no existing records are deleted)...")
     await seed_course_demo()
     await seed_comprehensive()
+    await seed_gradebook_golden()
     if profile in {"demo", "volume"}:
         await seed_tv3_demo()
         await seed_assessment_demo()
@@ -284,6 +287,7 @@ def parse_args() -> argparse.Namespace:
 
 
 if __name__ == "__main__":
+    logging.disable(logging.INFO)
     logging.getLogger("sqlalchemy.engine").setLevel(logging.WARNING)
     logging.getLogger("sqlalchemy.engine.Engine").setLevel(logging.WARNING)
     args = parse_args()

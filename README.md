@@ -68,7 +68,7 @@ python scripts/seed_data.py --profile demo
 ```
 
 Seed profiles:
-- `golden`: core course and requirement fixtures.
+- `golden`: an isolated 8-student Gradebook course with 4 groups, 9 columns, and independent expected results for drop-lowest, CUSTOM milestone weights, MULTIPLIER, missing data, rounding, and hurdle outcomes.
 - `demo`: full TV1/TV3 demo data and isolated API test accounts.
 - `volume --students 40`: demo data plus a deterministic number of enrolled pagination users (1–500).
 - `verify`: check core seeded users/courses and print database counts without changing data.
