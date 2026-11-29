@@ -326,6 +326,15 @@ class GradebookPublicationService:
                             actor: User) -> GradebookUnlockRequestResponse:
         if str(getattr(actor, "system_role", "")).upper() not in {"ADMIN", "SUPER_ADMIN"}:
             raise self._error(403, "E-GB-ADMIN", "Chỉ quản trị viên được duyệt yêu cầu mở khóa.")
+        course_result = await self.db.execute(select(UnlockRequestModel.course_id).where(
+            UnlockRequestModel.id == request_id,
+        ))
+        course_id = course_result.scalar_one_or_none()
+        if course_id is None:
+            raise self._error(404, "E-GB-UNLOCK-404", "Không tìm thấy yêu cầu mở khóa.")
+        await self.db.execute(select(func.pg_advisory_xact_lock(
+            func.hashtextextended(f"gradebook-final-lock:{course_id}", 0)
+        )))
         result = await self.db.execute(select(UnlockRequestModel).where(
             UnlockRequestModel.id == request_id,
         ).with_for_update())

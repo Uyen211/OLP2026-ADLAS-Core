@@ -1,0 +1,49 @@
+-- Serialize even direct SQL gradebook writes with lock/unlock transactions.
+-- Application write paths use the same key before taking row locks.
+CREATE OR REPLACE FUNCTION gradebook.reject_locked_course_writes()
+RETURNS TRIGGER AS $$
+DECLARE
+    row_data JSONB;
+    target_course_id UUID;
+    is_effectively_locked BOOLEAN;
+BEGIN
+    IF TG_OP = 'DELETE' THEN
+        row_data := TO_JSONB(OLD);
+    ELSE
+        row_data := TO_JSONB(NEW);
+    END IF;
+
+    IF TG_TABLE_NAME = 'grades' THEN
+        SELECT c.course_id INTO target_course_id
+        FROM gradebook.gradebook_columns c
+        WHERE c.id = (row_data->>'column_id')::UUID;
+    ELSIF TG_TABLE_SCHEMA = 'course' AND TG_TABLE_NAME = 'course_group_members' THEN
+        SELECT g.course_id INTO target_course_id
+        FROM course.course_groups g
+        WHERE g.id = (row_data->>'group_id')::UUID;
+    ELSE
+        target_course_id := NULLIF(row_data->>'course_id', '')::UUID;
+    END IF;
+
+    IF target_course_id IS NULL THEN
+        IF TG_OP = 'DELETE' THEN RETURN OLD; ELSE RETURN NEW; END IF;
+    END IF;
+
+    PERFORM pg_advisory_xact_lock(
+        hashtextextended('gradebook-final-lock:' || target_course_id::TEXT, 0)
+    );
+
+    SELECT COALESCE(l.is_locked, FALSE)
+           OR (l.unlock_expires_at IS NOT NULL AND l.unlock_expires_at <= NOW())
+      INTO is_effectively_locked
+      FROM (SELECT target_course_id AS course_id) target
+      LEFT JOIN gradebook.course_gradebook_locks l ON l.course_id = target.course_id;
+
+    IF COALESCE(is_effectively_locked, FALSE) THEN
+        RAISE EXCEPTION 'Gradebook is locked for course %', target_course_id
+            USING ERRCODE = '55000', CONSTRAINT = 'gradebook_course_locked';
+    END IF;
+
+    IF TG_OP = 'DELETE' THEN RETURN OLD; ELSE RETURN NEW; END IF;
+END;
+$$ LANGUAGE plpgsql;

@@ -174,6 +174,8 @@ class GradebookPublicService:
         score: Decimal, rubric_scores: dict[str, float], actor_id: uuid.UUID,
     ) -> bool:
         """Synchronize Assessment's manual grade to its registered canonical Gradebook column."""
+        # Keep the same lock order as grade edits and finalization: advisory lock, then rows.
+        await self._assert_unlocked(course_id)
         result = await self.db.execute(select(GradebookColumn).where(
             GradebookColumn.course_id == course_id,
             GradebookColumn.item_type == "ASSIGNMENT",

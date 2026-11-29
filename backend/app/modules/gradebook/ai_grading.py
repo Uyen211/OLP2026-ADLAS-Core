@@ -12,7 +12,7 @@ from typing import Any, Dict, List, Optional
 
 from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.ai_gateway.service import AIGatewayService
@@ -364,6 +364,10 @@ class AIGradingService:
         return ProposalActionResponse(proposal=self._response(row), official_score=official, grade_version=grade_version)
 
     async def _grade_target(self, context: Any):
+        # Serialize with grade edits and finalization before taking row locks.
+        await self.db.execute(select(func.pg_advisory_xact_lock(
+            func.hashtextextended(f"gradebook-final-lock:{context.course_id}", 0)
+        )))
         result = await self.db.execute(select(GradebookColumn).where(
             GradebookColumn.course_id == context.course_id,
             GradebookColumn.item_type == "ASSIGNMENT",
@@ -377,7 +381,7 @@ class AIGradingService:
             CourseGradebookLock.course_id == context.course_id,
         ).with_for_update())
         lock = lock_result.scalar_one_or_none()
-        if lock and lock.is_locked:
+        if lock and (lock.is_locked or (lock.unlock_expires_at is not None and lock.unlock_expires_at <= datetime.now(timezone.utc))):
             raise self._error(409, "E-GB-LOCKED", "Sổ điểm đã khóa; không thể cập nhật điểm.")
         grade_result = await self.db.execute(select(Grade).where(
             Grade.column_id == column.id, Grade.user_id == context.student_id,
