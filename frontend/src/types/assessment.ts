@@ -430,6 +430,7 @@ export interface SubmissionArtifactItem {
   source_url?: string | null;
   sha256_checksum?: string | null;
   github_commit_sha?: string | null;
+  scan_status: string;
   paths: Array<{ path: string; size_bytes: number; type: "file" | "dir" }>;
   can_preview: boolean;
 }
@@ -437,7 +438,8 @@ export interface SubmissionArtifactItem {
 export interface SubmissionArtifactFilePreview {
   artifact_id: string;
   path: string;
-  content: string;
+  content?: string | null;
+  content_base64?: string | null;
   size_bytes: number;
   media_type: string;
 }
