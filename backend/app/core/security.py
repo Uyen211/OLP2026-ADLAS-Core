@@ -86,7 +86,12 @@ def is_token_blacklisted(token: str) -> bool:
 
 
 def token_identifier(token: str, payload: Optional[Dict[str, Any]] = None) -> str:
-    """Return a stable opaque token ID, including for pre-JTI tokens during rollout."""
+    """Return the JWT ID when available and a digest for pre-JTI tokens."""
     if payload and payload.get("jti"):
         return str(payload["jti"])
+    return token_digest(token)
+
+
+def token_digest(token: str) -> str:
+    """Return the legacy SHA-256 key used by older revocation tables."""
     return hashlib.sha256(token.encode("utf-8")).hexdigest()

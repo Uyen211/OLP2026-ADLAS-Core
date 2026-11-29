@@ -55,7 +55,7 @@ async def get_current_user(
         raise UnauthorizedTokenException() from exc
 
     repo = IdentityRepository(db)
-    if await repo.is_token_revoked(token_identifier(token, payload)):
+    if await repo.is_token_revoked(token_identifier(token, payload), token=token):
         raise UnauthorizedTokenException()
     user = await repo.get_by_id(user_id)
     if user is None or not user.is_active:

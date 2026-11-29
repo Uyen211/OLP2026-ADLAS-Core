@@ -290,7 +290,7 @@ class AuthService:
         payload = decode_access_token(mfa_token)
         if payload is None or payload.get("type") != "mfa_pending" or "sub" not in payload:
             raise InvalidMfaCodeException()
-        if await self.repo.is_token_revoked(token_identifier(mfa_token, payload)):
+        if await self.repo.is_token_revoked(token_identifier(mfa_token, payload), token=mfa_token):
             raise InvalidMfaCodeException()
 
         try:
@@ -322,7 +322,7 @@ class AuthService:
         payload = decode_access_token(refresh_token)
         if payload is None or payload.get("type") != "refresh" or "sub" not in payload:
             raise UnauthorizedTokenException("Refresh token khong hop le hoac da het han.")
-        if await self.repo.is_token_revoked(token_identifier(refresh_token, payload)):
+        if await self.repo.is_token_revoked(token_identifier(refresh_token, payload), token=refresh_token):
             raise UnauthorizedTokenException("Refresh token đã bị thu hồi.")
 
         try:
@@ -418,7 +418,7 @@ class AuthService:
         payload = decode_access_token(token)
         if payload is None or payload.get("type") != "pwd_reset" or "sub" not in payload:
             raise ResetTokenInvalidException()
-        if await self.repo.is_token_revoked(token_identifier(token, payload)):
+        if await self.repo.is_token_revoked(token_identifier(token, payload), token=token):
             raise ResetTokenInvalidException()
 
         try:

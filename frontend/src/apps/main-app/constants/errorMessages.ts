@@ -27,6 +27,7 @@ export const ERROR_MESSAGES: Record<string, string> = {
   "E-COURSE-FORBIDDEN": "Bạn không có quyền thực hiện thao tác này trong môn học.",
   "E-COURSE-NOT-FOUND": "Không tìm thấy dữ liệu môn học yêu cầu.",
   "E-9": "Hành vi dán nội dung (Paste) bị vô hiệu hóa trong phòng thi Viva nhằm đảm bảo tính trung thực học thuật.",
+  "E-AIGRADE-VIVA-UNSEALED": "Cần hoàn tất và niêm phong phiên Viva trước khi tạo đề xuất chấm điểm AI.",
   "E-GIT-01": "Không thể kết nối tới kho lưu trữ Git công khai. Vui lòng kiểm tra lại đường dẫn hoặc quyền truy cập.",
   "E-VIVA-01": "Cảnh báo chuyển cửa sổ/tab! Hệ thống đã ghi nhận vi phạm rời phòng thi vào nhật ký giám sát.",
   "E-VIVA-02": "Không tìm thấy phiên vấn đáp Viva cho bài nộp này.",

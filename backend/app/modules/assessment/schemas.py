@@ -221,6 +221,7 @@ class SubmissionReviewSummaryItem(BaseModel):
     is_late: bool
     late_penalty_applied: float
     status: str
+    is_viva_required: bool = False
     viva_status: Optional[str] = None
     has_ai_digest: bool = False
     violation_count: int = 0
@@ -261,6 +262,7 @@ class SubmissionReviewDetailResponse(BaseModel):
     is_late: bool
     late_penalty_applied: float
     status: str
+    is_viva_required: bool = False
     viva_status: Optional[str] = None
     viva_started_at: Optional[datetime] = None
     viva_completed_at: Optional[datetime] = None

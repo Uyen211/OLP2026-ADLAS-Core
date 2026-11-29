@@ -22,14 +22,21 @@ const statusStyles: Record<AIRubricProposal["evidence_status"], string> = {
   HUMAN_REVIEW: "border-slate-200 bg-slate-50 text-slate-700",
 };
 
-interface Props { submissionId: string; onOfficialGradeUpdated?: (score: number | null, rubricScores: Record<string, number>) => void; }
+interface Props {
+  submissionId: string;
+  vivaRequired?: boolean;
+  vivaStatus?: string | null;
+  onOfficialGradeUpdated?: (score: number | null, rubricScores: Record<string, number>) => void;
+}
 
-export const AIRubricProposalPanel: React.FC<Props> = ({ submissionId, onOfficialGradeUpdated }) => {
+export const AIRubricProposalPanel: React.FC<Props> = ({ submissionId, vivaRequired = false, vivaStatus, onOfficialGradeUpdated }) => {
   const [proposal, setProposal] = useState<AIRubricProposal | null>(null);
   const [loading, setLoading] = useState(true);
   const [working, setWorking] = useState(false);
   const [editedScores, setEditedScores] = useState<Record<string, string>>({});
   const [preview, setPreview] = useState<{criteria_count:number;rubric_total:number;scaled_gradebook_score:number;late_penalty:number;final_score:number;grade_version:number} | null>(null);
+  const vivaComplete = ["COMPLETED", "TIMEOUT"].includes(vivaStatus || "");
+  const vivaPending = (vivaRequired && !vivaComplete) || Boolean(vivaStatus && !vivaComplete);
 
   const load = useCallback(async () => {
     try {
@@ -113,11 +120,13 @@ export const AIRubricProposalPanel: React.FC<Props> = ({ submissionId, onOfficia
         </div>
         <div className="flex gap-2">
           {proposal && <MmButton variant="secondary" size="sm" onClick={() => void load()} disabled={working} title="Tải lại đề xuất"><RefreshCw className="h-3.5 w-3.5" /></MmButton>}
-          <MmButton variant="primary" size="sm" onClick={() => void generate()} loading={working}>
-            <Sparkles className="h-3.5 w-3.5" />{proposal ? "Tạo đề xuất mới" : "Phân tích rubric"}
+          <MmButton variant="primary" size="sm" onClick={() => void generate()} loading={working} disabled={loading || vivaPending} title={vivaPending ? "Cần hoàn tất Viva trước khi tạo đề xuất AI" : undefined}>
+            <Sparkles className="h-3.5 w-3.5" />{vivaPending ? "Chờ hoàn tất Viva" : proposal ? "Tạo đề xuất mới" : "Phân tích rubric"}
           </MmButton>
         </div>
       </header>
+
+      {vivaPending && <div role="status" className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />Bài tập yêu cầu Viva. Hãy chờ sinh viên hoàn tất và hệ thống niêm phong biên bản Viva trước khi tạo đề xuất chấm điểm AI.</div>}
 
       {loading ? <p className="py-6 text-center text-xs text-slate-500">Đang tải trạng thái đề xuất…</p> : !proposal ? (
         <div className="flex items-start gap-2 rounded-xl border border-dashed border-slate-200 bg-slate-50 p-4 text-xs text-slate-600"><CircleHelp className="mt-0.5 h-4 w-4 shrink-0" />Chưa có đề xuất. Phân tích chỉ chạy khi giảng viên chủ động yêu cầu.</div>

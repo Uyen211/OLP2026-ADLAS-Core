@@ -133,6 +133,21 @@ export const AssignmentDetailPage: React.FC = () => {
     );
   };
 
+  const addSelectedFiles = (files: File[]) => {
+    if (files.length === 0) return;
+    setSelectedFiles((current) => {
+      const known = new Set(current.map((file) => `${file.name}:${file.size}:${file.lastModified}`));
+      const additions = files.filter((file) => {
+        const key = `${file.name}:${file.size}:${file.lastModified}`;
+        if (known.has(key)) return false;
+        known.add(key);
+        return true;
+      });
+      return [...current, ...additions];
+    });
+    setFormErrors((previous) => ({ ...previous, file: "" }));
+  };
+
   // Due Date & Late Calculation
   const deadlineStatus = useMemo(() => {
     if (!assignment) return null;
@@ -224,9 +239,19 @@ export const AssignmentDetailPage: React.FC = () => {
 
       const uploadedArtifacts = await Promise.all(selectedFiles.map(async (file) => {
         const uploaded = await assessmentService.uploadFile(file);
+        if (!uploaded.file_url) {
+          throw new Error(`Máy chủ chưa lưu được tệp ${file.name}. Vui lòng thử tải lại tệp.`);
+        }
         return { artifact_type: "FILE" as const, url: uploaded.file_url, file_name: uploaded.file_name || file.name };
       }));
       const submittedLinks = linkUrls.map((value) => value.trim()).filter(Boolean);
+      if (uploadedArtifacts.length === 0 && submittedLinks.length === 0) {
+        setFormErrors((previous) => ({
+          ...previous,
+          file: "Chưa có tệp hoặc liên kết hợp lệ. Hãy chọn tệp hoặc thêm liên kết trước khi nộp.",
+        }));
+        return;
+      }
 
       const payload = {
         project_title: projectTitle.trim(),
@@ -622,17 +647,20 @@ export const AssignmentDetailPage: React.FC = () => {
                         ? "border-rose-400 bg-rose-50/20"
                         : "border-[#e5e7eb] hover:border-mm-blue-primary/60 bg-[#fafafa]"
                     )}
+                    onDragOver={(event) => event.preventDefault()}
+                    onDrop={(event) => {
+                      event.preventDefault();
+                      addSelectedFiles(Array.from(event.dataTransfer.files));
+                    }}
                   >
                     <input
                       type="file"
                       id="assignment-file-input"
                       multiple
+                      accept={assignment.allowed_extensions.split(",").map((extension) => extension.trim()).join(",")}
                       className="hidden"
                       onChange={(e) => {
-                        if (e.target.files?.length) {
-                          setSelectedFiles((current) => [...current, ...Array.from(e.target.files || [])]);
-                          setFormErrors((prev) => ({ ...prev, file: "" }));
-                        }
+                        addSelectedFiles(Array.from(e.target.files || []));
                         e.currentTarget.value = "";
                       }}
                     />
@@ -644,7 +672,7 @@ export const AssignmentDetailPage: React.FC = () => {
                           htmlFor="assignment-file-input"
                           className="cursor-pointer font-mm-ui text-sm font-medium text-mm-blue-primary hover:underline"
                         >
-                          Chọn một hoặc nhiều tệp
+                          Chọn hoặc kéo thả một hay nhiều tệp
                         </label>
                         <p className="mt-1 text-xs text-[#9ca3af]">
                           Định dạng: {assignment.allowed_extensions} · Tổng dung lượng tối đa {assignment.max_file_size_mb} MB

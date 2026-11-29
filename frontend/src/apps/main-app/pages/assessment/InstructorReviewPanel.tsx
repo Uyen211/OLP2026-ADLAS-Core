@@ -481,6 +481,8 @@ export const InstructorReviewPanel: React.FC<InstructorReviewPanelProps> = ({
 
               <AIRubricProposalPanel
                 submissionId={reviewDetail.submission_id}
+                vivaRequired={reviewDetail.is_viva_required}
+                vivaStatus={reviewDetail.viva_status}
                 onOfficialGradeUpdated={(score, rubricScores) => {
                   if (score === null) return;
                   setGradeScore(String(score + Number(reviewDetail.late_penalty_applied || 0)));

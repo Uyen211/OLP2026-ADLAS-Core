@@ -38,7 +38,7 @@ async def get_current_admin(
     except (ValueError, TypeError) as exc:
         raise UnauthorizedTokenException() from exc
     repo = IdentityRepository(db)
-    if await repo.is_token_revoked(token_identifier(token, claims)):
+    if await repo.is_token_revoked(token_identifier(token, claims), token=token):
         raise UnauthorizedTokenException()
     user = await repo.get_by_id(user_id)
     if user is None or not user.is_active or user.system_role.upper() != "ADMIN":

@@ -360,6 +360,7 @@ export interface SubmissionReviewSummaryItem {
   is_late: boolean;
   late_penalty_applied: number;
   status: string;
+  is_viva_required?: boolean;
   viva_status?: string | null;
   has_ai_digest: boolean;
   violation_count: number;
@@ -401,6 +402,7 @@ export interface SubmissionReviewDetailResponse {
   is_late: boolean;
   late_penalty_applied: number;
   status: string;
+  is_viva_required?: boolean;
   viva_status?: string | null;
   viva_started_at?: string | null;
   viva_completed_at?: string | null;

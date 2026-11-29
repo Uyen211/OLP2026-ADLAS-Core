@@ -197,7 +197,14 @@ async def seed_tv3_demo() -> None:
         assignment = (await db.execute(select(Assignment).where(Assignment.id == ASSIGNMENT_ID))).scalar_one_or_none()
         if assignment:
             # Topic
-            topic = (await db.execute(select(ProjectTopic).where(ProjectTopic.assignment_id == assignment.id))).scalar_one_or_none()
+            topic = (
+                await db.execute(
+                    select(ProjectTopic)
+                    .where(ProjectTopic.assignment_id == assignment.id)
+                    .order_by(ProjectTopic.topic_code.asc())
+                    .limit(1)
+                )
+            ).scalar_one_or_none()
             if not topic:
                 topic = ProjectTopic(
                     id=uuid.uuid4(),
@@ -213,7 +220,14 @@ async def seed_tv3_demo() -> None:
                 await db.flush()
 
             # Group
-            group = (await db.execute(select(StudentGroup).where(StudentGroup.assignment_id == assignment.id))).scalar_one_or_none()
+            group = (
+                await db.execute(
+                    select(StudentGroup)
+                    .where(StudentGroup.assignment_id == assignment.id)
+                    .order_by(StudentGroup.group_name.asc())
+                    .limit(1)
+                )
+            ).scalar_one_or_none()
             if not group:
                 group = StudentGroup(
                     id=uuid.uuid4(),

@@ -9,7 +9,7 @@ import uuid
 from sqlalchemy import func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.dialects.postgresql import insert as pg_insert
-from app.core.security import token_identifier
+from app.core.security import token_digest, token_identifier
 from app.modules.system.models import OutboxEvent, RevokedToken, User
 
 
@@ -42,8 +42,13 @@ class IdentityRepository:
         result = await self.db.execute(stmt)
         return result.scalar_one_or_none()
 
-    async def is_token_revoked(self, jti: str) -> bool:
-        result = await self.db.execute(select(RevokedToken.jti).where(RevokedToken.jti == jti))
+    async def is_token_revoked(self, jti: str, token: Optional[str] = None) -> bool:
+        identifiers = {jti}
+        if token:
+            identifiers.add(token_digest(token))
+        result = await self.db.execute(
+            select(RevokedToken.jti).where(RevokedToken.jti.in_(identifiers)).limit(1)
+        )
         return result.scalar_one_or_none() is not None
 
     async def persist_token_revocation(self, token: str, payload: dict, reason: Optional[str] = None) -> None:
