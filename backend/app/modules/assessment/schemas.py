@@ -244,6 +244,7 @@ class SubmissionReviewDetailResponse(BaseModel):
     submission_id: uuid.UUID
     assignment_id: uuid.UUID
     assignment_title: str
+    max_points: float = 10.0
     course_id: uuid.UUID
     student_id: uuid.UUID
     student_name: str
@@ -284,6 +285,7 @@ class SubmissionGradeRequest(BaseModel):
     score: float = Field(..., ge=0.0, le=1000.0)
     feedback: Optional[str] = Field(None, max_length=4000)
     rubric_scores: Dict[str, float] = Field(default_factory=dict)
+    expected_graded_at: Optional[str] = Field(None, description="Current grading timestamp for optimistic concurrency control")
 
 
 class SubmissionGradeResponse(BaseModel):
@@ -295,3 +297,24 @@ class SubmissionGradeResponse(BaseModel):
     feedback: Optional[str] = None
     rubric_scores: Dict[str, float] = Field(default_factory=dict)
     graded_at: str
+
+
+class SubmissionArtifactItem(BaseModel):
+    id: uuid.UUID
+    artifact_type: str
+    original_name: Optional[str] = None
+    media_type: Optional[str] = None
+    size_bytes: Optional[int] = None
+    source_url: Optional[str] = None
+    sha256_checksum: Optional[str] = None
+    github_commit_sha: Optional[str] = None
+    paths: List[Dict[str, Any]] = Field(default_factory=list)
+    can_preview: bool = False
+
+
+class SubmissionArtifactFileResponse(BaseModel):
+    artifact_id: uuid.UUID
+    path: str
+    content: str
+    size_bytes: int
+    media_type: str

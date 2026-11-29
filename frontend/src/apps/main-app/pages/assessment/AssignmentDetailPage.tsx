@@ -431,6 +431,11 @@ export const AssignmentDetailPage: React.FC = () => {
                 <span>Đánh giá chéo Fi</span>
               </MmButton>
             </Link>
+            {resolvedCourseId && (
+              <Link to={`/courses/${resolvedCourseId}/assignments/${assignment.id}/speedgrader`}>
+                <MmButton variant="brand" size="sm"><CheckCircle2 className="h-4 w-4" /><span>Mở SpeedGrader</span></MmButton>
+              </Link>
+            )}
             <PillTabs
               items={[
                 { value: "review", label: "Kiểm tra bài nộp & Viva (Giảng viên)" },

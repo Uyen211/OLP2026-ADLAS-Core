@@ -379,6 +379,7 @@ export interface SubmissionReviewDetailResponse {
   submission_id: string;
   assignment_id: string;
   assignment_title: string;
+  max_points: number;
   course_id: string;
   student_id: string;
   student_name: string;
@@ -418,10 +419,32 @@ export interface SubmissionReviewDetailResponse {
   graded_at?: string | null;
 }
 
+export interface SubmissionArtifactItem {
+  id: string;
+  artifact_type: "FILE" | "LINK" | "GIT_SNAPSHOT" | string;
+  original_name?: string | null;
+  media_type?: string | null;
+  size_bytes?: number | null;
+  source_url?: string | null;
+  sha256_checksum?: string | null;
+  github_commit_sha?: string | null;
+  paths: Array<{ path: string; size_bytes: number; type: "file" | "dir" }>;
+  can_preview: boolean;
+}
+
+export interface SubmissionArtifactFilePreview {
+  artifact_id: string;
+  path: string;
+  content: string;
+  size_bytes: number;
+  media_type: string;
+}
+
 export interface SubmissionGradeRequest {
   score: number;
   feedback?: string | null;
   rubric_scores?: Record<string, number>;
+  expected_graded_at?: string | null;
 }
 
 export interface SubmissionGradeResponse {

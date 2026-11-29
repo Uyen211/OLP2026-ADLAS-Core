@@ -25,6 +25,8 @@ import type {
   RubricSaveRequest,
   StudentGroupResponse,
   Submission,
+  SubmissionArtifactFilePreview,
+  SubmissionArtifactItem,
   SubmissionCreateRequest,
   SubmissionGradeRequest,
   SubmissionGradeResponse,
@@ -177,6 +179,19 @@ export const assessmentService = {
     return httpRequest<SubmissionReviewDetailResponse>(
       `/assessments/submissions/${submissionId}/review`
     );
+  },
+
+  listSubmissionArtifacts(submissionId: string): Promise<SubmissionArtifactItem[]> {
+    return httpRequest<SubmissionArtifactItem[]>(`/assessments/submissions/${submissionId}/artifacts`);
+  },
+
+  getSubmissionArtifactFile(submissionId: string, artifactId: string, path?: string): Promise<SubmissionArtifactFilePreview> {
+    const query = path ? `?path=${encodeURIComponent(path)}` : "";
+    return httpRequest<SubmissionArtifactFilePreview>(`/assessments/submissions/${submissionId}/artifacts/${artifactId}/file${query}`);
+  },
+
+  getSubmissionArtifactDownloadUrl(submissionId: string, artifactId: string): string {
+    return `/assessments/submissions/${submissionId}/artifacts/${artifactId}/download`;
   },
 
   gradeSubmission(

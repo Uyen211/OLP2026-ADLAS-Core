@@ -5,9 +5,10 @@
 
 import os
 import hashlib
-from typing import List
+from typing import List, Optional
 import uuid
 from fastapi import APIRouter, BackgroundTasks, Depends, File, UploadFile, status
+from fastapi.responses import FileResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db
 from app.modules.assessment.exceptions import InvalidSubmissionPayloadException
@@ -17,6 +18,8 @@ from app.modules.assessment.schemas import (
     SubmissionCreateRequest,
     SubmissionGradeRequest,
     SubmissionGradeResponse,
+    SubmissionArtifactFileResponse,
+    SubmissionArtifactItem,
     SubmissionResponse,
     SubmissionReviewDetailResponse,
     SubmissionReviewSummaryItem,
@@ -97,6 +100,23 @@ async def get_submission_viva_review(
         submission_id=submission_id,
         current_user=current_user.user,
     )
+
+
+@router.get("/submissions/{submission_id}/artifacts", response_model=List[SubmissionArtifactItem])
+async def list_submission_artifacts(submission_id: uuid.UUID, db: AsyncSession = Depends(get_db), current_user: CurrentUser = Depends(get_current_user)):
+    return await submission_service.list_submission_artifacts(db, submission_id, current_user.user)
+
+
+@router.get("/submissions/{submission_id}/artifacts/{artifact_id}/file", response_model=SubmissionArtifactFileResponse)
+async def get_submission_artifact_file(submission_id: uuid.UUID, artifact_id: uuid.UUID, path: Optional[str] = None, db: AsyncSession = Depends(get_db), current_user: CurrentUser = Depends(get_current_user)):
+    return await submission_service.get_submission_artifact_file(db, submission_id, artifact_id, path, current_user.user)
+
+
+@router.get("/submissions/{submission_id}/artifacts/{artifact_id}/download")
+async def download_submission_artifact(submission_id: uuid.UUID, artifact_id: uuid.UUID, db: AsyncSession = Depends(get_db), current_user: CurrentUser = Depends(get_current_user)):
+    path, filename, media_type = await submission_service.get_submission_artifact_download(db, submission_id, artifact_id, current_user.user)
+    return FileResponse(path, filename=filename, media_type=media_type)
+
 
 
 @router.post(
