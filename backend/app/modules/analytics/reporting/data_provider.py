@@ -7,52 +7,18 @@ Prefers `app.modules.gradebook.public_api` once TV1 merges it; until then a
 strictly read-only fallback adapter reads `gradebook.*` tables directly.
 """
 
+import importlib
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
-import importlib
 from typing import Any, Dict, List, Optional, Protocol, Tuple
 import uuid
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.modules.course.public_api import CoursePublicService, LODTO, StudentEnrollmentDTO
+from app.modules.gradebook.contracts import CourseGradeMatrixDTO, GradebookLockDTO, GradeCellDTO, GradeColumnDTO
 
 GRADEBOOK_PUBLIC_API_MODULE = "app.modules.gradebook.public_api"
-
-
-@dataclass(frozen=True)
-class GradebookLockDTO:
-    course_id: uuid.UUID
-    is_locked: bool
-    locked_at: Optional[datetime] = None
-
-
-@dataclass(frozen=True)
-class GradeColumnDTO:
-    column_id: uuid.UUID
-    group_id: uuid.UUID
-    group_name: str
-    weight_percent: int
-    is_hurdle: bool
-    hurdle_min_score: Optional[Decimal]
-    title: str
-    max_points: Decimal
-
-
-@dataclass(frozen=True)
-class GradeCellDTO:
-    column_id: uuid.UUID
-    user_id: uuid.UUID
-    official_score: Optional[Decimal]
-    rubric_scores: Optional[Any] = None
-
-
-@dataclass(frozen=True)
-class CourseGradeMatrixDTO:
-    course_id: uuid.UUID
-    columns: Tuple[GradeColumnDTO, ...]
-    cells: Tuple[GradeCellDTO, ...]
-    students: Tuple[StudentEnrollmentDTO, ...]
 
 
 @dataclass(frozen=True)

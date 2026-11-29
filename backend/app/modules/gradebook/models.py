@@ -1,0 +1,133 @@
+# Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
+# SPDX-License-Identifier: MIT
+
+"""SQLAlchemy mappings for the canonical gradebook schema."""
+
+from datetime import datetime, timezone
+import uuid
+
+from sqlalchemy import Boolean, CheckConstraint, Column, DateTime, ForeignKey, Integer, Numeric, String, Text, UniqueConstraint
+from sqlalchemy.dialects.postgresql import JSONB, UUID
+from app.core.database import Base
+import app.modules.course.models  # noqa: F401
+import app.modules.system.models  # noqa: F401
+
+
+class GradebookGroup(Base):
+    __tablename__ = "gradebook_groups"
+    __table_args__ = (
+        CheckConstraint("weight_percent BETWEEN 1 AND 100", name="chk_gradebook_group_weight"),
+        CheckConstraint("category_scope IN ('PROCESS', 'FINAL')", name="chk_gradebook_group_scope"),
+        CheckConstraint("distribution_mode IN ('EQUAL', 'CUSTOM', 'MULTIPLIER')", name="chk_gradebook_distribution_mode"),
+        {"schema": "gradebook"},
+    )
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    course_id = Column(UUID(as_uuid=True), ForeignKey("course.courses.id", ondelete="CASCADE"), nullable=False)
+    group_name = Column(String(100), nullable=False)
+    category_scope = Column(String(20), nullable=False, default="PROCESS")
+    weight_percent = Column(Integer, nullable=False)
+    distribution_mode = Column(String(20), nullable=False, default="EQUAL")
+    drop_lowest_count = Column(Integer, nullable=False, default=0)
+    is_hurdle = Column(Boolean, nullable=False, default=False)
+    hurdle_min_score = Column(Numeric(4, 2), nullable=True, default=4)
+    version = Column(Integer, nullable=False, default=1)
+
+
+class GradebookColumn(Base):
+    __tablename__ = "gradebook_columns"
+    __table_args__ = (
+        CheckConstraint("max_points > 0", name="chk_gradebook_column_max_points"),
+        CheckConstraint("(weight_within_group IS NULL OR weight_within_group > 0) AND (multiplier IS NULL OR multiplier > 0) AND NOT (weight_within_group IS NOT NULL AND multiplier IS NOT NULL)", name="chk_gradebook_column_weights"),
+        {"schema": "gradebook"},
+    )
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    course_id = Column(UUID(as_uuid=True), ForeignKey("course.courses.id", ondelete="CASCADE"), nullable=False)
+    group_id = Column(UUID(as_uuid=True), ForeignKey("gradebook.gradebook_groups.id", ondelete="RESTRICT"), nullable=False)
+    item_type = Column(String(30), nullable=False)
+    item_id = Column(UUID(as_uuid=True), nullable=True)
+    title = Column(String(150), nullable=False)
+    max_points = Column(Numeric(6, 2), nullable=False, default=10)
+    weight_within_group = Column(Numeric(5, 2), nullable=True)
+    multiplier = Column(Numeric(6, 2), nullable=True)
+    is_muted = Column(Boolean, nullable=False, default=True)
+    version = Column(Integer, nullable=False, default=1)
+
+
+class Grade(Base):
+    __tablename__ = "grades"
+    __table_args__ = (
+        UniqueConstraint("column_id", "user_id", name="uq_column_user_grade"),
+        CheckConstraint("official_score IS NULL OR (official_score >= 0 AND official_score <= 1000)", name="chk_gradebook_score_range"),
+        {"schema": "gradebook"},
+    )
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    column_id = Column(UUID(as_uuid=True), ForeignKey("gradebook.gradebook_columns.id", ondelete="CASCADE"), nullable=False)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("identity.users.id", ondelete="RESTRICT"), nullable=False)
+    proposed_ai_score = Column(Numeric(5, 2), nullable=True)
+    proposed_ai_citations = Column(JSONB, nullable=True)
+    official_score = Column(Numeric(5, 2), nullable=True)
+    rubric_scores = Column(JSONB, nullable=True)
+    instructor_feedback = Column(Text, nullable=True)
+    override_reason = Column(Text, nullable=True)
+    is_overridden = Column(Boolean, nullable=False, default=False)
+    graded_by = Column(UUID(as_uuid=True), ForeignKey("identity.users.id", ondelete="SET NULL"), nullable=True)
+    graded_at = Column(DateTime(timezone=True), nullable=True)
+    version = Column(Integer, nullable=False, default=1)
+
+
+class CourseFinalGrade(Base):
+    __tablename__ = "course_final_grades"
+    __table_args__ = (
+        CheckConstraint("hurdle_status IN ('PASSED', 'FAILED', 'NOT_APPLICABLE')", name="course_final_grades_hurdle_status_check"),
+        {"schema": "gradebook"},
+    )
+
+    course_id = Column(UUID(as_uuid=True), ForeignKey("course.courses.id", ondelete="CASCADE"), primary_key=True)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("identity.users.id", ondelete="RESTRICT"), primary_key=True)
+    process_score_10 = Column(Numeric(4, 1), nullable=True)
+    final_score_10 = Column(Numeric(4, 1), nullable=True)
+    total_score_10 = Column(Numeric(4, 1), nullable=True)
+    gpa_4 = Column(Numeric(2, 1), nullable=True)
+    letter_grade = Column(String(2), nullable=True)
+    hurdle_status = Column(String(20), nullable=False, default="NOT_APPLICABLE")
+    is_provisional = Column(Boolean, nullable=False, default=True)
+    calculation_version = Column(Integer, nullable=False, default=1)
+    calculated_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+
+
+class CourseGradebookLock(Base):
+    __tablename__ = "course_gradebook_locks"
+    __table_args__ = {"schema": "gradebook"}
+
+    course_id = Column(UUID(as_uuid=True), ForeignKey("course.courses.id", ondelete="CASCADE"), primary_key=True)
+    is_locked = Column(Boolean, nullable=False, default=False)
+    locked_at = Column(DateTime(timezone=True), nullable=True)
+    locked_by = Column(UUID(as_uuid=True), ForeignKey("identity.users.id", ondelete="SET NULL"), nullable=True)
+    lock_version = Column(Integer, nullable=False, default=0)
+    snapshot_sha256 = Column(String(64), nullable=True)
+
+
+class GradeAuditLog(Base):
+    __tablename__ = "grade_audit_logs"
+    __table_args__ = {"schema": "gradebook"}
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    actor_id = Column(UUID(as_uuid=True), ForeignKey("identity.users.id", ondelete="RESTRICT"), nullable=True)
+    course_id = Column(UUID(as_uuid=True), ForeignKey("course.courses.id", ondelete="RESTRICT"), nullable=True)
+    student_id = Column(UUID(as_uuid=True), ForeignKey("identity.users.id", ondelete="RESTRICT"), nullable=True)
+    column_id = Column(UUID(as_uuid=True), ForeignKey("gradebook.gradebook_columns.id", ondelete="RESTRICT"), nullable=True)
+    grade_id = Column(UUID(as_uuid=True), ForeignKey("gradebook.grades.id", ondelete="RESTRICT"), nullable=True)
+    action_type = Column(String(50), nullable=False)
+    entity_name = Column(String(100), nullable=False)
+    entity_id = Column(UUID(as_uuid=True), nullable=False)
+    old_values = Column(JSONB, nullable=True)
+    new_values = Column(JSONB, nullable=True)
+    old_score = Column(Numeric(5, 2), nullable=True)
+    new_score = Column(Numeric(5, 2), nullable=True)
+    extra_metadata = Column("metadata", JSONB, nullable=True)
+    reason = Column(Text, nullable=True)
+    correlation_id = Column(String(100), nullable=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))

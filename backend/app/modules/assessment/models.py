@@ -7,15 +7,18 @@ from datetime import datetime, timezone
 import uuid
 from sqlalchemy import (
     Boolean,
+    BigInteger,
     CheckConstraint,
     Column,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     Numeric,
     String,
     Text,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import relationship
@@ -129,6 +132,8 @@ class AssignmentSubmission(Base):
     milestone_id = Column(UUID(as_uuid=True), ForeignKey("assessment.assignment_milestones.id", ondelete="SET NULL"), nullable=True)
     group_id = Column(UUID(as_uuid=True), ForeignKey("assessment.student_groups.id", ondelete="SET NULL"), nullable=True)
     github_commit_sha = Column(String(64), nullable=True)
+    rubric_version = Column(Integer, nullable=True)
+    group_beneficiary_snapshot = Column(JSONB, nullable=False, default=list)
     version = Column(Integer, nullable=False, default=1)
     project_title = Column(String(255), nullable=True)
     file_url = Column(String(500), nullable=True)
@@ -147,6 +152,35 @@ class AssignmentSubmission(Base):
     milestone = relationship("AssignmentMilestone", back_populates="submissions")
     group = relationship("StudentGroup")
     viva_transcript = relationship("VivaTranscript", back_populates="submission", uselist=False, cascade="all, delete-orphan")
+    artifacts = relationship("SubmissionArtifact", back_populates="submission", cascade="all, delete-orphan", order_by="SubmissionArtifact.created_at")
+
+
+class SubmissionArtifact(Base):
+    """Immutable file, link, or source snapshot attached to one submission version."""
+
+    __tablename__ = "submission_artifacts"
+    __table_args__ = (
+        CheckConstraint("artifact_type IN ('FILE', 'LINK', 'GIT_SNAPSHOT')", name="chk_submission_artifact_type"),
+        CheckConstraint("byte_size IS NULL OR byte_size >= 0", name="chk_submission_artifact_size"),
+        Index("ix_submission_artifacts_submission_created", "submission_id", "created_at"),
+        Index("uq_submission_artifact_checksum", "submission_id", "sha256_checksum", unique=True, postgresql_where=text("sha256_checksum IS NOT NULL")),
+        {"schema": "assessment"},
+    )
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    submission_id = Column(UUID(as_uuid=True), ForeignKey("assessment.assignment_submissions.id", ondelete="RESTRICT"), nullable=False)
+    artifact_type = Column(String(20), nullable=False)
+    storage_key = Column(String(500), nullable=True)
+    original_name = Column(String(255), nullable=True)
+    source_url = Column(String(1000), nullable=True)
+    media_type = Column(String(120), nullable=True)
+    byte_size = Column(BigInteger, nullable=True)
+    sha256_checksum = Column(String(64), nullable=True)
+    github_commit_sha = Column(String(64), nullable=True)
+    scan_status = Column(String(20), nullable=False, default="PENDING")
+    created_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+
+    submission = relationship("AssignmentSubmission", back_populates="artifacts")
 
 
 class VivaTranscript(Base):
@@ -162,6 +196,10 @@ class VivaTranscript(Base):
     started_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
     completed_at = Column(DateTime(timezone=True), nullable=True)
     status = Column(String(30), nullable=False, default="COMPLETED")  # READY, IN_PROGRESS, COMPLETED, TIMEOUT
+    current_question_index = Column(Integer, nullable=False, default=0)
+    duration_seconds = Column(Integer, nullable=True)
+    sealed_at = Column(DateTime(timezone=True), nullable=True)
+    evidence_checksum = Column(String(64), nullable=True)
 
     submission = relationship("AssignmentSubmission", back_populates="viva_transcript")
 
