@@ -143,3 +143,35 @@ class GradeAuditLog(Base):
     reason = Column(Text, nullable=True)
     correlation_id = Column(String(100), nullable=True)
     created_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+
+
+class AIGradingSuggestion(Base):
+    """Versioned, instructor-reviewed AI rubric proposal; never an official grade."""
+
+    __tablename__ = "ai_grading_suggestions"
+    __table_args__ = (
+        CheckConstraint("evidence_status IN ('SUFFICIENT', 'INSUFFICIENT', 'CONFLICTING', 'HUMAN_REVIEW')", name="chk_ai_grading_evidence_status"),
+        CheckConstraint("status IN ('PROCESSING', 'COMPLETED', 'FAILED', 'HUMAN_REVIEW', 'SUPERSEDED')", name="chk_ai_grading_suggestion_status"),
+        {"schema": "gradebook"},
+    )
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    submission_id = Column(UUID(as_uuid=True), ForeignKey("assessment.assignment_submissions.id", ondelete="CASCADE"), nullable=False)
+    assignment_id = Column(UUID(as_uuid=True), ForeignKey("assessment.assignments.id", ondelete="CASCADE"), nullable=False)
+    course_id = Column(UUID(as_uuid=True), ForeignKey("course.courses.id", ondelete="CASCADE"), nullable=False)
+    student_id = Column(UUID(as_uuid=True), ForeignKey("identity.users.id", ondelete="RESTRICT"), nullable=False)
+    submission_version = Column(Integer, nullable=False)
+    rubric_id = Column(UUID(as_uuid=True), ForeignKey("assessment.rubrics.id", ondelete="SET NULL"), nullable=True)
+    rubric_version = Column(Integer, nullable=True)
+    evidence_status = Column(String(20), nullable=False, default="HUMAN_REVIEW")
+    status = Column(String(20), nullable=False, default="PROCESSING")
+    overall_summary = Column(Text, nullable=True)
+    criteria_proposals = Column(JSONB, nullable=False, default=list)
+    input_digest_sha256 = Column(String(64), nullable=False)
+    provider_model = Column(String(100), nullable=True)
+    prompt_version = Column(String(40), nullable=False, default="rubric-proposal-v1")
+    version = Column(Integer, nullable=False, default=1)
+    base_grade_version = Column(Integer, nullable=False, default=0)
+    requested_by = Column(UUID(as_uuid=True), ForeignKey("identity.users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+    completed_at = Column(DateTime(timezone=True), nullable=True)

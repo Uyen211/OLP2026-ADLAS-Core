@@ -1,0 +1,166 @@
+/* Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track */
+/* SPDX-License-Identifier: MIT */
+
+import React, { useCallback, useEffect, useState } from "react";
+import { AlertTriangle, Check, CircleHelp, RefreshCw, Sparkles, X } from "lucide-react";
+import { gradebookService, type AIRubricProposal } from "../../../../services/gradebookService";
+import { MmButton } from "../../components/MmButton";
+import { toast } from "../../components/Toast";
+import { resolveErrorMessage } from "../../constants/errorMessages";
+
+const evidenceLabels: Record<AIRubricProposal["evidence_status"], string> = {
+  SUFFICIENT: "Đủ minh chứng",
+  INSUFFICIENT: "Thiếu minh chứng",
+  CONFLICTING: "Có mâu thuẫn cần kiểm tra",
+  HUMAN_REVIEW: "Cần giảng viên đánh giá",
+};
+
+const statusStyles: Record<AIRubricProposal["evidence_status"], string> = {
+  SUFFICIENT: "border-emerald-200 bg-emerald-50 text-emerald-800",
+  INSUFFICIENT: "border-amber-200 bg-amber-50 text-amber-900",
+  CONFLICTING: "border-rose-200 bg-rose-50 text-rose-800",
+  HUMAN_REVIEW: "border-slate-200 bg-slate-50 text-slate-700",
+};
+
+interface Props { submissionId: string; onOfficialGradeUpdated?: (score: number | null, rubricScores: Record<string, number>) => void; }
+
+export const AIRubricProposalPanel: React.FC<Props> = ({ submissionId, onOfficialGradeUpdated }) => {
+  const [proposal, setProposal] = useState<AIRubricProposal | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [working, setWorking] = useState(false);
+  const [editedScores, setEditedScores] = useState<Record<string, string>>({});
+  const [preview, setPreview] = useState<{criteria_count:number;rubric_total:number;scaled_gradebook_score:number;late_penalty:number;final_score:number;grade_version:number} | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      setLoading(true);
+      setProposal(await gradebookService.getAIRubricProposal(submissionId));
+      setPreview(null);
+    } catch (error: any) {
+      toast.error(resolveErrorMessage(error?.code, error?.message || "Không thể tải đề xuất rubric."));
+    } finally { setLoading(false); }
+  }, [submissionId]);
+
+  useEffect(() => { void load(); }, [load]);
+
+  const generate = async () => {
+    try {
+      setWorking(true);
+      setProposal(await gradebookService.generateAIRubricProposal(submissionId));
+      setPreview(null);
+      toast.success("Đã tạo bản đề xuất. Điểm chính thức chưa thay đổi.");
+    } catch (error: any) {
+      toast.error(resolveErrorMessage(error?.code, error?.message || "AI chưa thể tạo đề xuất."));
+    } finally { setWorking(false); }
+  };
+
+  const decide = async (criterionId:string, action:"accept"|"reject", score?:number) => {
+    if (!proposal) return;
+    try {
+      setWorking(true);
+      const result = await gradebookService.decideAIRubricCriterion(submissionId, criterionId, action, {
+        expected_proposal_version: proposal.version, expected_grade_version: proposal.base_grade_version,
+        ...(score === undefined ? {} : {score}),
+      });
+      setProposal(result.proposal);
+      setPreview(null);
+      if (action === "accept") onOfficialGradeUpdated?.(
+        result.official_score,
+        Object.fromEntries(result.proposal.criteria.filter((item) => ["ACCEPTED", "EDITED"].includes(item.action) && item.final_score !== null).map((item) => [item.criterion_id, Number(item.final_score)])),
+      );
+      toast.success(action === "reject" ? "Đã bỏ đề xuất tiêu chí." : `Đã cập nhật điểm sổ điểm: ${result.official_score ?? "—"}.`);
+    } catch (error: any) {
+      toast.error(resolveErrorMessage(error?.code, error?.message || "Không thể cập nhật tiêu chí."));
+    } finally { setWorking(false); }
+  };
+
+  const previewAll = async () => {
+    if (!proposal) return;
+    try {
+      setWorking(true);
+      setPreview(await gradebookService.previewAcceptAllAIRubric(submissionId, {expected_proposal_version: proposal.version, expected_grade_version: proposal.base_grade_version}));
+    } catch (error: any) {
+      toast.error(resolveErrorMessage(error?.code, error?.message || "Không thể lập bản xem trước."));
+    } finally { setWorking(false); }
+  };
+
+  const acceptAll = async () => {
+    if (!proposal || !preview) return;
+    try {
+      setWorking(true);
+      const result = await gradebookService.acceptAllAIRubric(submissionId, {expected_proposal_version: proposal.version, expected_grade_version: proposal.base_grade_version});
+      setProposal(result.proposal);
+      setPreview(null);
+      onOfficialGradeUpdated?.(
+        result.official_score,
+        Object.fromEntries(result.proposal.criteria.filter((item) => ["ACCEPTED", "EDITED"].includes(item.action) && item.final_score !== null).map((item) => [item.criterion_id, Number(item.final_score)])),
+      );
+      toast.success(`Đã lưu điểm do giảng viên xác nhận: ${result.official_score ?? "—"}.`);
+    } catch (error: any) {
+      toast.error(resolveErrorMessage(error?.code, error?.message || "Không thể chấp nhận đề xuất."));
+    } finally { setWorking(false); }
+  };
+
+  return (
+    <section className="rounded-2xl border border-[#dbeafe] bg-white p-5 shadow-xs space-y-4" aria-label="Trợ lý đề xuất điểm rubric">
+      <header className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-3">
+        <div className="flex items-start gap-2.5">
+          <span className="rounded-xl bg-blue-50 p-2 text-blue-700"><Sparkles className="h-4 w-4" /></span>
+          <div>
+            <h3 className="font-mm-display text-sm font-bold text-mm-dark">Trợ lý đề xuất điểm rubric</h3>
+            <p className="mt-1 max-w-2xl text-xs leading-relaxed text-slate-600">AI chỉ tạo gợi ý có dẫn chứng. Điểm chính thức chỉ đổi sau khi giảng viên chấp nhận hoặc chỉnh điểm.</p>
+          </div>
+        </div>
+        <div className="flex gap-2">
+          {proposal && <MmButton variant="secondary" size="sm" onClick={() => void load()} disabled={working} title="Tải lại đề xuất"><RefreshCw className="h-3.5 w-3.5" /></MmButton>}
+          <MmButton variant="primary" size="sm" onClick={() => void generate()} loading={working}>
+            <Sparkles className="h-3.5 w-3.5" />{proposal ? "Tạo đề xuất mới" : "Phân tích rubric"}
+          </MmButton>
+        </div>
+      </header>
+
+      {loading ? <p className="py-6 text-center text-xs text-slate-500">Đang tải trạng thái đề xuất…</p> : !proposal ? (
+        <div className="flex items-start gap-2 rounded-xl border border-dashed border-slate-200 bg-slate-50 p-4 text-xs text-slate-600"><CircleHelp className="mt-0.5 h-4 w-4 shrink-0" />Chưa có đề xuất. Phân tích chỉ chạy khi giảng viên chủ động yêu cầu.</div>
+      ) : <>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className={`rounded-full border px-3 py-1 text-xs font-semibold ${statusStyles[proposal.evidence_status]}`}>{evidenceLabels[proposal.evidence_status]}</span>
+          <span className="text-[11px] text-slate-500">Phiên bản đề xuất {proposal.version} · {new Date(proposal.created_at).toLocaleString("vi-VN")}</span>
+        </div>
+        {proposal.evidence_status === "CONFLICTING" && <div className="flex gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs leading-relaxed text-rose-800"><AlertTriangle className="h-4 w-4 shrink-0" />Có dấu hiệu không nhất quán giữa các nguồn. Đây là cảnh báo cần kiểm tra; không phải kết luận vi phạm.</div>}
+        {proposal.evidence_status === "HUMAN_REVIEW" && <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700">Không có đủ minh chứng trích dẫn để AI đề xuất đáng tin cậy. Các tiêu chí này cần được chấm thủ công.</div>}
+        {proposal.overall_summary && <p className="rounded-xl bg-slate-50 p-3 text-xs leading-relaxed text-slate-700">{proposal.overall_summary}</p>}
+
+        <div className="space-y-3">
+          {proposal.criteria.map((criterion) => <article key={criterion.criterion_id} className="rounded-xl border border-slate-200 p-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div><h4 className="text-sm font-semibold text-slate-900">{criterion.title}</h4><p className="mt-1 text-[11px] text-slate-500">Tối đa {criterion.max_points} điểm · Tin cậy {criterion.confidence.toLowerCase()}</p></div>
+              <div className="flex items-center gap-2">
+                <span className="font-mm-mono text-sm font-bold text-blue-800">{criterion.suggested_score ?? "—"}<span className="font-normal text-slate-500"> / {criterion.max_points}</span></span>
+                {criterion.action !== "REJECTED" && criterion.suggested_score !== null && <MmButton size="sm" variant="primary" disabled={working || !criterion.citation_valid} onClick={() => void decide(criterion.criterion_id, "accept")}><Check className="h-3.5 w-3.5" />Chấp nhận</MmButton>}
+                {criterion.action === "PROPOSED" && <MmButton size="sm" variant="secondary" disabled={working} onClick={() => void decide(criterion.criterion_id, "reject")}><X className="h-3.5 w-3.5" />Bỏ qua</MmButton>}
+              </div>
+            </div>
+            {criterion.rationale && <p className="mt-3 text-xs leading-relaxed text-slate-700">{criterion.rationale}</p>}
+            {criterion.citations.length > 0 ? <div className="mt-3 space-y-2">
+              {criterion.citations.map((citation, index) => <blockquote key={`${citation.source_id}-${index}`} className="border-l-2 border-blue-300 bg-blue-50/60 px-3 py-2 text-xs leading-relaxed text-slate-700"><span className="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-blue-800">{citation.source_label || (citation.source_id.startsWith("viva:") ? "Minh chứng Viva" : "Artifact bài nộp")}</span>“{citation.quote}”</blockquote>)}
+            </div> : <p className="mt-3 text-xs text-amber-800">Chưa có trích dẫn hợp lệ; tiêu chí này không thể được chấp nhận từ AI.</p>}
+            {criterion.suggested_score !== null && criterion.action !== "REJECTED" && <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
+              <label htmlFor={`edit-${criterion.criterion_id}`} className="text-[11px] font-medium text-slate-600">Chỉnh điểm trước khi áp dụng</label>
+              <input id={`edit-${criterion.criterion_id}`} type="number" min="0" max={criterion.max_points} step="0.01" value={editedScores[criterion.criterion_id] ?? String(criterion.suggested_score)} onChange={(e)=>setEditedScores(prev=>({...prev,[criterion.criterion_id]:e.target.value}))} className="w-24 rounded-lg border border-slate-300 px-2 py-1.5 text-xs text-slate-900 focus:border-blue-500 focus:outline-none" />
+              <MmButton size="sm" variant="secondary" disabled={working} onClick={()=>void decide(criterion.criterion_id,"accept",Number(editedScores[criterion.criterion_id] ?? criterion.suggested_score))}>Áp dụng điểm đã chỉnh</MmButton>
+              {criterion.action !== "PROPOSED" && <span className="text-[10px] font-medium text-emerald-700">Đã {criterion.action === "EDITED" ? "chỉnh sửa" : "chấp nhận"}: {criterion.final_score}</span>}
+            </div>}
+          </article>)}
+        </div>
+
+        <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+          {!preview ? <div className="flex flex-wrap items-center justify-between gap-3"><p className="max-w-xl text-xs leading-relaxed text-slate-600">Chấp nhận tất cả sẽ áp dụng các tiêu chí có trích dẫn hợp lệ. Hệ thống hiển thị điểm sau quy đổi và phạt trễ để giảng viên duyệt trước.</p><MmButton variant="secondary" size="sm" disabled={working} onClick={() => void previewAll()}>Xem trước chấp nhận tất cả</MmButton></div> : <div className="space-y-3">
+            <p className="text-xs font-semibold text-slate-800">Xem trước: {preview.criteria_count} tiêu chí · Tổng rubric {preview.rubric_total} · Điểm quy đổi {preview.scaled_gradebook_score} · Phạt trễ {preview.late_penalty} · Điểm sẽ lưu <strong className="text-blue-800">{preview.final_score}</strong></p>
+            <p className="text-[11px] text-slate-600">Xác nhận sẽ ghi điểm vào sổ điểm và lưu nhật ký thao tác của giảng viên.</p>
+            <div className="flex justify-end gap-2"><MmButton variant="secondary" size="sm" disabled={working} onClick={()=>setPreview(null)}>Quay lại</MmButton><MmButton variant="primary" size="sm" loading={working} onClick={()=>void acceptAll()}><Check className="h-3.5 w-3.5" />Xác nhận áp dụng</MmButton></div>
+          </div>}
+        </div>
+      </>}
+    </section>
+  );
+};

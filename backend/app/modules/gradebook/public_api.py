@@ -9,6 +9,7 @@ import uuid
 from sqlalchemy import and_, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.dialects.postgresql import insert as pg_insert
+from fastapi import HTTPException
 from app.modules.course.public_api import CoursePublicService
 from app.modules.gradebook.contracts import CourseGradeMatrixDTO, GradebookLockDTO, GradeCellDTO, GradeColumnDTO
 from app.modules.gradebook.models import CourseFinalGrade, CourseGradebookLock, CourseGradebookVersion, Grade, GradeAuditLog, GradebookColumn, GradebookGroup
@@ -157,6 +158,67 @@ class GradebookPublicService:
             ))
         await self.db.flush()
         return grade
+
+    async def sync_assignment_grade(
+        self, *, course_id: uuid.UUID, assignment_id: uuid.UUID, user_id: uuid.UUID,
+        score: Decimal, rubric_scores: dict[str, float], actor_id: uuid.UUID,
+    ) -> bool:
+        """Synchronize Assessment's manual grade to its registered canonical Gradebook column."""
+        result = await self.db.execute(select(GradebookColumn).where(
+            GradebookColumn.course_id == course_id,
+            GradebookColumn.item_type == "ASSIGNMENT",
+            GradebookColumn.item_id == assignment_id,
+            GradebookColumn.is_active.is_(True),
+        ))
+        column = result.scalar_one_or_none()
+        if column is None:
+            return False
+        score = min(Decimal(str(column.max_points)), max(Decimal("0"), score))
+        lock_result = await self.db.execute(select(CourseGradebookLock).where(
+            CourseGradebookLock.course_id == course_id,
+        ).with_for_update())
+        lock = lock_result.scalar_one_or_none()
+        if lock and lock.is_locked:
+            raise HTTPException(status_code=409, detail={"code": "E-GB-LOCKED", "message": "Sổ điểm đã khóa; không thể ghi điểm bài tập."})
+        existing_result = await self.db.execute(select(Grade).where(
+            Grade.column_id == column.id, Grade.user_id == user_id,
+        ).with_for_update())
+        before = existing_result.scalar_one_or_none()
+        old_score = before.official_score if before else None
+        old_rubric_scores = dict(before.rubric_scores or {}) if before else {}
+        grade = await self.upsert_published_score(
+            course_id=course_id, column_id=column.id, user_id=user_id,
+            score=score, actor_id=actor_id, reason="Instructor manual submission grade",
+        )
+        new_rubric_scores = dict(rubric_scores or {})
+        if dict(grade.rubric_scores or {}) != new_rubric_scores:
+            score_was_changed = old_score is None or Decimal(str(old_score)) != score
+            if not score_was_changed:
+                old_version = grade.version
+                grade.version += 1
+                self.db.add(GradeAuditLog(
+                    actor_id=actor_id, course_id=course_id, student_id=user_id,
+                    column_id=column.id, grade_id=grade.id,
+                    action_type="SOURCE_RUBRIC_UPDATED", entity_name="Grade", entity_id=grade.id,
+                    old_score=grade.official_score, new_score=grade.official_score,
+                    old_values={"version": old_version, "rubric_scores": old_rubric_scores},
+                    new_values={"version": grade.version, "rubric_scores": new_rubric_scores},
+                    reason="Instructor manual submission rubric update",
+                ))
+                final = await self.db.get(CourseFinalGrade, (course_id, user_id))
+                if final is not None:
+                    final.is_provisional = True
+                self.db.add(OutboxEvent(
+                    event_type="gradebook.grade.updated", aggregate_type="Grade",
+                    aggregate_id=grade.id,
+                    payload={"course_id": str(course_id), "column_id": str(column.id),
+                             "user_id": str(user_id), "official_score": str(grade.official_score),
+                             "version": grade.version, "source": "ASSIGNMENT", "rubric_scores": new_rubric_scores},
+                    status="PENDING",
+                ))
+            grade.rubric_scores = new_rubric_scores
+        await self.db.flush()
+        return True
 
     async def get_lock_status(self, course_id: uuid.UUID) -> GradebookLockDTO:
         lock = await self.db.get(CourseGradebookLock, course_id)

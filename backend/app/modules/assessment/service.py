@@ -6,6 +6,7 @@
 import asyncio
 import hashlib
 from datetime import datetime, timezone
+from decimal import Decimal
 import logging
 import math
 import os
@@ -387,6 +388,16 @@ class AssessmentSubmissionService:
         }
         sub.ai_disclosure_data = disclosure
         sub.status = "GRADED"
+        # Keep the canonical Gradebook row aligned with the Assessment review form.
+        from app.modules.gradebook.public_api import GradebookPublicService
+        await GradebookPublicService(db).sync_assignment_grade(
+            course_id=sub.assignment.course_id,
+            assignment_id=sub.assignment_id,
+            user_id=sub.user_id,
+            score=Decimal(str(grade_after_penalty)),
+            rubric_scores={str(k): float(v) for k, v in (payload.rubric_scores or {}).items()},
+            actor_id=current_user.id,
+        )
         await db.commit()
         await db.refresh(sub)
 

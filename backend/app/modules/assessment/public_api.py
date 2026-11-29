@@ -9,12 +9,14 @@ from datetime import datetime
 from decimal import Decimal
 import hashlib
 import json
+import os
 from typing import Any, Dict, List, Optional, Tuple
 import uuid
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.modules.assessment.exceptions import AssessmentNotFoundException
 from app.modules.assessment.repository import AssessmentRepository
-from app.modules.assessment.models import VivaTranscript
+from app.modules.assessment.models import AssignmentSubmission, VivaTranscript
+from app.modules.assessment.models import SubmissionArtifact
 from app.modules.assessment.exceptions import VivaEvidenceIntegrityException, VivaEvidenceNotSealedException
 from sqlalchemy import select
 from app.modules.course.public_api import CoursePublicService
@@ -71,6 +73,26 @@ class VivaEvidenceDTO:
     completed_at: Optional[datetime]
     sealed_at: datetime
     evidence_checksum: str
+
+
+@dataclass(frozen=True)
+class SubmissionGradingContextDTO:
+    submission_id: uuid.UUID
+    assignment_id: uuid.UUID
+    course_id: uuid.UUID
+    student_id: uuid.UUID
+    submission_version: int
+    submission_rubric_version: Optional[int]
+    assignment_title: str
+    max_points: Decimal
+    late_penalty: Decimal
+    is_viva_required: bool
+    digest_summary: Optional[str]
+    digest_type: Optional[str]
+    submission_evidence: Optional[str]
+    submission_evidence_label: Optional[str]
+    rubric: Optional[RubricDTO]
+    viva: Optional[VivaEvidenceDTO]
 
 
 class AssessmentPublicService:
@@ -160,6 +182,79 @@ class AssessmentPublicService:
             completed_at=transcript.completed_at,
             sealed_at=transcript.sealed_at,
             evidence_checksum=transcript.evidence_checksum,
+        )
+
+    async def get_submission_grading_context(
+        self, submission_id: uuid.UUID, *, include_artifact_evidence: bool = False,
+    ) -> SubmissionGradingContextDTO:
+        """Return an immutable grading snapshot assembled from Assessment-owned records."""
+        result = await self.db.execute(
+            select(AssignmentSubmission).where(AssignmentSubmission.id == submission_id)
+        )
+        submission = result.scalar_one_or_none()
+        if submission is None:
+            raise AssessmentNotFoundException(str(submission_id))
+        assignment = await self.repo.get_assignment(submission.assignment_id)
+        if assignment is None:
+            raise AssessmentNotFoundException(str(submission.assignment_id))
+        rubric = await self.get_assignment_rubric(assignment.id)
+        viva: Optional[VivaEvidenceDTO] = None
+        transcript_result = await self.db.execute(
+            select(VivaTranscript).where(VivaTranscript.submission_id == submission_id)
+        )
+        transcript = transcript_result.scalar_one_or_none()
+        digest_summary = None
+        digest_type = None
+        if transcript is not None:
+            qa_data = transcript.questions_answers or {}
+            digest_summary = qa_data.get("ai_digest_summary")
+            digest_type = qa_data.get("digest_type")
+            if transcript.sealed_at is not None and transcript.evidence_checksum:
+                viva = await self.get_viva_evidence(submission_id)
+        submission_evidence = None
+        evidence_label = None
+        if include_artifact_evidence:
+            artifact_result = await self.db.execute(
+                select(SubmissionArtifact).where(
+                    SubmissionArtifact.submission_id == submission_id,
+                    SubmissionArtifact.artifact_type.in_(("FILE", "GIT_SNAPSHOT")),
+                )
+                .order_by(SubmissionArtifact.created_at.desc())
+            )
+            artifact = artifact_result.scalars().first()
+            if artifact is not None and artifact.storage_key:
+                from app.modules.assessment.ingestion.evidence_extractor import SubmissionEvidenceExtractor
+                from app.modules.assessment.service import SUBMISSION_STORAGE_ROOT
+                root = os.path.realpath(SUBMISSION_STORAGE_ROOT)
+                artifact_path = os.path.realpath(artifact.storage_key if os.path.isabs(artifact.storage_key) else os.path.join(root, artifact.storage_key))
+                try:
+                    within_storage_root = os.path.commonpath([root, artifact_path]) == root
+                except ValueError:
+                    within_storage_root = False
+                if within_storage_root:
+                    submission_evidence = await SubmissionEvidenceExtractor().extract(artifact_path)
+                    evidence_label = artifact.original_name or "Bản chụp bài nộp"
+            if submission_evidence is None and submission.file_url and os.path.isfile(submission.file_url):
+                from app.modules.assessment.ingestion.evidence_extractor import SubmissionEvidenceExtractor
+                submission_evidence = await SubmissionEvidenceExtractor().extract(submission.file_url)
+                evidence_label = os.path.basename(submission.file_url)
+        return SubmissionGradingContextDTO(
+            submission_id=submission.id,
+            assignment_id=assignment.id,
+            course_id=assignment.course_id,
+            student_id=submission.user_id,
+            submission_version=submission.version,
+            submission_rubric_version=submission.rubric_version,
+            assignment_title=assignment.title,
+            max_points=Decimal(str(assignment.max_points or 10)),
+            late_penalty=Decimal(str(submission.late_penalty_applied or 0)),
+            is_viva_required=bool(assignment.is_viva_required),
+            digest_summary=digest_summary,
+            digest_type=digest_type,
+            submission_evidence=submission_evidence,
+            submission_evidence_label=evidence_label,
+            rubric=rubric,
+            viva=viva,
         )
 
 

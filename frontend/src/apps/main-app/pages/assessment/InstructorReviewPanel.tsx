@@ -27,6 +27,7 @@ import { MmButton } from "../../components/MmButton";
 import { MarkdownRenderer } from "../../components/MarkdownRenderer";
 import { toast } from "../../components/Toast";
 import { resolveErrorMessage } from "../../constants/errorMessages";
+import { AIRubricProposalPanel } from "./AIRubricProposalPanel";
 
 interface InstructorReviewPanelProps {
   assignmentId: string;
@@ -477,6 +478,19 @@ export const InstructorReviewPanel: React.FC<InstructorReviewPanelProps> = ({
                   Không phát hiện hành vi rời màn hình (Window Blur) hay cố tình dán văn bản (Paste Attempt).
                 </p>
               )}
+
+              <AIRubricProposalPanel
+                submissionId={reviewDetail.submission_id}
+                onOfficialGradeUpdated={(score, rubricScores) => {
+                  if (score === null) return;
+                  setGradeScore(String(score + Number(reviewDetail.late_penalty_applied || 0)));
+                  setReviewDetail((current) => current ? {
+                    ...current,
+                    teacher_score: score,
+                    rubric_scores: { ...current.rubric_scores, ...rubricScores },
+                  } : current);
+                }}
+              />
 
               <form onSubmit={(e) => void handleSaveGrade(e)} className="rounded-xl border border-[#dbeafe] bg-[#eff6ff]/70 p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
