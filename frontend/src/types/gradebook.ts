@@ -23,5 +23,13 @@ export interface GradebookPageData {
 export interface CalculationBreakdown {
   total_score_10: number | null; process_score_10: number | null; final_score_10: number | null;
   letter_grade: string | null; gpa_4: number | null; is_provisional: boolean;
-  missing_columns_count: number; groups: Array<{group_id:string;group_name:string;score_10:number|null;weight_percent:number;missing_count:number; hurdle_failed:boolean}>;
+  missing_columns_count: number; groups: Array<{
+    group_id: string; group_name: string; score_10: number | null; weight_percent: number;
+    missing_count: number; hurdle_failed: boolean; contribution_to_total: number;
+    dropped_column_ids: string[]; columns: Array<{
+      column_id: string; title: string; raw_score: number | null; max_points: number; normalized_score_10: number;
+      peer_factor: number; effective_weight_percent: number; contribution_to_group: number;
+      is_missing: boolean; is_dropped: boolean;
+    }>;
+  }>;
 }

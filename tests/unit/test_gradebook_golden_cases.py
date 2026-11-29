@@ -115,6 +115,53 @@ def test_golden_total_score_vectors(groups: list[GroupInput], expected_total: st
     assert result.total_score_10 == Decimal(expected_total)
 
 
+def test_breakdown_exposes_raw_normalized_weight_and_contribution() -> None:
+    result = calculate_final_grade(
+        [
+            group(
+                "p",
+                "PROCESS",
+                "60",
+                [column("a", "16", maximum="20"), column("b", "6")],
+            ),
+            group("f", "FINAL", "40", [column("f1", "7")]),
+        ]
+    )
+
+    process = result.groups[0]
+    assert process.score_10 == Decimal("7.0")
+    assert process.contribution_to_total == Decimal("4.20")
+    assert process.columns[0].raw_score == Decimal("16")
+    assert process.columns[0].max_points == Decimal("20")
+    assert process.columns[0].normalized_score_10 == Decimal("8")
+    assert process.columns[0].effective_weight_percent == Decimal("50")
+    assert process.columns[0].contribution_to_group == Decimal("4")
+    assert process.columns[1].normalized_score_10 == Decimal("6")
+    assert process.columns[1].contribution_to_group == Decimal("3")
+
+
+def test_breakdown_marks_dropped_column_and_preserves_provisional_evidence() -> None:
+    result = calculate_final_grade(
+        [
+            group(
+                "p",
+                "PROCESS",
+                "100",
+                [column("a", "9"), column("b", "2"), column("c", None)],
+                drop_lowest=1,
+            )
+        ]
+    )
+
+    evidence = {item.column_id: item for item in result.groups[0].columns}
+    assert evidence["c"].is_dropped is True
+    assert evidence["c"].is_missing is True
+    assert evidence["c"].raw_score is None
+    assert evidence["c"].effective_weight_percent == Decimal("0")
+    assert evidence["a"].effective_weight_percent == Decimal("50")
+    assert evidence["b"].effective_weight_percent == Decimal("50")
+
+
 def test_hurdle_failure_preserves_numeric_total_and_forces_f() -> None:
     result = calculate_final_grade(
         [

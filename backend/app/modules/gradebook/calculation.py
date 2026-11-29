@@ -54,12 +54,27 @@ class GroupInput:
 
 
 @dataclass(frozen=True)
+class ColumnResult:
+    column_id: str
+    raw_score: Optional[Decimal]
+    max_points: Decimal
+    normalized_score_10: Decimal
+    peer_factor: Decimal
+    effective_weight_percent: Decimal
+    contribution_to_group: Decimal
+    is_missing: bool
+    is_dropped: bool
+
+
+@dataclass(frozen=True)
 class GroupResult:
     group_id: str
     score_10: Optional[Decimal]
     missing_count: int
     dropped_column_ids: tuple[str, ...]
     hurdle_failed: bool
+    contribution_to_total: Decimal
+    columns: tuple[ColumnResult, ...]
 
 
 @dataclass(frozen=True)
@@ -93,10 +108,10 @@ def _normalized(column: ColumnInput) -> Decimal:
     return result
 
 
-def _group_score(group: GroupInput) -> tuple[Optional[Decimal], tuple[str, ...]]:
+def _group_score(group: GroupInput) -> tuple[Optional[Decimal], tuple[str, ...], tuple[ColumnResult, ...]]:
     columns = list(group.columns)
     if not columns:
-        return None, ()
+        return None, (), ()
     mode = group.distribution_mode.upper()
     if mode not in {"EQUAL", "CUSTOM", "MULTIPLIER"}:
         raise GradeCalculationError(f"Mode không hợp lệ: {group.distribution_mode}.")
@@ -127,7 +142,35 @@ def _group_score(group: GroupInput) -> tuple[Optional[Decimal], tuple[str, ...]]
         value = sum((values[col.column_id] * weight for col, weight in zip(columns, weights)), ZERO) / denominator
     else:
         value = sum((values[col.column_id] for col in columns), ZERO) / Decimal(len(columns))
-    return round_score(value), dropped
+    included_columns = [column for column in columns if column.column_id not in set(dropped)]
+    if mode == "CUSTOM":
+        effective_weights = {column.column_id: decimal_value(column.weight_within_group or ZERO) for column in included_columns}
+    elif mode == "MULTIPLIER":
+        denominator = sum((decimal_value(column.multiplier or ZERO) for column in included_columns), ZERO)
+        effective_weights = {
+            column.column_id: decimal_value(column.multiplier or ZERO) / denominator * Decimal("100")
+            for column in included_columns
+        }
+    else:
+        equal_weight = Decimal("100") / Decimal(len(included_columns))
+        effective_weights = {column.column_id: equal_weight for column in included_columns}
+
+    dropped_ids = set(dropped)
+    column_results = tuple(
+        ColumnResult(
+            column_id=column.column_id,
+            raw_score=None if column.score is None else decimal_value(column.score),
+            max_points=decimal_value(column.max_points),
+            normalized_score_10=values[column.column_id],
+            peer_factor=decimal_value(column.peer_factor),
+            effective_weight_percent=effective_weights.get(column.column_id, ZERO),
+            contribution_to_group=(values[column.column_id] * effective_weights.get(column.column_id, ZERO) / Decimal("100")),
+            is_missing=column.score is None,
+            is_dropped=column.column_id in dropped_ids,
+        )
+        for column in group.columns
+    )
+    return round_score(value), dropped, column_results
 
 
 def _weighted_scope(groups: Sequence[GroupResult], inputs: Mapping[str, GroupInput], scope: str) -> Optional[Decimal]:
@@ -171,7 +214,7 @@ def calculate_final_grade(groups: Sequence[GroupInput], *, exam_banned: bool = F
     results: list[GroupResult] = []
     missing_count = 0
     for group in groups:
-        score, dropped = _group_score(group)
+        score, dropped, column_results = _group_score(group)
         missing = sum(column.score is None for column in group.columns)
         missing_count += missing
         failed = bool(group.is_hurdle and score is not None and score < decimal_value(group.hurdle_min_score))
@@ -179,7 +222,8 @@ def calculate_final_grade(groups: Sequence[GroupInput], *, exam_banned: bool = F
         if exam_banned and group.category_scope.upper() == "FINAL":
             score = ZERO
             failed = bool(group.is_hurdle and score < decimal_value(group.hurdle_min_score))
-        results.append(GroupResult(group.group_id, score, missing, dropped, failed))
+        group_contribution = ZERO if score is None else score * decimal_value(group.weight_percent) / Decimal("100")
+        results.append(GroupResult(group.group_id, score, missing, dropped, failed, group_contribution, column_results))
 
     result_by_id = {item.group_id: item for item in results}
     process = _weighted_scope(results, group_inputs, "PROCESS")

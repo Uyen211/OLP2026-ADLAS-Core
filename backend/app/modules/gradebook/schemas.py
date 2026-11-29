@@ -239,6 +239,19 @@ class GradebookUnlockDecisionRequest(BaseModel):
     decision_reason: str = Field(..., min_length=30, max_length=4000)
 
 
+class ColumnBreakdownItem(BaseModel):
+    column_id: uuid.UUID
+    title: str
+    raw_score: Optional[Decimal] = None
+    max_points: Decimal
+    normalized_score_10: Decimal
+    peer_factor: Decimal
+    effective_weight_percent: Decimal
+    contribution_to_group: Decimal
+    is_missing: bool
+    is_dropped: bool
+
+
 class GroupBreakdownItem(BaseModel):
     group_id: uuid.UUID
     group_name: str
@@ -247,6 +260,8 @@ class GroupBreakdownItem(BaseModel):
     missing_count: int
     dropped_column_ids: List[str] = Field(default_factory=list)
     hurdle_failed: bool = False
+    contribution_to_total: Decimal = Decimal("0")
+    columns: List[ColumnBreakdownItem] = Field(default_factory=list)
 
 
 class CalculationBreakdownResponse(BaseModel):

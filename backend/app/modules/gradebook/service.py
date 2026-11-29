@@ -32,6 +32,7 @@ from app.modules.gradebook.models import (
 from app.modules.gradebook.repository import GradebookRepository
 from app.modules.gradebook.schemas import (
     CalculationBreakdownResponse,
+    ColumnBreakdownItem,
     GradeCellUpdate,
     GradeCellUpdateResponse,
     GradeColumnCreate,
@@ -469,8 +470,13 @@ class GradebookService:
             raise GradebookService._error(409, "E-GB-08", "Cần hoàn tất phân bổ tỷ lệ/hệ số của các cột trước khi tính điểm.")
 
     @staticmethod
-    def _group_breakdown(groups: Sequence[GradebookGroup], result: CalculationResult) -> List[GroupBreakdownItem]:
+    def _group_breakdown(
+        groups: Sequence[GradebookGroup],
+        columns: Sequence[GradebookColumn],
+        result: CalculationResult,
+    ) -> List[GroupBreakdownItem]:
         by_id = {item.group_id: item for item in result.groups}
+        column_by_id = {str(column.id): column for column in columns}
         return [
             GroupBreakdownItem(
                 group_id=group.id,
@@ -480,6 +486,22 @@ class GradebookService:
                 missing_count=by_id[str(group.id)].missing_count,
                 dropped_column_ids=list(by_id[str(group.id)].dropped_column_ids),
                 hurdle_failed=by_id[str(group.id)].hurdle_failed,
+                contribution_to_total=by_id[str(group.id)].contribution_to_total,
+                columns=[
+                    ColumnBreakdownItem(
+                        column_id=uuid.UUID(column.column_id),
+                        title=column_by_id[column.column_id].title,
+                        raw_score=column.raw_score,
+                        max_points=column.max_points,
+                        normalized_score_10=column.normalized_score_10,
+                        peer_factor=column.peer_factor,
+                        effective_weight_percent=column.effective_weight_percent,
+                        contribution_to_group=column.contribution_to_group,
+                        is_missing=column.is_missing,
+                        is_dropped=column.is_dropped,
+                    )
+                    for column in by_id[str(group.id)].columns
+                ],
             )
             for group in groups
         ]
@@ -521,7 +543,7 @@ class GradebookService:
             exam_banned=result.exam_banned,
             is_provisional=result.is_provisional,
             missing_columns_count=result.missing_columns_count,
-            groups=self._group_breakdown(groups, result),
+            groups=self._group_breakdown(groups, columns, result),
         )
 
     async def recalculate(self, course_id: uuid.UUID, actor: User) -> RecalculateResponse:
