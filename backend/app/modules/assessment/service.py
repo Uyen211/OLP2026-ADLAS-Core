@@ -808,7 +808,7 @@ class AssessmentSubmissionService:
                 )
                 db.add(viva_transcript)
                 await db.commit()
-                await db.refresh(submission)
+                await db.refresh(submission, attribute_names=["artifacts"])
                 course_name = assignment.course.name if assignment.course else ""
                 background_tasks.add_task(
                     self._prepare_viva_questions_bg,
@@ -833,7 +833,7 @@ class AssessmentSubmissionService:
                 )
 
         await db.commit()
-        await db.refresh(submission)
+        await db.refresh(submission, attribute_names=["artifacts"])
         return SubmissionResponse.model_validate(submission)
 
     @staticmethod

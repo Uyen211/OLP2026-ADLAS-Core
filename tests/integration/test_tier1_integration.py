@@ -1,14 +1,48 @@
 # Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
 # SPDX-License-Identifier: MIT
 
+import os
 import uuid
 import pytest
+import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import create_async_engine
 from app.main import app
+from app.modules.system.models import User
+from app.modules.system.router import get_current_admin
+
+
+@pytest_asyncio.fixture
+async def tier1_admin_override():
+    admin = User(
+        id=uuid.uuid4(),
+        email="tier1-test-admin@example.test",
+        full_name="Tier 1 Integration Admin",
+        password_hash="test-only",
+        system_role="ADMIN",
+    )
+    engine = create_async_engine(os.environ["DATABASE_URL"], pool_pre_ping=True)
+    async with engine.begin() as connection:
+        await connection.execute(
+            text("""INSERT INTO identity.users (id, email, full_name, password_hash, system_role)
+                    VALUES (:id, :email, :full_name, :password_hash, 'ADMIN')"""),
+            {"id": admin.id, "email": admin.email, "full_name": admin.full_name, "password_hash": admin.password_hash},
+        )
+
+    async def _override_admin():
+        return admin
+
+    app.dependency_overrides[get_current_admin] = _override_admin
+    yield
+    app.dependency_overrides.pop(get_current_admin, None)
+    async with engine.begin() as connection:
+        await connection.execute(text("DELETE FROM identity.users WHERE id = :id"), {"id": admin.id})
+    await engine.dispose()
 
 
 @pytest.mark.asyncio
-async def test_tier1_e2e_lifecycle_and_audit_trail():
+async def test_tier1_e2e_lifecycle_and_audit_trail(tier1_admin_override):
     """
     End-to-End integration test validating the end-to-end lifecycle across
     all Layer-1 platform administrative modules:
