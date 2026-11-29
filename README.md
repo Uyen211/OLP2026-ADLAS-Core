@@ -105,6 +105,7 @@ docker compose exec -T postgres sh -lc 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_US
 docker compose exec -T postgres sh -lc 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f /docker-entrypoint-initdb.d/21-submission-summaries-and-member-viva.sql'
 docker compose exec -T postgres sh -lc 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f /docker-entrypoint-initdb.d/22-attendance-tokens-and-exam-activity.sql'
 docker compose exec -T postgres sh -lc 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f /docker-entrypoint-initdb.d/23-grade-source-and-learning-objective-mappings.sql'
+docker compose exec -T postgres sh -lc 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f /docker-entrypoint-initdb.d/24-grade-evidence-and-manual-exam-adjustments.sql'
 ```
 
 Verify that the request table and grade/roster guard triggers exist before deploying the backend that exposes publication and emergency-unlock endpoints:
@@ -113,7 +114,7 @@ Verify that the request table and grade/roster guard triggers exist before deplo
 docker compose exec -T postgres sh -lc 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "SELECT to_regclass('\''gradebook.gradebook_unlock_requests'\''); SELECT count(*) FROM pg_trigger WHERE NOT tgisinternal AND tgname LIKE '\''trg_guard_lock_%'\'';"'
 ```
 
-There are no destructive down migrations for scripts 16–17 or 20–23. If deployment must be rolled back, stop application writes and restore the pre-migration backup into a separately verified database, then switch the application back only after checking the restored schema and data. Do not manually drop the unlock table or lock triggers from a database that may contain approved requests, notifications, attendance evidence, or grade history. Fresh/replay rehearsal passed on the local database; run the same procedure against an anonymized production snapshot before a real deployment.
+There are no destructive down migrations for scripts 16–17 or 20–24. If deployment must be rolled back, stop application writes and restore the pre-migration backup into a separately verified database, then switch the application back only after checking the restored schema and data. Do not manually drop the unlock table, lock triggers, notification records, attendance evidence, grade history, or manual exam adjustments. Fresh/replay rehearsal passed on the local database; run the same procedure against an anonymized production snapshot before a real deployment.
 
 ## 6. Development Standards and Governance
 

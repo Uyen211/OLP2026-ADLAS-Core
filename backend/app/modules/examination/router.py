@@ -19,6 +19,8 @@ from app.modules.examination.schemas import (
     ExtractionBatchSaveRequest,
     ExtractionPreviewResponse,
     FinalizeReviewRequest,
+    ManualScoreAdjustmentRequest,
+    ManualScoreAdjustmentResponse,
     PasscodeRegenerateResponse,
     PublishGradesResponse,
     QuestionBankCreate,
@@ -545,6 +547,24 @@ async def review_regrade_request(
 ) -> RegradeReviewResponse:
     return await ExaminationService(db).review_regrade_request(
         regrade_id=regrade_id,
+        payload=payload,
+        actor=current.user,
+    )
+
+
+@router.post(
+    "/attempts/{submission_id}/manual-score-adjustments",
+    response_model=ManualScoreAdjustmentResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def manually_adjust_submission_score(
+    submission_id: uuid.UUID,
+    payload: ManualScoreAdjustmentRequest,
+    current: CurrentUser = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> ManualScoreAdjustmentResponse:
+    return await ExaminationService(db).manually_adjust_submission_score(
+        submission_id=submission_id,
         payload=payload,
         actor=current.user,
     )

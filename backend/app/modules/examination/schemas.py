@@ -595,6 +595,31 @@ class RegradeReviewResponse(BaseModel):
     closed_pending_regrades_count: int = 0
 
 
+class ManualScoreAdjustmentRequest(BaseModel):
+    new_score: Decimal = Field(..., ge=Decimal("0"), le=Decimal("10"))
+    reason: str = Field(..., min_length=30, max_length=4000)
+    feedback: Optional[str] = Field(None, max_length=1000)
+
+    @field_validator("reason")
+    @classmethod
+    def strip_reason(cls, value: str) -> str:
+        cleaned = value.strip()
+        if len(cleaned) < 30:
+            raise ValueError("Lý do chỉnh điểm phải có từ 30 đến 4000 ký tự.")
+        return cleaned
+
+
+class ManualScoreAdjustmentResponse(BaseModel):
+    id: uuid.UUID
+    quiz_submission_id: uuid.UUID
+    actor_id: uuid.UUID
+    old_score: Decimal
+    new_score: Decimal
+    reason: str
+    feedback: Optional[str] = None
+    created_at: datetime
+
+
 # ------------------------------------------------------------------
 # TV3 Extensions: Folder Stats, Violations & Alert Timeline Review
 # ------------------------------------------------------------------

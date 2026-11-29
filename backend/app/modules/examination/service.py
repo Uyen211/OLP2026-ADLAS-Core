@@ -43,8 +43,10 @@ from app.modules.examination.models import (
     QuizQuestion,
     QuizRegrade,
     QuizSubmission,
+    ManualScoreAdjustment,
 )
 from app.modules.examination.repository import ExaminationRepository
+from app.modules.system.models import UserNotification
 from app.modules.examination.schemas import (
     ActiveSessionResponse,
     AttemptQuestionResponse,
@@ -80,6 +82,8 @@ from app.modules.examination.schemas import (
     RegradeCreateRequest,
     RegradeReviewRequest,
     RegradeReviewResponse,
+    ManualScoreAdjustmentRequest,
+    ManualScoreAdjustmentResponse,
     RegradeSummaryResponse,
     ResultQuestionAnalysis,
     SubmitAttemptRequest,
@@ -1166,7 +1170,7 @@ class ExaminationService:
                 )
                 await gradebook.upsert_published_score(
                     course_id=quiz.course_id, column_id=column.id, user_id=user_id,
-                    score=score, actor_id=actor.id,
+                    score=score, actor_id=actor.id, source_ref=item.id,
                 )
             await self.repo.enqueue_outbox_event(
                 event_type="examination.grade_published",
@@ -1188,19 +1192,34 @@ class ExaminationService:
 
         return PublishGradesResponse(quiz_id=quiz.id, grades_published_at=now)
 
-    async def _emit_grade_revision(self, quiz: Quiz, submission: QuizSubmission) -> None:
+    async def _emit_grade_revision(
+        self,
+        quiz: Quiz,
+        submission: QuizSubmission,
+        *,
+        source_type: str = "SYSTEM",
+        source_ref: Optional[uuid.UUID] = None,
+    ) -> None:
         """Publish a revised official score to the Gradebook integration contract."""
         if quiz.grades_published_at is None:
             return
         all_user_submissions = await self.repo.list_submitted_submissions_by_quiz(quiz.id)
-        eligible_scores = [
-            item.final_score if item.final_score is not None else item.auto_score
+        eligible_submissions = [
+            item
             for item in all_user_submissions
             if item.user_id == submission.user_id
             and not (item.is_flagged and not item.review_decision)
             and (item.final_score is not None or item.auto_score is not None)
         ]
-        best_score = max(eligible_scores, default=Decimal("0.00"))
+        best_submission = max(
+            eligible_submissions,
+            key=lambda item: item.final_score if item.final_score is not None else item.auto_score,
+            default=None,
+        )
+        best_score = (
+            (best_submission.final_score if best_submission.final_score is not None else best_submission.auto_score)
+            if best_submission is not None else Decimal("0.00")
+        )
         if quiz.grade_group_id:
             from app.modules.gradebook.public_api import GradebookPublicService
             gradebook = GradebookPublicService(self.db)
@@ -1212,6 +1231,8 @@ class ExaminationService:
             await gradebook.upsert_published_score(
                 course_id=quiz.course_id, column_id=column.id, user_id=submission.user_id,
                 score=best_score,
+                source_type=source_type,
+                source_ref=source_ref or (best_submission.id if best_submission else submission.id),
             )
         await self.repo.enqueue_outbox_event(
             event_type="examination.grade_revised",
@@ -1865,6 +1886,90 @@ class ExaminationService:
         regrades = await self.repo.list_regrades_by_quiz(quiz.id, status_filter=status_filter)
         return [_to_regrade_summary(r) for r in regrades]
 
+    async def manually_adjust_submission_score(
+        self,
+        submission_id: uuid.UUID,
+        payload: ManualScoreAdjustmentRequest,
+        actor: User,
+    ) -> ManualScoreAdjustmentResponse:
+        """Correct exactly one submitted attempt without creating an appeal request."""
+        submission = await self.repo.get_submission_by_id(submission_id)
+        if submission is None:
+            raise ExaminationNotFoundException("Khong tim thay bai thi.")
+        if submission.status in {SubmissionStatus.IN_PROGRESS.value, SubmissionStatus.REGRADE_PENDING.value}:
+            raise ExaminationStateException("Bai thi dang lam hoac co phuc khao cho; chua the chinh diem truc tiep.")
+        quiz = await self.repo.get_quiz_by_id(submission.quiz_id)
+        if quiz is None:
+            raise ExaminationNotFoundException("Khong tim thay ky thi.")
+        await self._assert_instructor(quiz.course_id, actor)
+        previous_score = submission.final_score
+        if previous_score is None:
+            previous_score = submission.auto_score if submission.auto_score is not None else Decimal("0.00")
+        previous_score = Decimal(str(previous_score))
+        new_score = Decimal(str(payload.new_score)).quantize(Decimal("0.01"))
+        if previous_score == new_score:
+            raise ExaminationValidationException(
+                detail="Diem moi trung voi diem hien tai; khong co thay doi de ghi nhan.",
+                field="new_score",
+            )
+
+        adjustment = ManualScoreAdjustment(
+            quiz_submission_id=submission.id,
+            actor_id=actor.id,
+            old_score=previous_score,
+            new_score=new_score,
+            reason=payload.reason,
+            feedback=payload.feedback,
+        )
+        self.db.add(adjustment)
+        submission.final_score = new_score
+        await self.db.flush()
+        await self.repo.enqueue_outbox_event(
+            event_type="examination.quiz_score_manually_adjusted",
+            aggregate_type="QuizSubmission",
+            aggregate_id=submission.id,
+            payload={
+                "course_id": str(quiz.course_id),
+                "quiz_id": str(quiz.id),
+                "submission_id": str(submission.id),
+                "user_id": str(submission.user_id),
+                "adjustment_id": str(adjustment.id),
+                "old_score": str(previous_score),
+                "new_score": str(new_score),
+                "actor_id": str(actor.id),
+                "reason": payload.reason,
+            },
+        )
+        self.db.add(UserNotification(
+            recipient_id=submission.user_id,
+            course_id=quiz.course_id,
+            event_type="EXAM_SCORE_ADJUSTED",
+            title="Điểm bài thi đã được điều chỉnh",
+            body=f"Điểm được cập nhật từ {previous_score} lên {new_score}.",
+            target_type="EXAM_SUBMISSION",
+            target_id=submission.id,
+            target_url=f"/courses/{quiz.course_id}/exams/{quiz.id}/result?submissionId={submission.id}",
+            dedupe_key=f"exam-score-adjusted:{adjustment.id}",
+            payload={"adjustment_id": str(adjustment.id), "reason": payload.reason,
+                     "feedback": payload.feedback, "old_score": str(previous_score),
+                     "new_score": str(new_score)},
+        ))
+        if quiz.grades_published_at is not None:
+            await self._emit_grade_revision(
+                quiz, submission, source_type="MANUAL", source_ref=adjustment.id,
+            )
+        await self.db.flush()
+        return ManualScoreAdjustmentResponse(
+            id=adjustment.id,
+            quiz_submission_id=adjustment.quiz_submission_id,
+            actor_id=adjustment.actor_id,
+            old_score=adjustment.old_score,
+            new_score=adjustment.new_score,
+            reason=adjustment.reason,
+            feedback=adjustment.feedback,
+            created_at=adjustment.created_at or datetime.now(timezone.utc),
+        )
+
     async def review_regrade_request(
         self,
         regrade_id: uuid.UUID,
@@ -1976,7 +2081,22 @@ class ExaminationService:
                     ],
                 },
             )
-            await self._emit_grade_revision(quiz, submission)
+            await self._emit_grade_revision(
+                quiz, submission, source_type="MANUAL", source_ref=regrade.id,
+            )
+            self.db.add(UserNotification(
+                recipient_id=submission.user_id,
+                course_id=quiz.course_id,
+                event_type="EXAM_APPEAL_DECIDED",
+                title="Yêu cầu phúc khảo đã được chấp thuận",
+                body=f"Điểm bài thi được cập nhật từ {old_score} lên {payload.new_score}.",
+                target_type="EXAM_SUBMISSION",
+                target_id=submission.id,
+                target_url=f"/courses/{quiz.course_id}/exams/{quiz.id}/result?submissionId={submission.id}",
+                dedupe_key=f"exam-appeal-approved:{regrade.id}",
+                payload={"regrade_id": str(regrade.id), "feedback": payload.reviewer_feedback,
+                         "old_score": str(old_score), "new_score": str(payload.new_score)},
+            ))
             return RegradeReviewResponse(
                 regrade=_to_regrade_summary(regrade),
                 affected_submissions_count=1,

@@ -376,6 +376,23 @@ export interface RegradeReviewResponse {
   closed_pending_regrades_count: number;
 }
 
+export interface ManualScoreAdjustmentRequest {
+  new_score: number;
+  reason: string;
+  feedback?: string | null;
+}
+
+export interface ManualScoreAdjustmentResponse {
+  id: string;
+  quiz_submission_id: string;
+  actor_id: string;
+  old_score: number;
+  new_score: number;
+  reason: string;
+  feedback?: string | null;
+  created_at: string;
+}
+
 export interface LocalExamDraft {
   submission_id: string;
   quiz_id: string;

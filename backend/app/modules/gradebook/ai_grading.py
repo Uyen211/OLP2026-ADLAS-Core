@@ -411,6 +411,8 @@ class AIGradingService:
         grade.rubric_scores = rubric_scores
         grade.graded_by = actor.id
         grade.graded_at = datetime.now(timezone.utc)
+        grade.source_type = "MANUAL"
+        grade.source_ref = proposal_id
         grade.is_overridden = True
         grade.override_reason = "Giảng viên chấp nhận/chỉnh sửa AI rubric proposal"
         grade.version += 1

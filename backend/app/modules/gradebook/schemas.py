@@ -242,12 +242,24 @@ class GradebookUnlockDecisionRequest(BaseModel):
 class ColumnBreakdownItem(BaseModel):
     column_id: uuid.UUID
     title: str
+    item_type: str = "MANUAL"
+    item_id: Optional[uuid.UUID] = None
+    grade_id: Optional[uuid.UUID] = None
+    grade_version: int = 0
+    source_type: str = "MISSING"
+    source_ref: Optional[uuid.UUID] = None
+    graded_by: Optional[uuid.UUID] = None
+    graded_at: Optional[datetime] = None
+    instructor_feedback: Optional[str] = None
+    override_reason: Optional[str] = None
+    late_penalty_applied: Decimal = Decimal("0")
     raw_score: Optional[Decimal] = None
     max_points: Decimal
     normalized_score_10: Decimal
     peer_factor: Decimal
     effective_weight_percent: Decimal
     contribution_to_group: Decimal
+    contribution_to_total: Decimal
     is_missing: bool
     is_dropped: bool
 

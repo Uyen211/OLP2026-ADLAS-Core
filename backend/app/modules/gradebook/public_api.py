@@ -113,6 +113,8 @@ class GradebookPublicService:
     async def upsert_published_score(
         self, *, course_id: uuid.UUID, column_id: uuid.UUID, user_id: uuid.UUID,
         score: Decimal, actor_id: uuid.UUID | None = None, reason: str | None = None,
+        source_type: str = "SYSTEM", source_ref: uuid.UUID | None = None,
+        late_penalty_applied: Decimal = Decimal("0"),
     ) -> Grade:
         """Idempotently synchronize a published official score into the canonical grade row."""
         await self._assert_unlocked(course_id)
@@ -121,13 +123,18 @@ class GradebookPublicService:
             raise ValueError("Grade column does not belong to the requested course.")
         if score < 0 or score > Decimal(str(column.max_points)):
             raise ValueError("Published score is outside the column range.")
+        if source_type not in {"SYSTEM", "MANUAL", "IMPORT"}:
+            raise ValueError("A new official grade must have an explicit source type.")
+        resolved_source_ref = source_ref if source_ref is not None else (column.item_id if source_type == "SYSTEM" else None)
         result = await self.db.execute(select(Grade).where(
             Grade.column_id == column_id, Grade.user_id == user_id,
         ).with_for_update())
         grade = result.scalar_one_or_none()
         if grade is None:
             grade = Grade(column_id=column_id, user_id=user_id, official_score=score,
-                          graded_by=actor_id, graded_at=datetime.now(timezone.utc), version=1)
+                          graded_by=actor_id, graded_at=datetime.now(timezone.utc), version=1,
+                          source_type=source_type, source_ref=resolved_source_ref,
+                          late_penalty_applied=late_penalty_applied)
             self.db.add(grade)
             await self.db.flush()
             self.db.add(GradeAuditLog(
@@ -137,11 +144,16 @@ class GradebookPublicService:
                 reason=reason, new_values={"source": column.item_type, "version": 1},
             ))
             changed = True
-        elif grade.official_score is None or Decimal(str(grade.official_score)) != score:
+        elif (grade.official_score is None or Decimal(str(grade.official_score)) != score
+              or grade.source_type != source_type or grade.source_ref != resolved_source_ref
+              or Decimal(str(grade.late_penalty_applied or 0)) != late_penalty_applied):
             old_score = grade.official_score
             grade.official_score = score
             grade.graded_by = actor_id
             grade.graded_at = datetime.now(timezone.utc)
+            grade.source_type = source_type
+            grade.source_ref = resolved_source_ref
+            grade.late_penalty_applied = late_penalty_applied
             grade.version += 1
             await self.db.flush()
             self.db.add(GradeAuditLog(
@@ -172,6 +184,7 @@ class GradebookPublicService:
     async def sync_assignment_grade(
         self, *, course_id: uuid.UUID, assignment_id: uuid.UUID, user_id: uuid.UUID,
         score: Decimal, rubric_scores: dict[str, float], actor_id: uuid.UUID,
+        submission_id: uuid.UUID | None = None, late_penalty_applied: Decimal = Decimal("0"),
     ) -> bool:
         """Synchronize Assessment's manual grade to its registered canonical Gradebook column."""
         # Keep the same lock order as grade edits and finalization: advisory lock, then rows.
@@ -201,6 +214,8 @@ class GradebookPublicService:
         grade = await self.upsert_published_score(
             course_id=course_id, column_id=column.id, user_id=user_id,
             score=score, actor_id=actor_id, reason="Instructor manual submission grade",
+            source_type="MANUAL", source_ref=submission_id,
+            late_penalty_applied=late_penalty_applied,
         )
         new_rubric_scores = dict(rubric_scores or {})
         if dict(grade.rubric_scores or {}) != new_rubric_scores:

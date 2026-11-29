@@ -19,7 +19,8 @@ from app.modules.course.enums import ContextualRole, EnrollmentStatus
 from app.modules.course.models import Course, CourseEnrollment, LearningObjective
 from app.modules.examination.models import QuizQuestion
 from app.modules.identity.service import default_ip_rate_limiter
-from app.modules.system.models import OutboxEvent, User
+from app.modules.system.models import OutboxEvent, User, UserNotification
+from app.modules.examination.models import ManualScoreAdjustment
 
 
 def _resolve_test_db_url() -> str:
@@ -560,3 +561,32 @@ async def test_full_examination_lifecycle_snapshot_autosave_resume_and_class_reg
     assert len(regraded_events) == 2
     assert all(event.payload["regrade_scope"] == "SINGLE_STUDENT" for event in regraded_events)
     assert all(len(event.payload["affected_submissions"]) == 1 for event in regraded_events)
+
+    # Instructor corrections without an appeal affect one attempt and preserve an audit record.
+    adjustment_res = await client.post(
+        f"/api/v1/examinations/attempts/{sv1_sub_id}/manual-score-adjustments",
+        headers=gv_headers,
+        json={"new_score": 8.5,
+              "reason": "Đối chiếu lại phiếu chấm và phát hiện nhập nhầm điểm câu tự luận.",
+              "feedback": "Đã sửa điểm câu tự luận theo rubric đã công bố."},
+    )
+    assert adjustment_res.status_code == 201, adjustment_res.text
+    assert float(adjustment_res.json()["old_score"]) == 10.0
+    assert float(adjustment_res.json()["new_score"]) == 8.5
+    res_sv1_final = await client.get(
+        f"/api/v1/examinations/attempts/{sv1_sub_id}/result", headers=sv1_headers,
+    )
+    res_sv2_final = await client.get(
+        f"/api/v1/examinations/attempts/{sv2_sub_id}/result", headers=sv2_headers,
+    )
+    assert float(res_sv1_final.json()["final_score"]) == 8.5
+    assert float(res_sv2_final.json()["final_score"]) == 10.0
+    adjustment_row = await session.get(ManualScoreAdjustment, uuid.UUID(adjustment_res.json()["id"]))
+    assert adjustment_row is not None and adjustment_row.reason.startswith("Đối chiếu")
+    student_notifications = (await session.execute(
+        select(UserNotification).where(
+            UserNotification.recipient_id == sv1.id,
+            UserNotification.event_type.in_(["EXAM_SCORE_ADJUSTED", "EXAM_APPEAL_DECIDED"]),
+        )
+    )).scalars().all()
+    assert {n.event_type for n in student_notifications} == {"EXAM_SCORE_ADJUSTED", "EXAM_APPEAL_DECIDED"}

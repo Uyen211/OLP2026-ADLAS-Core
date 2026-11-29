@@ -346,3 +346,19 @@ class QuizRegrade(Base):
         nullable=False,
         default=lambda: datetime.now(timezone.utc),
     )
+
+
+class ManualScoreAdjustment(Base):
+    """Append-only single-attempt instructor correction without a student appeal."""
+
+    __tablename__ = "manual_score_adjustments"
+    __table_args__ = {"schema": "examination"}
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    quiz_submission_id = Column(UUID(as_uuid=True), ForeignKey("examination.quiz_submissions.id", ondelete="RESTRICT"), nullable=False)
+    actor_id = Column(UUID(as_uuid=True), ForeignKey("identity.users.id", ondelete="RESTRICT"), nullable=False)
+    old_score = Column(Numeric(4, 2), nullable=False)
+    new_score = Column(Numeric(4, 2), nullable=False)
+    reason = Column(Text, nullable=False)
+    feedback = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))

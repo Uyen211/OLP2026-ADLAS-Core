@@ -37,6 +37,11 @@ export const QuizAttemptReviewModal: React.FC<QuizAttemptReviewModalProps> = ({
   const [gradingAttemptId, setGradingAttemptId] = useState<string | null>(null);
   const [essayQuestions, setEssayQuestions] = useState<ResultQuestionAnalysis[]>([]);
   const [essayScores, setEssayScores] = useState<Record<string, number>>({});
+  const [manualAttempt, setManualAttempt] = useState<AttemptReviewSummaryResponse | null>(null);
+  const [manualScore, setManualScore] = useState("");
+  const [manualReason, setManualReason] = useState("");
+  const [manualFeedback, setManualFeedback] = useState("");
+  const [savingManual, setSavingManual] = useState(false);
 
   const loadAttempts = useCallback(async () => {
     if (!open || !quiz) return;
@@ -105,6 +110,36 @@ export const QuizAttemptReviewModal: React.FC<QuizAttemptReviewModalProps> = ({
       showToast("error", err instanceof ApiError ? err.message : "Không thể tải bài tự luận.");
     } finally {
       setSubmittingId(null);
+    }
+  };
+
+  const openManualAdjustment = (attempt: AttemptReviewSummaryResponse) => {
+    setManualAttempt(attempt);
+    setManualScore(String(attempt.final_score ?? attempt.auto_score ?? 0));
+    setManualReason("");
+    setManualFeedback("");
+  };
+
+  const submitManualAdjustment = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!manualAttempt) return;
+    const score = Number(manualScore);
+    if (!Number.isFinite(score) || score < 0 || score > 10 || manualReason.trim().length < 30) return;
+    setSavingManual(true);
+    try {
+      const result = await examinationService.manuallyAdjustScore(manualAttempt.id, {
+        new_score: score,
+        reason: manualReason.trim(),
+        feedback: manualFeedback.trim() || null,
+      });
+      showToast("success", `Đã ghi nhận điều chỉnh điểm riêng cho ${manualAttempt.student_name}.`);
+      setAttempts((rows) => rows.map((row) => row.id === result.quiz_submission_id ? { ...row, final_score: result.new_score } : row));
+      setManualAttempt(null);
+      await loadAttempts();
+    } catch (err) {
+      showToast("error", err instanceof ApiError ? err.message : "Không thể điều chỉnh điểm bài thi.");
+    } finally {
+      setSavingManual(false);
     }
   };
 
@@ -204,6 +239,11 @@ export const QuizAttemptReviewModal: React.FC<QuizAttemptReviewModalProps> = ({
                         Chấm tự luận
                       </MmButton>
                     )}
+                    {a.status !== "IN_PROGRESS" && (a.final_score != null || a.auto_score != null) && (
+                      <MmButton variant="secondary" size="sm" onClick={() => openManualAdjustment(a)}>
+                        Điều chỉnh điểm
+                      </MmButton>
+                    )}
                     <MmButton
                       variant="secondary"
                       size="sm"
@@ -271,6 +311,22 @@ export const QuizAttemptReviewModal: React.FC<QuizAttemptReviewModalProps> = ({
             </div>
           )}
         </div>
+      </MmModal>
+
+      <MmModal
+        open={Boolean(manualAttempt)}
+        title="Điều chỉnh điểm thủ công"
+        subtitle={manualAttempt ? `${manualAttempt.student_name} · ${quiz?.title}` : undefined}
+        onClose={() => { if (!savingManual) setManualAttempt(null); }}
+        closeOnBackdrop={false}
+        footer={<><MmButton variant="secondary" disabled={savingManual} onClick={() => setManualAttempt(null)}>Hủy</MmButton><MmButton variant="primary" loading={savingManual} disabled={!manualReason.trim() || manualReason.trim().length < 30} onClick={() => (document.getElementById("manual-score-adjustment-form") as HTMLFormElement | null)?.requestSubmit()}>Lưu điều chỉnh</MmButton></>}
+      >
+        <form id="manual-score-adjustment-form" onSubmit={(event) => void submitManualAdjustment(event)} className="space-y-4">
+          <label className="block text-sm font-semibold text-mm-heading">Điểm mới / 10<input type="number" min="0" max="10" step="0.1" value={manualScore} onChange={(event) => setManualScore(event.target.value)} className="mt-1 min-h-11 w-full rounded border border-mm-border px-3 font-mm-data" /></label>
+          <label className="block text-sm font-semibold text-mm-heading">Lý do bắt buộc (ít nhất 30 ký tự)<textarea required minLength={30} maxLength={4000} rows={4} value={manualReason} onChange={(event) => setManualReason(event.target.value)} className="mt-1 w-full rounded border border-mm-border p-3 font-normal" /></label>
+          <label className="block text-sm font-semibold text-mm-heading">Phản hồi gửi sinh viên (không bắt buộc)<textarea maxLength={1000} rows={3} value={manualFeedback} onChange={(event) => setManualFeedback(event.target.value)} className="mt-1 w-full rounded border border-mm-border p-3 font-normal" /></label>
+          <p className="rounded border border-blue-200 bg-blue-50 p-3 text-xs leading-relaxed text-blue-900">Điều chỉnh này chỉ áp dụng cho bài thi đang chọn, lưu thành lịch sử riêng và không tạo đơn phúc khảo hay thay đổi đáp án của bài thi khác.</p>
+        </form>
       </MmModal>
 
       <AlertTimelineDrawer

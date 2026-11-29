@@ -27,9 +27,18 @@ export interface CalculationBreakdown {
     group_id: string; group_name: string; score_10: number | null; weight_percent: number;
     missing_count: number; hurdle_failed: boolean; contribution_to_total: number;
     dropped_column_ids: string[]; columns: Array<{
-      column_id: string; title: string; raw_score: number | null; max_points: number; normalized_score_10: number;
+      column_id: string; title: string; item_type: string; item_id: string | null;
+      grade_id: string | null; grade_version: number; source_type: string; source_ref: string | null;
+      graded_by: string | null; graded_at: string | null; instructor_feedback: string | null; override_reason: string | null;
+      late_penalty_applied: number;
+      raw_score: number | null; max_points: number; normalized_score_10: number;
       peer_factor: number; effective_weight_percent: number; contribution_to_group: number;
+      contribution_to_total: number;
       is_missing: boolean; is_dropped: boolean;
     }>;
   }>;
+  calculation_is_current: boolean;
+  calculation_run_id: string | null;
+  input_digest_sha256: string | null;
+  current_input_digest_sha256: string | null;
 }

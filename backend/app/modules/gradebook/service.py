@@ -475,6 +475,7 @@ class GradebookService:
     def _group_breakdown(
         groups: Sequence[GradebookGroup],
         columns: Sequence[GradebookColumn],
+        grades: Dict[uuid.UUID, Grade],
         result: CalculationResult,
     ) -> List[GroupBreakdownItem]:
         by_id = {item.group_id: item for item in result.groups}
@@ -493,12 +494,24 @@ class GradebookService:
                     ColumnBreakdownItem(
                         column_id=uuid.UUID(column.column_id),
                         title=column_by_id[column.column_id].title,
+                        item_type=column_by_id[column.column_id].item_type,
+                        item_id=column_by_id[column.column_id].item_id,
+                        grade_id=grades.get(uuid.UUID(column.column_id)).id if grades.get(uuid.UUID(column.column_id)) else None,
+                        grade_version=grades.get(uuid.UUID(column.column_id)).version if grades.get(uuid.UUID(column.column_id)) else 0,
+                        source_type=grades.get(uuid.UUID(column.column_id)).source_type if grades.get(uuid.UUID(column.column_id)) else "MISSING",
+                        source_ref=grades.get(uuid.UUID(column.column_id)).source_ref if grades.get(uuid.UUID(column.column_id)) else None,
+                        graded_by=grades.get(uuid.UUID(column.column_id)).graded_by if grades.get(uuid.UUID(column.column_id)) else None,
+                        graded_at=grades.get(uuid.UUID(column.column_id)).graded_at if grades.get(uuid.UUID(column.column_id)) else None,
+                        instructor_feedback=grades.get(uuid.UUID(column.column_id)).instructor_feedback if grades.get(uuid.UUID(column.column_id)) else None,
+                        override_reason=grades.get(uuid.UUID(column.column_id)).override_reason if grades.get(uuid.UUID(column.column_id)) else None,
+                        late_penalty_applied=Decimal(str(grades.get(uuid.UUID(column.column_id)).late_penalty_applied or 0)) if grades.get(uuid.UUID(column.column_id)) else ZERO,
                         raw_score=column.raw_score,
                         max_points=column.max_points,
                         normalized_score_10=column.normalized_score_10,
                         peer_factor=column.peer_factor,
                         effective_weight_percent=column.effective_weight_percent,
                         contribution_to_group=column.contribution_to_group,
+                        contribution_to_total=column.contribution_to_group * Decimal(str(group.weight_percent)) / HUNDRED,
                         is_missing=column.is_missing,
                         is_dropped=column.is_dropped,
                     )
@@ -574,13 +587,14 @@ class GradebookService:
                 if source_column is None:
                     continue
                 contribution_to_total = column_result.contribution_to_group * Decimal(str(group.weight_percent)) / HUNDRED
+                source_grade = grades.get(source_column.id)
                 self.db.add(GradeCalculationComponent(
                     run_id=run.id,
                     group_id=group.id,
                     column_id=source_column.id,
                     source_level="COLUMN",
-                    source_type=source_column.item_type,
-                    source_id=source_column.item_id,
+                    source_type=source_grade.source_type if source_grade else "MISSING",
+                    source_id=source_grade.source_ref if source_grade and source_grade.source_ref else source_column.item_id,
                     group_title=group.group_name,
                     column_title=source_column.title,
                     raw_score=column_result.raw_score,
@@ -589,6 +603,7 @@ class GradebookService:
                     component_weight=column_result.effective_weight_percent,
                     group_weight=group.weight_percent,
                     peer_factor=column_result.peer_factor,
+                    late_penalty=source_grade.late_penalty_applied if source_grade else None,
                     contribution_to_group=column_result.contribution_to_group,
                     contribution_to_total=contribution_to_total,
                     is_missing=column_result.is_missing,
@@ -598,6 +613,16 @@ class GradebookService:
                         "category_scope": group.category_scope,
                         "distribution_mode": group.distribution_mode,
                         "rounding_rule": "ROUND_HALF_UP_1DP",
+                        "grade_id": str(source_grade.id) if source_grade else None,
+                        "grade_version": source_grade.version if source_grade else None,
+                        "item_type": source_column.item_type,
+                        "item_id": str(source_column.item_id) if source_column.item_id else None,
+                        "source_ref": str(source_grade.source_ref) if source_grade and source_grade.source_ref else None,
+                        "graded_by": str(source_grade.graded_by) if source_grade and source_grade.graded_by else None,
+                        "graded_at": source_grade.graded_at.isoformat() if source_grade and source_grade.graded_at else None,
+                        "feedback": source_grade.instructor_feedback if source_grade else None,
+                        "override_reason": source_grade.override_reason if source_grade else None,
+                        "late_penalty_applied": str(source_grade.late_penalty_applied or 0) if source_grade else "0",
                     },
                 ))
         return run
@@ -692,7 +717,7 @@ class GradebookService:
             input_digest_sha256=None if latest_run is None else latest_run.input_digest_sha256,
             current_input_digest_sha256=current_digest,
             calculation_is_current=latest_run is not None and latest_run.input_digest_sha256 == current_digest,
-            groups=self._group_breakdown(groups, columns, result),
+            groups=self._group_breakdown(groups, columns, grades, result),
         )
 
     async def recalculate(self, course_id: uuid.UUID, actor: User) -> RecalculateResponse:
@@ -860,6 +885,8 @@ class GradebookService:
         grade.official_score = payload.official_score
         grade.graded_by = actor.id
         grade.graded_at = datetime.now(timezone.utc)
+        grade.source_type = "MANUAL"
+        grade.source_ref = None
         grade.version = current_version + 1
         grade.is_overridden = grade.proposed_ai_score is not None or old_score != payload.official_score
         grade.override_reason = payload.reason

@@ -14,6 +14,8 @@ import type {
   ExtractionBatchSaveRequest,
   ExtractionPreviewResponse,
   FinalizeReviewRequest,
+  ManualScoreAdjustmentRequest,
+  ManualScoreAdjustmentResponse,
   QuestionFolderCreate,
   QuestionFolderResponse,
   QuestionFolderStatsResponse,
@@ -286,6 +288,13 @@ export const examinationService = {
         body: payload,
       }
     );
+  },
+
+  manuallyAdjustScore(submissionId: string, payload: ManualScoreAdjustmentRequest): Promise<ManualScoreAdjustmentResponse> {
+    return httpRequest<ManualScoreAdjustmentResponse>(`${BASE}/attempts/${submissionId}/manual-score-adjustments`, {
+      method: "POST",
+      body: payload,
+    });
   },
 
   // ------------------------------------------------------------------

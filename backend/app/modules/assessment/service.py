@@ -588,6 +588,8 @@ class AssessmentSubmissionService:
             score=Decimal(str(grade_after_penalty)),
             rubric_scores={str(k): float(v) for k, v in (payload.rubric_scores or {}).items()},
             actor_id=current_user.id,
+            submission_id=sub.id,
+            late_penalty_applied=Decimal(str(sub.late_penalty_applied or 0)),
         )
         await db.commit()
         await db.refresh(sub)
