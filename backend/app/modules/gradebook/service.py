@@ -625,6 +625,8 @@ class GradebookService:
             process_score_10=result.process_score_10,
             final_score_10=result.final_score_10,
             total_score_10=result.total_score_10,
+            system_total_score_10=result.total_score_10,
+            official_total_score_10=None,
             letter_grade=result.letter_grade,
             gpa_4=result.gpa_4,
             hurdle_status=hurdle_status,
@@ -852,6 +854,9 @@ class GradebookService:
                 for key, value in result.category_scores_10.items()
             }
             final.total_score_10 = result.total_score_10
+            final.system_total_score_10 = result.total_score_10
+            final.official_total_score_10 = None
+            final.status = "PROVISIONAL" if result.is_provisional else "PROPOSED"
             final.gpa_4 = result.gpa_4
             final.letter_grade = result.letter_grade
             final.hurdle_status = (
@@ -1038,6 +1043,9 @@ class GradebookService:
                 for key, value in result.category_scores_10.items()
             }
             final.total_score_10 = result.total_score_10
+            final.system_total_score_10 = result.total_score_10
+            final.official_total_score_10 = None
+            final.status = "PROVISIONAL" if result.is_provisional else "PROPOSED"
             final.gpa_4 = result.gpa_4
             final.letter_grade = result.letter_grade
             final.hurdle_status = (

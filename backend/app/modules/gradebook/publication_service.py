@@ -154,7 +154,8 @@ class GradebookPublicationService:
         return StudentGradebookResponse(
             course_id=course_id, course_name=course.name, is_locked=is_locked,
             final_grade_visible=final_visible,
-            total_score_10=final.total_score_10 if final_visible else None,
+            total_score_10=(final.official_total_score_10 or final.system_total_score_10 or final.total_score_10)
+            if final_visible else None,
             letter_grade=final.letter_grade if final_visible else None,
             columns=columns, hidden_column_count=hidden_count, message=message,
         )
@@ -227,6 +228,15 @@ class GradebookPublicationService:
             raise self._error(422, "E-GB-EMPTY", "Không thể khóa sổ điểm chưa có sinh viên.")
         if not page.is_ready or any(student.is_provisional for student in page.students):
             raise self._error(422, "E-GB-INCOMPLETE", "Cần hoàn chỉnh trọng số và điểm của toàn bộ sinh viên trước khi khóa.")
+        # Cut over the target B6 contract at the single publication boundary:
+        # every locked row gets an official snapshot, while legacy total_score
+        # remains untouched for compatibility.
+        finals_result = await self.db.execute(select(CourseFinalGrade).where(
+            CourseFinalGrade.course_id == course_id,
+        ).with_for_update())
+        for final in finals_result.scalars().all():
+            final.official_total_score_10 = final.system_total_score_10 or final.total_score_10
+            final.status = "OFFICIAL"
         now = datetime.now(timezone.utc)
         snapshot = {
             "course_id": str(course_id), "structure_version": current_structure_version,

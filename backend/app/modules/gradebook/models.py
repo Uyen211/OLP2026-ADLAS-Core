@@ -124,6 +124,12 @@ class CourseFinalGrade(Base):
     final_score_10 = Column(Numeric(4, 1), nullable=True)
     category_scores = Column(JSONB, nullable=False, default=dict)
     total_score_10 = Column(Numeric(4, 1), nullable=True)
+    # B6 target contract: system calculation is immutable evidence; official
+    # value is populated only after publication/lock. Legacy total is retained
+    # for backward-compatible API consumers during migration.
+    system_total_score_10 = Column(Numeric(4, 1), nullable=True)
+    official_total_score_10 = Column(Numeric(4, 1), nullable=True)
+    status = Column(String(20), nullable=False, default="PROVISIONAL")
     gpa_4 = Column(Numeric(2, 1), nullable=True)
     letter_grade = Column(String(2), nullable=True)
     hurdle_status = Column(String(20), nullable=False, default="NOT_APPLICABLE")
@@ -239,6 +245,8 @@ class GradeCalculationRun(Base):
     process_score_10 = Column(Numeric(4, 1), nullable=True)
     final_score_10 = Column(Numeric(4, 1), nullable=True)
     total_score_10 = Column(Numeric(4, 1), nullable=True)
+    system_total_score_10 = Column(Numeric(4, 1), nullable=True)
+    official_total_score_10 = Column(Numeric(4, 1), nullable=True)
     letter_grade = Column(String(2), nullable=True)
     gpa_4 = Column(Numeric(2, 1), nullable=True)
     hurdle_status = Column(String(20), nullable=False)
