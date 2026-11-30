@@ -42,7 +42,7 @@ async def get_current_user(
     db: AsyncSession = Depends(get_db),
 ) -> CurrentUser:
     """
-    Validate Bearer JWT, strictly rejecting non-access tokens (e.g. mfa_pending, refresh, pwd_reset),
+    Validate Bearer JWT, strictly rejecting non-access tokens (e.g. refresh, pwd_reset),
     and load the active user record from identity.users.
     """
     payload = decode_access_token(token)

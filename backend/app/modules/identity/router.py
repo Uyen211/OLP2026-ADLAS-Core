@@ -1,7 +1,7 @@
 # Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
 # SPDX-License-Identifier: MIT
 
-"""REST API router for end-user authentication, MFA, and password recovery."""
+"""REST API router for end-user authentication and password recovery."""
 
 from fastapi import APIRouter, Depends, Request, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -13,9 +13,6 @@ from app.modules.identity.schemas import (
     LoginRequest,
     LoginResponse,
     MeResponse,
-    MfaCodeRequest,
-    MfaSetupResponse,
-    MfaVerifyRequest,
     RefreshRequest,
     RegisterRequest,
     RegisterResponse,
@@ -51,7 +48,7 @@ async def login(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ) -> LoginResponse:
-    """Authenticate by email or user_code with brute-force lock and optional MFA step."""
+    """Authenticate by email or user_code and create a session."""
     service = AuthService(db)
     return await service.authenticate(
         identifier=payload.identifier,
@@ -59,21 +56,6 @@ async def login(
         remember_me=payload.remember_me,
         client_ip=_extract_client_ip(request),
         user_agent=request.headers.get("user-agent"),
-    )
-
-
-@router.post("/mfa/verify", response_model=TokenResponse)
-async def verify_mfa(
-    payload: MfaVerifyRequest,
-    request: Request,
-    db: AsyncSession = Depends(get_db),
-) -> TokenResponse:
-    """Verify 6-digit TOTP code against a pending MFA login token."""
-    service = AuthService(db)
-    return await service.verify_mfa(
-        mfa_token=payload.mfa_token,
-        code=payload.code,
-        client_ip=_extract_client_ip(request),
     )
 
 
@@ -121,40 +103,6 @@ async def logout(
     """Revoke the current access token immediately."""
     service = AuthService(db)
     await service.logout(current.token)
-    return Response(status_code=status.HTTP_204_NO_CONTENT)
-
-
-@router.post("/mfa/setup", response_model=MfaSetupResponse)
-async def setup_mfa(
-    current: CurrentUser = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
-) -> MfaSetupResponse:
-    """Generate a new TOTP secret and otpauth URI for the authenticated user."""
-    service = AuthService(db)
-    return await service.setup_mfa(current.user)
-
-
-@router.post("/mfa/enable", status_code=status.HTTP_204_NO_CONTENT)
-async def enable_mfa(
-    payload: MfaCodeRequest,
-    current: CurrentUser = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
-) -> Response:
-    """Confirm initial TOTP code and enable MFA on the account."""
-    service = AuthService(db)
-    await service.enable_mfa(current.user, payload.code)
-    return Response(status_code=status.HTTP_204_NO_CONTENT)
-
-
-@router.post("/mfa/disable", status_code=status.HTTP_204_NO_CONTENT)
-async def disable_mfa(
-    payload: MfaCodeRequest,
-    current: CurrentUser = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
-) -> Response:
-    """Confirm current TOTP code and disable MFA on the account."""
-    service = AuthService(db)
-    await service.disable_mfa(current.user, payload.code)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 

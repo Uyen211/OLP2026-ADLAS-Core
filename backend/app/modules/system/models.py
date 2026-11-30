@@ -48,6 +48,19 @@ class RevokedToken(Base):
     reason = Column(String(255), nullable=True)
 
 
+class LoginAttempt(Base):
+    """Append-only authentication history used for security review."""
+
+    __tablename__ = "login_attempts"
+    __table_args__ = {"schema": "identity"}
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("identity.users.id", ondelete="SET NULL"), nullable=True, index=True)
+    success = Column(Boolean, nullable=False)
+    ip_address = Column(String(45), nullable=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc), index=True)
+
+
 class SystemAuthSession(Base):
     """Token identifiers and metadata for active-session monitoring; JWTs are never stored."""
     __tablename__ = "auth_sessions"

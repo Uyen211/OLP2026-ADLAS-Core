@@ -10,7 +10,7 @@ from sqlalchemy import func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from app.core.security import token_digest, token_identifier
-from app.modules.system.models import OutboxEvent, RevokedToken, User
+from app.modules.system.models import LoginAttempt, OutboxEvent, RevokedToken, User
 
 
 class IdentityRepository:
@@ -100,6 +100,16 @@ class IdentityRepository:
             .values(failed_login_count=0, locked_until=None, updated_at=now)
         )
         await self.db.execute(stmt)
+        await self.db.flush()
+
+    async def record_login_attempt(
+        self,
+        user_id: uuid.UUID,
+        success: bool,
+        client_ip: Optional[str] = None,
+    ) -> None:
+        """Append login history without creating an account or IP lockout."""
+        self.db.add(LoginAttempt(user_id=user_id, success=success, ip_address=client_ip))
         await self.db.flush()
 
     async def update_password_hash(self, user_id: uuid.UUID, password_hash: str) -> None:

@@ -57,7 +57,6 @@ class MeResponse(BaseModel):
     full_name: str
     avatar_url: Optional[str] = None
     system_role: str
-    mfa_enabled: bool = False
     course_roles: List[CourseRoleClaim] = Field(default_factory=list)
     landing: Literal["ADMIN_CONSOLE", "TEACHING", "LEARNING"]
 
@@ -87,22 +86,13 @@ class LoginRequest(BaseModel):
 
 
 class LoginResponse(BaseModel):
-    """Response from POST /api/v1/auth/login (direct session or MFA step)."""
+    """Response from POST /api/v1/auth/login."""
 
-    requires_mfa: bool
-    mfa_token: Optional[str] = None
     access_token: Optional[str] = None
     refresh_token: Optional[str] = None
     token_type: str = "bearer"
     expires_in: int = 0
     user: Optional[MeResponse] = None
-
-
-class MfaVerifyRequest(BaseModel):
-    """Step-2 MFA verification payload."""
-
-    mfa_token: str = Field(..., min_length=1)
-    code: str = Field(..., pattern=r"^\d{6}$")
 
 
 class TokenResponse(BaseModel):
@@ -119,19 +109,6 @@ class RefreshRequest(BaseModel):
     """Token refresh payload."""
 
     refresh_token: str = Field(..., min_length=1)
-
-
-class MfaSetupResponse(BaseModel):
-    """TOTP enrollment payload containing Base32 secret and otpauth URI."""
-
-    secret: str
-    otpauth_uri: str
-
-
-class MfaCodeRequest(BaseModel):
-    """6-digit TOTP confirmation payload for enabling or disabling MFA."""
-
-    code: str = Field(..., pattern=r"^\d{6}$")
 
 
 class ForgotPasswordRequest(BaseModel):

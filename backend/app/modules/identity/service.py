@@ -1,7 +1,7 @@
 # Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
 # SPDX-License-Identifier: MIT
 
-"""Core authentication, MFA, brute-force protection, and password recovery services."""
+"""Core authentication, session protection, and password recovery services."""
 
 from collections import defaultdict, deque
 from datetime import datetime, timedelta, timezone
@@ -21,10 +21,7 @@ from app.core.security import (
 )
 from app.modules.identity.exceptions import (
     AccountDisabledException,
-    AccountLockedException,
     InvalidCredentialsWithAttemptsException,
-    InvalidMfaCodeException,
-    MfaStoreUnavailableException,
     PasswordMismatchException,
     ResetTokenInvalidException,
     UnauthorizedTokenException,
@@ -32,28 +29,19 @@ from app.modules.identity.exceptions import (
     UserCodeDuplicateException,
     WeakPasswordException,
 )
-from app.modules.identity.mfa_store import IMfaSecretStore, default_mfa_store
 from app.modules.identity.repository import IdentityRepository
 from app.modules.identity.schemas import (
     CourseRoleClaim,
     ForgotPasswordResponse,
     LoginResponse,
     MeResponse,
-    MfaSetupResponse,
     RegisterRequest,
     RegisterResponse,
     TokenResponse,
 )
-from app.modules.identity.totp import (
-    build_otpauth_uri,
-    generate_secret,
-    verify_totp,
-)
 from app.modules.system.models import SystemAuthSession, User
 
-MAX_FAILED_ATTEMPTS = 5
-LOCK_DURATION_SECONDS = 900  # 15 minutes (BR-02)
-MFA_TOKEN_EXPIRE_MINUTES = 5
+BURST_WINDOW_SECONDS = 60
 RESET_TOKEN_EXPIRE_MINUTES = 15
 REFRESH_SHORT_HOURS = 12
 REFRESH_REMEMBER_DAYS = 7
@@ -74,7 +62,7 @@ def register_course_roles_provider(provider: Optional[CourseRolesProvider]) -> N
 class IpRateLimiter:
     """In-process sliding window rate limiter for failed auth attempts per client IP."""
 
-    def __init__(self, max_attempts: int = 15, window_seconds: int = LOCK_DURATION_SECONDS):
+    def __init__(self, max_attempts: int = 15, window_seconds: int = BURST_WINDOW_SECONDS):
         self.max_attempts = max_attempts
         self.window_seconds = window_seconds
         self._attempts: Dict[str, Deque[float]] = defaultdict(deque)
@@ -138,13 +126,11 @@ class AuthService:
         self,
         db: AsyncSession,
         repo: Optional[IdentityRepository] = None,
-        mfa_store: Optional[IMfaSecretStore] = None,
         ip_limiter: Optional[IpRateLimiter] = None,
         course_roles_provider: Optional[CourseRolesProvider] = None,
     ):
         self.db = db
         self.repo = repo or IdentityRepository(db)
-        self.mfa_store = mfa_store or default_mfa_store
         self.ip_limiter = ip_limiter or default_ip_rate_limiter
         self._course_roles_provider = course_roles_provider
 
@@ -156,7 +142,6 @@ class AuthService:
 
     async def _build_me_response(self, user: User) -> MeResponse:
         course_roles = await self._resolve_course_roles(user.id)
-        mfa_state = await self.mfa_store.get_state(self.db, user.id)
         return MeResponse(
             id=user.id,
             email=user.email,
@@ -164,7 +149,6 @@ class AuthService:
             full_name=user.full_name,
             avatar_url=user.avatar_url,
             system_role=user.system_role,
-            mfa_enabled=mfa_state.enabled,
             course_roles=course_roles,
             landing=resolve_landing(user.system_role, course_roles),
         )
@@ -265,74 +249,20 @@ class AuthService:
             raise AccountDisabledException()
 
         if not verify_password(password, user.password_hash):
-            new_count, locked_until = await self.repo.increment_failed_login(
-                user_id=user.id,
-            )
-            remaining = max(0, MAX_FAILED_ATTEMPTS - new_count)
-            raise InvalidCredentialsWithAttemptsException(remaining_attempts=remaining)
+            self.ip_limiter.record_failure(client_ip)
+            await self.repo.record_login_attempt(user.id, success=False, client_ip=client_ip)
+            raise InvalidCredentialsWithAttemptsException()
 
-        await self.repo.reset_failed_login(user.id)
-
-        mfa_state = await self.mfa_store.get_state(self.db, user.id)
-        if mfa_state.enabled and mfa_state.secret:
-            mfa_delta = timedelta(minutes=MFA_TOKEN_EXPIRE_MINUTES)
-            mfa_token = create_access_token(
-                subject=str(user.id),
-                claims={"type": "mfa_pending", "remember_me": remember_me},
-                expires_delta=mfa_delta,
-            )
-            return LoginResponse(
-                requires_mfa=True,
-                mfa_token=mfa_token,
-                expires_in=int(mfa_delta.total_seconds()),
-            )
+        await self.repo.record_login_attempt(user.id, success=True, client_ip=client_ip)
 
         tokens = await self._issue_token_pair(user, remember_me=remember_me, client_ip=client_ip, user_agent=user_agent)
         return LoginResponse(
-            requires_mfa=False,
             access_token=tokens.access_token,
             refresh_token=tokens.refresh_token,
             token_type=tokens.token_type,
             expires_in=tokens.expires_in,
             user=tokens.user,
         )
-
-    async def verify_mfa(
-        self,
-        mfa_token: str,
-        code: str,
-        client_ip: Optional[str] = None,
-    ) -> TokenResponse:
-        """Complete step-2 TOTP verification using a pending MFA token."""
-        payload = decode_access_token(mfa_token)
-        if payload is None or payload.get("type") != "mfa_pending" or "sub" not in payload:
-            raise InvalidMfaCodeException()
-        if await self.repo.is_token_revoked(token_identifier(mfa_token, payload), token=mfa_token):
-            raise InvalidMfaCodeException()
-
-        try:
-            user_id = uuid.UUID(str(payload["sub"]))
-        except (ValueError, TypeError) as exc:
-            raise InvalidMfaCodeException() from exc
-
-        user = await self.repo.get_by_id(user_id)
-        if user is None or not user.is_active:
-            raise InvalidMfaCodeException()
-
-        mfa_state = await self.mfa_store.get_state(self.db, user.id)
-        if not mfa_state.enabled or not mfa_state.secret or not verify_totp(mfa_state.secret, code):
-            self.ip_limiter.record_failure(client_ip)
-            new_count, locked_until = await self.repo.increment_failed_login(
-                user_id=user.id,
-            )
-            remaining = max(0, MAX_FAILED_ATTEMPTS - new_count)
-            raise InvalidMfaCodeException(remaining_attempts=remaining)
-
-        await self.repo.reset_failed_login(user.id)
-        await self.repo.persist_token_revocation(mfa_token, payload, "MFA verification completed")
-        revoke_token(mfa_token)
-        remember_me = bool(payload.get("remember_me", False))
-        return await self._issue_token_pair(user, remember_me=remember_me, client_ip=client_ip)
 
     async def refresh_tokens(self, refresh_token: str) -> TokenResponse:
         """Rotate refresh token and issue a fresh access token with updated roles."""
@@ -376,33 +306,6 @@ class AuthService:
             if session:
                 session.revoked_at = datetime.now(timezone.utc)
         revoke_token(access_token)
-
-    async def setup_mfa(self, user: User) -> MfaSetupResponse:
-        """Generate and store a pending TOTP secret for enrollment."""
-        if not await self.mfa_store.is_available(self.db):
-            raise MfaStoreUnavailableException()
-        secret = generate_secret()
-        await self.mfa_store.save_secret(self.db, user.id, secret=secret, enabled=False)
-        uri = build_otpauth_uri(secret=secret, account_name=user.email, issuer="ADLAS")
-        return MfaSetupResponse(secret=secret, otpauth_uri=uri)
-
-    async def enable_mfa(self, user: User, code: str) -> None:
-        """Verify initial TOTP code and activate MFA for the user."""
-        if not await self.mfa_store.is_available(self.db):
-            raise MfaStoreUnavailableException()
-        state = await self.mfa_store.get_state(self.db, user.id)
-        if not state.secret or not verify_totp(state.secret, code):
-            raise InvalidMfaCodeException()
-        await self.mfa_store.set_enabled(self.db, user.id, enabled=True)
-
-    async def disable_mfa(self, user: User, code: str) -> None:
-        """Verify current TOTP code and disable MFA for the user."""
-        if not await self.mfa_store.is_available(self.db):
-            raise MfaStoreUnavailableException()
-        state = await self.mfa_store.get_state(self.db, user.id)
-        if not state.enabled or not state.secret or not verify_totp(state.secret, code):
-            raise InvalidMfaCodeException()
-        await self.mfa_store.clear_mfa(self.db, user.id)
 
     async def forgot_password(self, email: str) -> ForgotPasswordResponse:
         """
