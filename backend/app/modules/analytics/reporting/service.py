@@ -252,6 +252,9 @@ class ReportingService:
                 for lo in data.lo_rows
             ],
             filenames=self._filenames(data),
+            unsupported_evidence_notice=(
+                "Chưa hỗ trợ Sheet 3 nhật ký minh chứng/điểm danh; hệ thống không tuyên bố đã xuất dữ liệu này."
+            ),
         )
 
     async def export(

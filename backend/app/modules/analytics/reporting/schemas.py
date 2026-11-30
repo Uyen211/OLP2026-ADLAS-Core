@@ -115,6 +115,9 @@ class ExportPreviewResponse(BaseModel):
     grade_rows: List[GradeRowPreview]
     lo_rows: List[LoRowPreview]
     filenames: Dict[str, str]
+    unsupported_evidence_notice: str = (
+        "Chưa hỗ trợ Sheet 3 nhật ký minh chứng/điểm danh; file chỉ gồm Sheet 1 và Sheet 2."
+    )
 
 
 @dataclass(frozen=True)
