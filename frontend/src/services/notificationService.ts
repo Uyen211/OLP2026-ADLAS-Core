@@ -20,6 +20,24 @@ export interface NotificationFeed {
   unread_count: number;
 }
 
+export interface DashboardTask {
+  id: string;
+  course_id: string;
+  course_name: string;
+  kind: "ASSIGNMENT" | "VIVA" | "SUBMISSION_REVIEW" | "GROUP_REQUEST";
+  title: string;
+  body: string;
+  due_at: string | null;
+  state: "OVERDUE" | "UPCOMING" | "PENDING";
+  target_url: string;
+}
+
+export interface DashboardTasksResponse {
+  role: "STUDENT" | "INSTRUCTOR" | "MIXED" | "NONE";
+  generated_at: string;
+  items: DashboardTask[];
+}
+
 export const notificationService = {
   list(): Promise<NotificationFeed> {
     return httpRequest<NotificationFeed>("/notifications?limit=30");
@@ -29,5 +47,8 @@ export const notificationService = {
   },
   markAllRead(): Promise<void> {
     return httpRequest<void>("/notifications/read-all", { method: "POST" });
+  },
+  dashboardTasks(): Promise<DashboardTasksResponse> {
+    return httpRequest<DashboardTasksResponse>("/dashboard/tasks?limit=20");
   },
 };

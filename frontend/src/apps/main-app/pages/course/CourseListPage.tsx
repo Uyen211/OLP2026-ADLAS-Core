@@ -29,6 +29,7 @@ import { CloneTemplateModal } from "./CloneTemplateModal";
 import { CreateCourseModal } from "./CreateCourseModal";
 import { JoinCourseModal } from "./JoinCourseModal";
 import { JoinByCodeBanner } from "../../../../features/tv3/course/components/JoinByCodeBanner";
+import { DashboardTasksPanel } from "./DashboardTasksPanel";
 
 type FilterValue = "all" | "teaching" | "learning" | "template";
 
@@ -223,8 +224,10 @@ export const CourseListPage: React.FC = () => {
           <JoinByCodeBanner onSuccess={() => loadCourses()} className="mb-6" />
         )}
 
+        <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_21rem]">
+          <section aria-label="Danh sách môn học" className="min-w-0">
         {loading ? (
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 2xl:grid-cols-3">
             {[1, 2, 3, 4].map((skeleton) => (
               <div
                 key={skeleton}
@@ -260,7 +263,7 @@ export const CourseListPage: React.FC = () => {
             </div>
           </MmCard>
         ) : (
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 2xl:grid-cols-3">
             {filteredCourses.map((course, idx) => {
               const statusMeta = STATUS_LABELS[course.status];
               const isTemplate = course.is_template;
@@ -317,6 +320,9 @@ export const CourseListPage: React.FC = () => {
             })}
           </div>
         )}
+          </section>
+          <DashboardTasksPanel />
+        </div>
       </div>
 
       <CreateCourseModal

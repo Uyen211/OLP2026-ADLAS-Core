@@ -59,7 +59,7 @@ from app.modules.assessment.schemas import (
     VivaQuestionSchema,
 )
 from app.modules.course.models import CourseEnrollment
-from app.modules.system.models import User
+from app.modules.system.models import OutboxEvent, User
 
 logger = logging.getLogger(__name__)
 SUBMISSION_STORAGE_ROOT = "/app/uploads/submissions"
@@ -943,6 +943,27 @@ class AssessmentSubmissionService:
             submission.artifacts.append(artifact)
         db.add(submission)
         await db.flush()
+
+        db.add(OutboxEvent(
+            event_type="assessment.assignment_submitted",
+            aggregate_type="AssignmentSubmission", aggregate_id=submission.id,
+            payload={
+                "course_id": str(assignment.course_id), "assignment_id": str(assignment.id),
+                "submission_id": str(submission.id), "title": assignment.title,
+                "version": submission.version, "is_late": is_late,
+            }, status="PENDING",
+        ))
+        if group is not None:
+            db.add(OutboxEvent(
+                event_type="assessment.group_submission_created",
+                aggregate_type="AssignmentSubmission", aggregate_id=submission.id,
+                payload={
+                    "course_id": str(assignment.course_id), "assignment_id": str(assignment.id),
+                    "submission_id": str(submission.id), "title": assignment.title,
+                    "version": submission.version,
+                    "recipient_ids": [item["student_id"] for item in group_snapshot],
+                }, status="PENDING",
+            ))
 
         # 10. Prepare Viva Sandbox defense questions if required
         if is_viva_required and group is not None:

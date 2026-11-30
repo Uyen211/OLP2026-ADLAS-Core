@@ -11,14 +11,17 @@ export const NotificationsButton: React.FC = () => {
   const [unreadCount, setUnreadCount] = useState(0);
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [feedError, setFeedError] = useState(false);
 
   const refresh = useCallback(async () => {
+    setFeedError(false);
     try {
       const feed = await notificationService.list();
       setItems(feed.items);
       setUnreadCount(feed.unread_count);
     } catch {
       // The notification bell is supplementary; a transient feed failure should not block navigation.
+      setFeedError(true);
     }
   }, []);
 
@@ -46,6 +49,8 @@ export const NotificationsButton: React.FC = () => {
       const now = new Date().toISOString();
       setItems((rows) => rows.map((row) => row.read_at ? row : { ...row, read_at: now }));
       setUnreadCount(0);
+    } catch {
+      setFeedError(true);
     } finally {
       setLoading(false);
     }
@@ -67,8 +72,9 @@ export const NotificationsButton: React.FC = () => {
               <CheckCheck className="h-3.5 w-3.5" /> Đánh dấu đã đọc
             </button>
           </div>
+          {feedError && <div role="alert" className="flex items-center justify-between gap-3 border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-900"><span>Chưa tải được thông báo.</span><button type="button" onClick={() => void refresh()} className="font-bold underline">Thử lại</button></div>}
           <ul className="max-h-[min(70vh,28rem)] overflow-y-auto divide-y divide-slate-100">
-            {items.length === 0 ? <li className="p-6 text-center text-sm text-slate-500">Chưa có thông báo.</li> : items.map((item) => (
+            {items.length === 0 ? <li className="p-6 text-center text-sm text-slate-500">{feedError ? "Kiểm tra kết nối rồi thử tải lại." : "Chưa có thông báo."}</li> : items.map((item) => (
               <li key={item.id} className={item.read_at ? "bg-white" : "bg-blue-50/70"}>
                 <Link to={item.target_url || "/courses"} onClick={() => { void markRead(item); setOpen(false); }} className="block px-4 py-3 hover:bg-slate-50">
                   <span className="flex items-start gap-2"><span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${item.read_at ? "bg-transparent" : "bg-blue-600"}`} />

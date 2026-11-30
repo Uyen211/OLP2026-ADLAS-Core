@@ -1,6 +1,9 @@
 # Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
 # SPDX-License-Identifier: MIT
 
+import asyncio
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
@@ -18,8 +21,23 @@ from app.modules.gradebook.router import router as gradebook_router
 from app.modules.system.gateway_router import router as gateway_router
 from app.modules.system.router import router as system_router
 from app.modules.system.notification_router import router as notification_router
+from app.modules.system.dashboard_router import router as dashboard_router
+from app.modules.system.notification_dispatcher import notification_worker_loop
 from app.modules.system.storage_router import router as storage_router
 from app.modules.system.workflow_router import router as workflow_router
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    worker = asyncio.create_task(notification_worker_loop(), name="notification-outbox-worker")
+    try:
+        yield
+    finally:
+        worker.cancel()
+        try:
+            await worker
+        except asyncio.CancelledError:
+            pass
+
 
 app = FastAPI(
     title=settings.PROJECT_NAME,
@@ -27,7 +45,8 @@ app = FastAPI(
     version="0.1.0-alpha",
     docs_url="/docs",
     redoc_url="/redoc",
-    openapi_url="/openapi.json"
+    openapi_url="/openapi.json",
+    lifespan=lifespan,
 )
 
 # Cross-Origin Resource Sharing
@@ -50,6 +69,7 @@ app.include_router(examination_router)
 app.include_router(gradebook_router)
 app.include_router(system_router)
 app.include_router(notification_router)
+app.include_router(dashboard_router)
 app.include_router(gateway_router)
 app.include_router(storage_router)
 app.include_router(workflow_router)

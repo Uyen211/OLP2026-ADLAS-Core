@@ -90,6 +90,7 @@ class OutboxEvent(Base):
     aggregate_type = Column(String(50), nullable=False)
     aggregate_id = Column(UUID(as_uuid=True), nullable=False, index=True)
     payload = Column(JSONB, nullable=False)
+    dedupe_key = Column(String(200), nullable=True)
     status = Column(String(30), nullable=False, default="PENDING", index=True)
     retry_count = Column(Integer, nullable=False, default=0)
     last_error = Column(Text, nullable=True)

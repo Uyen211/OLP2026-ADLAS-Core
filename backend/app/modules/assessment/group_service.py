@@ -34,8 +34,7 @@ from app.modules.assessment.models import (
     StudentGroup,
 )
 from app.modules.course.models import CourseEnrollment
-from app.modules.system.models import User
-from app.modules.system.models import UserNotification
+from app.modules.system.models import OutboxEvent, User
 
 
 class GroupService:
@@ -385,17 +384,15 @@ class GroupService:
         request = GroupJoinRequest(group_id=group.id, requester_id=user.id, status="PENDING")
         self.db.add(request)
         await self.db.flush()
-        self.db.add(UserNotification(
-            recipient_id=group.leader_student_id,
-            course_id=(await self._get_assignment(group.assignment_id)).course_id,
-            event_type="GROUP_JOIN_REQUESTED",
-            title="Yêu cầu tham gia nhóm",
-            body=f"{user.full_name} muốn tham gia nhóm {group.group_name}.",
-            target_type="GROUP_JOIN_REQUEST",
-            target_id=request.id,
-            target_url=f"/assignments/{group.assignment_id}/groups",
-            dedupe_key=f"group-join:{request.id}:leader",
-            payload={"group_id": str(group.id), "requester_id": str(user.id)},
+        assignment = await self._get_assignment(group.assignment_id)
+        self.db.add(OutboxEvent(
+            event_type="assessment.group_join_requested", aggregate_type="GroupJoinRequest",
+            aggregate_id=request.id,
+            payload={
+                "course_id": str(assignment.course_id), "assignment_id": str(assignment.id),
+                "group_id": str(group.id), "group_name": group.group_name,
+                "title": assignment.title, "recipient_ids": [str(group.leader_student_id)],
+            }, status="PENDING",
         ))
         await self.db.commit()
         await self.db.refresh(request)
@@ -479,17 +476,15 @@ class GroupService:
         request.decided_at = datetime.now(timezone.utc)
         request.decided_by = actor.id
         request.decision_note = note
-        self.db.add(UserNotification(
-            recipient_id=request.requester_id,
-            course_id=assignment.course_id,
-            event_type="GROUP_JOIN_DECIDED",
-            title="Kết quả yêu cầu tham gia nhóm",
-            body=f"Yêu cầu tham gia nhóm {group.group_name} đã {'được chấp nhận' if approved else 'bị từ chối'}.{(' ' + note) if note else ''}",
-            target_type="GROUP",
-            target_id=group.id,
-            target_url=f"/assignments/{assignment.id}/groups",
-            dedupe_key=f"group-join:{request.id}:decision",
-            payload={"request_id": str(request.id), "status": request.status},
+        self.db.add(OutboxEvent(
+            event_type="assessment.group_join_decided", aggregate_type="GroupJoinRequest",
+            aggregate_id=request.id,
+            payload={
+                "course_id": str(assignment.course_id), "assignment_id": str(assignment.id),
+                "group_id": str(group.id), "group_name": group.group_name,
+                "title": assignment.title, "recipient_ids": [str(request.requester_id)],
+                "decision": request.status,
+            }, status="PENDING",
         ))
         await self.db.commit()
         await self.db.refresh(request)

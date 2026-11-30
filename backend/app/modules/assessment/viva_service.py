@@ -21,7 +21,8 @@ from app.modules.assessment.exceptions import (
     VivaTimeoutException,
     VivaTimeoutNotReachedException,
 )
-from app.modules.assessment.models import AssignmentSubmission, VivaMemberSession, VivaTranscript
+from app.modules.assessment.models import Assignment, AssignmentSubmission, VivaMemberSession, VivaTranscript
+from app.modules.system.models import OutboxEvent
 from app.modules.assessment.schemas import (
     VivaAnswerSubmitRequest,
     VivaAnswerSubmitResponse,
@@ -33,6 +34,22 @@ from app.modules.assessment.schemas import (
 
 class VivaSandboxService:
     """Service governing Viva Sandbox examination lifecycle, paste locks, and blur logs."""
+
+    @staticmethod
+    async def _enqueue_member_notification(db: AsyncSession, session: VivaMemberSession, event_type: str) -> None:
+        submission = await db.get(AssignmentSubmission, session.submission_id)
+        assignment_id = getattr(submission, "assignment_id", None) if submission else None
+        assignment = await db.get(Assignment, assignment_id) if assignment_id else None
+        if submission is None or assignment is None:
+            return
+        db.add(OutboxEvent(
+            event_type=event_type, aggregate_type="VivaMemberSession", aggregate_id=session.id,
+            payload={
+                "course_id": str(assignment.course_id), "assignment_id": str(assignment.id),
+                "submission_id": str(submission.id), "user_id": str(session.student_id),
+                "version": session.submission_version,
+            }, status="PENDING",
+        ))
 
     @staticmethod
     def _seal_transcript(transcript: VivaTranscript, status: str, sealed_at: datetime) -> None:
@@ -104,6 +121,7 @@ class VivaSandboxService:
             await db.commit()
         if session.deadline_at is None or now >= session.deadline_at:
             self._seal_member_session(session, "EXPIRED", now)
+            await self._enqueue_member_notification(db, session, "assessment.viva_member_expired")
             await self._finish_group_submission_if_all_sealed(db, session.submission_id)
             await db.commit()
             raise VivaTimeoutException()
@@ -160,6 +178,7 @@ class VivaSandboxService:
             )
         session.questions_answers = qa_data
         self._seal_member_session(session, "COMPLETED", now)
+        await self._enqueue_member_notification(db, session, "assessment.viva_member_completed")
         await self._finish_group_submission_if_all_sealed(db, session.submission_id)
         await db.commit()
         return VivaAnswerSubmitResponse(session_id=session.id, is_completed=True, next_question=None, status="COMPLETED", message="Phiên vấn đáp cá nhân đã được niêm phong.")
@@ -377,6 +396,7 @@ class VivaSandboxService:
             now = datetime.now(timezone.utc)
             if not member_session.deadline_at or now >= member_session.deadline_at:
                 self._seal_member_session(member_session, "EXPIRED", now)
+                await self._enqueue_member_notification(db, member_session, "assessment.viva_member_expired")
                 await self._finish_group_submission_if_all_sealed(db, submission_id)
                 await db.commit()
                 return False
@@ -448,6 +468,7 @@ class VivaSandboxService:
                     qa_data["answers"] = answers
                     member_session.questions_answers = qa_data
             self._seal_member_session(member_session, "EXPIRED", now)
+            await self._enqueue_member_notification(db, member_session, "assessment.viva_member_expired")
             await self._finish_group_submission_if_all_sealed(db, submission_id)
             await db.commit()
             return VivaAnswerSubmitResponse(session_id=member_session.id, is_completed=True, next_question=None, status="EXPIRED", message="Hết thời gian; câu trả lời dở dang đã được tự lưu và niêm phong.")
