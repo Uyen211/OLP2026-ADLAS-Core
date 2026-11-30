@@ -574,6 +574,7 @@ export interface StudentGroupResponse {
   join_code: string | null;
   topic_id?: string | null;
   topic_title?: string | null;
+  repo_url?: string | null;
   leader_student_id: string;
   is_finalized: boolean;
   is_archived?: boolean;

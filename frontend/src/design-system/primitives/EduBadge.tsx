@@ -8,17 +8,21 @@ export type EduBadgeVariant =
   | "correct"
   | "incorrect"
   | "hint"
+  | "amber"
   | "sky"
   | "gold"
   | "neutral";
 
 export interface EduBadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
   variant?: EduBadgeVariant;
-  label: string;
+  label?: string;
   showIcon?: boolean;
 }
 
-const variantStyles: Record<EduBadgeVariant, { bg: string; text: string; border: string; defaultIcon: React.ReactNode }> = {
+const variantStyles: Record<
+  EduBadgeVariant,
+  { bg: string; text: string; border: string; defaultIcon: React.ReactNode }
+> = {
   correct: {
     bg: "bg-[#ecfdf5]",
     text: "text-[#15803d]",
@@ -37,17 +41,23 @@ const variantStyles: Record<EduBadgeVariant, { bg: string; text: string; border:
     border: "border-[#f58b05]/30",
     defaultIcon: <HelpCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />,
   },
+  amber: {
+    bg: "bg-[#fdefb1]/40",
+    text: "text-[#a15809]",
+    border: "border-[#a15809]/30",
+    defaultIcon: <Sparkles className="w-3.5 h-3.5 shrink-0 text-[#a15809]" aria-hidden="true" />,
+  },
   sky: {
-    bg: "bg-[#eaf6fa]",
-    text: "text-[#0f2236]",
-    border: "border-[#7fbbdd]/40",
-    defaultIcon: <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />,
+    bg: "bg-[#72bdc0]/15",
+    text: "text-[#539189]",
+    border: "border-[#539189]/30",
+    defaultIcon: <Sparkles className="w-3.5 h-3.5 shrink-0 text-[#539189]" aria-hidden="true" />,
   },
   gold: {
-    bg: "bg-[#fff8e1]",
-    text: "text-[#1a1400]",
-    border: "border-[#ffc22f]/50",
-    defaultIcon: <Star className="w-3.5 h-3.5 shrink-0 fill-current" aria-hidden="true" />,
+    bg: "bg-[#dda547]/15",
+    text: "text-[#a15809]",
+    border: "border-[#dda547]/40",
+    defaultIcon: <Star className="w-3.5 h-3.5 shrink-0 fill-current text-[#dda547]" aria-hidden="true" />,
   },
   neutral: {
     bg: "bg-[#f1f5f9]",
@@ -61,10 +71,12 @@ export const EduBadge: React.FC<EduBadgeProps> = ({
   variant = "neutral",
   label,
   showIcon = true,
+  children,
   className = "",
   ...props
 }) => {
-  const current = variantStyles[variant];
+  const current = variantStyles[variant] || variantStyles.neutral;
+  const content = label || children;
 
   return (
     <span
@@ -72,7 +84,7 @@ export const EduBadge: React.FC<EduBadgeProps> = ({
       {...props}
     >
       {showIcon && current.defaultIcon}
-      <span>{label}</span>
+      <span>{content}</span>
     </span>
   );
 };

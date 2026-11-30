@@ -13,7 +13,8 @@ export interface EduTabItem {
 export interface EduTabsProps {
   tabs: EduTabItem[];
   activeTab: string;
-  onChange: (tabId: string) => void;
+  onChange?: (tabId: string) => void;
+  onTabChange?: (tabId: string) => void;
   className?: string;
 }
 
@@ -21,8 +22,17 @@ export const EduTabs: React.FC<EduTabsProps> = ({
   tabs,
   activeTab,
   onChange,
+  onTabChange,
   className = "",
 }) => {
+  const handleClick = (tabId: string) => {
+    if (onTabChange) {
+      onTabChange(tabId);
+    } else if (onChange) {
+      onChange(tabId);
+    }
+  };
+
   return (
     <div
       role="tablist"
@@ -35,7 +45,7 @@ export const EduTabs: React.FC<EduTabsProps> = ({
             key={tab.id}
             role="tab"
             aria-selected={isActive}
-            onClick={() => onChange(tab.id)}
+            onClick={() => handleClick(tab.id)}
             className={`flex items-center gap-2 px-3.5 py-1.5 text-sm font-semibold rounded-lg transition-all duration-100 select-none min-h-[36px] ${
               isActive
                 ? "bg-[#0f2236] text-white shadow-sm"

@@ -9,7 +9,6 @@ import {
   EduButton,
   EduCard,
   EduEmptyState,
-  PageHeader,
   SplitPaneWorkspace,
 } from "../../../../design-system";
 import { QuestionFolderTree } from "../components/QuestionFolderTree";
@@ -103,39 +102,38 @@ export const QuestionBankPage: React.FC = () => {
   }, [questions, selectedFolderId, filterDifficulty, filterType, searchQuery]);
 
   return (
-    <div className="min-h-screen bg-[#CFEAF7] text-[#0F2236] flex flex-col edu-dot-grid">
+    <div className="min-h-screen bg-white text-[#0F2236] flex flex-col">
       <AppTopNav />
       <CourseSubNav courseId={courseId || ""} activeSegment="question-bank" />
-      <div className="flex flex-1 min-h-0">
+      <div className="flex flex-1 min-h-0 bg-[#fbfdfc]">
         <AppSidebar />
         <div className="flex-1 flex flex-col min-w-0 justify-between">
           <main className="w-full max-w-7xl mx-auto p-4 sm:p-6 lg:p-8">
-            <PageHeader
-              breadcrumbs={[
-                { label: "Môn học", href: "/courses" },
-                { label: "Khảo thí & Đề thi", href: `/courses/${courseId}/exams` },
-                { label: "Ngân hàng câu hỏi" },
-              ]}
-              title="Ngân Hàng Câu Hỏi & Trích Xuất AI 1-Click"
-              description="Quản lý cấu trúc thư mục, phân loại độ khó, soạn câu hỏi trắc nghiệm nhiều đáp án/tự luận và bóc tách tự động bằng Gemini AI."
-              actions={
-                <div className="flex flex-wrap items-center gap-2">
-                  <Link to={`/courses/${courseId}/exams`}>
-                    <EduButton variant="sky" size="sm">
-                      <Calendar className="w-4 h-4 mr-1.5" />
-                      <span>Tạo đề &amp; Phòng thi</span>
-                    </EduButton>
-                  </Link>
-                  <EduButton
-                    variant="amber"
-                    onClick={() => setShowExtractorWizard(true)}
-                  >
-                    <Sparkles className="w-4 h-4 mr-2" />
-                    <span>Trích xuất AI 1-Click (Gemini)</span>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 pb-4 border-b border-[#539189]/15">
+              <div>
+                <h1 className="font-mm-display text-xl sm:text-2xl font-bold text-[#0F2236]">
+                  Ngân Hàng Câu Hỏi & Trích Xuất AI
+                </h1>
+                <p className="font-mm-ui text-xs sm:text-sm text-[#4A5F75] mt-1">
+                  Quản lý thư mục, phân loại độ khó, soạn câu hỏi và bóc tách tự động bằng Gemini AI.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Link to={`/courses/${courseId}/exams`}>
+                  <EduButton variant="sky" size="sm">
+                    <Calendar className="w-4 h-4 mr-1.5" />
+                    <span>Tạo đề &amp; Phòng thi</span>
                   </EduButton>
-                </div>
-              }
-            />
+                </Link>
+                <EduButton
+                  variant="amber"
+                  onClick={() => setShowExtractorWizard(true)}
+                >
+                  <Sparkles className="w-4 h-4 mr-2" />
+                  <span>Trích xuất AI 1-Click (Gemini)</span>
+                </EduButton>
+              </div>
+            </div>
 
             {showExtractorWizard ? (
               <OneClickExtractorWizard

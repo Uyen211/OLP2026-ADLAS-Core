@@ -4,28 +4,28 @@
  */
 
 :root {
-  /* Vacance Color Theme ("きらめきのバカンス" - Waves & Sorbet) */
-  --vacance-ocean: #017b9b;
-  --vacance-mojito: #00c0ba;
-  --vacance-pink: #fd8ba8;
-  --vacance-honey: #fdbd6c;
-  --vacance-sand: #dec9b8;
-
-  /* Crisp Sky & Solar Academy Color System */
+  /* Retro Daylight & Quiet Sea Theme (光憩の宿 Palette) */
   --edu-surface: #ffffff;
-  --edu-surface-tint: #f5fbfd;
-  --edu-surface-subtle: #eaf6fa;
+  --edu-surface-tint: #fffdf5;
+  --edu-surface-subtle: #fdfbf7;
   --edu-surface-container: #ffffff;
 
-  /* Structure & Calm */
-  --edu-sky-ice: #c4e9f2;
-  --edu-sky-cerulean: #7fbbdd;
-  --edu-border: rgba(15, 34, 54, 0.12);
-  --edu-border-sky: rgba(127, 187, 221, 0.55);
+  /* 5 Authentic Brand Colors from Palette */
+  --edu-amber-deep: #a15809;
+  --edu-amber-honey: #dda547;
+  --edu-teal-sea: #539189;
+  --edu-sky-blue: #72bdc0;
+  --edu-butter-soft: #fdefb1;
 
-  /* Energy & Mastery */
-  --edu-amber-vivid: #f58b05;
-  --edu-gold-sun: #ffc22f;
+  /* Structure & Calm (Quiet Sea & Sky Blue) */
+  --edu-sky-ice: #72bdc0;
+  --edu-sky-cerulean: #539189;
+  --edu-border: rgba(83, 145, 137, 0.18);
+  --edu-border-sky: rgba(114, 189, 192, 0.45);
+
+  /* Energy & Mastery (Amber Deep & Amber Honey) */
+  --edu-amber-vivid: #a15809;
+  --edu-gold-sun: #dda547;
   --edu-accent-ink: #7a4100;
   --edu-gold-ink: #1a1400;
 
@@ -39,8 +39,8 @@
   --edu-correct-bg: #ecfdf5;
   --edu-incorrect: #b91c1c;
   --edu-incorrect-bg: #fef2f2;
-  --edu-hint-bg: #fffbeb;
-  --edu-hint-border: #f58b05;
+  --edu-hint-bg: #fffdf5;
+  --edu-hint-border: #dda547;
 
   /* Radii Scale */
   --edu-radius-sm: 4px;
@@ -198,47 +198,5 @@
   background-color: #cfeaf7;
   background-image: radial-gradient(rgba(15, 34, 54, 0.085) 1.25px, transparent 1.25px);
   background-size: 22px 22px;
-}
-
-/* =========================================================
-   VACANCE SIGNATURE EFFECTS ("きらめきのバカンス")
-   ========================================================= */
-
-/* Gradients */
-.gradient-ocean-wave {
-  background: linear-gradient(135deg, var(--vacance-ocean) 0%, var(--vacance-mojito) 100%);
-}
-
-.gradient-mojito-sunrise {
-  background: linear-gradient(135deg, var(--vacance-mojito) 0%, var(--vacance-honey) 100%);
-}
-
-.gradient-pink-sunset {
-  background: linear-gradient(135deg, var(--vacance-sand) 0%, var(--vacance-pink) 100%);
-}
-
-/* Shadows & Glows */
-.shadow-ocean-glow {
-  box-shadow: 0px 0px 20px rgba(1, 123, 155, 0.18);
-}
-
-.shadow-mojito-ambient {
-  box-shadow: 0px 4px 18px rgba(0, 192, 186, 0.14);
-}
-
-.shadow-pink-pop {
-  box-shadow: 0px 0px 16px rgba(253, 139, 168, 0.25);
-}
-
-.shadow-vacance-elevated {
-  box-shadow: 0px 14px 24px -4px rgba(1, 123, 155, 0.16);
-}
-
-/* Frosted Glassmorphism */
-.glass-vacance {
-  background: rgba(255, 255, 255, 0.82);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border: 1px solid rgba(222, 201, 184, 0.5);
 }
 

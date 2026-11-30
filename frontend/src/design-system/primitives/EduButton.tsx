@@ -27,13 +27,13 @@ const variantStyles: Record<EduButtonVariant, string> = {
   primary:
     "bg-[#0f2236] text-white hover:bg-[#1a334d] active:bg-[#091522] border border-transparent shadow-sm",
   secondary:
-    "bg-[#f5fbfd] text-[#0f2236] hover:bg-[#eaf6fa] active:bg-[#d8eef5] border border-[rgba(15,34,54,0.15)]",
+    "bg-white text-[#0f2236] hover:bg-[#fdefb1]/20 active:bg-[#fdefb1]/40 border border-[#539189]/30 shadow-sm",
   amber:
-    "bg-[#f58b05] text-[#1a1400] font-semibold hover:bg-[#e07e04] active:bg-[#cc7203] border border-transparent shadow-sm",
+    "bg-[#a15809] text-white font-semibold hover:bg-[#884706] active:bg-[#723a04] border border-transparent shadow-sm",
   sky:
-    "bg-[#c4e9f2] text-[#0f2236] font-medium hover:bg-[#b0dfec] active:bg-[#9bd4e5] border border-[rgba(127,187,221,0.55)]",
+    "bg-[#539189] text-white font-medium hover:bg-[#457c75] active:bg-[#386761] border border-transparent shadow-sm",
   ghost:
-    "bg-transparent text-[#0f2236] hover:bg-[#f5fbfd] active:bg-[#eaf6fa] border border-transparent",
+    "bg-transparent text-[#0f2236] hover:bg-[#539189]/10 active:bg-[#539189]/20 border border-transparent",
   danger:
     "bg-[#b91c1c] text-white hover:bg-[#991b1b] active:bg-[#7f1d1d] border border-transparent shadow-sm",
 };

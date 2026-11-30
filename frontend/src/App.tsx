@@ -4,7 +4,7 @@
  */
 
 import React, { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import {
   Activity,
   Boxes,
@@ -15,6 +15,7 @@ import {
   Shield,
   UserCheck,
   LogOut,
+  LockOpen,
 } from "lucide-react";
 import { authService } from "./services/authService";
 import { useAuthStore } from "./stores/authStore";
@@ -23,12 +24,17 @@ import { HealthDashboard } from "./apps/admin-console/pages/HealthDashboard";
 import { StorageConfiguration } from "./apps/admin-console/pages/StorageConfiguration";
 import { TaskQueueMonitor } from "./apps/admin-console/pages/TaskQueueMonitor";
 import { UserManagement } from "./apps/admin-console/pages/UserManagement";
+import { GradebookUnlockAdminPage } from "./apps/main-app/pages/gradebook/GradebookUnlockAdminPage";
 
 export const App: React.FC = () => {
-  const [activeMenu, setActiveMenu] = useState("identity");
+  const location = useLocation();
   const navigate = useNavigate();
   const { accessToken, me, setMe, clearSession } = useAuthStore();
   const [checkingAdmin, setCheckingAdmin] = useState(true);
+
+  // Sync activeMenu with URL pathname (/admin/identity, /admin/gateway, etc.)
+  const rawMenu = location.pathname.replace(/^\/admin\/?/, "").split("/")[0] || "identity";
+  const activeMenu = rawMenu === "workflow" ? "eventbus" : rawMenu;
 
   useEffect(() => {
     if (!accessToken) {
@@ -90,6 +96,12 @@ export const App: React.FC = () => {
       badge: "T1-C-M0-05",
       icon: Activity,
     },
+    {
+      id: "gradebook-unlocks",
+      label: "Mở khóa sổ điểm khẩn cấp",
+      badge: "T2-P-M5-05",
+      icon: LockOpen,
+    },
   ];
 
   return (
@@ -125,7 +137,7 @@ export const App: React.FC = () => {
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => setActiveMenu(item.id)}
+                  onClick={() => navigate(`/admin/${item.id}`)}
                   className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all ${
                     isActive
                       ? "bg-blue-50 text-blue-700 shadow-sm"
@@ -195,10 +207,12 @@ export const App: React.FC = () => {
             <GatewayMonitoring />
           ) : activeMenu === "storage" ? (
             <StorageConfiguration />
-          ) : activeMenu === "eventbus" ? (
+          ) : activeMenu === "eventbus" || activeMenu === "workflow" ? (
             <TaskQueueMonitor />
           ) : activeMenu === "health" ? (
             <HealthDashboard />
+          ) : activeMenu === "gradebook-unlocks" ? (
+            <GradebookUnlockAdminPage />
           ) : (
             <div className="p-12 text-center bg-white rounded-2xl border border-slate-200 shadow-card">
               <Server className="w-12 h-12 text-slate-300 mx-auto mb-3" />

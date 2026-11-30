@@ -25,7 +25,7 @@ export const CourseWorkspaceLayout: React.FC<CourseWorkspaceLayoutProps> = ({
   const { courseId } = useParams<{ courseId?: string }>();
 
   return (
-    <div className="min-h-screen bg-[#CFEAF7] text-[#0F2236] flex flex-col edu-dot-grid">
+    <div className="min-h-screen bg-[#FDFBF7] text-[#0F2236] flex flex-col">
       <AppTopNav />
       {courseId && (
         <CourseSubNav

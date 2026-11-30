@@ -22,6 +22,8 @@ import {
 } from "lucide-react";
 import { ApiError } from "../../../../services/httpClient";
 import { reportingService } from "../../../../services/reportingService";
+import { gradebookService } from "../../../../services/gradebookService";
+import type { CalculationBreakdown, StudentGrade } from "../../../../types/gradebook";
 import type { BloomLevel } from "../../../../types/course";
 import type { ExportFormat, ExportPreviewResponse } from "../../../../types/reporting";
 import { BloomBadge } from "../../components/BloomBadge";
@@ -32,6 +34,7 @@ import { showToast } from "../../components/Toast";
 import { resolveErrorMessage } from "../../constants/errorMessages";
 import { TeacherLayout } from "../../layouts/TeacherLayout";
 import { GradeExportModal } from "./GradeExportModal";
+import { GradeEvidenceDrawer } from "../gradebook/GradeEvidenceDrawer";
 
 type SheetTab = "tt08" | "lo";
 
@@ -63,6 +66,41 @@ export const GradeReportPage: React.FC = () => {
   const [activeSheet, setActiveSheet] = useState<SheetTab>("tt08");
   const [exportModalOpen, setExportModalOpen] = useState(false);
   const [exportFormat, setExportFormat] = useState<ExportFormat>("xlsx");
+  const [evidenceDetail, setEvidenceDetail] = useState<{
+    student: StudentGrade;
+    breakdown: CalculationBreakdown;
+  } | null>(null);
+
+  const handleOpenStudentEvidence = async (userCode: string, fullName: string) => {
+    if (!courseId) return;
+    try {
+      // Fetch gradebook to get the user's student grade object
+      const gradebook = await gradebookService.get(courseId);
+      const studentObj: StudentGrade = gradebook.students.find(
+        (s) => s.user_code === userCode || s.full_name === fullName
+      ) || {
+        user_id: userCode,
+        full_name: fullName,
+        user_code: userCode,
+        email: `${userCode.toLowerCase()}@student.edu.vn`,
+        cells: {},
+        process_score_10: null,
+        final_score_10: null,
+        category_scores: { attendance: null, assignments: null, final: null, midterm: null },
+        total_score_10: null,
+        gpa_4: null,
+        letter_grade: null,
+        hurdle_status: "PASSED",
+        is_provisional: false,
+        missing_columns_count: 0,
+      };
+
+      const breakdown = await gradebookService.breakdown(courseId, studentObj.user_id);
+      setEvidenceDetail({ student: studentObj, breakdown });
+    } catch {
+      showToast("error", "Không thể tải bằng chứng tính điểm cho sinh viên này.");
+    }
+  };
 
   const loadPreview = useCallback(async () => {
     if (!courseId) return;
@@ -92,6 +130,8 @@ export const GradeReportPage: React.FC = () => {
     setExportModalOpen(true);
   };
 
+  const hasLoData = (preview?.lo_rows.length ?? 0) > 0;
+
   const sheetTabs: PillTabItem<SheetTab>[] = [
     {
       value: "tt08",
@@ -99,12 +139,16 @@ export const GradeReportPage: React.FC = () => {
       count: preview?.grade_rows.length ?? 0,
       icon: <FileSpreadsheet className="h-4 w-4" />,
     },
-    {
-      value: "lo",
-      label: "Sheet 2: Ho_So_Nang_Luc_LO",
-      count: preview?.lo_rows.length ?? 0,
-      icon: <Target className="h-4 w-4" />,
-    },
+    ...(hasLoData
+      ? [
+          {
+            value: "lo" as const,
+            label: "Sheet 2: Ho_So_Nang_Luc_LO",
+            count: preview?.lo_rows.length ?? 0,
+            icon: <Target className="h-4 w-4" />,
+          },
+        ]
+      : []),
   ];
 
   return (
@@ -312,7 +356,7 @@ export const GradeReportPage: React.FC = () => {
                     Sheet 1: Diem_Tin_Chi_TT08
                   </h2>
                   <p className="font-mm-ui text-xs text-mm-text-secondary">
-                    Bảng điểm quy đổi Thang 10 (làm tròn 1 chữ số thập phân) → Điểm chữ → Thang 4 chuẩn Thông tư 08/2021/TT-BGDĐT
+                    Bảng điểm quy đổi Thang 10 → Điểm chữ → Thang 4 chuẩn TT 08/2021/TT-BGDĐT. <strong>Bấm vào sinh viên để xem chi tiết bằng chứng tính điểm (EBAF).</strong>
                   </p>
                 </div>
               </div>
@@ -349,21 +393,26 @@ export const GradeReportPage: React.FC = () => {
                       preview.grade_rows.map((row, index) => (
                         <tr
                           key={`${row.user_code}-${index}`}
+                          onClick={() => void handleOpenStudentEvidence(row.user_code, row.full_name)}
                           className={clsx(
+                            "cursor-pointer transition-colors group",
                             row.hurdle_failed
-                              ? "bg-mm-danger-bg/40"
+                              ? "bg-mm-danger-bg/40 hover:bg-mm-danger-bg/60"
                               : row.missing
-                                ? "bg-mm-warning-bg/35"
-                                : "hover:bg-mm-divider/15"
+                                ? "bg-mm-warning-bg/35 hover:bg-mm-warning-bg/50"
+                                : "hover:bg-[#539189]/10"
                           )}
+                          title="Nhấp để xem bằng chứng tính điểm (EBAF)"
                         >
                           <td className="px-4 py-3 text-center font-mm-data text-xs text-mm-text-muted">
                             {index + 1}
                           </td>
-                          <td className="px-4 py-3 font-mm-mono text-xs font-medium text-mm-heading">
+                          <td className="px-4 py-3 font-mm-mono text-xs font-semibold text-[#a15809] group-hover:underline">
                             {row.user_code}
                           </td>
-                          <td className="px-4 py-3 text-mm-heading">{row.full_name}</td>
+                          <td className="px-4 py-3 text-mm-heading font-medium group-hover:text-[#a15809]">
+                            {row.full_name}
+                          </td>
                           {preview.group_names.map((group) => (
                             <td
                               key={group}
@@ -494,6 +543,14 @@ export const GradeReportPage: React.FC = () => {
             preview={preview}
             initialFormat={exportFormat}
             onClose={() => setExportModalOpen(false)}
+          />
+
+          <GradeEvidenceDrawer
+            isOpen={evidenceDetail !== null}
+            onClose={() => setEvidenceDetail(null)}
+            student={evidenceDetail?.student ?? null}
+            breakdown={evidenceDetail?.breakdown ?? null}
+            courseId={courseId}
           />
         </div>
       )}

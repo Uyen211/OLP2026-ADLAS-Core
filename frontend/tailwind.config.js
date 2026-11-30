@@ -12,6 +12,22 @@ export default {
   theme: {
     extend: {
       colors: {
+        edu: {
+          surface: "var(--edu-surface, #ffffff)",
+          "surface-tint": "var(--edu-surface-tint, #fffdf5)",
+          "surface-subtle": "var(--edu-surface-subtle, #fdfbf7)",
+          "surface-container": "var(--edu-surface-container, #ffffff)",
+          "amber-deep": "#a15809",
+          "amber-honey": "#dda547",
+          "teal-sea": "#539189",
+          "sky-blue": "#72bdc0",
+          "butter-soft": "#fdefb1",
+          primary: "#0f2236",
+          "on-primary": "#ffffff",
+          muted: "#4a5f75",
+          border: "rgba(83, 145, 137, 0.18)",
+          "border-soft": "rgba(15, 34, 54, 0.08)",
+        },
         vacance: {
           ocean: "#017b9b",
           mojito: "#00c0ba",

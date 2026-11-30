@@ -30,12 +30,16 @@ interface CourseSubNavProps {
   courseId: string;
   course?: CourseDetail | null;
   activeSegment?: CourseNavSegment;
+  badgeContent?: React.ReactNode;
+  headerAction?: React.ReactNode;
 }
 
 export const CourseSubNav: React.FC<CourseSubNavProps> = ({
   courseId,
   course,
   activeSegment,
+  badgeContent,
+  headerAction,
 }) => {
   const me = useAuthStore((s) => s.me);
   const { activeCourseId, activeRole, activeCourseName } = useCourseContextStore();
@@ -61,14 +65,14 @@ export const CourseSubNav: React.FC<CourseSubNavProps> = ({
   const navItems = [
     {
       id: "overview" as const,
-      label: "Tổng quan · Đề cương · Chuẩn đầu ra",
+      label: "Tổng quan & Đề cương",
       path: `/courses/${courseId}`,
       icon: BookOpen,
       show: true,
     },
     {
       id: "assessments" as const,
-      label: "Bài tập & Kiểm tra",
+      label: "Bài tập & Đồ án",
       path: `/courses/${courseId}?tab=assignments`,
       icon: ClipboardList,
       show: true,
@@ -129,25 +133,39 @@ export const CourseSubNav: React.FC<CourseSubNavProps> = ({
   const currentTabId = detectActiveId();
 
   return (
-    <div className="border-b border-[rgba(127,187,221,0.55)] bg-white">
-      <div className="mx-auto max-w-7xl px-4 py-3 sm:px-6 lg:px-8">
-        <div className="flex flex-col gap-1">
-          <Link to="/courses" className="inline-flex min-h-7 w-fit items-center gap-1 text-xs font-medium text-[#4A5F75] hover:text-[#F58B05]">
-            <ChevronRight className="h-3 w-3 rotate-180" /> Môn học của tôi
+    <header className="border-b border-[#539189]/20 bg-white">
+      {/* Top Banner Row */}
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-4 sm:px-6 lg:px-8">
+        <div className="flex flex-col gap-1.5">
+          <Link
+            to="/courses"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#539189] hover:text-[#a15809] transition-colors"
+          >
+            <ChevronRight className="h-3 w-3 rotate-180" />
+            <span>Môn học của tôi</span>
           </Link>
-          <h1 className="font-mm-display text-xl font-bold tracking-tight text-[#0F2236] sm:text-2xl">
-            {course?.name || activeCourseName || "Không gian môn học"}
-          </h1>
-          <p className="text-xs font-medium text-[#4A5F75]">
-            {course ? `${course.course_code} · ${course.section_code} · ${course.semester}` : courseDisplayName}
-            {currentTabId !== "overview" ? ` · ${navItems.find((item) => item.id === currentTabId)?.label}` : ""}
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="font-mm-display text-xl font-bold tracking-tight text-[#0F2236] sm:text-2xl">
+              {course?.name || activeCourseName || "Không gian môn học"}
+            </h1>
+            {course && (
+              <span className="rounded-md bg-[#539189]/10 px-2 py-0.5 font-mono text-xs font-semibold text-[#539189]">
+                {course.course_code} · {course.section_code}
+              </span>
+            )}
+            {badgeContent}
+          </div>
+          <p className="text-xs text-[#4A5F75]">
+            {course ? `${course.semester} · ${course.grading_scheme}` : courseDisplayName}
           </p>
         </div>
+
+        {headerAction && <div className="flex items-center gap-2">{headerAction}</div>}
       </div>
 
-      {/* Unified Single-Level Course Navigation */}
+      {/* Seamless Integrated Course Tabs Bar */}
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="flex gap-2 overflow-x-auto scrollbar-none py-1">
+        <nav className="flex gap-1 overflow-x-auto scrollbar-none" aria-label="Course Navigation">
           {navItems
             .filter((item) => item.show)
             .map((item) => {
@@ -158,23 +176,24 @@ export const CourseSubNav: React.FC<CourseSubNavProps> = ({
                 <Link
                   key={item.id}
                   to={item.path}
-                  className={`inline-flex items-center gap-2 border-b-2 px-3.5 py-2.5 font-mm-ui text-sm font-semibold transition-colors whitespace-nowrap ${
+                  aria-current={isActive ? "page" : undefined}
+                  className={`inline-flex items-center gap-2 border-b-2 px-4 py-3 font-mm-ui text-xs font-semibold transition-all whitespace-nowrap ${
                     isActive
-                      ? "border-[#F58B05] text-[#8A4700] bg-[#FFF7E8]"
-                      : "border-transparent text-[#4A5F75] hover:border-[rgba(127,187,221,0.55)] hover:text-[#0F2236]"
+                      ? "border-[#dda547] text-[#a15809] bg-[#fdefb1]/20 font-bold"
+                      : "border-transparent text-[#4A5F75] hover:border-[#539189]/30 hover:text-[#0F2236] hover:bg-slate-50/80"
                   }`}
                 >
                   <Icon
-                    className={`h-4 w-4 ${
-                      isActive ? "text-[#F58B05]" : "text-[#7FBBDD]"
+                    className={`h-4 w-4 transition-colors ${
+                      isActive ? "text-[#a15809]" : "text-[#539189]"
                     }`}
                   />
                   <span>{item.label}</span>
                 </Link>
               );
             })}
-        </div>
+        </nav>
       </div>
-    </div>
+    </header>
   );
 };

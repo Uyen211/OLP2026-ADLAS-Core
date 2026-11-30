@@ -15,7 +15,7 @@ export interface AuthLayoutProps {
 
 export const AuthLayout: React.FC<AuthLayoutProps> = ({ title, subtitle, children }) => {
   return (
-    <div className="min-h-screen flex flex-col lg:flex-row bg-[#CFEAF7] edu-dot-grid">
+    <div className="min-h-screen flex flex-col lg:flex-row bg-[#FDFBF7]">
       {/* Left Showcase Panel - Solar & Sky Academic Artwork */}
       <div className="relative hidden lg:flex lg:w-5/12 flex-col justify-between overflow-hidden bg-gradient-to-br from-[#0F2236] via-[#15314D] to-[#0F2236] p-10 text-white">
         {/* Decorative Solar & Sky Geometry */}

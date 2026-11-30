@@ -282,7 +282,9 @@ export const AssignmentFormModal: React.FC<AssignmentFormModalProps> = ({
       setGradeGroups(groups);
       const scope = gradeCategory === "ASSIGNMENT" ? "assignments" : gradeCategory.toLowerCase();
       const matches = groups.filter((group) => group.category_scope === scope);
-      if (!gradeGroupId && matches.length === 1) setGradeGroupId(matches[0].id);
+      if (matches.length > 0 && (!gradeGroupId || !matches.some(m => m.id === gradeGroupId))) {
+        setGradeGroupId(matches[0].id);
+      }
     }).catch(() => { if (active) setGradeGroups([]); });
     return () => { active = false; };
   }, [open, courseId, gradeCategory, gradeGroupId]);
@@ -784,15 +786,31 @@ export const AssignmentFormModal: React.FC<AssignmentFormModalProps> = ({
             </FormField>
 
             {gradeCategory !== "PRACTICE" && (
-              <FormField label="Nhóm cột điểm trong danh mục" htmlFor="assignment-grade-group" required>
-                <select id="assignment-grade-group" value={gradeGroupId}
-                  onChange={(e) => setGradeGroupId(e.target.value)} className={mmInputClass(false)}>
-                  <option value="">Chọn nhóm điểm phù hợp</option>
-                  {gradeGroups.filter((group) => group.category_scope === (gradeCategory === "ASSIGNMENT" ? "assignments" : gradeCategory.toLowerCase())).map((group) => (
-                    <option key={group.id} value={group.id}>{group.group_name} · {group.category_scope} · {group.weight_percent}%</option>
-                  ))}
+              <FormField
+                label="Cột điểm tương ứng trong Sổ điểm"
+                htmlFor="assignment-grade-group"
+                helper="Tự động liên kết bài tập vào danh mục điểm của môn học"
+              >
+                <select
+                  id="assignment-grade-group"
+                  value={gradeGroupId}
+                  onChange={(e) => setGradeGroupId(e.target.value)}
+                  className={mmInputClass(false)}
+                >
+                  {gradeGroups
+                    .filter(
+                      (group) =>
+                        group.category_scope ===
+                        (gradeCategory === "ASSIGNMENT"
+                          ? "assignments"
+                          : gradeCategory.toLowerCase())
+                    )
+                    .map((group) => (
+                      <option key={group.id} value={group.id}>
+                        {group.group_name} ({group.weight_percent}% trọng số danh mục)
+                      </option>
+                    ))}
                 </select>
-                <p className="mt-1 text-xs text-slate-500">Bài có điểm cần nhóm cột để tạo nguồn Gradebook; bài luyện tập không tạo cột điểm.</p>
               </FormField>
             )}
             </>}

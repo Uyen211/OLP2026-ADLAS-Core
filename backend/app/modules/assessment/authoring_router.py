@@ -6,8 +6,8 @@
 import uuid
 from typing import Optional
 from datetime import datetime, timezone
-from fastapi import APIRouter, Depends, Request, status
-from sqlalchemy import select
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+from sqlalchemy import select, delete, func
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db
 from app.modules.assessment.authoring_schemas import (
@@ -23,6 +23,7 @@ from app.modules.assessment.authoring_schemas import (
     LeaderNominationRequest,
     LeaderVoteRequest,
     LeaderElectionStatusResponse,
+    MilestoneCreateSchema,
     MilestoneResponse,
     MilestonesBatchCreateRequest,
     PeerReviewResponse,
@@ -177,6 +178,81 @@ async def list_milestones(
     current_user: CurrentUser = Depends(get_current_user),
 ):
     return await AssignmentAuthoringService(db).list_milestones(assignment_id, current_user.user)
+
+
+@router.put(
+    "/assignments/{assignment_id}/milestones/{milestone_id}",
+    response_model=MilestoneResponse,
+)
+async def update_single_milestone(
+    assignment_id: uuid.UUID,
+    milestone_id: uuid.UUID,
+    payload: MilestoneCreateSchema,
+    db: AsyncSession = Depends(get_db),
+    current_user: CurrentUser = Depends(get_current_user),
+):
+    service = AssignmentAuthoringService(db)
+    assignment = await service._load_assignment(assignment_id)
+    await service._assert_instructor(assignment.course_id, current_user.user)
+
+    milestone = await db.get(AssignmentMilestone, milestone_id)
+    if not milestone or milestone.assignment_id != assignment_id:
+        raise HTTPException(404, "Không tìm thấy mốc bài tập.")
+
+    if payload.title:
+        milestone.title = payload.title
+    if payload.note is not None:
+        milestone.note = payload.note
+    if payload.due_date:
+        milestone.due_date = payload.due_date
+    if payload.until_date is not None:
+        milestone.until_date = payload.until_date
+    if payload.weight_percent is not None:
+        milestone.weight_percent = payload.weight_percent
+    if payload.grade_category is not None:
+        milestone.grade_category = payload.grade_category
+    milestone.is_graded = payload.is_graded
+    await db.commit()
+    await db.refresh(milestone)
+    return MilestoneResponse(
+        id=milestone.id,
+        assignment_id=milestone.assignment_id,
+        title=milestone.title,
+        note=milestone.note,
+        guide_artifact_key=milestone.guide_artifact_key,
+        weight_percent=float(milestone.weight_percent),
+        is_graded=milestone.is_graded,
+        grade_category=milestone.grade_category,
+        due_date=milestone.due_date,
+        until_date=milestone.until_date,
+    )
+
+
+@router.delete(
+    "/assignments/{assignment_id}/milestones/{milestone_id}",
+    status_code=status.HTTP_200_OK,
+)
+async def delete_single_milestone(
+    assignment_id: uuid.UUID,
+    milestone_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    current_user: CurrentUser = Depends(get_current_user),
+):
+    service = AssignmentAuthoringService(db)
+    assignment = await service._load_assignment(assignment_id)
+    await service._assert_instructor(assignment.course_id, current_user.user)
+
+    submission_count = await db.scalar(
+        select(func.count(AssignmentSubmission.id)).where(
+            AssignmentSubmission.milestone_id == milestone_id
+        )
+    )
+    if submission_count:
+        raise HTTPException(400, "Không thể xóa mốc đã có bài nộp; hãy chuyển sang không tính điểm nếu cần.")
+
+    await db.execute(delete(AssignmentMilestone).where(AssignmentMilestone.id == milestone_id, AssignmentMilestone.assignment_id == assignment_id))
+    await db.commit()
+    return {"status": "DELETED", "milestone_id": str(milestone_id)}
 
 
 # ----------------------------------------------------------------------

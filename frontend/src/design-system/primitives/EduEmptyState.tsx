@@ -9,6 +9,7 @@ export interface EduEmptyStateProps {
   icon?: React.ReactNode;
   title: string;
   description: string;
+  action?: React.ReactNode;
   actionLabel?: string;
   onAction?: () => void;
   className?: string;
@@ -18,6 +19,7 @@ export const EduEmptyState: React.FC<EduEmptyStateProps> = ({
   icon,
   title,
   description,
+  action,
   actionLabel,
   onAction,
   className = "",
@@ -33,11 +35,13 @@ export const EduEmptyState: React.FC<EduEmptyStateProps> = ({
       <p className="text-sm text-[#4a5f75] max-w-md mt-1.5 mb-5 leading-relaxed">
         {description}
       </p>
-      {actionLabel && onAction && (
+      {action ? (
+        action
+      ) : actionLabel && onAction ? (
         <EduButton variant="sky" onClick={onAction}>
           {actionLabel}
         </EduButton>
-      )}
+      ) : null}
     </div>
   );
 };

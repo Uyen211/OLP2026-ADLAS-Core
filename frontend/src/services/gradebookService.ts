@@ -126,15 +126,15 @@ export const gradebookService = {
   },
   decideAIRubricCriterion(submissionId:string, criterionId:string, action:"accept"|"reject", body:{expected_proposal_version:number;expected_grade_version:number;score?:number}) {
     return httpRequest<{proposal:AIRubricProposal;official_score:number|null;grade_version:number}>(
-      `/gradebook/submissions/${submissionId}/ai-rubric-proposal/criteria/${criterionId}/${action}`,{method:"POST",body:JSON.stringify(body)});
+      `/gradebook/submissions/${submissionId}/ai-rubric-proposal/criteria/${criterionId}/${action}`,{method:"POST",body});
   },
   previewAcceptAllAIRubric(submissionId:string, body:{expected_proposal_version:number;expected_grade_version:number}) {
     return httpRequest<{proposal_id:string;proposal_version:number;criteria_count:number;rubric_total:number;scaled_gradebook_score:number;late_penalty:number;final_score:number;grade_version:number}>(
-      `/gradebook/submissions/${submissionId}/ai-rubric-proposal/preview-accept-all`,{method:"POST",body:JSON.stringify(body)});
+      `/gradebook/submissions/${submissionId}/ai-rubric-proposal/preview-accept-all`,{method:"POST",body});
   },
   acceptAllAIRubric(submissionId:string, body:{expected_proposal_version:number;expected_grade_version:number}) {
     return httpRequest<{proposal:AIRubricProposal;official_score:number|null;grade_version:number}>(
-      `/gradebook/submissions/${submissionId}/ai-rubric-proposal/accept-all`,{method:"POST",body:JSON.stringify(body)});
+      `/gradebook/submissions/${submissionId}/ai-rubric-proposal/accept-all`,{method:"POST",body});
   },
   async get(courseId: string) { return normalizeGradebook(await httpRequest<GradebookPageData>(`/gradebook/courses/${courseId}`)); },
   getPublicationStatus(courseId:string) { return httpRequest<GradebookPublicationStatus>(`/gradebook/courses/${courseId}/publication-status`); },
@@ -143,33 +143,33 @@ export const gradebookService = {
     return { ...value, total_score_10: asNumber((value as any).total_score_10), columns: value.columns.map((column) => ({ ...column, max_points: asNumber((column as any).max_points) ?? 0, official_score: asNumber((column as any).official_score) })) };
   },
   postColumn(courseId:string,columnId:string,expected_version:number,notify_students=true) {
-    return httpRequest(`/gradebook/courses/${courseId}/columns/${columnId}/post`,{method:"POST",body:JSON.stringify({expected_version,notify_students})});
+    return httpRequest(`/gradebook/courses/${courseId}/columns/${columnId}/post`,{method:"POST",body:{expected_version,notify_students}});
   },
   muteColumn(courseId:string,columnId:string,expected_version:number) {
-    return httpRequest(`/gradebook/courses/${courseId}/columns/${columnId}/mute`,{method:"POST",body:JSON.stringify({expected_version,notify_students:false})});
+    return httpRequest(`/gradebook/courses/${courseId}/columns/${columnId}/mute`,{method:"POST",body:{expected_version,notify_students:false}});
   },
   lock(courseId:string,confirmation_text:string,expected_version:number) {
     return httpRequest<{total_students:number;pass_count:number;fail_count:number;average_score_10:number|null;locked_at:string;lock_version:number}>(
-      `/gradebook/courses/${courseId}/lock`,{method:"POST",body:JSON.stringify({confirmation_text,expected_version})});
+      `/gradebook/courses/${courseId}/lock`,{method:"POST",body:{confirmation_text,expected_version}});
   },
   requestUnlock(courseId:string,reference_code:string,request_reason:string) {
-    return httpRequest(`/gradebook/courses/${courseId}/unlock-requests`,{method:"POST",body:JSON.stringify({reference_code,request_reason})});
+    return httpRequest(`/gradebook/courses/${courseId}/unlock-requests`,{method:"POST",body:{reference_code,request_reason}});
   },
   listPendingUnlockRequests() { return httpRequest<GradebookUnlockRequest[]>(`/gradebook/unlock-requests`); },
   decideUnlockRequest(requestId:string,decision:"APPROVE"|"REJECT",decision_reason:string) {
-    return httpRequest<GradebookUnlockRequest>(`/gradebook/unlock-requests/${requestId}/decision`,{method:"POST",body:JSON.stringify({decision,decision_reason})});
+    return httpRequest<GradebookUnlockRequest>(`/gradebook/unlock-requests/${requestId}/decision`,{method:"POST",body:{decision,decision_reason}});
   },
   updateStructure(courseId: string, body: {expected_version:number;categories:Array<{category_key:GradeCategoryKey;display_order:number;weight_percent:number;is_active:boolean;version:number}>;groups:Array<{id?:string;version?:number;group_name:string;category_scope:GradeCategoryKey;weight_percent:number;distribution_mode:"EQUAL"|"CUSTOM"|"MULTIPLIER";drop_lowest_count:number;is_hurdle:boolean;hurdle_min_score:number|null;is_active:boolean}>}) {
-    return httpRequest(`/gradebook/courses/${courseId}/structure`, {method:"PUT",body:JSON.stringify(body)});
+    return httpRequest(`/gradebook/courses/${courseId}/structure`, {method:"PUT",body});
   },
   createColumn(courseId:string, groupId:string, body:{item_type:string;title:string;max_points:number;weight_within_group?:number;multiplier?:number}) {
-    return httpRequest(`/gradebook/courses/${courseId}/groups/${groupId}/columns`,{method:"POST",body:JSON.stringify(body)});
+    return httpRequest(`/gradebook/courses/${courseId}/groups/${groupId}/columns`,{method:"POST",body});
   },
   updateColumn(courseId:string,columnId:string,body:{expected_version:number;weight_within_group?:number;multiplier?:number}) {
-    return httpRequest(`/gradebook/courses/${courseId}/columns/${columnId}`,{method:"PATCH",body:JSON.stringify(body)});
+    return httpRequest(`/gradebook/courses/${courseId}/columns/${columnId}`,{method:"PATCH",body});
   },
   updateScore(courseId: string, body: {column_id:string;user_id:string;official_score:number|null;expected_version:number;reason?:string}) {
-    return httpRequest<{grade_id:string;version:number;total_score_10:number|null}>(`/gradebook/courses/${courseId}/cells`, { method: "PATCH", body: JSON.stringify(body) });
+    return httpRequest<{grade_id:string;version:number;total_score_10:number|null}>(`/gradebook/courses/${courseId}/cells`, { method: "PATCH", body });
   },
   recalculate(courseId: string) { return httpRequest<{students_calculated:number;is_provisional_count:number;calculated_at:string}>(`/gradebook/courses/${courseId}/recalculate`, { method: "POST" }); },
   async breakdown(courseId: string, userId: string) { return normalizeBreakdown(await httpRequest<CalculationBreakdown>(`/gradebook/courses/${courseId}/students/${userId}/breakdown`)); },

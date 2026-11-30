@@ -201,14 +201,19 @@ export async function httpRequest<T>(
     }
 
     try {
+      let bodyPayload: BodyInit | undefined;
+      if (options.formData) {
+        bodyPayload = options.formData;
+      } else if (typeof options.body === "string") {
+        bodyPayload = options.body;
+      } else if (options.body !== undefined) {
+        bodyPayload = JSON.stringify(options.body);
+      }
+
       return await fetch(url, {
         method: options.method ?? "GET",
         headers,
-        body: options.formData
-          ? options.formData
-          : options.body !== undefined
-            ? JSON.stringify(options.body)
-            : undefined,
+        body: bodyPayload,
       });
     } catch {
       throw new ApiError({

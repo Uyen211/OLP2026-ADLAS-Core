@@ -142,7 +142,29 @@ async def create_session(course_id: uuid.UUID, payload: SessionCreate, current: 
     now = datetime.now(timezone.utc)
     starts = payload.starts_at or now
     if starts > now + timedelta(minutes=5):
-        raise HTTPException(422, "Chưa đến thời gian mở phiên điểm danh.")
+        result = await db.execute(text("""INSERT INTO attendance.sessions
+            (course_id,title,status,session_date,scheduled_at,starts_at,valid_until,duration_seconds,rotation_seconds,opened_by,opened_at)
+            VALUES (:course,:title,'SCHEDULED',CAST(CAST(:starts AS timestamptz) AT TIME ZONE 'Asia/Ho_Chi_Minh' AS date),:starts,:starts,:until,:duration,:rotation,:actor,NOW()) RETURNING id"""),
+            {"course":course_id,"title":payload.title,"starts":starts,
+             "until":starts+timedelta(minutes=payload.valid_minutes),"duration":payload.valid_minutes*60,
+             "rotation":payload.rotation_seconds,"actor":current.id})
+        session_id = result.scalar_one()
+        await db.commit()
+        return {"session_id":session_id,"course_id":course_id,"title":payload.title,"status":"SCHEDULED",
+                "session_expires_at":starts+timedelta(minutes=payload.valid_minutes),
+                "generation":0,"qr_payload":"","pin":"","valid_from":starts,"valid_until":starts+timedelta(minutes=payload.valid_minutes)}
+    elif starts < now - timedelta(minutes=1):
+        result = await db.execute(text("""INSERT INTO attendance.sessions
+            (course_id,title,status,session_date,scheduled_at,starts_at,valid_until,duration_seconds,rotation_seconds,opened_by,opened_at)
+            VALUES (:course,:title,'CLOSED',CAST(CAST(:starts AS timestamptz) AT TIME ZONE 'Asia/Ho_Chi_Minh' AS date),:starts,:starts,:until,:duration,:rotation,:actor,NOW()) RETURNING id"""),
+            {"course":course_id,"title":payload.title,"starts":starts,
+             "until":starts+timedelta(minutes=payload.valid_minutes),"duration":payload.valid_minutes*60,
+             "rotation":payload.rotation_seconds,"actor":current.id})
+        session_id = result.scalar_one()
+        await db.commit()
+        return {"session_id":session_id,"course_id":course_id,"title":payload.title,"status":"CLOSED",
+                "session_expires_at":starts+timedelta(minutes=payload.valid_minutes),
+                "generation":0,"qr_payload":"","pin":"","valid_from":starts,"valid_until":starts+timedelta(minutes=payload.valid_minutes)}
     result = await db.execute(text("""INSERT INTO attendance.sessions
         (course_id,title,status,session_date,scheduled_at,starts_at,valid_until,duration_seconds,rotation_seconds,opened_by,opened_at)
         VALUES (:course,:title,'ACTIVE',CAST(CAST(:starts AS timestamptz) AT TIME ZONE 'Asia/Ho_Chi_Minh' AS date),:starts,:starts,:until,:duration,:rotation,:actor,NOW()) RETURNING id"""),
@@ -484,6 +506,31 @@ async def list_leave_requests(session_id: uuid.UUID,
         where = " AND student_id=:u"
         params["u"] = current.id
     rows = (await db.execute(text(f"SELECT * FROM attendance.leave_requests WHERE session_id=:s{where} ORDER BY created_at DESC"), params)).mappings().all()
+    return [dict(row) for row in rows]
+
+
+@router.get("/courses/{course_id}/leave-requests")
+async def list_course_leave_requests(course_id: uuid.UUID,
+                                     current: CurrentUser = Depends(get_current_user),
+                                     db: AsyncSession = Depends(get_db)):
+    """List leave requests across all sessions in a course for instructor/student review."""
+    role = await _role(db, course_id, current, None)
+    params = {"c": course_id}
+    where = ""
+    if role == "STUDENT":
+        where = " AND lr.student_id=:u"
+        params["u"] = current.id
+    rows = (await db.execute(text(f"""
+        SELECT lr.id, lr.session_id, lr.student_id, lr.reason, lr.evidence_object_key,
+               lr.status, lr.reviewed_by, lr.review_note, lr.created_at, lr.updated_at,
+               s.title AS session_title, s.starts_at AS session_starts_at,
+               u.full_name AS student_name, u.user_code AS student_code, u.email AS student_email
+        FROM attendance.leave_requests lr
+        JOIN attendance.sessions s ON s.id = lr.session_id
+        JOIN identity.users u ON u.id = lr.student_id
+        WHERE s.course_id = :c {where}
+        ORDER BY lr.created_at DESC
+    """), params)).mappings().all()
     return [dict(row) for row in rows]
 
 

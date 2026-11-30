@@ -323,6 +323,29 @@ export const assessmentService = {
     return httpRequest<MilestoneResponse[]>(`/assessments/assignments/${assignmentId}/milestones`);
   },
 
+  updateMilestone(
+    assignmentId: string,
+    milestoneId: string,
+    payload: Partial<MilestoneCreateRequest>
+  ): Promise<MilestoneResponse> {
+    return httpRequest<MilestoneResponse>(
+      `/assessments/assignments/${assignmentId}/milestones/${milestoneId}`,
+      {
+        method: "PUT",
+        body: payload,
+      }
+    );
+  },
+
+  deleteMilestone(assignmentId: string, milestoneId: string): Promise<void> {
+    return httpRequest<void>(
+      `/assessments/assignments/${assignmentId}/milestones/${milestoneId}`,
+      {
+        method: "DELETE",
+      }
+    );
+  },
+
   saveMilestones(assignmentId: string, milestones: MilestoneCreateRequest[]): Promise<MilestoneResponse[]> {
     return httpRequest<MilestoneResponse[]>(`/assessments/assignments/${assignmentId}/milestones/batch`, {
       method: "POST",
