@@ -10,7 +10,6 @@ import {
   ArrowDown,
   ArrowLeft,
   ArrowUp,
-  BookOpen,
   CheckCircle2,
   ClipboardCheck,
   ClipboardList,
@@ -40,7 +39,6 @@ import { ConfirmModal } from "../../components/ConfirmModal";
 import { FormField, mmInputClass } from "../../components/FormField";
 import { MmButton } from "../../components/MmButton";
 import { MmCard } from "../../components/MmCard";
-import { PillTabs, type PillTabItem } from "../../components/PillTabs";
 import { RoleBadge } from "../../components/RoleBadge";
 import { showToast } from "../../components/Toast";
 import { CourseWorkspaceLayout } from "../../layouts/CourseWorkspaceLayout";
@@ -52,7 +50,7 @@ import { CloneTemplateModal } from "./CloneTemplateModal";
 import { LoFormModal } from "./LoFormModal";
 import { StudentRosterPage } from "./StudentRosterPage";
 
-type DetailTab = "syllabus" | "los" | "assignments" | "roster";
+type DetailTab = "overview" | "assignments" | "roster";
 
 const STATUS_BADGE: Record<CourseStatus, { label: string; className: string }> = {
   UNPUBLISHED: {
@@ -89,22 +87,18 @@ export const CourseDetailPage: React.FC = () => {
   const [reviewingQuiz, setReviewingQuiz] = useState<QuizSummaryResponse | null>(null);
   const [securityQuiz, setSecurityQuiz] = useState<QuizSummaryResponse | null>(null);
   const [loading, setLoading] = useState(true);
-  const tabParam = searchParams.get("tab") as DetailTab | null;
+  const tabParam = searchParams.get("tab");
   const [activeTab, setActiveTabState] = useState<DetailTab>(
-    tabParam && ["syllabus", "los", "assignments", "roster"].includes(tabParam)
-      ? tabParam
-      : "syllabus"
+    tabParam === "assignments" || tabParam === "roster" ? tabParam : "overview"
   );
 
   useEffect(() => {
-    if (tabParam && ["syllabus", "los", "assignments", "roster"].includes(tabParam)) {
-      setActiveTabState(tabParam);
-    }
+    setActiveTabState(tabParam === "assignments" || tabParam === "roster" ? tabParam : "overview");
   }, [tabParam]);
 
   const setActiveTab = (next: DetailTab) => {
     setActiveTabState(next);
-    if (next === "syllabus") {
+    if (next === "overview") {
       setSearchParams({});
     } else {
       setSearchParams({ tab: next });
@@ -281,20 +275,6 @@ export const CourseDetailPage: React.FC = () => {
     }
   };
 
-  const overviewTabs: PillTabItem<DetailTab>[] = [
-    {
-      value: "syllabus",
-      label: "Đề cương",
-      icon: <BookOpen className="h-4 w-4" />,
-    },
-    {
-      value: "los",
-      label: "Chuẩn đầu ra (CLO)",
-      count: course?.learning_objectives.length ?? 0,
-      icon: <Target className="h-4 w-4" />,
-    },
-  ];
-
   const statusConfirmCopy: Record<CourseStatus, { title: string; desc: string }> = {
     PUBLISHED: {
       title: "Xuất bản môn học?",
@@ -366,23 +346,9 @@ export const CourseDetailPage: React.FC = () => {
                   )}
                 </div>
 
-                <h1 className="font-mm-display text-[31px] font-semibold tracking-tight text-mm-heading">
-                  {course.name}
-                </h1>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                {course.my_role === "STUDENT" && (
-                  <Link to={`/courses/${course.id}/my-grades`}>
-                    <MmButton variant="secondary"><ClipboardCheck className="h-4 w-4"/><span>Điểm của tôi</span></MmButton>
-                  </Link>
-                )}
-                {isInstructor && (
-                  <Link to={`/courses/${course.id}/gradebook`}>
-                    <MmButton variant="secondary"><ClipboardCheck className="h-4 w-4" /><span>Mở sổ điểm</span></MmButton>
-                  </Link>
-                )}
-
                 {canEdit && !course.is_template && (
                   <>
                     {course.status === "UNPUBLISHED" && (
@@ -457,7 +423,7 @@ export const CourseDetailPage: React.FC = () => {
               </div>
               <div className="flex shrink-0 items-center gap-2">
                 {course.learning_objectives.length === 0 && (
-                  <MmButton size="sm" variant="secondary" onClick={() => setActiveTab("los")}>
+                  <MmButton size="sm" variant="secondary" onClick={() => setActiveTab("overview")}>
                     <span>+ Thêm CLO</span>
                   </MmButton>
                 )}
@@ -469,11 +435,7 @@ export const CourseDetailPage: React.FC = () => {
             </div>
           )}
 
-          {(activeTab === "syllabus" || activeTab === "los") && (
-            <PillTabs items={overviewTabs} value={activeTab} onChange={setActiveTab} />
-          )}
-
-          {activeTab === "syllabus" && (
+          {activeTab === "overview" && (
             <MmCard variant="standard" radius="card" padding="lg">
               <div className="mb-6 flex flex-col justify-between gap-3 border-b border-mm-divider pb-4 sm:flex-row sm:items-center">
                 <div>
@@ -563,7 +525,7 @@ export const CourseDetailPage: React.FC = () => {
             </MmCard>
           )}
 
-          {activeTab === "los" && (
+          {activeTab === "overview" && (
             <MmCard variant="standard" radius="card" padding="none">
               <div className="flex flex-col justify-between gap-3 border-b border-mm-divider px-6 py-5 sm:flex-row sm:items-center">
                 <div>

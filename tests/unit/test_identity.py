@@ -208,6 +208,7 @@ async def test_fifth_failure_does_not_lock_account():
 async def test_legacy_locked_until_does_not_block_valid_login():
     """BR-02: Legacy lock timestamps must not continue blocking a valid login."""
     mock_db = AsyncMock()
+    mock_db.add = MagicMock()
     user = _make_user(
         password="Correct@2026",
         failed_login_count=5,
@@ -237,6 +238,7 @@ async def test_legacy_locked_until_does_not_block_valid_login():
 async def test_successful_login_resets_counter():
     """BR-02: Successful authentication resets failed_login_count and locked_until."""
     mock_db = AsyncMock()
+    mock_db.add = MagicMock()
     user = _make_user(password="Correct@2026", failed_login_count=3)
 
     repo = MagicMock()
@@ -344,6 +346,7 @@ async def test_mfa_pending_token_cannot_access_protected_route():
 async def test_access_token_contains_course_roles_claim():
     """BR-01: Access token includes system_role and contextual course_roles map."""
     mock_db = AsyncMock()
+    mock_db.add = MagicMock()
     user = _make_user(password="Correct@2026")
     course_id = uuid.uuid4()
 

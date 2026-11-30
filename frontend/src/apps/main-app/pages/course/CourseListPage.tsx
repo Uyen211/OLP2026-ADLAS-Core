@@ -151,28 +151,19 @@ export const CourseListPage: React.FC = () => {
             <div>
               <div className="inline-flex items-center gap-2 rounded-full bg-white/90 px-3.5 py-1 text-xs font-black text-[#0F2236] shadow-sm mb-2">
                 <Target className="h-3.5 w-3.5 text-[#F58B05]" />
-                <span>Không Gian Giảng Dạy &amp; Học Tập Trực Tuyến</span>
+                <span>{canCreateCourse ? "Không gian giảng dạy" : `Đang học ${courses.filter((course) => course.my_role === "STUDENT").length} môn học`}</span>
               </div>
               <h1 className="font-mm-display text-2xl sm:text-4xl font-black tracking-tight text-[#1A1000]">
                 Môn Học Của Tôi
               </h1>
-              <p className="mt-1 font-script text-xl sm:text-2xl font-bold text-[#1A1000] -rotate-1">
-                Quản lý đề cương, chuẩn đầu ra, ngân hàng đề thi &amp; phòng thi giám sát
+              <p className="mt-1 max-w-2xl font-mm-ui text-sm font-semibold text-[#1A1000] sm:text-base">
+                {canCreateCourse
+                  ? "Theo dõi lớp học, hoạt động và tiến độ của người học."
+                  : "Theo dõi bài tập cần làm và thông báo ở bảng Việc cần làm bên phải."}
               </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5">
-              {!canCreateCourse && (
-                <button
-                  type="button"
-                  onClick={() => setJoinOpen(true)}
-                  className="btn-tactile inline-flex items-center gap-2 rounded-full bg-[#0F2236] text-white px-5 py-2.5 font-mm-ui text-sm font-bold shadow-lg hover:bg-black"
-                >
-                  <KeyRound className="h-4 w-4 text-[#FFC22F]" />
-                  <span>Nhập mã vào lớp</span>
-                </button>
-              )}
-
               {canCreateCourse && (
                 <>
                   <button
@@ -311,9 +302,6 @@ export const CourseListPage: React.FC = () => {
                       </span>
                     </div>
 
-                    <div className="mt-3 h-1.5 w-full rounded-full bg-white/90 border border-[rgba(127,187,221,0.45)] overflow-hidden">
-                      <div className="h-full bg-gradient-to-r from-[#7FBBDD] via-[#FFC22F] to-[#F58B05] rounded-full w-2/3" />
-                    </div>
                   </div>
                 </div>
               );

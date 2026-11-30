@@ -13,6 +13,7 @@ from app.modules.identity.repository import IdentityRepository
 from app.core.security import token_identifier
 from app.modules.system.models import User
 from app.modules.system.schemas import (
+    ActiveSessionResponse,
     CourseRoleAssignRequest,
     PaginatedUsersResponse,
     RevokeSessionRequest,
@@ -155,8 +156,17 @@ async def revoke_session(
     user_agent = request.headers.get("user-agent")
 
     return await service.revoke_session(
-        payload=payload,
+        request_payload=payload,
         actor=admin,
         ip_address=client_ip,
         user_agent=user_agent
     )
+
+
+@router.get("/sessions", response_model=list[ActiveSessionResponse])
+async def list_active_sessions(
+    db: AsyncSession = Depends(get_db),
+    admin: User = Depends(get_current_admin),
+):
+    """List active access sessions tracked by the identity service."""
+    return await SystemAuthService(db).list_active_sessions()

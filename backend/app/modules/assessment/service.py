@@ -50,6 +50,7 @@ from app.modules.assessment.schemas import (
     SubmissionArtifactFileResponse,
     SubmissionArtifactItem,
     SubmissionArtifactInput,
+    SubmissionHistoryEvidenceResponse,
     SubmissionGradeRequest,
     SubmissionGradeResponse,
     SubmissionResponse,
@@ -271,6 +272,10 @@ class AssessmentSubmissionService:
                     AssignmentSubmission.group_beneficiary_snapshot.contains([{"student_id": str(user_id)}]),
                 )))
                 .selectinload(AssignmentSubmission.artifacts),
+                selectinload(Assignment.submissions.and_(or_(
+                    AssignmentSubmission.user_id == user_id,
+                    AssignmentSubmission.group_beneficiary_snapshot.contains([{"student_id": str(user_id)}]),
+                ))).selectinload(AssignmentSubmission.viva_transcript),
                 selectinload(Assignment.rubric),
             )
             .order_by(Assignment.due_date.asc())
@@ -340,6 +345,11 @@ class AssessmentSubmissionService:
                     AssignmentSubmission.group_beneficiary_snapshot.contains([{"student_id": str(user_id)}]),
                 )))
                 .selectinload(AssignmentSubmission.artifacts),
+                selectinload(Assignment.submissions.and_(or_(
+                    AssignmentSubmission.user_id == user_id,
+                    AssignmentSubmission.group_beneficiary_snapshot.contains([{"student_id": str(user_id)}]),
+                )))
+                .selectinload(AssignmentSubmission.viva_transcript),
                 selectinload(Assignment.rubric),
             )
         )
@@ -364,6 +374,8 @@ class AssessmentSubmissionService:
 
         submissions = sorted(assignment.submissions, key=lambda s: s.version, reverse=True)
         member_viva_status: dict[uuid.UUID, str] = {}
+        summary_by_submission: dict[uuid.UUID, SubmissionSummary] = {}
+        personal_viva_by_submission: dict[uuid.UUID, VivaMemberSession] = {}
         if submissions:
             member_viva_status = {
                 row.submission_id: row.status
@@ -372,6 +384,45 @@ class AssessmentSubmissionService:
                     VivaMemberSession.submission_id.in_([item.id for item in submissions]),
                 ))).all()
             }
+            submission_ids = [item.id for item in submissions]
+            versions = {item.id: item.version for item in submissions}
+            summary_rows = (await db.scalars(select(SubmissionSummary).where(
+                SubmissionSummary.submission_id.in_(submission_ids),
+            ))).all()
+            summary_by_submission = {
+                row.submission_id: row for row in summary_rows
+                if versions.get(row.submission_id) == row.submission_version
+            }
+            member_rows = (await db.scalars(select(VivaMemberSession).where(
+                VivaMemberSession.submission_id.in_(submission_ids),
+                VivaMemberSession.student_id == user_id,
+            ))).all()
+            personal_viva_by_submission = {row.submission_id: row for row in member_rows}
+
+        submission_responses: list[SubmissionResponse] = []
+        for submission in submissions:
+            member_session = personal_viva_by_submission.get(submission.id)
+            # Never expose a shared group transcript when a per-member record is unavailable.
+            personal_transcript = (
+                submission.viva_transcript
+                if submission.group_id is None and submission.user_id == user_id
+                else None
+            )
+            qa_data = dict((member_session.questions_answers if member_session else personal_transcript.questions_answers if personal_transcript else {}) or {})
+            summary = summary_by_submission.get(submission.id)
+            history = SubmissionHistoryEvidenceResponse(
+                summary_text=summary.summary_text if summary else qa_data.get("ai_digest_summary"),
+                summary_status=summary.status if summary else qa_data.get("summary_status"),
+                viva_status=member_session.status if member_session else personal_transcript.status if personal_transcript else None,
+                questions=[item for item in (qa_data.get("questions") or []) if isinstance(item, dict)],
+                answers=qa_data.get("answers") if isinstance(qa_data.get("answers"), dict) else {},
+            )
+            response_model = SubmissionResponse.model_validate(submission)
+            submission_responses.append(response_model.model_copy(update={
+                "my_viva_status": member_viva_status.get(submission.id),
+                "history_evidence": history,
+                "artifacts": [item.model_copy(update={"storage_key": None}) for item in response_model.artifacts],
+            }))
         return AssignmentDetailResponse(
             id=assignment.id,
             course_id=assignment.course_id,
@@ -398,7 +449,7 @@ class AssessmentSubmissionService:
             max_attempts=assignment.max_attempts,
             has_rubric=rubric is not None,
             rubric_is_frozen=bool(rubric.is_frozen) if rubric is not None else False,
-            submissions=[SubmissionResponse.model_validate(s).model_copy(update={"my_viva_status": member_viva_status.get(s.id)}) for s in submissions]
+            submissions=submission_responses
         )
 
     async def list_assignment_submissions(
@@ -529,6 +580,8 @@ class AssessmentSubmissionService:
                     "student_name": member_user.full_name,
                     "status": member_session.status,
                     "question_count": member_session.question_count,
+                    "provider_model": member_session.provider_model,
+                    "prompt_version": member_session.prompt_version,
                     "questions": member_qa.get("questions", []),
                     "answers": member_qa.get("answers", {}),
                     "violation_logs": member_session.violation_logs or [],
@@ -569,6 +622,8 @@ class AssessmentSubmissionService:
             ai_digest_summary=summary.summary_text if summary else qa_data.get("ai_digest_summary"),
             summary_status=summary.status if summary else qa_data.get("summary_status"),
             summary_provider_model=summary.provider_model if summary else None,
+            summary_prompt_version=summary.prompt_version if summary else None,
+            summary_input_digest_sha256=summary.input_digest_sha256 if summary else None,
             digest_type=summary.digest_type if summary else qa_data.get("digest_type"),
             digest_metadata=(summary.summary_metadata or {}) if summary else (qa_data.get("digest_metadata") or {}),
             summarizer_mode=(summary.summary_metadata or {}).get("summarizer_mode") if summary else qa_data.get("summarizer_mode"),

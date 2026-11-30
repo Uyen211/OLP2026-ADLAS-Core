@@ -39,14 +39,12 @@ import type { LOResponse } from "../../../../types/course";
 import { MmButton } from "../../components/MmButton";
 import { MmModal } from "../../components/MmModal";
 import { MarkdownRenderer } from "../../components/MarkdownRenderer";
-import { PillTabs } from "../../components/PillTabs";
 import { toast } from "../../components/Toast";
 import { resolveErrorMessage } from "../../constants/errorMessages";
 import {
   AcademicIntegrityModal,
   type SignedPledgeResult,
 } from "./AcademicIntegrityModal";
-import { InstructorReviewPanel } from "./InstructorReviewPanel";
 import { RubricPreviewCard } from "./RubricPreviewCard";
 
 const AI_TOOL_OPTIONS = [
@@ -81,7 +79,7 @@ export const AssignmentDetailPage: React.FC = () => {
   const [aiUsageDescription, setAiUsageDescription] = useState<string>("");
   const [isPledgeSigned, setIsPledgeSigned] = useState<boolean>(false);
   const [showResubmitConfirm, setShowResubmitConfirm] = useState<boolean>(false);
-  const [instructorViewMode, setInstructorViewMode] = useState<"review" | "preview">("review");
+  const [selectedHistorySubmission, setSelectedHistorySubmission] = useState<Submission | null>(null);
   const activeCourseRole = useCourseContextStore((s) => s.activeRole);
 
   // Rubric & Academic Integrity Pledge state (T2-P-M3-02, T2-P-M3-03)
@@ -483,19 +481,6 @@ export const AssignmentDetailPage: React.FC = () => {
                 <span>Đánh giá chéo Fi</span>
               </MmButton>
             </Link>
-            {resolvedCourseId && (
-              <Link to={`/courses/${resolvedCourseId}/assignments/${assignment.id}/speedgrader`}>
-                <MmButton variant="brand" size="sm"><CheckCircle2 className="h-4 w-4" /><span>Mở SpeedGrader</span></MmButton>
-              </Link>
-            )}
-            <PillTabs
-              items={[
-                { value: "review", label: "Kiểm tra bài nộp & Viva (Giảng viên)" },
-                { value: "preview", label: "Xem trước giao diện nộp bài (SV)" },
-              ]}
-              value={instructorViewMode}
-              onChange={(val) => setInstructorViewMode(val as "review" | "preview")}
-            />
           </div>
         </div>
       )}
@@ -534,8 +519,20 @@ export const AssignmentDetailPage: React.FC = () => {
         </div>
       )}
 
-      {isInstructor && instructorViewMode === "review" && assignmentId ? (
-        <InstructorReviewPanel assignmentId={assignmentId} />
+      {isInstructor && assignmentId ? (
+        <section className="rounded-2xl border border-[#f2c987] bg-[#fff9ed] p-6 sm:p-8">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 className="font-mm-display text-lg font-bold text-mm-dark">Chấm bài trong SpeedGrader</h2>
+              <p className="mt-1 max-w-2xl text-sm leading-relaxed text-[#5b6470]">
+                Mở hồ sơ từng sinh viên để xem artifact đã lưu, bản tóm tắt, Viva và đề xuất AI trong đúng tab chấm điểm.
+              </p>
+            </div>
+            {resolvedCourseId && <Link to={`/courses/${resolvedCourseId}/assignments/${assignment.id}/speedgrader`}>
+              <MmButton variant="brand"><CheckCircle2 className="h-4 w-4"/>Mở SpeedGrader</MmButton>
+            </Link>}
+          </div>
+        </section>
       ) : (
         <>
       {/* Main Grid: Left 8 cols (Instructions & Submission Form), Right 4 cols (Schedule & Viva & History) */}
@@ -1094,6 +1091,9 @@ export const AssignmentDetailPage: React.FC = () => {
                       <span>Tự làm: {sub.self_contribution_pct}%</span>
                       <span className="font-medium text-mm-dark">{sub.status}</span>
                     </div>
+                    <button type="button" onClick={() => setSelectedHistorySubmission(sub)} className="mt-3 min-h-10 w-full rounded-lg border border-[#cfe4ee] bg-[#f5fbfd] px-3 text-xs font-semibold text-[#0f4c6e] hover:bg-[#e8f6fc] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7FBBDD]">
+                      Xem hồ sơ phiên bản v{sub.version}
+                    </button>
                   </div>
                 ))}
               </div>
@@ -1105,6 +1105,39 @@ export const AssignmentDetailPage: React.FC = () => {
           </div>
         </div>
       </div>
+
+      <MmModal
+        open={Boolean(selectedHistorySubmission)}
+        onClose={() => setSelectedHistorySubmission(null)}
+        title={selectedHistorySubmission ? `Hồ sơ bài nộp phiên bản v${selectedHistorySubmission.version}` : "Hồ sơ bài nộp"}
+        maxWidthClass="max-w-3xl"
+      >
+        {selectedHistorySubmission && <div className="max-h-[70vh] space-y-5 overflow-y-auto pr-1 text-sm">
+          <section className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+            <h3 className="font-semibold text-mm-dark">Thông tin phiên bản</h3>
+            <dl className="mt-2 grid gap-2 text-xs sm:grid-cols-2">
+              <div><dt className="text-slate-500">Đã nộp lúc</dt><dd className="font-medium">{new Date(selectedHistorySubmission.submitted_at).toLocaleString("vi-VN")}</dd></div>
+              <div><dt className="text-slate-500">Trạng thái</dt><dd className="font-medium">{selectedHistorySubmission.status}</dd></div>
+              <div><dt className="text-slate-500">Hạn nộp</dt><dd className="font-medium">{selectedHistorySubmission.is_late ? `Nộp trễ · trừ ${selectedHistorySubmission.late_penalty_applied} điểm` : "Đúng hạn"}</dd></div>
+              <div><dt className="text-slate-500">Đóng góp tự thực hiện</dt><dd className="font-medium">{selectedHistorySubmission.self_contribution_pct}%</dd></div>
+            </dl>
+            {selectedHistorySubmission.comments && <p className="mt-3 whitespace-pre-wrap border-t border-slate-200 pt-3 text-xs leading-5">Ghi chú: {selectedHistorySubmission.comments}</p>}
+          </section>
+          <section>
+            <h3 className="font-semibold text-mm-dark">Tệp và liên kết đã nộp</h3>
+            {selectedHistorySubmission.git_repo_url && <a className="mt-2 block break-all text-sm font-medium text-blue-700 underline" href={selectedHistorySubmission.git_repo_url} target="_blank" rel="noreferrer">Mở kho mã nguồn GitHub</a>}
+            {(selectedHistorySubmission.artifacts ?? []).length > 0 ? <ul className="mt-2 space-y-2">{selectedHistorySubmission.artifacts?.map((artifact) => <li key={artifact.id} className="rounded-lg border border-slate-200 p-3 text-xs"><span className="font-medium">{artifact.original_name || artifact.artifact_type}</span><span className="ml-2 text-slate-500">{artifact.media_type || artifact.artifact_type}{artifact.byte_size ? ` · ${(artifact.byte_size / 1024).toFixed(0)} KB` : ""}</span>{artifact.artifact_type === "LINK" && artifact.source_url && <a className="mt-1 block break-all text-blue-700 underline" href={artifact.source_url} target="_blank" rel="noreferrer">{artifact.source_url}</a>}</li>)}</ul> : !selectedHistorySubmission.git_repo_url && <p className="mt-2 text-xs text-slate-500">Phiên bản này chưa lưu thông tin tệp đính kèm.</p>}
+          </section>
+          <section>
+            <h3 className="font-semibold text-mm-dark">Bản tóm tắt đã lưu</h3>
+            {selectedHistorySubmission.history_evidence?.summary_text ? <div className="mt-2 rounded-lg bg-slate-50 p-3"><MarkdownRenderer content={selectedHistorySubmission.history_evidence.summary_text}/></div> : <p className="mt-2 text-xs text-slate-500">Phiên bản này không có bản tóm tắt AI đã lưu.</p>}
+          </section>
+          <section>
+            <h3 className="font-semibold text-mm-dark">Câu hỏi và câu trả lời Viva của bạn</h3>
+            {(selectedHistorySubmission.history_evidence?.questions ?? []).length > 0 ? <div className="mt-2 space-y-3">{selectedHistorySubmission.history_evidence?.questions.map((question, index) => <article key={question.id || index} className="rounded-lg border border-slate-200 p-3"><p className="text-xs font-semibold">Câu {question.question_index || index + 1}{question.category ? ` · ${question.category}` : ""}: {question.question_text}</p><p className="mt-2 whitespace-pre-wrap rounded-md bg-slate-50 p-3 text-xs leading-5">{selectedHistorySubmission.history_evidence?.answers[question.id || ""]?.answer_text || "Chưa có câu trả lời được lưu."}</p></article>)}</div> : <p className="mt-2 text-xs text-slate-500">Phiên bản này chưa có câu hỏi Viva.</p>}
+          </section>
+        </div>}
+      </MmModal>
 
       {/* Confirmation Modal for Resubmission (Subflow A-1) */}
       <MmModal

@@ -19,6 +19,7 @@ class Settings(BaseSettings):
 
     # Storage
     MINIO_ENDPOINT: str = "localhost:9000"
+    MINIO_PUBLIC_ENDPOINT: str = "http://localhost:9000"
     MINIO_ROOT_USER: str = "minio_admin"
     MINIO_ROOT_PASSWORD: str = "minio_secure_password"
     MINIO_BUCKET_MATERIALS: str = "adlas-materials"

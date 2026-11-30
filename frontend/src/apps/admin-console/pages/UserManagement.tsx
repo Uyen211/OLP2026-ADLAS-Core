@@ -394,7 +394,7 @@ export const UserManagement: React.FC = () => {
                 ) : sessions.length === 0 ? (
                   <tr>
                     <td colSpan={6} className="px-6 py-12 text-center text-slate-400">
-                      No active sessions recorded or system operating in mock development mode.
+                      No active unexpired sessions are currently recorded.
                     </td>
                   </tr>
                 ) : (

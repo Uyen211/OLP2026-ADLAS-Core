@@ -10,6 +10,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
     fonts-dejavu-core \
     git \
+    postgresql-client \
     unzip \
     && rm -rf /var/lib/apt/lists/*
 

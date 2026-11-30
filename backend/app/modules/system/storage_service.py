@@ -1,12 +1,21 @@
 # Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
 # SPDX-License-Identifier: MIT
 
+import asyncio
+import os
+import subprocess
+import tempfile
 import uuid
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import List, Optional
 from fastapi import HTTPException, status
-from sqlalchemy import desc, select
+import boto3
+from botocore.config import Config
+from sqlalchemy import desc, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.engine import make_url
+from app.core.config import settings
+from app.modules.assessment.models import AssignmentMilestone, SubmissionArtifact
 from app.modules.system.models import BackupHistory, SystemAuditLog, SystemQuota, User
 from app.modules.system.storage_schemas import (
     BackupHistoryItem,
@@ -28,123 +37,87 @@ class StorageAdminService:
     pgvector HNSW maintenance, S3 bucket storage quotas, and backup lifecycles.
     """
 
-    # In-memory vector reindex state cache
-    _vector_status: VectorIndexStatus = VectorIndexStatus(
-        table_name="learning.document_chunks",
-        index_name="idx_document_chunks_embedding_hnsw",
-        algorithm="HNSW",
-        m_parameter=16,
-        ef_construction=64,
-        indexed_vectors_count=14250,
-        avg_query_time_ms=12.4,
-        last_reindexed_at=datetime.utcnow() - timedelta(hours=3),
-    )
-
-    # In-memory mock orphaned files list for scan & cleanup
-    _orphaned_files: List[OrphanedFileItem] = [
-        OrphanedFileItem(
-            file_id="orph-001",
-            bucket_name="course-materials",
-            file_path="temp/draft_slide_lecture_02_v1_orphaned.pdf",
-            size_bytes=14680064,  # 14 MB
-            uploaded_at=datetime.utcnow() - timedelta(hours=36),
-            age_hours=36.0,
-        ),
-        OrphanedFileItem(
-            file_id="orph-002",
-            bucket_name="student-submissions",
-            file_path="temp/failed_upload_attempt_9921_chunk.bin",
-            size_bytes=8388608,   # 8 MB
-            uploaded_at=datetime.utcnow() - timedelta(hours=28),
-            age_hours=28.0,
-        ),
-        OrphanedFileItem(
-            file_id="orph-003",
-            bucket_name="course-materials",
-            file_path="exports/syllabus_draft_2026_unreferenced.docx",
-            size_bytes=3145728,   # 3 MB
-            uploaded_at=datetime.utcnow() - timedelta(hours=42),
-            age_hours=42.0,
-        ),
-    ]
-
     def __init__(self, db: AsyncSession):
         self.db = db
+
+    def _s3(self):
+        return boto3.client(
+            "s3", endpoint_url=settings.MINIO_ENDPOINT,
+            aws_access_key_id=settings.MINIO_ROOT_USER,
+            aws_secret_access_key=settings.MINIO_ROOT_PASSWORD,
+            region_name="us-east-1",
+            config=Config(s3={"addressing_style": "path"}, signature_version="s3v4"),
+        )
+
+    async def _referenced_storage_keys(self) -> set[str]:
+        result = await self.db.execute(text("""
+            SELECT storage_key AS key FROM assessment.submission_artifacts WHERE storage_key IS NOT NULL
+            UNION
+            SELECT guide_artifact_key AS key FROM assessment.assignment_milestones WHERE guide_artifact_key IS NOT NULL
+        """))
+        return {str(row.key) for row in result if row.key}
 
     async def get_database_schemas(self) -> List[DatabaseSchemaStats]:
         """
         Collect storage consumption and record counts across all 7 business schemas.
         """
-        return [
-            DatabaseSchemaStats(
-                schema_name="identity",
-                description="User accounts, credentials, and authentication sessions",
-                table_count=1,
-                record_count=1240,
-                size_mb=4.8,
-                status="HEALTHY",
-            ),
-            DatabaseSchemaStats(
-                schema_name="system",
-                description="Layer-1 platform quotas, audit logs, and outbox queues",
-                table_count=5,
-                record_count=8450,
-                size_mb=18.2,
-                status="HEALTHY",
-            ),
-            DatabaseSchemaStats(
-                schema_name="course",
-                description="Course syllabi, sections, enrollments, and study groups",
-                table_count=5,
-                record_count=5120,
-                size_mb=12.5,
-                status="HEALTHY",
-            ),
-            DatabaseSchemaStats(
-                schema_name="learning",
-                description="Interactive lesson tree, video checkpoints, and pgvector embeddings",
-                table_count=6,
-                record_count=42300,
-                size_mb=86.4,
-                status="OPTIMAL",
-            ),
-            DatabaseSchemaStats(
-                schema_name="assessment",
-                description="Rubric criteria, assignment submissions, and viva transcripts",
-                table_count=5,
-                record_count=19200,
-                size_mb=48.2,
-                status="HEALTHY",
-            ),
-            DatabaseSchemaStats(
-                schema_name="examination",
-                description="Snapshot question banks, active quizzes, and autosave records",
-                table_count=6,
-                record_count=32100,
-                size_mb=64.0,
-                status="HEALTHY",
-            ),
-            DatabaseSchemaStats(
-                schema_name="gradebook",
-                description="Weighted grade items, final scores, and audit trail",
-                table_count=5,
-                record_count=28400,
-                size_mb=22.6,
-                status="HEALTHY",
-            ),
-            DatabaseSchemaStats(
-                schema_name="analytics",
-                description="Cohort diagnostic metrics and learning gap heatmaps",
-                table_count=2,
-                record_count=6800,
-                size_mb=9.1,
-                status="HEALTHY",
-            ),
-        ]
+        result = await self.db.execute(text("""
+            SELECT n.nspname AS schema_name,
+                   COUNT(c.oid)::int AS table_count,
+                   COALESCE(SUM(GREATEST(s.n_live_tup, 0)), 0)::bigint AS record_count,
+                   COALESCE(SUM(pg_total_relation_size(c.oid)), 0)::bigint AS size_bytes
+              FROM pg_namespace n
+              LEFT JOIN pg_class c ON c.relnamespace = n.oid AND c.relkind IN ('r', 'p')
+              LEFT JOIN pg_stat_user_tables s ON s.relid = c.oid
+             WHERE n.nspname = ANY(:schemas)
+             GROUP BY n.nspname
+        """), {"schemas": ["identity", "system", "course", "learning", "assessment", "examination", "gradebook", "analytics"]})
+        rows = {row.schema_name: row for row in result}
+        descriptions = {
+            "identity": "Accounts, credentials, and session records",
+            "system": "Platform configuration, audit logs, and event queues",
+            "course": "Courses, enrollments, and study groups",
+            "learning": "Learning materials and vector embeddings",
+            "assessment": "Assignments, submissions, and Viva records",
+            "examination": "Question banks, quizzes, and attempt records",
+            "gradebook": "Grade items, source scores, and calculation evidence",
+            "analytics": "Learning analytics and cohort reporting",
+        }
+        return [DatabaseSchemaStats(
+            schema_name=name, description=description,
+            table_count=int(rows[name].table_count) if name in rows else 0,
+            record_count=int(rows[name].record_count) if name in rows else 0,
+            size_mb=round(int(rows[name].size_bytes) / (1024 * 1024), 2) if name in rows else 0,
+            status="HEALTHY" if name in rows else "ATTENTION",
+        ) for name, description in descriptions.items()]
 
     async def get_vector_index_status(self) -> VectorIndexStatus:
-        """Inspect HNSW knowledge base vector index status (Rule BR-SYS-06)."""
-        return self._vector_status
+        """Read the configured vector table/index from PostgreSQL catalogs."""
+        row = (await self.db.execute(text("""
+            SELECT i.indexname, i.indexdef,
+                   COALESCE(s.n_live_tup, 0)::bigint AS vector_count,
+                   EXISTS (SELECT 1 FROM pg_class c WHERE c.oid = to_regclass('learning.document_chunks')) AS table_exists
+              FROM (SELECT schemaname, indexname, indexdef FROM pg_indexes
+                     WHERE schemaname='learning' AND tablename='document_chunks'
+                       AND indexdef ILIKE '%USING hnsw%'
+                     ORDER BY indexname LIMIT 1) i
+              LEFT JOIN pg_stat_user_tables s ON s.schemaname=i.schemaname AND s.relname='document_chunks'
+        """))).first()
+        if row is None:
+            return VectorIndexStatus(
+                table_name="learning.document_chunks", index_name="unavailable", algorithm="HNSW",
+                indexed_vectors_count=0, index_exists=False,
+            )
+        import re
+        options = row.indexdef or ""
+        m_match = re.search(r"m=(\d+)", options)
+        ef_match = re.search(r"ef_construction=(\d+)", options)
+        return VectorIndexStatus(
+            table_name="learning.document_chunks", index_name=row.indexname,
+            algorithm="HNSW", m_parameter=int(m_match.group(1)) if m_match else 16,
+            ef_construction=int(ef_match.group(1)) if ef_match else 64,
+            indexed_vectors_count=int(row.vector_count or 0), index_exists=True,
+        )
 
     async def reindex_vector_index(
         self,
@@ -156,8 +129,10 @@ class StorageAdminService:
         Execute pgvector HNSW re-index optimization (Rule BR-SYS-06).
         Parameters: m=16, ef_construction=64, sub-15ms similarity search.
         """
-        self._vector_status.last_reindexed_at = datetime.utcnow()
-        self._vector_status.avg_query_time_ms = 10.8  # Optimized post-reindex
+        current = await self.get_vector_index_status()
+        if not current.index_exists:
+            raise HTTPException(status_code=409, detail="No HNSW index exists on learning.document_chunks; re-index was not run.")
+        await self.db.execute(text(f"REINDEX INDEX learning.{current.index_name}"))
 
         audit = SystemAuditLog(
             actor_id=actor.id,
@@ -166,7 +141,7 @@ class StorageAdminService:
             module="storage",
             severity="INFO",
             details={
-                "index_name": self._vector_status.index_name,
+                "index_name": current.index_name,
                 "algorithm": "HNSW",
                 "m": 16,
                 "ef_construction": 64,
@@ -177,53 +152,80 @@ class StorageAdminService:
         self.db.add(audit)
         await self.db.commit()
 
-        return self._vector_status
+        return await self.get_vector_index_status()
 
     async def get_storage_buckets(self) -> List[StorageBucketStats]:
         """
         Query S3 storage consumption across the 3 primary buckets.
         """
-        return [
-            StorageBucketStats(
-                bucket_name="course-materials",
-                description="Lecture slides, syllabus PDFs, and multimedia resources",
-                object_count=1840,
-                size_mb=54200.0,      # 54.2 GB
-                max_quota_mb=150000.0, # 150 GB
-                usage_pct=36.1,
-                status="NORMAL",
-            ),
-            StorageBucketStats(
-                bucket_name="student-submissions",
-                description="Student project archives (.zip) and code submissions",
-                object_count=6420,
-                size_mb=68400.0,      # 68.4 GB
-                max_quota_mb=200000.0, # 200 GB
-                usage_pct=34.2,
-                status="NORMAL",
-            ),
-            StorageBucketStats(
-                bucket_name="viva-recordings",
-                description="Viva Sandbox voice transcripts and audio checkpoints",
-                object_count=820,
-                size_mb=19900.0,      # 19.9 GB
-                max_quota_mb=100000.0, # 100 GB
-                usage_pct=19.9,
-                status="NORMAL",
-            ),
-        ]
+        client = self._s3()
+        try:
+            listed = await asyncio.to_thread(client.list_buckets)
+        except Exception as exc:
+            raise HTTPException(status_code=503, detail=f"Không thể lấy danh sách bucket S3 ({type(exc).__name__}).") from exc
+        descriptions = {
+            settings.MINIO_BUCKET_MATERIALS: "Course materials",
+            settings.MINIO_BUCKET_SUBMISSIONS: "Student submissions",
+            "adlas-voice-feedback": "Viva voice feedback",
+        }
+        bucket_names = [bucket["Name"] for bucket in listed.get("Buckets", [])]
+        async def inspect_bucket(bucket: str) -> StorageBucketStats:
+            def list_objects():
+                count = size = 0
+                paginator = client.get_paginator("list_objects_v2")
+                for page in paginator.paginate(Bucket=bucket):
+                    objects = page.get("Contents", [])
+                    count += len(objects)
+                    size += sum(int(obj.get("Size", 0)) for obj in objects)
+                return count, size
+            try:
+                count, size = await asyncio.to_thread(list_objects)
+            except Exception as exc:
+                raise HTTPException(status_code=503, detail=f"Không thể đọc bucket S3 '{bucket}': {type(exc).__name__}.") from exc
+            return StorageBucketStats(
+                bucket_name=bucket, description=descriptions.get(bucket, "S3 bucket"), object_count=count,
+                size_mb=round(size / (1024 * 1024), 2), max_quota_mb=None, usage_pct=None, status="NORMAL",
+            )
+        return await asyncio.gather(*(inspect_bucket(bucket) for bucket in bucket_names))
 
     async def scan_orphaned_files(self) -> OrphanedFilesScanResponse:
         """
         Scan S3 buckets for unreferenced files older than 24 hours (Rule BR-SYS-07).
         """
-        total_size_bytes = sum(item.size_bytes for item in self._orphaned_files)
+        client = self._s3()
+        referenced = await self._referenced_storage_keys()
+        cutoff = datetime.now(timezone.utc) - timedelta(hours=24)
+        try:
+            listed = await asyncio.to_thread(client.list_buckets)
+        except Exception as exc:
+            raise HTTPException(status_code=503, detail=f"Không thể lấy danh sách bucket S3 ({type(exc).__name__}).") from exc
+        bucket_names = [bucket["Name"] for bucket in listed.get("Buckets", [])]
+        items: list[OrphanedFileItem] = []
+        try:
+            for bucket in bucket_names:
+                paginator = client.get_paginator("list_objects_v2")
+                pages = await asyncio.to_thread(lambda b=bucket: list(paginator.paginate(Bucket=b, Prefix="temp/")))
+                for page in pages:
+                    for obj in page.get("Contents", []):
+                        key = str(obj["Key"])
+                        modified = obj["LastModified"]
+                        if modified.tzinfo is None:
+                            modified = modified.replace(tzinfo=timezone.utc)
+                        if modified <= cutoff and key not in referenced:
+                            items.append(OrphanedFileItem(
+                                file_id=f"{bucket}:{key}", bucket_name=bucket, file_path=key,
+                                size_bytes=int(obj.get("Size", 0)), uploaded_at=modified,
+                                age_hours=round((datetime.now(timezone.utc) - modified).total_seconds() / 3600, 1),
+                            ))
+        except Exception as exc:
+            raise HTTPException(status_code=503, detail=f"Không thể quét đối tượng S3: {type(exc).__name__}.") from exc
+        total_size_bytes = sum(item.size_bytes for item in items)
         total_size_mb = round(total_size_bytes / (1024 * 1024), 2)
 
         return OrphanedFilesScanResponse(
-            total_orphaned_files=len(self._orphaned_files),
+            total_orphaned_files=len(items),
             total_size_mb=total_size_mb,
-            items=list(self._orphaned_files),
+            items=items,
             scanned_at=datetime.utcnow(),
         )
 
@@ -237,12 +239,15 @@ class StorageAdminService:
         Clean up identified orphaned files.
         Guarantees student submissions and official gradebooks are never touched (BR-STORAGE-01).
         """
-        count = len(self._orphaned_files)
-        freed_bytes = sum(f.size_bytes for f in self._orphaned_files)
+        scan = await self.scan_orphaned_files()
+        referenced = await self._referenced_storage_keys()
+        candidates = [item for item in scan.items if item.file_path.startswith("temp/") and item.file_path not in referenced]
+        client = self._s3()
+        for item in candidates:
+            await asyncio.to_thread(client.delete_object, Bucket=item.bucket_name, Key=item.file_path)
+        count = len(candidates)
+        freed_bytes = sum(f.size_bytes for f in candidates)
         freed_mb = round(freed_bytes / (1024 * 1024), 2)
-
-        # Clear scanned list
-        self._orphaned_files.clear()
 
         audit = SystemAuditLog(
             actor_id=actor.id,
@@ -402,20 +407,52 @@ class StorageAdminService:
         """
         Trigger manual full snapshot backup of all academic schemas (Subflow A-1 / AC-03).
         """
-        now = datetime.utcnow()
+        now = datetime.now(timezone.utc)
         timestamp_str = now.strftime("%Y%m%d_%H%M%S")
-        backup_name = f"adlas_core_snapshot_{timestamp_str}.tar.gz"
-        storage_path = f"s3://backups/academic/{backup_name}"
-        file_size_bytes = 184549376  # Approx 176 MB snapshot
-
+        backup_name = f"adlas_core_snapshot_{timestamp_str}.dump"
+        bucket = "adlas-backups"
+        key = f"academic/{backup_name}"
+        descriptor, local_path = tempfile.mkstemp(suffix=".dump")
+        os.close(descriptor)
+        database_url = make_url(settings.DATABASE_URL)
+        env = os.environ.copy()
+        if database_url.password:
+            env["PGPASSWORD"] = database_url.password
+        command = [
+            "pg_dump", "-Fc", "--no-owner", "--no-acl",
+            "-h", database_url.host or "postgres", "-p", str(database_url.port or 5432),
+            "-U", database_url.username or "postgres", "-d", database_url.database or "postgres",
+            "-f", local_path,
+        ]
+        try:
+            result = await asyncio.to_thread(subprocess.run, command, env=env, capture_output=True, text=True, timeout=300)
+            if result.returncode != 0:
+                raise RuntimeError("pg_dump failed")
+            file_size_bytes = os.path.getsize(local_path)
+            client = self._s3()
+            def ensure_backup_bucket():
+                try:
+                    client.head_bucket(Bucket=bucket)
+                except Exception as head_error:
+                    response = getattr(head_error, "response", {})
+                    code = str(response.get("Error", {}).get("Code", ""))
+                    if code not in {"404", "NoSuchBucket", "NotFound"}:
+                        raise
+                    client.create_bucket(Bucket=bucket)
+            await asyncio.to_thread(ensure_backup_bucket)
+            await asyncio.to_thread(client.upload_file, local_path, bucket, key)
+        except Exception as exc:
+            raise HTTPException(status_code=503, detail=f"Không tạo được backup thật; chưa ghi nhận COMPLETED ({type(exc).__name__}).") from exc
+        finally:
+            try:
+                os.unlink(local_path)
+            except OSError:
+                pass
+        storage_path = f"s3://{bucket}/{key}"
         backup_record = BackupHistory(
-            id=uuid.uuid4(),
-            backup_name=backup_name,
-            file_size_bytes=file_size_bytes,
-            storage_path=storage_path,
-            created_by=actor.id,
-            created_at=now,
-            status="COMPLETED",
+            id=uuid.uuid4(), backup_name=backup_name,
+            file_size_bytes=file_size_bytes, storage_path=storage_path,
+            created_by=actor.id, created_at=now, status="COMPLETED",
         )
         self.db.add(backup_record)
 
@@ -464,3 +501,26 @@ class StorageAdminService:
             )
             for b in rows
         ]
+
+    async def get_backup_download_url(self, backup_id: uuid.UUID) -> str:
+        result = await self.db.execute(select(BackupHistory).where(BackupHistory.id == backup_id))
+        backup = result.scalar_one_or_none()
+        if not backup or backup.status != "COMPLETED" or not backup.storage_path:
+            raise HTTPException(status_code=404, detail="Không tìm thấy bản backup đã hoàn tất.")
+        try:
+            bucket_and_key = backup.storage_path.removeprefix("s3://")
+            bucket, key = bucket_and_key.split("/", 1)
+            await asyncio.to_thread(self._s3().head_object, Bucket=bucket, Key=key)
+            client = boto3.client(
+                "s3", endpoint_url=settings.MINIO_PUBLIC_ENDPOINT,
+                aws_access_key_id=settings.MINIO_ROOT_USER,
+                aws_secret_access_key=settings.MINIO_ROOT_PASSWORD,
+                region_name="us-east-1",
+                config=Config(s3={"addressing_style": "path"}, signature_version="s3v4"),
+            )
+            return await asyncio.to_thread(
+                client.generate_presigned_url, "get_object",
+                Params={"Bucket": bucket, "Key": key}, ExpiresIn=900,
+            )
+        except Exception as exc:
+            raise HTTPException(status_code=503, detail="Không thể tạo liên kết tải backup.") from exc

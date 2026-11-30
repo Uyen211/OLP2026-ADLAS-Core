@@ -35,7 +35,7 @@ export interface CalculationBreakdown {
     missing_count: number; hurdle_failed: boolean; contribution_to_total: number;
     dropped_column_ids: string[]; columns: Array<{
       column_id: string; title: string; item_type: string; item_id: string | null;
-      grade_id: string | null; grade_version: number; source_type: string; source_ref: string | null;
+      grade_id: string | null; grade_version: number; source_type: string; source_ref: string | null; submission_id: string | null;
       graded_by: string | null; graded_at: string | null; instructor_feedback: string | null; override_reason: string | null;
       late_penalty_applied: number;
       raw_score: number | null; max_points: number; normalized_score_10: number;

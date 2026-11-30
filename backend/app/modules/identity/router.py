@@ -58,6 +58,7 @@ async def login(
         password=payload.password,
         remember_me=payload.remember_me,
         client_ip=_extract_client_ip(request),
+        user_agent=request.headers.get("user-agent"),
     )
 
 

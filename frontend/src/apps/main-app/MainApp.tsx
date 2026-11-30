@@ -199,7 +199,7 @@ export const MainApp: React.FC = () => {
           path="/courses/:courseId/grades"
           element={
             <ProtectedRoute>
-              <GradeReportPage />
+              <MyGradesPage />
             </ProtectedRoute>
           }
         />

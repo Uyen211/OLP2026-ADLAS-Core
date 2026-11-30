@@ -14,11 +14,14 @@
     "e2e": "playwright test"
   },
   "dependencies": {
+    "@astryxdesign/core": "^0.7.17",
+    "@astryxdesign/theme-neutral": "^0.7.17",
     "@fontsource/dm-sans": "^5.1.0",
     "@fontsource/jetbrains-mono": "^5.1.0",
     "@fontsource/outfit": "^5.1.0",
     "@fontsource/poppins": "^5.1.0",
     "@fontsource/roboto": "^5.1.0",
+    "@stylexjs/stylex": "^0.19.2",
     "@supabase/supabase-js": "^2.43.4",
     "@tiptap/extension-table": "^2.11.5",
     "@tiptap/extension-table-cell": "^2.11.5",
@@ -38,6 +41,7 @@
     "zustand": "^5.0.2"
   },
   "devDependencies": {
+    "@astryxdesign/cli": "^0.7.17",
     "@axe-core/playwright": "^4.14.1",
     "@playwright/test": "^1.65.1",
     "@testing-library/jest-dom": "^6.9.1",

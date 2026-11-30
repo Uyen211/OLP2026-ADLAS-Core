@@ -135,6 +135,14 @@ export const AIRubricProposalPanel: React.FC<Props> = ({ submissionId, vivaRequi
           <span className={`rounded-full border px-3 py-1 text-xs font-semibold ${statusStyles[proposal.evidence_status]}`}>{evidenceLabels[proposal.evidence_status]}</span>
           <span className="text-[11px] text-slate-500">Phiên bản đề xuất {proposal.version} · {new Date(proposal.created_at).toLocaleString("vi-VN")}</span>
         </div>
+        <details className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] text-slate-600">
+          <summary className="cursor-pointer font-semibold text-slate-700">Nguồn tạo đề xuất và dấu kiểm tra</summary>
+          <dl className="mt-2 grid gap-1 sm:grid-cols-2">
+            <div><dt className="inline font-medium">Model: </dt><dd className="inline">{proposal.provider_model || "Không được API cung cấp"}</dd></div>
+            <div><dt className="inline font-medium">Prompt: </dt><dd className="inline">{proposal.prompt_version}</dd></div>
+            <div className="sm:col-span-2"><dt className="inline font-medium">Dấu dữ liệu đầu vào: </dt><dd className="break-all font-mono">{proposal.input_digest_sha256}</dd></div>
+          </dl>
+        </details>
         {proposal.evidence_status === "CONFLICTING" && <div className="flex gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs leading-relaxed text-rose-800"><AlertTriangle className="h-4 w-4 shrink-0" />Có dấu hiệu không nhất quán giữa các nguồn. Đây là cảnh báo cần kiểm tra; không phải kết luận vi phạm.</div>}
         {proposal.evidence_status === "HUMAN_REVIEW" && <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700">Chưa có đủ bài nộp/Viva đã lưu để AI đưa ra đề xuất đáng tin cậy. Hãy mở artifact trong cột Bài nộp và chấm thủ công.</div>}
         {proposal.overall_summary && <p className="rounded-xl bg-slate-50 p-3 text-xs leading-relaxed text-slate-700">{proposal.overall_summary}</p>}

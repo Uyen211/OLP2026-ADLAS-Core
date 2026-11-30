@@ -44,6 +44,12 @@ test("gradebook workspace fits mobile, tablet, and desktop widths", async ({ pag
       body = {
         course_id: courseId, course_name: "Mạng máy tính", structure_version: 1,
         total_weight: 100, is_ready: true, calculated_at: null,
+        categories: [
+          { category_key: "assignments", display_order: 1, weight_percent: 40, is_active: true, version: 1 },
+          { category_key: "attendance", display_order: 2, weight_percent: 10, is_active: true, version: 1 },
+          { category_key: "final", display_order: 3, weight_percent: 30, is_active: true, version: 1 },
+          { category_key: "midterm", display_order: 4, weight_percent: 20, is_active: true, version: 1 },
+        ],
         groups: [{
           id: "group-1", group_name: "Quá trình", category_scope: "PROCESS", weight_percent: 100,
           distribution_mode: "EQUAL", drop_lowest_count: 0, is_hurdle: false, hurdle_min_score: null,
@@ -54,6 +60,7 @@ test("gradebook workspace fits mobile, tablet, and desktop widths", async ({ pag
         }],
         students: [{ user_id: "student-1", user_code: "SV001", full_name: "Trần Gia Hân", email: "student@example.test",
           cells: { "column-1": { grade_id: "grade-1", official_score: 8.5, proposed_ai_score: null, is_overridden: false, version: 1 } },
+          category_scores: { assignments: null, attendance: null, final: null, midterm: null },
           process_score_10: 8.5, final_score_10: null, total_score_10: 8.5, gpa_4: 3.5,
           letter_grade: "B+", hurdle_status: "PASSED", is_provisional: false, missing_columns_count: 0 }],
       };
@@ -69,7 +76,7 @@ test("gradebook workspace fits mobile, tablet, and desktop widths", async ({ pag
     await page.setViewportSize(viewport);
     await page.goto(`/courses/${courseId}/gradebook`);
     await expect(page.getByRole("heading", { name: "Sổ điểm" })).toBeVisible();
-    await expect(page.getByText("Công bố điểm")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Công bố điểm" })).toBeVisible();
     const horizontalOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
     expect(horizontalOverflow, `Gradebook overflows at ${viewport.width}px`).toBe(false);
     if (viewport.width === 390) {

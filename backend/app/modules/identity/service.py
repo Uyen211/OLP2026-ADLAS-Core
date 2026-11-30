@@ -7,6 +7,7 @@ from collections import defaultdict, deque
 from datetime import datetime, timedelta, timezone
 from typing import Awaitable, Callable, Deque, Dict, List, Literal, Optional
 import uuid
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings
@@ -48,7 +49,7 @@ from app.modules.identity.totp import (
     generate_secret,
     verify_totp,
 )
-from app.modules.system.models import User
+from app.modules.system.models import SystemAuthSession, User
 
 MAX_FAILED_ATTEMPTS = 5
 LOCK_DURATION_SECONDS = 900  # 15 minutes (BR-02)
@@ -168,7 +169,10 @@ class AuthService:
             landing=resolve_landing(user.system_role, course_roles),
         )
 
-    async def _issue_token_pair(self, user: User, remember_me: bool = False) -> TokenResponse:
+    async def _issue_token_pair(
+        self, user: User, remember_me: bool = False,
+        client_ip: Optional[str] = None, user_agent: Optional[str] = None,
+    ) -> TokenResponse:
         me = await self._build_me_response(user)
         course_roles_map = {str(item.course_id): item.role for item in me.course_roles}
 
@@ -196,6 +200,19 @@ class AuthService:
             },
             expires_delta=refresh_expires,
         )
+        access_claims = decode_access_token(access_token) or {}
+        refresh_claims = decode_access_token(refresh_token) or {}
+        self.db.add(SystemAuthSession(
+            access_jti=token_identifier(access_token, access_claims),
+            refresh_jti=token_identifier(refresh_token, refresh_claims),
+            user_id=user.id,
+            ip_address=client_ip,
+            user_agent=user_agent,
+            issued_at=datetime.fromtimestamp(int(access_claims["iat"]), tz=timezone.utc),
+            access_expires_at=datetime.fromtimestamp(int(access_claims["exp"]), tz=timezone.utc),
+            refresh_expires_at=datetime.fromtimestamp(int(refresh_claims["exp"]), tz=timezone.utc),
+        ))
+        await self.db.flush()
         return TokenResponse(
             access_token=access_token,
             refresh_token=refresh_token,
@@ -234,9 +251,9 @@ class AuthService:
         password: str,
         remember_me: bool = False,
         client_ip: Optional[str] = None,
+        user_agent: Optional[str] = None,
     ) -> LoginResponse:
         """Validate credentials and authenticate user (without hard IP lockout)."""
-        _ = client_ip
 
         user = await self.repo.get_by_identifier(identifier)
         if user is None:
@@ -270,7 +287,7 @@ class AuthService:
                 expires_in=int(mfa_delta.total_seconds()),
             )
 
-        tokens = await self._issue_token_pair(user, remember_me=remember_me)
+        tokens = await self._issue_token_pair(user, remember_me=remember_me, client_ip=client_ip, user_agent=user_agent)
         return LoginResponse(
             requires_mfa=False,
             access_token=tokens.access_token,
@@ -315,7 +332,7 @@ class AuthService:
         await self.repo.persist_token_revocation(mfa_token, payload, "MFA verification completed")
         revoke_token(mfa_token)
         remember_me = bool(payload.get("remember_me", False))
-        return await self._issue_token_pair(user, remember_me=remember_me)
+        return await self._issue_token_pair(user, remember_me=remember_me, client_ip=client_ip)
 
     async def refresh_tokens(self, refresh_token: str) -> TokenResponse:
         """Rotate refresh token and issue a fresh access token with updated roles."""
@@ -335,6 +352,11 @@ class AuthService:
             raise UnauthorizedTokenException()
 
         await self.repo.persist_token_revocation(refresh_token, payload, "Refresh token rotated")
+        prior_session = (await self.db.execute(select(SystemAuthSession).where(
+            SystemAuthSession.refresh_jti == token_identifier(refresh_token, payload)
+        ))).scalar_one_or_none()
+        if prior_session:
+            prior_session.revoked_at = datetime.now(timezone.utc)
         revoke_token(refresh_token)
         remember_me = bool(payload.get("remember_me", False))
         return await self._issue_token_pair(user, remember_me=remember_me)
@@ -348,6 +370,11 @@ class AuthService:
         payload = decode_access_token(access_token)
         if payload and payload.get("type") == "access":
             await self.repo.persist_token_revocation(access_token, payload, "User logout")
+            session = (await self.db.execute(select(SystemAuthSession).where(
+                SystemAuthSession.access_jti == token_identifier(access_token, payload)
+            ))).scalar_one_or_none()
+            if session:
+                session.revoked_at = datetime.now(timezone.utc)
         revoke_token(access_token)
 
     async def setup_mfa(self, user: User) -> MfaSetupResponse:

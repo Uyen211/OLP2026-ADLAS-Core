@@ -19,7 +19,8 @@ export interface VectorIndexStatus {
   m_parameter: number;
   ef_construction: number;
   indexed_vectors_count: number;
-  avg_query_time_ms: number;
+  avg_query_time_ms?: number | null;
+  index_exists: boolean;
   last_reindexed_at?: string | null;
 }
 

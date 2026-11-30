@@ -171,4 +171,16 @@ export class StorageService {
     }
     return response.json();
   }
+
+  static async getBackupDownloadUrl(backupId: string): Promise<string> {
+    const response = await fetch(`${BASE_URL}/system/database/backups/${backupId}/download`, {
+      headers: getAdminAuthHeaders(),
+    });
+    if (!response.ok) {
+      const err = await response.json().catch(() => ({}));
+      throw new Error(err.detail || "Không thể tạo liên kết tải backup.");
+    }
+    const body = await response.json();
+    return body.url as string;
+  }
 }

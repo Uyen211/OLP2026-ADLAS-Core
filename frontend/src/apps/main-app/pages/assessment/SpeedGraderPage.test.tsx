@@ -24,7 +24,7 @@ vi.mock("../../../../services/assessmentService", () => ({
   },
 }));
 vi.mock("../../../../services/gradebookService", () => ({ gradebookService: { getPublicationStatus } }));
-vi.mock("./AIRubricProposalPanel", () => ({ AIRubricProposalPanel: () => null }));
+vi.mock("./AIRubricProposalPanel", () => ({ AIRubricProposalPanel: () => <div data-testid="ai-rubric-proposal" /> }));
 
 const submission = {
   id: "sub-1", assignment_id: "assignment-1", user_id: "student-1", student_name: "Test Student",
@@ -90,5 +90,18 @@ describe("SpeedGrader two-pane layout", () => {
     fireEvent.click(await screen.findByRole("button", { name: /report\.pdf/ }));
     await waitFor(() => expect(getSubmissionArtifactFile).toHaveBeenCalledWith("sub-1", "pdf-1", undefined));
     expect(await screen.findByTitle("Xem trước report.pdf")).toHaveAttribute("src", "data:application/pdf;base64,JVBERi0xLjQ=");
+  });
+
+  it("shows the AI proposal only in the grading tab, separate from Viva evidence", async () => {
+    renderPage();
+    await screen.findByRole("link", { name: /Mở liên kết/ });
+
+    const proposal = screen.getByTestId("ai-rubric-proposal");
+    fireEvent.click(screen.getByRole("tab", { name: "Minh chứng & Viva" }));
+    expect(proposal).not.toBeVisible();
+    fireEvent.click(screen.getByRole("tab", { name: "Chấm điểm" }));
+    expect(proposal).toBeVisible();
+    fireEvent.click(screen.getByRole("tab", { name: "Minh chứng & Viva" }));
+    expect(proposal).not.toBeVisible();
   });
 });

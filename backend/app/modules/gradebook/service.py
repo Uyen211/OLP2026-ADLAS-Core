@@ -572,6 +572,7 @@ class GradebookService:
                         grade_version=grades.get(uuid.UUID(column.column_id)).version if grades.get(uuid.UUID(column.column_id)) else 0,
                         source_type=grades.get(uuid.UUID(column.column_id)).source_type if grades.get(uuid.UUID(column.column_id)) else "MISSING",
                         source_ref=grades.get(uuid.UUID(column.column_id)).source_ref if grades.get(uuid.UUID(column.column_id)) else None,
+                        submission_id=getattr(grades.get(uuid.UUID(column.column_id)), "submission_id", None) if grades.get(uuid.UUID(column.column_id)) else None,
                         graded_by=grades.get(uuid.UUID(column.column_id)).graded_by if grades.get(uuid.UUID(column.column_id)) else None,
                         graded_at=grades.get(uuid.UUID(column.column_id)).graded_at if grades.get(uuid.UUID(column.column_id)) else None,
                         instructor_feedback=grades.get(uuid.UUID(column.column_id)).instructor_feedback if grades.get(uuid.UUID(column.column_id)) else None,

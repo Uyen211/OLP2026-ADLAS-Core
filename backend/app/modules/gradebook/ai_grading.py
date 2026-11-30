@@ -47,6 +47,9 @@ class AIGradingProposalResponse(BaseModel):
     criteria: List[CriterionProposal]
     version: int
     base_grade_version: int
+    prompt_version: str
+    provider_model: Optional[str] = None
+    input_digest_sha256: str
     created_at: datetime
 
 
@@ -125,7 +128,24 @@ class AIGradingService:
             id=row.id, submission_id=row.submission_id, evidence_status=row.evidence_status,
             status=row.status, overall_summary=row.overall_summary, criteria=criteria,
             version=row.version, base_grade_version=row.base_grade_version, created_at=row.created_at,
+            prompt_version=row.prompt_version, provider_model=row.provider_model,
+            input_digest_sha256=row.input_digest_sha256,
         )
+
+    @staticmethod
+    def _scores_for_current_rubric(context: Any, rubric_scores: Dict[str, Any]) -> Dict[str, Any]:
+        """Ignore stale score keys left by an older rubric version or legacy grading flow."""
+        rubric = getattr(context, "rubric", None)
+        criteria = getattr(rubric, "criteria", None) or []
+        current_ids = {str(criterion.id) for criterion in criteria}
+        if not current_ids:
+            return {}
+        return {str(key): value for key, value in rubric_scores.items() if str(key) in current_ids}
+
+    @staticmethod
+    def _copy_criteria_proposals(criteria: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        """Copy each JSON object before editing so SQLAlchemy detects JSONB changes."""
+        return [dict(item) for item in criteria]
 
     async def _authorize_submission(self, submission_id: uuid.UUID, actor: User, *, include_artifact_evidence: bool = False):
         context = await self.assessment.get_submission_grading_context(
@@ -243,7 +263,7 @@ class AIGradingService:
         self._assert_proposal_fresh(row, context)
         if await self._current_grade_version(context) != payload.expected_grade_version or row.base_grade_version != payload.expected_grade_version:
             raise self._error(409, "E-AIGRADE-GRADE-VERSION", "Điểm đã được cập nhật sau khi tạo đề xuất; tải lại và tạo đề xuất mới.")
-        criteria = list(row.criteria_proposals or [])
+        criteria = self._copy_criteria_proposals(row.criteria_proposals or [])
         item = next((x for x in criteria if x.get("criterion_id") == str(criterion_id)), None)
         if item is None:
             raise self._error(404, "E-AIGRADE-CRITERION", "Không tìm thấy tiêu chí trong đề xuất.")
@@ -312,9 +332,11 @@ class AIGradingService:
         column, grade = await self._grade_target(context)
         if (grade.version if grade else 0) != payload.expected_grade_version or row.base_grade_version != payload.expected_grade_version:
             raise self._error(409, "E-AIGRADE-GRADE-VERSION", "Điểm đã thay đổi; tải lại đề xuất trước khi xem trước.")
-        criteria = list(row.criteria_proposals or [])
+        criteria = self._copy_criteria_proposals(row.criteria_proposals or [])
         count = 0
-        rubric_scores = dict(grade.rubric_scores or {}) if grade else {}
+        rubric_scores = self._scores_for_current_rubric(
+            context, dict(grade.rubric_scores or {}) if grade else {},
+        )
         for item in criteria:
             if item.get("suggested_score") is not None and item.get("evidence_basis") and item.get("rationale") and item.get("action") != "REJECTED":
                 item["final_score"] = item["suggested_score"]
@@ -344,7 +366,7 @@ class AIGradingService:
         column, grade = await self._grade_target(context)
         if (grade.version if grade else 0) != payload.expected_grade_version or row.base_grade_version != payload.expected_grade_version:
             raise self._error(409, "E-AIGRADE-GRADE-VERSION", "Điểm đã thay đổi sau bước xem trước.")
-        criteria = list(row.criteria_proposals or [])
+        criteria = self._copy_criteria_proposals(row.criteria_proposals or [])
         accepted = 0
         for item in criteria:
             if item.get("suggested_score") is not None and item.get("evidence_basis") and item.get("rationale") and item.get("action") != "REJECTED":
@@ -392,7 +414,9 @@ class AIGradingService:
         column, primary_grade = await self._grade_target(context)
         if await self._current_grade_version(context) != expected_grade_version:
             raise self._error(409, "E-AIGRADE-GRADE-VERSION", "Điểm đã được cập nhật; tải lại trước khi áp dụng đề xuất.")
-        rubric_scores = dict(primary_grade.rubric_scores or {}) if primary_grade else {}
+        rubric_scores = self._scores_for_current_rubric(
+            context, dict(primary_grade.rubric_scores or {}) if primary_grade else {},
+        )
         for item in criteria:
             if item.get("final_score") is not None and item.get("action") in {"ACCEPTED", "EDITED"}:
                 rubric_scores[item["criterion_id"]] = float(item["final_score"])
@@ -419,7 +443,8 @@ class AIGradingService:
             grade.graded_by = actor.id
             grade.graded_at = datetime.now(timezone.utc)
             grade.source_type = "MANUAL"
-            grade.source_ref = proposal_id
+            grade.source_ref = context.submission_id
+            grade.submission_id = context.submission_id
             grade.is_overridden = True
             grade.override_reason = "Giảng viên chấp nhận/chỉnh sửa AI rubric proposal"
             grade.version += 1

@@ -48,6 +48,13 @@ export interface Submission {
   late_penalty_applied: number;
   status: "PENDING_VIVA" | "IN_VIVA" | "VIVA_COMPLETED" | "SUBMITTED" | "GRADED" | string;
   artifacts?: SubmissionArtifact[];
+  history_evidence?: {
+    summary_text?: string | null;
+    summary_status?: string | null;
+    viva_status?: string | null;
+    questions: Array<{ id?: string; question_index?: number; question_text?: string; category?: string }>;
+    answers: Record<string, { answer_text?: string; time_spent_seconds?: number | null; submitted_at?: string | null }>;
+  } | null;
 }
 
 export interface SubmissionArtifact {
@@ -427,6 +434,8 @@ export interface SubmissionReviewDetailResponse {
   digest_type?: string | null;
   summary_status?: string | null;
   summary_provider_model?: string | null;
+  summary_prompt_version?: string | null;
+  summary_input_digest_sha256?: string | null;
   digest_metadata?: Record<string, unknown>;
   summarizer_mode?: string | null;
   generation_source?: string | null;
@@ -438,6 +447,8 @@ export interface SubmissionReviewDetailResponse {
     student_name: string;
     status: string;
     question_count: number;
+    provider_model?: string | null;
+    prompt_version?: string | null;
     questions: VivaQuestion[];
     answers: Record<string, VivaAnswerEntry>;
     violation_logs: VivaViolationLog[];

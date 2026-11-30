@@ -17,3 +17,6 @@ export * from "./patterns/DotGridCanvas";
 export * from "./patterns/PageHeader";
 export * from "./patterns/SplitPaneWorkspace";
 export * from "./patterns/StepProgressRail";
+
+// Themes
+export * from "./vacanceTheme";

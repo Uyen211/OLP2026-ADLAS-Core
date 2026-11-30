@@ -269,6 +269,7 @@ class ColumnBreakdownItem(BaseModel):
     grade_version: int = 0
     source_type: str = "MISSING"
     source_ref: Optional[uuid.UUID] = None
+    submission_id: Optional[uuid.UUID] = None
     graded_by: Optional[uuid.UUID] = None
     graded_at: Optional[datetime] = None
     instructor_feedback: Optional[str] = None

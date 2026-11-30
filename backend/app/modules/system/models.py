@@ -48,6 +48,22 @@ class RevokedToken(Base):
     reason = Column(String(255), nullable=True)
 
 
+class SystemAuthSession(Base):
+    """Token identifiers and metadata for active-session monitoring; JWTs are never stored."""
+    __tablename__ = "auth_sessions"
+    __table_args__ = {"schema": "identity"}
+
+    access_jti = Column(String(64), primary_key=True)
+    refresh_jti = Column(String(64), nullable=False, unique=True, index=True)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("identity.users.id", ondelete="CASCADE"), nullable=False, index=True)
+    ip_address = Column(String(45), nullable=True)
+    user_agent = Column(String(255), nullable=True)
+    issued_at = Column(DateTime(timezone=True), nullable=False)
+    access_expires_at = Column(DateTime(timezone=True), nullable=False, index=True)
+    refresh_expires_at = Column(DateTime(timezone=True), nullable=False)
+    revoked_at = Column(DateTime(timezone=True), nullable=True)
+
+
 class SystemQuota(Base):
     """System Quotas configuration for global storage limits."""
     __tablename__ = "system_quotas"

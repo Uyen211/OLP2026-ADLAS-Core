@@ -35,15 +35,19 @@ def mock_admin_user():
 
 
 @pytest.mark.asyncio
-async def test_gateway_metrics_schema_and_status(mock_db_session):
+async def test_gateway_metrics_schema_reports_unavailable_fields_when_kong_is_down(mock_db_session, monkeypatch):
+    import httpx
+    async def mock_get_error(*args, **kwargs):
+        raise httpx.ConnectError("Kong unavailable")
+    monkeypatch.setattr("httpx.AsyncClient.get", mock_get_error)
     service = GatewayAdminService(mock_db_session)
     metrics = await service.get_metrics()
 
-    assert metrics.status == "ONLINE"
-    assert metrics.total_rps > 0
-    assert metrics.average_latency_ms > 0
-    assert 0 <= metrics.success_rate_pct <= 100
-    assert metrics.p95_latency_ms >= metrics.average_latency_ms
+    assert metrics.status == "DEGRADED"
+    assert metrics.telemetry_source == "UNAVAILABLE"
+    assert metrics.total_rps is None
+    assert metrics.average_latency_ms is None
+    assert metrics.success_rate_pct is None
 
 
 @pytest.mark.asyncio
@@ -51,26 +55,18 @@ async def test_modules_health_probes(mock_db_session):
     service = GatewayAdminService(mock_db_session)
     modules = await service.get_modules_health()
 
-    assert len(modules) >= 5
-    module_ids = {m.module_id for m in modules}
-    expected_ids = {"course", "learning", "assessment", "gradebook", "ai"}
-    assert expected_ids.issubset(module_ids)
-
-    for m in modules:
-        assert m.status in ["HEALTHY", "HIGH_LOAD", "UNREACHABLE"]
-        assert m.latency_ms > 0
+    assert len(modules) == 1
+    assert modules[0].module_id == "application-api"
+    assert modules[0].status == "UNKNOWN"
+    assert modules[0].latency_ms is None
 
 
 @pytest.mark.asyncio
 async def test_module_restart_action(mock_db_session, mock_admin_user):
     service = GatewayAdminService(mock_db_session)
-    result = await service.restart_module("assessment", mock_admin_user)
-
-    assert result.module_id == "assessment"
-    assert result.status == "HEALTHY"
-    assert result.restarted_at is not None
-    assert mock_db_session.add.called
-    assert mock_db_session.commit.called
+    with pytest.raises(HTTPException) as exc_info:
+        await service.restart_module("assessment", mock_admin_user)
+    assert exc_info.value.status_code == 409
 
 
 @pytest.mark.asyncio
@@ -198,8 +194,8 @@ async def test_gateway_metrics_fallback_resilient_on_kong_offline(mock_db_sessio
     monkeypatch.setattr("httpx.AsyncClient.get", mock_get_error)
 
     metrics = await service.get_metrics()
-    assert metrics.status == "ONLINE"
-    assert metrics.telemetry_source == "FALLBACK_RESILIENT"
+    assert metrics.status == "DEGRADED"
+    assert metrics.telemetry_source == "UNAVAILABLE"
     assert metrics.kong_telemetry is None
-    assert metrics.total_rps > 0
-    assert metrics.active_connections > 0
+    assert metrics.total_rps is None
+    assert metrics.active_connections is None

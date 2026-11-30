@@ -73,6 +73,16 @@ class SubmissionCreateRequest(BaseModel):
         return v
 
 
+class SubmissionHistoryEvidenceResponse(BaseModel):
+    """Per-learner snapshot used to reopen their own immutable submission version."""
+
+    summary_text: Optional[str] = None
+    summary_status: Optional[str] = None
+    viva_status: Optional[str] = None
+    questions: List[Dict[str, Any]] = Field(default_factory=list)
+    answers: Dict[str, Any] = Field(default_factory=dict)
+
+
 class SubmissionResponse(BaseModel):
     """Response model for a submission."""
 
@@ -96,6 +106,7 @@ class SubmissionResponse(BaseModel):
     late_penalty_applied: float
     status: str
     artifacts: List[SubmissionArtifactResponse] = Field(default_factory=list)
+    history_evidence: Optional[SubmissionHistoryEvidenceResponse] = None
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -279,6 +290,8 @@ class SubmissionReviewDetailResponse(BaseModel):
     ai_digest_summary: Optional[str] = None
     summary_status: Optional[str] = None
     summary_provider_model: Optional[str] = None
+    summary_prompt_version: Optional[str] = None
+    summary_input_digest_sha256: Optional[str] = None
     digest_type: Optional[str] = None
     digest_metadata: Dict[str, Any] = Field(default_factory=dict)
     summarizer_mode: Optional[str] = None

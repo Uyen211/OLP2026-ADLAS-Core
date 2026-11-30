@@ -61,7 +61,7 @@ export const CourseSubNav: React.FC<CourseSubNavProps> = ({
   const navItems = [
     {
       id: "overview" as const,
-      label: "Tổng quan & Đề cương",
+      label: "Tổng quan · Đề cương · Chuẩn đầu ra",
       path: `/courses/${courseId}`,
       icon: BookOpen,
       show: true,
@@ -96,8 +96,8 @@ export const CourseSubNav: React.FC<CourseSubNavProps> = ({
     },
     {
       id: "gradebook" as const,
-      label: isInstructor ? "Bảng điểm & Báo cáo" : "Bảng điểm của tôi",
-      path: isInstructor ? `/courses/${courseId}/reports` : `/courses/${courseId}/grades`,
+      label: isInstructor ? "Bảng điểm & Báo cáo" : "Điểm của tôi",
+      path: isInstructor ? `/courses/${courseId}/reports` : `/courses/${courseId}/my-grades`,
       icon: GraduationCap,
       show: true,
     },
@@ -109,7 +109,7 @@ export const CourseSubNav: React.FC<CourseSubNavProps> = ({
     if (p.includes("/question-bank")) return "question-bank";
     if (p.includes("/roster") || p.includes("/groups")) return "roster";
     if (p.includes("/attendance")) return "attendance";
-    if (p.includes("/reports") || p.includes("/grades")) return "gradebook";
+    if (p.includes("/reports") || p.includes("/grades") || p.endsWith("/my-grades")) return "gradebook";
     if (
       p.includes("/assignments/") ||
       p.includes("/exams") ||
@@ -130,31 +130,19 @@ export const CourseSubNav: React.FC<CourseSubNavProps> = ({
 
   return (
     <div className="border-b border-[rgba(127,187,221,0.55)] bg-white">
-      {/* Breadcrumbs */}
-      <div className="mx-auto max-w-7xl px-4 py-2.5 sm:px-6 lg:px-8">
-        <nav className="flex items-center gap-1.5 text-xs text-[#4A5F75]">
-          <Link
-            to="/courses"
-            className="font-mm-ui font-medium text-[#4A5F75] transition-colors hover:text-[#0F2236]"
-          >
-            Môn học của tôi
+      <div className="mx-auto max-w-7xl px-4 py-3 sm:px-6 lg:px-8">
+        <div className="flex flex-col gap-1">
+          <Link to="/courses" className="inline-flex min-h-7 w-fit items-center gap-1 text-xs font-medium text-[#4A5F75] hover:text-[#F58B05]">
+            <ChevronRight className="h-3 w-3 rotate-180" /> Môn học của tôi
           </Link>
-          <ChevronRight className="h-3.5 w-3.5 text-[#7FBBDD]" />
-          <Link
-            to={`/courses/${courseId}`}
-            className="font-mm-ui font-semibold text-[#0F2236] transition-colors hover:text-[#F58B05]"
-          >
-            {courseDisplayName}
-          </Link>
-          {currentTabId !== "overview" && (
-            <>
-              <ChevronRight className="h-3.5 w-3.5 text-[#7FBBDD]" />
-              <span className="font-mm-ui font-medium text-[#F58B05]">
-                {navItems.find((i) => i.id === currentTabId)?.label}
-              </span>
-            </>
-          )}
-        </nav>
+          <h1 className="font-mm-display text-xl font-bold tracking-tight text-[#0F2236] sm:text-2xl">
+            {course?.name || activeCourseName || "Không gian môn học"}
+          </h1>
+          <p className="text-xs font-medium text-[#4A5F75]">
+            {course ? `${course.course_code} · ${course.section_code} · ${course.semester}` : courseDisplayName}
+            {currentTabId !== "overview" ? ` · ${navItems.find((item) => item.id === currentTabId)?.label}` : ""}
+          </p>
+        </div>
       </div>
 
       {/* Unified Single-Level Course Navigation */}
@@ -172,7 +160,7 @@ export const CourseSubNav: React.FC<CourseSubNavProps> = ({
                   to={item.path}
                   className={`inline-flex items-center gap-2 border-b-2 px-3.5 py-2.5 font-mm-ui text-sm font-semibold transition-colors whitespace-nowrap ${
                     isActive
-                      ? "border-[#F58B05] text-[#0F2236] bg-[#F5FBFD]"
+                      ? "border-[#F58B05] text-[#8A4700] bg-[#FFF7E8]"
                       : "border-transparent text-[#4A5F75] hover:border-[rgba(127,187,221,0.55)] hover:text-[#0F2236]"
                   }`}
                 >

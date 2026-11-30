@@ -23,7 +23,8 @@ class VectorIndexStatus(BaseModel):
     m_parameter: int = 16
     ef_construction: int = 64
     indexed_vectors_count: int
-    avg_query_time_ms: float
+    avg_query_time_ms: Optional[float] = None
+    index_exists: bool = False
     last_reindexed_at: Optional[datetime] = None
 
 
@@ -32,8 +33,8 @@ class StorageBucketStats(BaseModel):
     description: str
     object_count: int
     size_mb: float
-    max_quota_mb: float
-    usage_pct: float
+    max_quota_mb: Optional[float] = None
+    usage_pct: Optional[float] = None
     status: Literal["NORMAL", "WARNING", "FULL"] = "NORMAL"
 
 

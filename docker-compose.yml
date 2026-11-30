@@ -102,6 +102,7 @@ services:
       SCALITY_ACCESS_KEY_ID: ${MINIO_ROOT_USER:-minio_admin}
       SCALITY_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:-minio_secure_password}
       S3DATAPATH: /data
+      ENDPOINT: "localhost,minio,adlas-storage"
     volumes:
       - minio_data:/data
     ports:
@@ -124,6 +125,8 @@ services:
       - .env
     environment:
       REPOMIX_SERVICE_URL: "http://repomix:3000"
+      MINIO_ENDPOINT: "http://minio:8000"
+      MINIO_PUBLIC_ENDPOINT: "${MINIO_PUBLIC_ENDPOINT:-http://localhost:9000}"
     volumes:
       - uploads_data:/app/uploads
     ports:

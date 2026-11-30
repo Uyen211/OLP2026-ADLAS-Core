@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: MIT
 
 from typing import List
+import uuid
 from fastapi import APIRouter, Depends, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db
@@ -155,3 +156,14 @@ async def get_backup_history(
     """Retrieve chronological list of academic database snapshots."""
     service = StorageAdminService(db)
     return await service.get_backup_history()
+
+
+@router.get("/database/backups/{backup_id}/download")
+async def get_backup_download_url(
+    backup_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    admin: User = Depends(get_current_admin),
+):
+    """Create a short-lived download URL for a completed backup object."""
+    service = StorageAdminService(db)
+    return {"url": await service.get_backup_download_url(backup_id)}

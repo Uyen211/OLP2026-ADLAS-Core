@@ -114,8 +114,8 @@ export class SystemAuthService {
     });
 
     if (!response.ok) {
-      // If endpoint returns error or not ready, fallback to empty array
-      return [];
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(errorData.detail || "Failed to fetch active sessions");
     }
 
     return response.json();

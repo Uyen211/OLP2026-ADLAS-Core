@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from datetime import datetime, timezone
 from sqlalchemy import select
 from app.core.security import decode_access_token, hash_password, revoke_token, token_identifier
-from app.modules.system.models import RevokedToken, User
+from app.modules.system.models import RevokedToken, SystemAuthSession, User
 from app.modules.system.repository import SystemRepository
 from app.modules.system.schemas import (
     CourseRoleAssignRequest,
@@ -257,6 +257,28 @@ class SystemAuthService:
     ) -> dict:
         """Persist revocation so all API workers reject the session immediately."""
         token = request_payload.session_id
+        tracked = (await self.db.execute(select(SystemAuthSession).where(
+            SystemAuthSession.access_jti == token,
+            SystemAuthSession.revoked_at.is_(None),
+            SystemAuthSession.access_expires_at > datetime.now(timezone.utc),
+        ))).scalar_one_or_none()
+        if tracked:
+            for jti, expires_at in (
+                (tracked.access_jti, tracked.access_expires_at),
+                (tracked.refresh_jti, tracked.refresh_expires_at),
+            ):
+                existing = await self.db.execute(select(RevokedToken.jti).where(RevokedToken.jti == jti))
+                if existing.scalar_one_or_none() is None:
+                    self.db.add(RevokedToken(jti=jti, user_id=tracked.user_id, expires_at=expires_at, reason=request_payload.reason))
+            tracked.revoked_at = datetime.now(timezone.utc)
+            await self.db.flush()
+            await self.repo.log_audit(
+                actor_id=actor.id, actor_email=actor.email, action="SESSION_REVOKED", module="identity",
+                details={"revoked_session_id": tracked.access_jti, "reason": request_payload.reason},
+                ip_address=ip_address, user_agent=user_agent, severity="WARNING",
+            )
+            return {"status": "success", "message": "Session has been revoked immediately."}
+
         claims = decode_access_token(token)
         if claims is None or claims.get("type") not in {"access", "refresh"} or "sub" not in claims or "exp" not in claims:
             raise HTTPException(status_code=422, detail={"code": "INVALID_SESSION", "message": "Session token không hợp lệ hoặc đã hết hạn."})
@@ -295,3 +317,21 @@ class SystemAuthService:
             "status": "success",
             "message": "Session has been revoked immediately."
         }
+
+    async def list_active_sessions(self):
+        """Return unexpired sessions issued after session tracking was enabled."""
+        from app.modules.system.schemas import ActiveSessionResponse
+        now = datetime.now(timezone.utc)
+        result = await self.db.execute(
+            select(SystemAuthSession, User)
+            .join(User, User.id == SystemAuthSession.user_id)
+            .where(SystemAuthSession.revoked_at.is_(None), SystemAuthSession.access_expires_at > now)
+            .order_by(SystemAuthSession.issued_at.desc())
+            .limit(500)
+        )
+        return [ActiveSessionResponse(
+            session_id=session.access_jti, user_id=user.id, email=user.email,
+            user_code=user.user_code, full_name=user.full_name, system_role=user.system_role,
+            ip_address=session.ip_address, user_agent=session.user_agent,
+            issued_at=session.issued_at, expires_at=session.access_expires_at, status="ACTIVE",
+        ) for session, user in result.all()]

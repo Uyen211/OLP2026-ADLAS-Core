@@ -19,14 +19,14 @@ class KongLiveTelemetry(BaseModel):
 
 
 class GatewayMetricsResponse(BaseModel):
-    status: Literal["ONLINE", "DEGRADED", "OFFLINE"] = "ONLINE"
-    telemetry_source: Literal["KONG_LIVE", "FALLBACK_RESILIENT"] = "FALLBACK_RESILIENT"
-    total_rps: float = Field(..., ge=0, description="Requests per second")
-    average_latency_ms: float = Field(..., ge=0, description="Average response latency in ms")
-    success_rate_pct: float = Field(..., ge=0, le=100, description="Successful requests percentage")
-    p95_latency_ms: float = Field(..., ge=0, description="95th percentile latency")
-    p99_latency_ms: float = Field(..., ge=0, description="99th percentile latency")
-    active_connections: int = Field(..., ge=0, description="Current open connections")
+    status: Literal["ONLINE", "DEGRADED", "OFFLINE"] = "DEGRADED"
+    telemetry_source: Literal["KONG_LIVE", "UNAVAILABLE"] = "UNAVAILABLE"
+    total_rps: Optional[float] = Field(None, ge=0, description="Unavailable unless collected from a metrics source")
+    average_latency_ms: Optional[float] = Field(None, ge=0)
+    success_rate_pct: Optional[float] = Field(None, ge=0, le=100)
+    p95_latency_ms: Optional[float] = Field(None, ge=0)
+    p99_latency_ms: Optional[float] = Field(None, ge=0)
+    active_connections: Optional[int] = Field(None, ge=0)
     timestamp: datetime = Field(default_factory=datetime.utcnow)
     kong_telemetry: Optional[KongLiveTelemetry] = None
 
@@ -35,10 +35,10 @@ class ServiceModuleHealth(BaseModel):
     module_id: str
     name: str
     route_prefix: str
-    status: Literal["HEALTHY", "HIGH_LOAD", "UNREACHABLE"]
-    req_per_min: int
-    error_rate_pct: float
-    latency_ms: float
+    status: Literal["HEALTHY", "HIGH_LOAD", "UNREACHABLE", "UNKNOWN"]
+    req_per_min: Optional[int] = None
+    error_rate_pct: Optional[float] = None
+    latency_ms: Optional[float] = None
     last_restart: Optional[datetime] = None
 
 

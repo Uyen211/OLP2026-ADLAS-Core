@@ -3,10 +3,9 @@
 
 import ipaddress
 import logging
-import random
 import uuid
 from datetime import datetime
-from typing import Dict, List, Literal, Optional
+from typing import Dict, List, Optional
 import httpx
 from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -42,53 +41,7 @@ class GatewayAdminService:
 
     _ip_whitelist: Dict[uuid.UUID, IpWhitelistEntry] = {}
 
-    _modules_health: Dict[str, ServiceModuleHealth] = {
-        "course": ServiceModuleHealth(
-            module_id="course",
-            name="Course & Class Management",
-            route_prefix="/api/v1/course",
-            status="HEALTHY",
-            req_per_min=420,
-            error_rate_pct=0.02,
-            latency_ms=28.5,
-        ),
-        "learning": ServiceModuleHealth(
-            module_id="learning",
-            name="Interactive Learning Materials",
-            route_prefix="/api/v1/learning",
-            status="HEALTHY",
-            req_per_min=680,
-            error_rate_pct=0.05,
-            latency_ms=35.2,
-        ),
-        "assessment": ServiceModuleHealth(
-            module_id="assessment",
-            name="Examination & Testing",
-            route_prefix="/api/v1/assessment",
-            status="HEALTHY",
-            req_per_min=310,
-            error_rate_pct=0.01,
-            latency_ms=42.0,
-        ),
-        "gradebook": ServiceModuleHealth(
-            module_id="gradebook",
-            name="Gradebook & SpeedGrader",
-            route_prefix="/api/v1/gradebook",
-            status="HEALTHY",
-            req_per_min=190,
-            error_rate_pct=0.00,
-            latency_ms=24.1,
-        ),
-        "ai": ServiceModuleHealth(
-            module_id="ai",
-            name="AI Socratic & Viva Sandbox",
-            route_prefix="/api/v1/ai",
-            status="HEALTHY",
-            req_per_min=145,
-            error_rate_pct=0.08,
-            latency_ms=88.4,
-        ),
-    }
+    _modules_health: Dict[str, ServiceModuleHealth] = {}
 
     def __init__(self, db: AsyncSession):
         self.db = db
@@ -99,13 +52,8 @@ class GatewayAdminService:
         Attempts to query Kong Admin API directly; falls back seamlessly to
         resilient telemetry if Kong Admin API is unreachable.
         """
-        jitter = random.uniform(-2.0, 2.0)
-        base_rps = 342.0 + jitter
-        base_latency = 45.2 + (jitter * 0.5)
-
         kong_telemetry: Optional[KongLiveTelemetry] = None
-        source: Literal["KONG_LIVE", "FALLBACK_RESILIENT"] = "FALLBACK_RESILIENT"
-        active_conns = 1840 + int(jitter * 10)
+        source = "UNAVAILABLE"
 
         # Attempt to probe Kong Admin API status endpoint
         try:
@@ -133,19 +81,19 @@ class GatewayAdminService:
                         database_reachable=db_reachable,
                     )
                     source = "KONG_LIVE"
-                    active_conns = live_active if live_active > 0 else active_conns
         except Exception as exc:
             logger.debug(f"Kong Admin API not reachable at {settings.KONG_ADMIN_URL}/status: {exc}")
 
+        is_live = kong_telemetry is not None
         return GatewayMetricsResponse(
-            status="ONLINE",
+            status="ONLINE" if is_live else "DEGRADED",
             telemetry_source=source,
-            total_rps=round(base_rps, 1),
-            average_latency_ms=round(base_latency, 1),
-            success_rate_pct=99.8,
-            p95_latency_ms=round(base_latency * 1.8, 1),
-            p99_latency_ms=round(base_latency * 2.6, 1),
-            active_connections=active_conns,
+            total_rps=None,
+            average_latency_ms=None,
+            success_rate_pct=None,
+            p95_latency_ms=None,
+            p99_latency_ms=None,
+            active_connections=kong_telemetry.connections_active if is_live else None,
             timestamp=datetime.utcnow(),
             kong_telemetry=kong_telemetry,
         )
@@ -154,7 +102,13 @@ class GatewayAdminService:
         """
         Probe health status across all modular business subsystems.
         """
-        return list(self._modules_health.values())
+        # Business modules share one process; per-module traffic telemetry is not instrumented.
+        return [ServiceModuleHealth(
+            module_id="application-api",
+            name="ADLAS API (modular monolith)",
+            route_prefix="/api/v1",
+            status="UNKNOWN",
+        )]
 
     async def restart_module(
         self,
@@ -166,17 +120,10 @@ class GatewayAdminService:
         """
         Emergency restart process for a specific backend service module (AC-03).
         """
-        if module_id not in self._modules_health:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"Service module '{module_id}' not found.",
-            )
-
-        mod = self._modules_health[module_id]
-        mod.status = "HEALTHY"
-        mod.latency_ms = 25.0
-        mod.error_rate_pct = 0.00
-        mod.last_restart = datetime.utcnow()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Per-module restart is unavailable because modules share the API process.",
+        )
 
         # Audit trail (BR-SYS-03)
         audit = SystemAuditLog(

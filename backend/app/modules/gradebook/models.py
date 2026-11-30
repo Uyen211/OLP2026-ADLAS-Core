@@ -106,6 +106,7 @@ class Grade(Base):
     graded_at = Column(DateTime(timezone=True), nullable=True)
     source_type = Column(String(20), nullable=False, default="LEGACY")
     source_ref = Column(UUID(as_uuid=True), nullable=True)
+    submission_id = Column(UUID(as_uuid=True), ForeignKey("assessment.assignment_submissions.id", ondelete="SET NULL"), nullable=True)
     late_penalty_applied = Column(Numeric(8, 2), nullable=False, default=0)
     version = Column(Integer, nullable=False, default=1)
 

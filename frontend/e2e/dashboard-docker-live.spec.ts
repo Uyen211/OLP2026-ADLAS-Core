@@ -16,7 +16,7 @@ test("teacher sees a real group submission task from the Docker API", async ({ p
   await expect(submissionTask).toHaveAttribute("href", new RegExp(`/assignments/${assignmentId}/speedgrader$`));
 
   await page.getByRole("button", { name: /Thông báo/ }).click();
-  const submissionNotice = page.getByRole("link", { name: /Có bài nộp mới/ });
+  const submissionNotice = page.locator(`a[href*="/assignments/${assignmentId}/speedgrader"]`).filter({ hasText: "Có bài nộp mới" });
   await expect(submissionNotice).toBeVisible();
   await submissionNotice.click();
   await expect(page).toHaveURL(new RegExp(`/assignments/${assignmentId}/speedgrader$`));

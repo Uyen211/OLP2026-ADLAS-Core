@@ -10,7 +10,6 @@ import {
   Calendar,
   ClipboardList,
   FolderTree,
-  GraduationCap,
   LayoutDashboard,
   Sparkles,
   User,
@@ -74,18 +73,6 @@ export const AppSidebar: React.FC = () => {
           icon: Users,
           active: location.pathname.includes("/roster"),
         },
-        ...(isInstructorInCourse
-          ? [
-              {
-                label: "Sổ điểm & Báo cáo",
-                to: `/courses/${currentCourseId}/reports`,
-                icon: GraduationCap,
-                active:
-                  location.pathname.includes("/reports") ||
-                  location.pathname.includes("/grades"),
-              },
-            ]
-          : []),
       ]
     : [];
 

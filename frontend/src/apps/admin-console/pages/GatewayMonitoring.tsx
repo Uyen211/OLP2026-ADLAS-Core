@@ -213,20 +213,20 @@ export const GatewayMonitoring: React.FC = () => {
           </div>
           <div className="mt-3 flex items-baseline gap-2">
             <span className="text-2xl font-bold text-slate-900 tracking-tight">
-              {metrics?.status || "ONLINE"}
+              {metrics?.status || "UNKNOWN"}
             </span>
             <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${
               metrics?.telemetry_source === "KONG_LIVE"
                 ? "text-emerald-700 bg-emerald-50 border-emerald-200"
                 : "text-amber-700 bg-amber-50 border-amber-200"
             }`}>
-              {metrics?.telemetry_source === "KONG_LIVE" ? "Kong Live" : "Resilient Fallback"}
+              {metrics?.telemetry_source === "KONG_LIVE" ? "Kong Live" : "Telemetry unavailable"}
             </span>
           </div>
           <p className="text-[11px] text-slate-400 mt-1">
             {metrics?.kong_telemetry?.is_live
               ? `Kong Port 8001 trực tiếp (${metrics.kong_telemetry.total_requests} reqs)`
-              : "Kong Declarative In-Memory Proxy"}
+              : "Không kết nối được Kong Admin API; số liệu đang để trống."}
           </p>
         </div>
 
@@ -238,13 +238,13 @@ export const GatewayMonitoring: React.FC = () => {
           </div>
           <div className="mt-3 flex items-baseline gap-2">
             <span className="text-2xl font-bold text-slate-900 tracking-tight">
-              {metrics?.total_rps ? `${metrics.total_rps} req/s` : "342 req/s"}
+              {metrics?.total_rps == null ? "Chưa có telemetry" : `${metrics.total_rps} req/s`}
             </span>
           </div>
           <p className="text-[11px] text-slate-400 mt-1">
             {metrics?.kong_telemetry?.is_live
               ? `${metrics.kong_telemetry.connections_active} active (R:${metrics.kong_telemetry.connections_reading} W:${metrics.kong_telemetry.connections_writing})`
-              : `${metrics?.active_connections || 1840} active edge connections`}
+              : "Không có số liệu kết nối từ Kong."}
           </p>
         </div>
 
@@ -256,14 +256,14 @@ export const GatewayMonitoring: React.FC = () => {
           </div>
           <div className="mt-3 flex items-baseline gap-2">
             <span className="text-2xl font-bold text-slate-900 tracking-tight">
-              {metrics?.average_latency_ms ? `${metrics.average_latency_ms} ms` : "45.2 ms"}
+              {metrics?.average_latency_ms == null ? "—" : `${metrics.average_latency_ms} ms`}
             </span>
             <span
               className={`text-xs px-2 py-0.5 rounded-full font-medium border ${getLatencyBadgeColor(
-                metrics?.average_latency_ms || 45
+                metrics?.average_latency_ms ?? 999
               )}`}
             >
-              p95: {metrics?.p95_latency_ms || 81} ms
+              p95: {metrics?.p95_latency_ms == null ? "—" : `${metrics.p95_latency_ms} ms`}
             </span>
           </div>
           <p className="text-[11px] text-slate-400 mt-1">Green: &lt;100ms | Amber: 100-300ms</p>
@@ -277,7 +277,7 @@ export const GatewayMonitoring: React.FC = () => {
           </div>
           <div className="mt-3 flex items-baseline gap-2">
             <span className="text-2xl font-bold text-slate-900 tracking-tight">
-              {metrics?.success_rate_pct ? `${metrics.success_rate_pct}%` : "99.8%"}
+              {metrics?.success_rate_pct == null ? "—" : `${metrics.success_rate_pct}%`}
             </span>
             <span className="text-xs text-slate-500 font-mono">HTTP 2xx/3xx</span>
           </div>
@@ -324,34 +324,36 @@ export const GatewayMonitoring: React.FC = () => {
                           ? "success"
                           : mod.status === "HIGH_LOAD"
                           ? "warning"
-                          : "danger"
+                          : mod.status === "UNREACHABLE"
+                          ? "danger"
+                          : "neutral"
                       }
                     >
                       {mod.status}
                     </Badge>
                   </td>
                   <td className="px-6 py-4 font-mono text-xs text-slate-700">
-                    {mod.req_per_min} req/min
+                    {mod.req_per_min == null ? "—" : `${mod.req_per_min} req/min`}
                   </td>
                   <td className="px-6 py-4">
                     <span
                       className={`text-xs font-mono font-medium px-2 py-0.5 rounded ${getLatencyBadgeColor(
-                        mod.latency_ms
+                        mod.latency_ms ?? 999
                       )}`}
                     >
-                      {mod.latency_ms} ms
+                      {mod.latency_ms == null ? "—" : `${mod.latency_ms} ms`}
                     </span>
                   </td>
                   <td className="px-6 py-4 font-mono text-xs text-slate-600">
-                    {mod.error_rate_pct.toFixed(2)}%
+                    {mod.error_rate_pct == null ? "—" : `${mod.error_rate_pct.toFixed(2)}%`}
                   </td>
                   <td className="px-6 py-4 text-right">
                     <button
                       type="button"
-                      disabled={restartingModuleId === mod.module_id}
+                      disabled={restartingModuleId === mod.module_id || mod.status === "UNKNOWN"}
                       onClick={() => handleRestartModule(mod)}
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-pill text-xs font-medium text-slate-700 bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:text-slate-900 transition-colors disabled:opacity-50"
-                      title="Trigger hot restart (AC-03)"
+                      title="Không hỗ trợ restart từng module trong tiến trình API dùng chung"
                     >
                       <RotateCw
                         className={`w-3.5 h-3.5 ${

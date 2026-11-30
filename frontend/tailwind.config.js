@@ -12,6 +12,13 @@ export default {
   theme: {
     extend: {
       colors: {
+        vacance: {
+          ocean: "#017b9b",
+          mojito: "#00c0ba",
+          pink: "#fd8ba8",
+          honey: "#fdbd6c",
+          sand: "#dec9b8",
+        },
         brand: {
           deep: "#17437d",
           primary: "#1456f0",
