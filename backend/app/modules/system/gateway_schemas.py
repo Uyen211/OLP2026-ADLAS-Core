@@ -39,6 +39,9 @@ class ServiceModuleHealth(BaseModel):
     error_rate_pct: Optional[float] = None
     latency_ms: Optional[float] = None
     last_restart: Optional[datetime] = None
+    source: Optional[str] = None
+    measured_at: Optional[datetime] = None
+    freshness_seconds: Optional[int] = None
 
 
 class RateLimitConfig(BaseModel):

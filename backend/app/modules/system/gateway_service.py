@@ -8,6 +8,7 @@ from typing import Dict, List, Optional
 import httpx
 from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import text
 from app.core.config import settings
 from app.modules.system.gateway_schemas import (
     GatewayMetricsResponse,
@@ -73,6 +74,22 @@ class GatewayAdminService:
             logger.debug(f"Kong Admin API not reachable at {settings.KONG_ADMIN_URL}/status: {exc}")
 
         is_live = kong_telemetry is not None
+        measured_at = datetime.now(timezone.utc)
+        await self.db.execute(text("""INSERT INTO system.service_health_probes
+            (component_id,name,endpoint,status,latency_ms,checked_at,last_success_at,threshold_ms,details)
+            VALUES ('kong-gateway','Kong API Gateway',:endpoint,:status,:latency,:checked,:success,1500,
+                    CAST(:details AS jsonb))
+            ON CONFLICT (component_id) DO UPDATE SET status=EXCLUDED.status,
+              latency_ms=EXCLUDED.latency_ms,checked_at=EXCLUDED.checked_at,
+              last_success_at=EXCLUDED.last_success_at,details=EXCLUDED.details"""), {
+            "endpoint": f"{settings.KONG_ADMIN_URL}/status",
+            "status": "HEALTHY" if is_live else "UNHEALTHY",
+            "latency": None,
+            "checked": measured_at,
+            "success": measured_at if is_live else None,
+            "details": '{"source":"KONG_ADMIN_STATUS"}',
+        })
+        await self.db.commit()
         return GatewayMetricsResponse(
             status="ONLINE" if is_live else "DEGRADED",
             telemetry_source=source,
@@ -82,7 +99,7 @@ class GatewayAdminService:
             p95_latency_ms=None,
             p99_latency_ms=None,
             active_connections=kong_telemetry.connections_active if is_live else None,
-            timestamp=datetime.utcnow(),
+            timestamp=measured_at,
             kong_telemetry=kong_telemetry,
         )
 
@@ -90,9 +107,6 @@ class GatewayAdminService:
         """
         Probe health status across all modular business subsystems.
         """
-        # Business modules share one process; per-module traffic telemetry is not
-        # instrumented. Return explicit UNKNOWN rows instead of inventing traffic
-        # numbers or collapsing five required modules into one fake probe.
         modules = (
             ("course", "Course & roster", "/api/v1/courses"),
             ("learning", "Learning materials", "/api/v1/learning"),
@@ -100,18 +114,19 @@ class GatewayAdminService:
             ("gradebook", "Gradebook & grading", "/api/v1/gradebook"),
             ("ai", "AI services", "/api/v1/ai"),
         )
-        return [
-            ServiceModuleHealth(
-                module_id=module_id,
-                name=name,
-                route_prefix=route_prefix,
-                status="UNKNOWN",
-                req_per_min=None,
-                error_rate_pct=None,
-                latency_ms=None,
-            )
-            for module_id, name, route_prefix in modules
-        ]
+        rows = (await self.db.execute(text("""SELECT component_id,status,latency_ms,checked_at,
+            EXTRACT(EPOCH FROM (NOW()-checked_at))::INTEGER AS freshness_seconds
+            FROM system.service_health_probes
+            WHERE component_id IN ('course','learning','examination','gradebook','ai')"""))).mappings().all()
+        by_id = {row["component_id"]: row for row in rows}
+        return [ServiceModuleHealth(
+            module_id=module_id, name=name, route_prefix=route_prefix,
+            status=(by_id[module_id]["status"] if module_id in by_id and by_id[module_id]["status"] in {"HEALTHY", "DEGRADED"} else "UNKNOWN"),
+            latency_ms=None if module_id not in by_id else by_id[module_id]["latency_ms"],
+            source="system.service_health_probes" if module_id in by_id else "NOT_MEASURED",
+            measured_at=None if module_id not in by_id else by_id[module_id]["checked_at"],
+            freshness_seconds=None if module_id not in by_id else by_id[module_id]["freshness_seconds"],
+        ) for module_id, name, route_prefix in modules]
 
     async def restart_module(
         self,
