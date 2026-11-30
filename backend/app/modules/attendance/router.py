@@ -73,9 +73,9 @@ def _pin_digest(pin: str) -> str:
 
 async def _sync_attendance_grade(db: AsyncSession, course_id: uuid.UUID, actor: User | None) -> None:
     """Publish a traceable attendance average to a dedicated configured attendance group."""
-    policy=(await db.execute(text("SELECT * FROM learning.course_attendance_policies WHERE course_id=:c"),{"c":course_id})).mappings().first()
+    policy=(await db.execute(text("SELECT * FROM attendance.course_policies WHERE course_id=:c"),{"c":course_id})).mappings().first()
     if policy is None: return
-    sessions=(await db.execute(text("SELECT id FROM learning.attendance_sessions WHERE course_id=:c AND status='CLOSED' ORDER BY starts_at"),{"c":course_id})).scalars().all()
+    sessions=(await db.execute(text("SELECT id FROM attendance.sessions WHERE course_id=:c AND status='CLOSED' ORDER BY starts_at"),{"c":course_id})).scalars().all()
     if not sessions: return
     groups=(await db.execute(text("""SELECT id,distribution_mode FROM gradebook.gradebook_groups
         WHERE course_id=:c AND category_scope='attendance' AND is_active=true
@@ -97,7 +97,7 @@ async def _sync_attendance_grade(db: AsyncSession, course_id: uuid.UUID, actor: 
         AND contextual_role='STUDENT' AND enrollment_status='ACTIVE'"""),{"c":course_id})).scalars().all()
     for student_id in rosters:
         rows=(await db.execute(text("""SELECT s.id,s.title,s.starts_at,r.status,r.checked_in_at,r.check_in_method
-            FROM learning.attendance_sessions s LEFT JOIN learning.attendance_records r
+            FROM attendance.sessions s LEFT JOIN attendance.records r
               ON r.session_id=s.id AND r.student_id=:u
             WHERE s.course_id=:c AND s.status='CLOSED' ORDER BY s.starts_at"""),{"u":student_id,"c":course_id})).mappings().all()
         earned=sum(1 for row in rows if row["status"] in {"PRESENT","LATE"} or
@@ -127,14 +127,14 @@ async def _sync_attendance_grade(db: AsyncSession, course_id: uuid.UUID, actor: 
 
 async def _issue_generation(db: AsyncSession, session_id: uuid.UUID, rotation: int):
     now = datetime.now(timezone.utc)
-    row = (await db.execute(text("""SELECT COALESCE(MAX(generation),0) FROM learning.attendance_session_tokens
+    row = (await db.execute(text("""SELECT COALESCE(MAX(generation),0) FROM attendance.session_tokens
         WHERE session_id=:sid"""), {"sid": session_id})).scalar_one()
     generation = int(row) + 1
     qr_token = hmac.new(settings.SECRET_KEY.encode(), f"qr:{session_id}:{generation}".encode(), hashlib.sha256).hexdigest()
     pin_number = int.from_bytes(hmac.new(settings.SECRET_KEY.encode(), f"pin:{session_id}:{generation}".encode(), hashlib.sha256).digest()[:4], "big") % 1_000_000
     pin = f"{pin_number:06d}"
     end = now + timedelta(seconds=rotation)
-    await db.execute(text("""INSERT INTO learning.attendance_session_tokens
+    await db.execute(text("""INSERT INTO attendance.session_tokens
         (session_id,generation,qr_token_hash,pin_hmac,valid_from,valid_until)
         VALUES (:sid,:gen,:qr,:pin,:start,:end)"""),
         {"sid":session_id,"gen":generation,"qr":hashlib.sha256(qr_token.encode()).hexdigest(),
@@ -150,11 +150,12 @@ async def create_session(course_id: uuid.UUID, payload: SessionCreate, current: 
     starts = payload.starts_at or now
     if starts > now + timedelta(minutes=5):
         raise HTTPException(422, "Chưa đến thời gian mở phiên điểm danh.")
-    result = await db.execute(text("""INSERT INTO learning.attendance_sessions
-        (course_id,title,status,starts_at,valid_until,rotation_seconds,opened_by)
-        VALUES (:course,:title,'ACTIVE',:starts,:until,:rotation,:actor) RETURNING id"""),
+    result = await db.execute(text("""INSERT INTO attendance.sessions
+        (course_id,title,status,scheduled_at,starts_at,valid_until,duration_seconds,rotation_seconds,opened_by)
+        VALUES (:course,:title,'ACTIVE',:starts,:starts,:until,:duration,:rotation,:actor) RETURNING id"""),
         {"course":course_id,"title":payload.title,"starts":starts,
-         "until":now+timedelta(minutes=payload.valid_minutes),"rotation":payload.rotation_seconds,"actor":current.id})
+         "until":now+timedelta(minutes=payload.valid_minutes),"duration":payload.valid_minutes*60,
+         "rotation":payload.rotation_seconds,"actor":current.id})
     session_id = result.scalar_one()
     credential = await _issue_generation(db, session_id, payload.rotation_seconds)
     await db.commit()
@@ -165,7 +166,7 @@ async def create_session(course_id: uuid.UUID, payload: SessionCreate, current: 
 @router.get("/courses/{course_id}/policy")
 async def get_policy(course_id: uuid.UUID, current: CurrentUser = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     await _role(db,course_id,current,None)
-    row=(await db.execute(text("SELECT * FROM learning.course_attendance_policies WHERE course_id=:c"),{"c":course_id})).mappings().first()
+    row=(await db.execute(text("SELECT * FROM attendance.course_policies WHERE course_id=:c"),{"c":course_id})).mappings().first()
     if row is None: raise HTTPException(404,"Chưa có chính sách điểm danh cho môn học.")
     return dict(row)
 
@@ -173,12 +174,12 @@ async def get_policy(course_id: uuid.UUID, current: CurrentUser = Depends(get_cu
 @router.put("/courses/{course_id}/policy")
 async def update_policy(course_id: uuid.UUID, payload: AttendancePolicyUpdate, current: CurrentUser = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     await _role(db,course_id,current,True)
-    await db.execute(text("""INSERT INTO learning.course_attendance_policies
+    await db.execute(text("""INSERT INTO attendance.course_policies
         (course_id,count_excused_as_present,exam_ban_enabled,absence_threshold_percent,updated_by)
         VALUES (:c,:excused,:ban,:threshold,:actor) ON CONFLICT (course_id) DO UPDATE SET
         count_excused_as_present=EXCLUDED.count_excused_as_present,exam_ban_enabled=EXCLUDED.exam_ban_enabled,
         absence_threshold_percent=EXCLUDED.absence_threshold_percent,updated_by=EXCLUDED.updated_by,
-        version=learning.course_attendance_policies.version+1,updated_at=NOW()"""),
+        version=attendance.course_policies.version+1,updated_at=NOW()"""),
         {"c":course_id,"excused":payload.count_excused_as_present,"ban":payload.exam_ban_enabled,
          "threshold":payload.absence_threshold_percent,"actor":current.id})
     await db.commit()
@@ -187,12 +188,12 @@ async def update_policy(course_id: uuid.UUID, payload: AttendancePolicyUpdate, c
 
 @router.get("/sessions/{session_id}/credential")
 async def rotate_credential(session_id: uuid.UUID, current: CurrentUser = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
-    row = (await db.execute(text("SELECT * FROM learning.attendance_sessions WHERE id=:id"), {"id":session_id})).mappings().first()
+    row = (await db.execute(text("SELECT * FROM attendance.sessions WHERE id=:id"), {"id":session_id})).mappings().first()
     if row is None: raise HTTPException(404,"Không tìm thấy phiên điểm danh.")
     await _role(db,row["course_id"],current,True)
     now=datetime.now(timezone.utc)
     if row["status"]!="ACTIVE" or row["valid_until"] <= now: raise HTTPException(409,"Phiên điểm danh đã đóng hoặc hết hiệu lực.")
-    latest=(await db.execute(text("SELECT * FROM learning.attendance_session_tokens WHERE session_id=:id ORDER BY generation DESC LIMIT 1"),{"id":session_id})).mappings().first()
+    latest=(await db.execute(text("SELECT * FROM attendance.session_tokens WHERE session_id=:id ORDER BY generation DESC LIMIT 1"),{"id":session_id})).mappings().first()
     if latest and latest["valid_until"]>now:
         generation=int(latest["generation"])
         qr_token=hmac.new(settings.SECRET_KEY.encode(),f"qr:{session_id}:{generation}".encode(),hashlib.sha256).hexdigest()
@@ -207,13 +208,13 @@ async def rotate_credential(session_id: uuid.UUID, current: CurrentUser = Depend
 
 @router.post("/check-in")
 async def check_in(payload: CheckIn, current: CurrentUser = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
-    session=(await db.execute(text("SELECT * FROM learning.attendance_sessions WHERE id=:id FOR UPDATE"),{"id":payload.session_id})).mappings().first()
+    session=(await db.execute(text("SELECT * FROM attendance.sessions WHERE id=:id FOR UPDATE"),{"id":payload.session_id})).mappings().first()
     if session is None: raise HTTPException(404,"Không tìm thấy phiên điểm danh.")
     await _role(db,session["course_id"],current,False)
     now=datetime.now(timezone.utc)
     if session["status"]!="ACTIVE" or session["valid_until"]<=now or session["starts_at"]>now:
         raise HTTPException(409,"Phiên điểm danh đã đóng hoặc hết hiệu lực.")
-    generation=(await db.execute(text("""SELECT * FROM learning.attendance_session_tokens WHERE session_id=:id
+    generation=(await db.execute(text("""SELECT * FROM attendance.session_tokens WHERE session_id=:id
         AND valid_from<=:now AND valid_until>:now ORDER BY generation DESC LIMIT 1"""),{"id":payload.session_id,"now":now})).mappings().first()
     if generation is None: raise HTTPException(410,"Mã điểm danh đã hết hạn.")
     valid=False
@@ -223,20 +224,20 @@ async def check_in(payload: CheckIn, current: CurrentUser = Depends(get_current_
             if parsed["session_id"]!=str(payload.session_id): raise ValueError("wrong session")
             qr_hash=hashlib.sha256(parsed["token"].encode()).hexdigest()
             valid=qr_hash==generation["qr_token_hash"]
-            known=(await db.execute(text("SELECT valid_until FROM learning.attendance_session_tokens WHERE session_id=:s AND qr_token_hash=:hash"),
+            known=(await db.execute(text("SELECT valid_until FROM attendance.session_tokens WHERE session_id=:s AND qr_token_hash=:hash"),
                                     {"s":payload.session_id,"hash":qr_hash})).scalar_one_or_none()
             if not valid and known is not None and known<=now: raise HTTPException(410,"Mã QR điểm danh đã hết hiệu lực.")
         except (ValueError,KeyError,TypeError): valid=False
     else:
         pin_digest=_pin_digest(payload.credential)
         valid=hmac.compare_digest(pin_digest,generation["pin_hmac"])
-        known=(await db.execute(text("SELECT valid_until FROM learning.attendance_session_tokens WHERE session_id=:s AND pin_hmac=:hash"),
+        known=(await db.execute(text("SELECT valid_until FROM attendance.session_tokens WHERE session_id=:s AND pin_hmac=:hash"),
                                 {"s":payload.session_id,"hash":pin_digest})).scalar_one_or_none()
         if not valid and known is not None and known<=now: raise HTTPException(410,"Mã PIN điểm danh đã hết hiệu lực.")
     if not valid: raise HTTPException(401,"Mã QR hoặc PIN không đúng.")
-    existing=(await db.execute(text("SELECT id,status FROM learning.attendance_records WHERE session_id=:s AND student_id=:u"),{"s":payload.session_id,"u":current.id})).mappings().first()
+    existing=(await db.execute(text("SELECT id,status FROM attendance.records WHERE session_id=:s AND student_id=:u"),{"s":payload.session_id,"u":current.id})).mappings().first()
     if existing: return {"record_id":existing["id"],"status":existing["status"],"already_checked_in":True}
-    inserted=(await db.execute(text("""INSERT INTO learning.attendance_records
+    inserted=(await db.execute(text("""INSERT INTO attendance.records
         (session_id,course_id,student_id,status,check_in_method,token_generation,checked_in_at)
         VALUES (:s,:c,:u,'PRESENT',:method,:gen,:now)
         ON CONFLICT (session_id,student_id) DO NOTHING RETURNING id"""),
@@ -244,7 +245,7 @@ async def check_in(payload: CheckIn, current: CurrentUser = Depends(get_current_
         ).scalar_one_or_none()
     if inserted is None:
         return {"record_id":existing["id"] if existing else None,"status":"PRESENT","already_checked_in":True}
-    await db.execute(text("""INSERT INTO learning.attendance_audit_logs
+    await db.execute(text("""INSERT INTO attendance.audit_logs
         (course_id,session_id,student_id,new_status,source,actor_id,reason)
         VALUES (:c,:s,:u,'PRESENT',:source,:u,'Sinh viên tự điểm danh')"""),
         {"c":session["course_id"],"s":payload.session_id,"u":current.id,"source":payload.method})
@@ -256,51 +257,51 @@ async def check_in(payload: CheckIn, current: CurrentUser = Depends(get_current_
 async def list_sessions(course_id: uuid.UUID, current: CurrentUser = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     role=await _role(db,course_id,current,None)
     rows=(await db.execute(text("""SELECT s.id,s.title,s.status,s.starts_at,s.valid_until,
-        (SELECT COUNT(*) FROM learning.attendance_records r WHERE r.session_id=s.id AND r.status IN ('PRESENT','LATE')) AS present_count,
+        (SELECT COUNT(*) FROM attendance.records r WHERE r.session_id=s.id AND r.status IN ('PRESENT','LATE')) AS present_count,
         (SELECT COUNT(*) FROM course.course_enrollments e WHERE e.course_id=s.course_id AND e.contextual_role='STUDENT' AND e.enrollment_status='ACTIVE') AS student_count,
-        (SELECT COUNT(*) FROM learning.attendance_records r WHERE r.session_id=s.id AND r.status='LATE') AS late_count,
-        (SELECT COUNT(*) FROM learning.attendance_records r WHERE r.session_id=s.id AND r.status='ABSENT_EXCUSED') AS excused_count,
-        (SELECT COUNT(*) FROM learning.attendance_records r WHERE r.session_id=s.id AND r.status='ABSENT_UNEXCUSED') AS unexcused_count,
-        (SELECT r.status FROM learning.attendance_records r WHERE r.session_id=s.id AND r.student_id=:actor) AS my_status
-        FROM learning.attendance_sessions s WHERE s.course_id=:course ORDER BY s.starts_at DESC"""),{"course":course_id,"actor":current.id})).mappings().all()
+        (SELECT COUNT(*) FROM attendance.records r WHERE r.session_id=s.id AND r.status='LATE') AS late_count,
+        (SELECT COUNT(*) FROM attendance.records r WHERE r.session_id=s.id AND r.status='ABSENT_EXCUSED') AS excused_count,
+        (SELECT COUNT(*) FROM attendance.records r WHERE r.session_id=s.id AND r.status='ABSENT_UNEXCUSED') AS unexcused_count,
+        (SELECT r.status FROM attendance.records r WHERE r.session_id=s.id AND r.student_id=:actor) AS my_status
+        FROM attendance.sessions s WHERE s.course_id=:course ORDER BY s.starts_at DESC"""),{"course":course_id,"actor":current.id})).mappings().all()
     return [dict(row) if role!="STUDENT" else {**dict(row),"present_count":None,"student_count":None,
             "late_count":None,"excused_count":None,"unexcused_count":None} for row in rows]
 
 
 @router.get("/sessions/{session_id}/records")
 async def list_records(session_id: uuid.UUID, current: CurrentUser = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
-    session=(await db.execute(text("SELECT * FROM learning.attendance_sessions WHERE id=:id"),{"id":session_id})).mappings().first()
+    session=(await db.execute(text("SELECT * FROM attendance.sessions WHERE id=:id"),{"id":session_id})).mappings().first()
     if not session: raise HTTPException(404,"Không tìm thấy phiên điểm danh.")
     role=await _role(db,session["course_id"],current,None)
     if role=="INSTRUCTOR" or getattr(current.user,"system_role","USER")=="ADMIN":
         rows=(await db.execute(text("""SELECT e.user_id,u.full_name,u.email,COALESCE(r.status,'ABSENT_UNEXCUSED') status,
             r.check_in_method,r.checked_in_at FROM course.course_enrollments e JOIN identity.users u ON u.id=e.user_id
-            LEFT JOIN learning.attendance_records r ON r.session_id=:s AND r.student_id=e.user_id
+            LEFT JOIN attendance.records r ON r.session_id=:s AND r.student_id=e.user_id
             WHERE e.course_id=:c AND e.contextual_role='STUDENT' AND e.enrollment_status='ACTIVE' ORDER BY u.full_name"""),{"s":session_id,"c":session["course_id"]})).mappings().all()
     else:
         rows=(await db.execute(text("""SELECT e.user_id,u.full_name,u.email,COALESCE(r.status,'ABSENT_UNEXCUSED') status,
             r.check_in_method,r.checked_in_at FROM course.course_enrollments e JOIN identity.users u ON u.id=e.user_id
-            LEFT JOIN learning.attendance_records r ON r.session_id=:s AND r.student_id=e.user_id
+            LEFT JOIN attendance.records r ON r.session_id=:s AND r.student_id=e.user_id
             WHERE e.course_id=:c AND e.user_id=:u"""),{"s":session_id,"c":session["course_id"],"u":current.id})).mappings().all()
     return [dict(row) for row in rows]
 
 
 @router.patch("/sessions/{session_id}/records/{student_id}")
 async def update_record(session_id: uuid.UUID, student_id: uuid.UUID, payload: RecordUpdate, current: CurrentUser = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
-    session=(await db.execute(text("SELECT * FROM learning.attendance_sessions WHERE id=:id"),{"id":session_id})).mappings().first()
+    session=(await db.execute(text("SELECT * FROM attendance.sessions WHERE id=:id"),{"id":session_id})).mappings().first()
     if not session: raise HTTPException(404,"Không tìm thấy phiên điểm danh.")
     await _role(db,session["course_id"],current,True)
     enrolled=(await db.execute(text("""SELECT 1 FROM course.course_enrollments WHERE course_id=:c AND user_id=:u
         AND contextual_role='STUDENT' AND enrollment_status='ACTIVE'"""),{"c":session["course_id"],"u":student_id})).first()
     if not enrolled: raise HTTPException(404,"Sinh viên không thuộc lớp học này.")
-    old=(await db.execute(text("SELECT status FROM learning.attendance_records WHERE session_id=:s AND student_id=:u"),{"s":session_id,"u":student_id})).scalar_one_or_none()
-    await db.execute(text("""INSERT INTO learning.attendance_records
+    old=(await db.execute(text("SELECT status FROM attendance.records WHERE session_id=:s AND student_id=:u"),{"s":session_id,"u":student_id})).scalar_one_or_none()
+    await db.execute(text("""INSERT INTO attendance.records
         (session_id,course_id,student_id,status,check_in_method,token_generation,checked_in_at,updated_by)
         VALUES (:s,:c,:u,CAST(:status AS VARCHAR),'MANUAL',NULL,CASE WHEN CAST(:status AS VARCHAR) IN ('PRESENT','LATE') THEN NOW() ELSE NULL END,:actor)
         ON CONFLICT (session_id,student_id) DO UPDATE SET status=EXCLUDED.status,check_in_method='MANUAL',
         token_generation=NULL,checked_in_at=EXCLUDED.checked_in_at,updated_by=:actor,updated_at=NOW()"""),
         {"s":session_id,"c":session["course_id"],"u":student_id,"status":payload.status,"actor":current.id})
-    await db.execute(text("""INSERT INTO learning.attendance_audit_logs
+    await db.execute(text("""INSERT INTO attendance.audit_logs
         (course_id,session_id,student_id,old_status,new_status,source,actor_id,reason)
         VALUES (:c,:s,:u,:old,:new,'MANUAL',:actor,:reason)"""),
         {"c":session["course_id"],"s":session_id,"u":student_id,"old":old,"new":payload.status,"actor":current.id,"reason":payload.reason or "Điều chỉnh bởi giảng viên"})
@@ -311,10 +312,10 @@ async def update_record(session_id: uuid.UUID, student_id: uuid.UUID, payload: R
 
 @router.post("/sessions/{session_id}/close")
 async def close_session(session_id: uuid.UUID, current: CurrentUser = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
-    session=(await db.execute(text("SELECT * FROM learning.attendance_sessions WHERE id=:id"),{"id":session_id})).mappings().first()
+    session=(await db.execute(text("SELECT * FROM attendance.sessions WHERE id=:id"),{"id":session_id})).mappings().first()
     if not session: raise HTTPException(404,"Không tìm thấy phiên điểm danh.")
     await _role(db,session["course_id"],current,True)
-    await db.execute(text("UPDATE learning.attendance_sessions SET status='CLOSED',closed_at=NOW(),updated_at=NOW() WHERE id=:id"),{"id":session_id})
+    await db.execute(text("UPDATE attendance.sessions SET status='CLOSED',closed_at=NOW(),updated_at=NOW() WHERE id=:id"),{"id":session_id})
     await _sync_attendance_grade(db,session["course_id"],current.user)
     await db.commit()
     return {"session_id":session_id,"status":"CLOSED"}
@@ -326,8 +327,8 @@ async def export_course(course_id: uuid.UUID, current: CurrentUser = Depends(get
     from openpyxl import Workbook
     from openpyxl.utils import get_column_letter
     rows=(await db.execute(text("""SELECT s.title,s.starts_at,u.user_code,u.full_name,COALESCE(r.status,'ABSENT_UNEXCUSED') status,
-        r.check_in_method,r.checked_in_at FROM learning.attendance_sessions s JOIN course.course_enrollments e ON e.course_id=s.course_id
-        JOIN identity.users u ON u.id=e.user_id LEFT JOIN learning.attendance_records r ON r.session_id=s.id AND r.student_id=e.user_id
+        r.check_in_method,r.checked_in_at FROM attendance.sessions s JOIN course.course_enrollments e ON e.course_id=s.course_id
+        JOIN identity.users u ON u.id=e.user_id LEFT JOIN attendance.records r ON r.session_id=s.id AND r.student_id=e.user_id
         WHERE s.course_id=:c AND e.contextual_role='STUDENT' AND e.enrollment_status='ACTIVE' ORDER BY s.starts_at,u.full_name"""),{"c":course_id})).all()
     workbook=Workbook(); sheet=workbook.active; sheet.title="Attendance"
     sheet.append(["Phiên","Thời gian (UTC)","Mã SV","Sinh viên","Trạng thái","Cách điểm danh","Thời điểm (UTC)"])
