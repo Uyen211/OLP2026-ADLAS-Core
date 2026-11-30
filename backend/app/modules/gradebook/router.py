@@ -25,6 +25,8 @@ from app.modules.gradebook.ai_grading import (
     BatchPreviewResponse, CriterionDecisionRequest, ProposalActionResponse,
 )
 from app.modules.identity.dependencies import CurrentUser, get_current_user
+from app.modules.assessment.service import AssessmentSubmissionService
+from app.modules.assessment.schemas import SubmissionReviewDetailResponse
 
 router = APIRouter(prefix="/api/v1/gradebook", tags=["Gradebook"])
 
@@ -140,3 +142,14 @@ async def get_breakdown(course_id: uuid.UUID, user_id: uuid.UUID, current: Curre
 @router.get("/courses/{course_id}/students/{user_id}/columns/{column_id}/history", response_model=List[GradeHistoryItem])
 async def get_history(course_id: uuid.UUID, user_id: uuid.UUID, column_id: uuid.UUID, current: CurrentUser = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     return await GradebookService(db).get_history(course_id, user_id, column_id, current.user)
+
+
+@router.get("/submissions/{submission_id}/speedgrader", response_model=SubmissionReviewDetailResponse)
+async def speedgrader_review(submission_id: uuid.UUID, current: CurrentUser = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    """Canonical two-pane review payload: immutable artifact/version context plus Viva/AI evidence.
+
+    Artifact bytes remain served by Assessment's scoped artifact endpoints; this
+    adapter gives Gradebook a stable SpeedGrader entry point without querying
+    Assessment tables directly.
+    """
+    return await AssessmentSubmissionService().get_submission_review(db, submission_id, current.user)

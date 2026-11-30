@@ -47,6 +47,11 @@ class RecordUpdate(BaseModel):
     reason: str | None = Field(default=None, max_length=500)
 
 
+class LeaveRequestCreate(BaseModel):
+    reason: str = Field(min_length=3, max_length=1000)
+    evidence_object_key: str | None = Field(default=None, max_length=500)
+
+
 class AttendancePolicyUpdate(BaseModel):
     count_excused_as_present: bool = True
     exam_ban_enabled: bool = True
@@ -319,6 +324,99 @@ async def close_session(session_id: uuid.UUID, current: CurrentUser = Depends(ge
     await _sync_attendance_grade(db,session["course_id"],current.user)
     await db.commit()
     return {"session_id":session_id,"status":"CLOSED"}
+
+
+@router.post("/sessions/{session_id}/reopen")
+async def reopen_session(session_id: uuid.UUID, current: CurrentUser = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    session = (await db.execute(text("SELECT * FROM attendance.sessions WHERE id=:id FOR UPDATE"), {"id": session_id})).mappings().first()
+    if not session:
+        raise HTTPException(404, "Không tìm thấy phiên điểm danh.")
+    await _role(db, session["course_id"], current, True)
+    if session["status"] not in {"CLOSED", "EXPIRED"}:
+        raise HTTPException(409, "Chỉ có thể mở lại phiên đã đóng hoặc hết hạn.")
+    now = datetime.now(timezone.utc)
+    await db.execute(text("""UPDATE attendance.sessions
+        SET status='ACTIVE', opened_at=COALESCE(opened_at,:now), closed_at=NULL,
+            valid_until=:until, version=version+1, updated_at=:now WHERE id=:id"""),
+        {"id": session_id, "now": now, "until": now + timedelta(minutes=5)})
+    credential = await _issue_generation(db, session_id, int(session["rotation_seconds"]))
+    await db.execute(text("""INSERT INTO attendance.audit_logs
+        (course_id,session_id,actor_id,action,source,note,new_status)
+        VALUES (:c,:s,:a,'SESSION_REOPENED','INSTRUCTOR','Phiên được mở lại','ACTIVE')"""),
+        {"c": session["course_id"], "s": session_id, "a": current.id})
+    await db.commit()
+    return {"session_id": session_id, "status": "ACTIVE", **credential}
+
+
+@router.post("/sessions/{session_id}/void")
+async def void_session(session_id: uuid.UUID, current: CurrentUser = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    session = (await db.execute(text("SELECT * FROM attendance.sessions WHERE id=:id FOR UPDATE"), {"id": session_id})).mappings().first()
+    if not session:
+        raise HTTPException(404, "Không tìm thấy phiên điểm danh.")
+    await _role(db, session["course_id"], current, True)
+    if session["status"] == "VOIDED":
+        return {"session_id": session_id, "status": "VOIDED", "already_voided": True}
+    await db.execute(text("UPDATE attendance.sessions SET status='VOIDED',voided_at=NOW(),updated_at=NOW(),version=version+1 WHERE id=:id"), {"id": session_id})
+    await db.execute(text("""INSERT INTO attendance.audit_logs
+        (course_id,session_id,actor_id,action,source,note,new_status)
+        VALUES (:c,:s,:a,'SESSION_VOIDED','INSTRUCTOR','Phiên bị hủy','VOIDED')"""),
+        {"c": session["course_id"], "s": session_id, "a": current.id})
+    await db.commit()
+    return {"session_id": session_id, "status": "VOIDED"}
+
+
+@router.post("/sessions/{session_id}/leave-requests", status_code=201)
+async def create_leave_request(session_id: uuid.UUID, payload: LeaveRequestCreate,
+                               current: CurrentUser = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    session = (await db.execute(text("SELECT * FROM attendance.sessions WHERE id=:id"), {"id": session_id})).mappings().first()
+    if not session:
+        raise HTTPException(404, "Không tìm thấy phiên điểm danh.")
+    await _role(db, session["course_id"], current, False)
+    result = await db.execute(text("""INSERT INTO attendance.leave_requests
+        (session_id,student_id,reason,evidence_object_key,status)
+        VALUES (:s,:u,:reason,:evidence,'PENDING')
+        ON CONFLICT (session_id,student_id) WHERE status IN ('PENDING','APPROVED')
+        DO UPDATE SET reason=EXCLUDED.reason,evidence_object_key=EXCLUDED.evidence_object_key,updated_at=NOW()
+        RETURNING id,session_id,student_id,reason,evidence_object_key,status,created_at,updated_at"""),
+        {"s": session_id, "u": current.id, "reason": payload.reason, "evidence": payload.evidence_object_key})
+    row = result.mappings().one()
+    await db.execute(text("""INSERT INTO attendance.audit_logs
+        (course_id,session_id,student_id,actor_id,action,source,note)
+        VALUES (:c,:s,:u,:u,'LEAVE_REQUESTED','STUDENT',:note)"""),
+        {"c": session["course_id"], "s": session_id, "u": current.id, "note": payload.reason})
+    await db.commit()
+    return dict(row)
+
+
+@router.patch("/sessions/{session_id}/leave-requests/{student_id}")
+async def review_leave_request(session_id: uuid.UUID, student_id: uuid.UUID, status: str = "APPROVED", note: str | None = None,
+                               current: CurrentUser = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    session = (await db.execute(text("SELECT * FROM attendance.sessions WHERE id=:id"), {"id": session_id})).mappings().first()
+    if not session:
+        raise HTTPException(404, "Không tìm thấy phiên điểm danh.")
+    await _role(db, session["course_id"], current, True)
+    if status not in {"APPROVED", "REJECTED", "CANCELLED"}:
+        raise HTTPException(422, "Trạng thái đơn không hợp lệ.")
+    result = await db.execute(text("""UPDATE attendance.leave_requests
+        SET status=:status,reviewed_by=:actor,review_note=:note,updated_at=NOW()
+        WHERE session_id=:s AND student_id=:u AND status='PENDING'
+        RETURNING id,session_id,student_id,reason,evidence_object_key,status,reviewed_by,review_note,updated_at"""),
+        {"status": status, "actor": current.id, "note": note, "s": session_id, "u": student_id})
+    row = result.mappings().first()
+    if not row:
+        raise HTTPException(404, "Không tìm thấy đơn xin phép đang chờ.")
+    await db.execute(text("""INSERT INTO attendance.audit_logs
+        (course_id,session_id,student_id,actor_id,action,source,note,new_status)
+        VALUES (:c,:s,:u,:a,'LEAVE_REVIEWED','INSTRUCTOR',:note,:status)"""),
+        {"c": session["course_id"], "s": session_id, "u": student_id, "a": current.id, "note": note, "status": status})
+    if status == "APPROVED":
+        await db.execute(text("""INSERT INTO attendance.records
+            (session_id,course_id,student_id,status,check_in_method,updated_by)
+            VALUES (:s,:c,:u,'ABSENT_EXCUSED','MANUAL',:a)
+            ON CONFLICT (session_id,student_id) DO UPDATE SET status='ABSENT_EXCUSED',updated_by=:a,updated_at=NOW()"""),
+            {"s": session_id, "c": session["course_id"], "u": student_id, "a": current.id})
+    await db.commit()
+    return dict(row)
 
 
 @router.get("/courses/{course_id}/export.xlsx")

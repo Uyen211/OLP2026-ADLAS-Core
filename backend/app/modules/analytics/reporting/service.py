@@ -36,6 +36,7 @@ from app.modules.analytics.reporting.schemas import (
 from app.modules.course.enums import ContextualRole
 from app.modules.course.exceptions import CourseForbiddenException
 from app.modules.course.public_api import CoursePublicService
+from app.modules.system.models import SystemAuditLog
 
 ADMIN_ROLES = {"ADMIN", "SUPER_ADMIN"}
 MEDIA_TYPES = {
@@ -273,8 +274,28 @@ class ReportingService:
             ExportFormat.CSV: build_csv,
             ExportFormat.PDF: build_pdf,
         }
+        content = builders[fmt](data)
+        # Export is an auditable academic action. The report is generated from
+        # one in-memory matrix/lock snapshot; record that exact state and the
+        # draft confirmation decision in the same transaction.
+        self.db.add(SystemAuditLog(
+            actor_id=user.id,
+            action="ACADEMIC_REPORT_EXPORTED",
+            module="analytics.reporting",
+            details={
+                "course_id": str(course_id),
+                "format": fmt.value,
+                "filename": build_filename(data.section_code, data.course_code, data.is_locked, fmt.value),
+                "is_locked": data.is_locked,
+                "confirm_draft": confirm_draft,
+                "student_count": len(data.rows),
+                "missing_grade_count": data.missing_count,
+                "lo_count": len(data.lo_rows),
+            },
+        ))
+        await self.db.commit()
         return ExportResult(
-            content=builders[fmt](data),
+            content=content,
             media_type=MEDIA_TYPES[fmt],
             filename=build_filename(data.section_code, data.course_code, data.is_locked, fmt.value),
         )
