@@ -4,7 +4,7 @@
  */
 
 import React, { useCallback, useEffect, useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   Archive,
   ArrowDown,
@@ -77,7 +77,9 @@ const STATUS_BADGE: Record<CourseStatus, { label: string; className: string }> =
 
 export const CourseDetailPage: React.FC = () => {
   const { courseId = "" } = useParams<{ courseId: string }>();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
+  const location = useLocation();
+  const navigate = useNavigate();
   const me = useAuthStore((s) => s.me);
   const setActiveCourse = useCourseContextStore((s) => s.setActiveCourse);
 
@@ -91,21 +93,30 @@ export const CourseDetailPage: React.FC = () => {
   const [reviewingQuiz, setReviewingQuiz] = useState<QuizSummaryResponse | null>(null);
   const [securityQuiz, setSecurityQuiz] = useState<QuizSummaryResponse | null>(null);
   const [loading, setLoading] = useState(true);
-  const tabParam = searchParams.get("tab");
-  const [activeTab, setActiveTabState] = useState<DetailTab>(
-    tabParam === "assignments" || tabParam === "roster" ? tabParam : "overview"
-  );
+
+  // Derive initial tab from pathname (e.g. /courses/:courseId/assignments) or ?tab= query
+  const resolveTabFromUrl = (): DetailTab => {
+    if (location.pathname.endsWith("/assignments")) return "assignments";
+    if (location.pathname.endsWith("/roster")) return "roster";
+    const tabParam = searchParams.get("tab");
+    if (tabParam === "assignments" || tabParam === "roster") return tabParam;
+    return "overview";
+  };
+
+  const [activeTab, setActiveTabState] = useState<DetailTab>(resolveTabFromUrl);
 
   useEffect(() => {
-    setActiveTabState(tabParam === "assignments" || tabParam === "roster" ? tabParam : "overview");
-  }, [tabParam]);
+    setActiveTabState(resolveTabFromUrl());
+  }, [location.pathname, searchParams]);
 
   const setActiveTab = (next: DetailTab) => {
     setActiveTabState(next);
-    if (next === "overview") {
-      setSearchParams({});
+    if (next === "assignments") {
+      navigate(`/courses/${courseId}/assignments`);
+    } else if (next === "roster") {
+      navigate(`/courses/${courseId}/roster`);
     } else {
-      setSearchParams({ tab: next });
+      navigate(`/courses/${courseId}`);
     }
   };
 
