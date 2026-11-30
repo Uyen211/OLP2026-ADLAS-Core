@@ -952,19 +952,12 @@ class TestExamTakingAndRegradeRules:
         course_public.assert_course_role = AsyncMock(return_value=ContextualRole.INSTRUCTOR)
 
         svc = ExaminationService(db=db, repo=repo, course_public=course_public)
-        with pytest.raises(ExaminationValidationException):
-            asyncio.run(
-                svc.review_regrade_request(
-                regrade_id=reg1.id,
-                payload=RegradeReviewRequest(
+        with pytest.raises(ValidationError):
+            RegradeReviewRequest(
                     approved=True,
                     regrade_scope=RegradeScope.ENTIRE_CLASS,
                     correct_option_ids=["opt_right"],
                     reviewer_feedback="Dap an dung la O(log n), cham lai toan lop.",
-                ),
-                actor=instructor,
-                now=now,
-                )
             )
         assert sub1.final_score == Decimal("0.0")
         assert sub2.final_score == Decimal("0.0")

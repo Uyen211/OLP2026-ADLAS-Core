@@ -136,6 +136,12 @@ async def test_full_examination_lifecycle_snapshot_autosave_resume_and_class_reg
         user_code=f"SV2{suffix}",
         full_name="Sinh Vien Hai",
     )
+    sv3 = await _create_user(
+        session,
+        email=f"sv3_exam_{suffix}@adlas.edu.vn",
+        user_code=f"SV3{suffix}",
+        full_name="Sinh Vien Ba",
+    )
 
     course = Course(
         id=uuid.uuid4(),
@@ -181,6 +187,12 @@ async def test_full_examination_lifecycle_snapshot_autosave_resume_and_class_reg
                 contextual_role=ContextualRole.STUDENT.value,
                 enrollment_status=EnrollmentStatus.ACTIVE.value,
             ),
+            CourseEnrollment(
+                course_id=course.id,
+                user_id=sv3.id,
+                contextual_role=ContextualRole.STUDENT.value,
+                enrollment_status=EnrollmentStatus.ACTIVE.value,
+            ),
         ]
     )
     await session.flush()
@@ -188,6 +200,7 @@ async def test_full_examination_lifecycle_snapshot_autosave_resume_and_class_reg
     gv_headers = {"Authorization": await _login_bearer(client, instructor.email, "ExamPass@2026!")}
     sv1_headers = {"Authorization": await _login_bearer(client, sv1.email, "ExamPass@2026!")}
     sv2_headers = {"Authorization": await _login_bearer(client, sv2.email, "ExamPass@2026!")}
+    sv3_headers = {"Authorization": await _login_bearer(client, sv3.email, "ExamPass@2026!")}
 
     # 2. Create Question Bank & 2 Questions (Q1 Single-Choice tagged LO1, Q2 Multi-Select)
     bank_res = await client.post(
@@ -590,3 +603,43 @@ async def test_full_examination_lifecycle_snapshot_autosave_resume_and_class_reg
         )
     )).scalars().all()
     assert {n.event_type for n in student_notifications} == {"EXAM_SCORE_ADJUSTED", "EXAM_APPEAL_DECIDED"}
+
+    # Instructor force-stop closes only the selected live attempt and grades the latest persisted autosave.
+    live_attempt_res = await client.post(
+        f"/api/v1/examinations/quizzes/{quiz_id}/attempts/start",
+        headers=sv3_headers,
+        json={"passcode": "LAB202"},
+    )
+    assert live_attempt_res.status_code == 200, live_attempt_res.text
+    live_attempt_id = live_attempt_res.json()["submission_id"]
+    live_question = live_attempt_res.json()["questions"][0]
+    live_option = live_question["options_snapshot"][0]["key"]
+    autosaved = await client.post(
+        f"/api/v1/examinations/attempts/{live_attempt_id}/autosave",
+        headers=sv3_headers,
+        json={"seq_num": 1, "answers": {live_question["id"]: live_option}},
+    )
+    assert autosaved.status_code == 200 and autosaved.json()["accepted"] is True
+    stopped = await client.post(
+        f"/api/v1/examinations/attempts/{live_attempt_id}/force-stop",
+        headers=gv_headers,
+        json={"reason": "Giảng viên kết thúc phiên theo yêu cầu quản lý phòng thi."},
+    )
+    assert stopped.status_code == 200, stopped.text
+    assert stopped.json()["status"] == "FORCE_STOPPED"
+    assert float(stopped.json()["auto_score"]) == float(stopped.json()["final_score"])
+    attempt_list = await client.get(
+        f"/api/v1/examinations/quizzes/{quiz_id}/attempts", headers=gv_headers,
+    )
+    stopped_row = next(row for row in attempt_list.json() if row["id"] == live_attempt_id)
+    event_types = [event["event_type"] for event in stopped_row["activity_timeline"]]
+    assert event_types == ["STARTED", "AUTOSAVED", "FORCE_STOPPED"]
+    assert [event["sequence_no"] for event in stopped_row["activity_timeline"]] == [1, 2, 3]
+    assert stopped_row["activity_timeline"][-1]["reason"].startswith("Giảng viên")
+    autosave_after_stop = await client.post(
+        f"/api/v1/examinations/attempts/{live_attempt_id}/autosave",
+        headers=sv3_headers, json={"seq_num": 2, "answers": {}},
+    )
+    assert autosave_after_stop.status_code == 403, autosave_after_stop.text
+    assert autosave_after_stop.json()["detail"]["code"] == "E-EXAM-CLOSED"
+    assert stopped_row["status"] == "FORCE_STOPPED"

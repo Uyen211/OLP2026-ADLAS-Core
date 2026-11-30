@@ -7,7 +7,7 @@ from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Any, Dict, List, Optional, Sequence
 import uuid
-from sqlalchemy import delete, func, or_, select, update
+from sqlalchemy import delete, func, or_, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.modules.examination.enums import RegradeStatus, SubmissionStatus
 from app.modules.examination.models import (
@@ -28,6 +28,51 @@ class ExaminationRepository:
 
     def __init__(self, db: AsyncSession):
         self.db = db
+
+    async def append_attempt_activity(
+        self,
+        submission_id: uuid.UUID,
+        event_type: str,
+        actor_id: Optional[uuid.UUID] = None,
+        reason: Optional[str] = None,
+        metadata: Optional[Dict[str, Any]] = None,
+    ) -> None:
+        """Append a serialized, per-attempt event to the database timeline."""
+        await self.db.execute(
+            text("SELECT pg_advisory_xact_lock(hashtextextended(:attempt_key, 0))"),
+            {"attempt_key": str(submission_id)},
+        )
+        result = await self.db.execute(
+            text("""
+                INSERT INTO examination.attempt_activity_events
+                    (quiz_submission_id, sequence_no, event_type, actor_id, reason, metadata)
+                SELECT :submission_id, COALESCE(MAX(sequence_no), 0) + 1,
+                       :event_type, :actor_id, :reason, CAST(:metadata AS jsonb)
+                FROM examination.attempt_activity_events
+                WHERE quiz_submission_id = :submission_id
+                RETURNING sequence_no
+            """),
+            {
+                "submission_id": submission_id,
+                "event_type": event_type,
+                "actor_id": actor_id,
+                "reason": reason,
+                "metadata": __import__("json").dumps(metadata or {}),
+            },
+        )
+        result.scalar_one()
+
+    async def list_attempt_activity(self, submission_id: uuid.UUID) -> List[Dict[str, Any]]:
+        result = await self.db.execute(
+            text("""
+                SELECT sequence_no, event_type, actor_id, occurred_at, reason, metadata
+                FROM examination.attempt_activity_events
+                WHERE quiz_submission_id = :submission_id
+                ORDER BY sequence_no
+            """),
+            {"submission_id": submission_id},
+        )
+        return [dict(row) for row in result.mappings().all()]
 
     # ------------------------------------------------------------------
     # Question Folders (TV3 Feature)

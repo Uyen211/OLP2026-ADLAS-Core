@@ -5,7 +5,7 @@
 
 from datetime import datetime
 from decimal import Decimal
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Literal, Optional
 import uuid
 from pydantic import BaseModel, Field, field_validator, model_validator
 from app.modules.course.enums import BloomLevel
@@ -474,6 +474,27 @@ class SubmitAttemptRequest(BaseModel):
     flagged_questions: Optional[List[str]] = None
 
 
+class ForceStopAttemptRequest(BaseModel):
+    reason: str = Field(..., min_length=10, max_length=2000)
+
+
+class AttemptActivityEventResponse(BaseModel):
+    sequence_no: int
+    event_type: str
+    actor_id: Optional[uuid.UUID] = None
+    occurred_at: datetime
+    reason: Optional[str] = None
+    metadata: Dict[str, Any] = Field(default_factory=dict)
+
+
+class ForceStopAttemptResponse(BaseModel):
+    submission_id: uuid.UUID
+    status: SubmissionStatus
+    submitted_at: datetime
+    auto_score: Decimal
+    final_score: Decimal
+
+
 class SubmitAttemptResponse(BaseModel):
     """Response returned immediately after submitting and auto-grading an attempt."""
 
@@ -572,7 +593,7 @@ class RegradeReviewRequest(BaseModel):
     """Payload for POST /api/v1/examinations/regrades/{regrade_id}/review."""
 
     approved: bool
-    regrade_scope: RegradeScope = RegradeScope.SINGLE_STUDENT
+    regrade_scope: Literal["SINGLE_STUDENT"] = "SINGLE_STUDENT"
     new_score: Optional[Decimal] = Field(None, ge=Decimal("0.0"), le=Decimal("10.0"))
     correct_option_ids: Optional[List[str]] = None
     award_full_question_credit: bool = False
@@ -668,6 +689,7 @@ class AttemptReviewSummaryResponse(BaseModel):
     violation_logs: List[Dict[str, Any]] = Field(default_factory=list)
     started_at: datetime
     submitted_at: Optional[datetime] = None
+    activity_timeline: List[AttemptActivityEventResponse] = Field(default_factory=list)
 
 
 class FinalizeReviewRequest(BaseModel):

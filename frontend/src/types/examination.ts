@@ -22,7 +22,8 @@ export type SubmissionStatus =
   | "AUTO_GRADED"
   | "REGRADE_PENDING"
   | "REGRADE_RESOLVED"
-  | "FINALIZED";
+  | "FINALIZED"
+  | "FORCE_STOPPED";
 
 export type RegradeStatus = "PENDING" | "APPROVED" | "REJECTED";
 
@@ -363,7 +364,7 @@ export interface RegradeCreateRequest {
 
 export interface RegradeReviewRequest {
   approved: boolean;
-  regrade_scope: RegradeScope;
+  regrade_scope: "SINGLE_STUDENT";
   new_score?: number | null;
   correct_option_ids?: string[] | null;
   award_full_question_credit: boolean;
@@ -489,6 +490,24 @@ export interface AttemptReviewSummaryResponse {
   review_decision?: string | null;
   instructor_note?: string | null;
   submitted_at?: string | null;
+  activity_timeline?: AttemptActivityEvent[];
+}
+
+export interface AttemptActivityEvent {
+  sequence_no: number;
+  event_type: "STARTED" | "AUTOSAVED" | "VIOLATION" | "FORCE_STOPPED" | "SUBMITTED";
+  actor_id?: string | null;
+  occurred_at: string;
+  reason?: string | null;
+  metadata: Record<string, unknown>;
+}
+
+export interface ForceStopAttemptResponse {
+  submission_id: string;
+  status: "FORCE_STOPPED";
+  submitted_at: string;
+  auto_score: number;
+  final_score: number;
 }
 
 export interface FinalizeReviewRequest {

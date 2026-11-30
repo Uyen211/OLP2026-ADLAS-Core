@@ -55,6 +55,7 @@ class SubmissionStatus(str, Enum):
     REGRADE_PENDING = "REGRADE_PENDING"
     REGRADE_RESOLVED = "REGRADE_RESOLVED"
     FINALIZED = "FINALIZED"
+    FORCE_STOPPED = "FORCE_STOPPED"
 
 
 class RegradeStatus(str, Enum):

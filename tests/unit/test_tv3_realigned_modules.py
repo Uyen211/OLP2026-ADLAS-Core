@@ -770,6 +770,7 @@ class TestExaminationGapFeatures:
             status="IN_PROGRESS",
         )
         service.repo.get_submission_by_id = AsyncMock(return_value=sub)
+        service.repo.append_attempt_activity = AsyncMock()
         service.repo.get_submission_by_id_for_update = AsyncMock(return_value=sub)
         service.repo.list_attempt_questions = AsyncMock(return_value=[])
         service.repo.get_quiz_by_id = AsyncMock(return_value=quiz)

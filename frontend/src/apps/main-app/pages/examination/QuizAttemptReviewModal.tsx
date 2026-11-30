@@ -42,6 +42,9 @@ export const QuizAttemptReviewModal: React.FC<QuizAttemptReviewModalProps> = ({
   const [manualReason, setManualReason] = useState("");
   const [manualFeedback, setManualFeedback] = useState("");
   const [savingManual, setSavingManual] = useState(false);
+  const [stopAttempt, setStopAttempt] = useState<AttemptReviewSummaryResponse | null>(null);
+  const [stopReason, setStopReason] = useState("");
+  const [stoppingAttempt, setStoppingAttempt] = useState(false);
 
   const loadAttempts = useCallback(async () => {
     if (!open || !quiz) return;
@@ -143,6 +146,23 @@ export const QuizAttemptReviewModal: React.FC<QuizAttemptReviewModalProps> = ({
     }
   };
 
+  const submitForceStop = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!stopAttempt || stopReason.trim().length < 10) return;
+    setStoppingAttempt(true);
+    try {
+      await examinationService.forceStopAttempt(stopAttempt.id, stopReason.trim());
+      showToast("success", `Đã dừng phiên thi của ${stopAttempt.student_name}; điểm lấy từ lần lưu gần nhất.`);
+      setStopAttempt(null);
+      setStopReason("");
+      await loadAttempts();
+    } catch (err) {
+      showToast("error", err instanceof ApiError ? err.message : "Không thể dừng phiên thi.");
+    } finally {
+      setStoppingAttempt(false);
+    }
+  };
+
   const toViolations = (rawLogs: Array<Record<string, unknown>>): StrictViolationEvent[] =>
     rawLogs.map((item, idx) => ({
       id: String(item.id || `v-${idx}`),
@@ -226,9 +246,19 @@ export const QuizAttemptReviewModal: React.FC<QuizAttemptReviewModalProps> = ({
                         {a.final_score ?? a.auto_score ?? "—"}
                       </strong>
                     </p>
+                    {a.activity_timeline?.length ? (
+                      <p className="text-[11px] text-mm-text-secondary">
+                        Nhật ký phiên: {a.activity_timeline.map((event) => `${event.sequence_no}. ${event.event_type}`).join(" · ")}
+                      </p>
+                    ) : null}
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
+                    {a.status === "IN_PROGRESS" && (
+                      <MmButton variant="danger" size="sm" onClick={() => { setStopAttempt(a); setStopReason(""); }}>
+                        Dừng phiên thi
+                      </MmButton>
+                    )}
                     {a.status !== "FINALIZED" && (
                       <MmButton
                         variant="secondary"
@@ -326,6 +356,20 @@ export const QuizAttemptReviewModal: React.FC<QuizAttemptReviewModalProps> = ({
           <label className="block text-sm font-semibold text-mm-heading">Lý do bắt buộc (ít nhất 30 ký tự)<textarea required minLength={30} maxLength={4000} rows={4} value={manualReason} onChange={(event) => setManualReason(event.target.value)} className="mt-1 w-full rounded border border-mm-border p-3 font-normal" /></label>
           <label className="block text-sm font-semibold text-mm-heading">Phản hồi gửi sinh viên (không bắt buộc)<textarea maxLength={1000} rows={3} value={manualFeedback} onChange={(event) => setManualFeedback(event.target.value)} className="mt-1 w-full rounded border border-mm-border p-3 font-normal" /></label>
           <p className="rounded border border-blue-200 bg-blue-50 p-3 text-xs leading-relaxed text-blue-900">Điều chỉnh này chỉ áp dụng cho bài thi đang chọn, lưu thành lịch sử riêng và không tạo đơn phúc khảo hay thay đổi đáp án của bài thi khác.</p>
+        </form>
+      </MmModal>
+
+      <MmModal
+        open={Boolean(stopAttempt)}
+        title="Dừng phiên thi"
+        subtitle={stopAttempt ? `${stopAttempt.student_name} · ${quiz?.title}` : undefined}
+        closeOnBackdrop={false}
+        onClose={() => { if (!stoppingAttempt) setStopAttempt(null); }}
+        footer={<><MmButton variant="secondary" disabled={stoppingAttempt} onClick={() => setStopAttempt(null)}>Quay lại</MmButton><MmButton variant="danger" loading={stoppingAttempt} disabled={stopReason.trim().length < 10} onClick={() => (document.getElementById("force-stop-attempt-form") as HTMLFormElement | null)?.requestSubmit()}>Dừng phiên và chấm lần lưu cuối</MmButton></>}
+      >
+        <form id="force-stop-attempt-form" onSubmit={(event) => void submitForceStop(event)} className="space-y-3">
+          <p className="rounded border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">Máy chủ sẽ khóa attempt, giữ câu trả lời đã lưu gần nhất và tính điểm từ dữ liệu đó. Sinh viên không thể tiếp tục phiên sau thao tác này.</p>
+          <label className="block text-sm font-semibold text-mm-heading">Lý do dừng (ít nhất 10 ký tự)<textarea required minLength={10} maxLength={2000} rows={4} value={stopReason} onChange={(event) => setStopReason(event.target.value)} className="mt-1 w-full rounded border border-mm-border p-3 font-normal" /></label>
         </form>
       </MmModal>
 

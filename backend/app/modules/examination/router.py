@@ -19,6 +19,8 @@ from app.modules.examination.schemas import (
     ExtractionBatchSaveRequest,
     ExtractionPreviewResponse,
     FinalizeReviewRequest,
+    ForceStopAttemptRequest,
+    ForceStopAttemptResponse,
     ManualScoreAdjustmentRequest,
     ManualScoreAdjustmentResponse,
     PasscodeRegenerateResponse,
@@ -470,6 +472,21 @@ async def submit_attempt(
         submission_id=submission_id,
         payload=payload,
         actor=current.user,
+    )
+
+
+@router.post(
+    "/attempts/{submission_id}/force-stop",
+    response_model=ForceStopAttemptResponse,
+)
+async def force_stop_attempt(
+    submission_id: uuid.UUID,
+    payload: ForceStopAttemptRequest,
+    current: CurrentUser = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> ForceStopAttemptResponse:
+    return await ExaminationService(db).force_stop_attempt(
+        submission_id=submission_id, payload=payload, actor=current.user,
     )
 
 

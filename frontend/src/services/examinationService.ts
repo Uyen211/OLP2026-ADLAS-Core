@@ -14,6 +14,7 @@ import type {
   ExtractionBatchSaveRequest,
   ExtractionPreviewResponse,
   FinalizeReviewRequest,
+  ForceStopAttemptResponse,
   ManualScoreAdjustmentRequest,
   ManualScoreAdjustmentResponse,
   QuestionFolderCreate,
@@ -395,6 +396,13 @@ export const examinationService = {
     return httpRequest<AttemptReviewSummaryResponse[]>(
       `${BASE}/quizzes/${quizId}/attempts${flaggedOnly ? "?flagged_only=true" : ""}`
     );
+  },
+
+  forceStopAttempt(submissionId: string, reason: string): Promise<ForceStopAttemptResponse> {
+    return httpRequest<ForceStopAttemptResponse>(`${BASE}/attempts/${submissionId}/force-stop`, {
+      method: "POST",
+      body: { reason },
+    });
   },
 
   finalizeAttemptReview(

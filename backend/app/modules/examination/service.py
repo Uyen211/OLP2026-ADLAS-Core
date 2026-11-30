@@ -60,6 +60,8 @@ from app.modules.examination.schemas import (
     ExtractionBatchSaveRequest,
     ExtractionPreviewResponse,
     FinalizeReviewRequest,
+    ForceStopAttemptRequest,
+    ForceStopAttemptResponse,
     PasscodeRegenerateResponse,
     PublishGradesResponse,
     QuestionBankCreate,
@@ -1482,6 +1484,10 @@ class ExaminationService:
             status=SubmissionStatus.IN_PROGRESS.value,
         )
         await self.repo.create_submission(submission)
+        await self.repo.append_attempt_activity(
+            submission.id, "STARTED", actor_id=actor.id,
+            metadata={"attempt_number": submission.attempt_number},
+        )
 
         tier2_questions = build_attempt_question_snapshots(
             quiz_questions=tier1_questions,
@@ -1543,6 +1549,10 @@ class ExaminationService:
         assert refreshed is not None
         if accepted:
             await self.db.refresh(refreshed)
+            await self.repo.append_attempt_activity(
+                submission.id, "AUTOSAVED", actor_id=actor.id,
+                metadata={"seq_num": refreshed.seq_num},
+            )
 
         quiz = None
         if hasattr(self.repo, "get_quiz_by_id"):
@@ -1641,6 +1651,10 @@ class ExaminationService:
         submission.final_score = score
         submission.status = SubmissionStatus.AUTO_GRADED.value
         await self.db.flush()
+        await self.repo.append_attempt_activity(
+            submission.id, "SUBMITTED", actor_id=actor.id,
+            metadata={"seq_num": submission.seq_num},
+        )
 
         best_score = await self.repo.get_best_score_for_user(quiz.id, actor.id)
         await self.repo.enqueue_outbox_event(
@@ -1679,6 +1693,58 @@ class ExaminationService:
             grades_visible=grades_visible,
             auto_score=submission.auto_score if grades_visible else None,
             final_score=submission.final_score if grades_visible else None,
+        )
+
+    async def force_stop_attempt(
+        self,
+        submission_id: uuid.UUID,
+        payload: ForceStopAttemptRequest,
+        actor: User,
+        now: Optional[datetime] = None,
+    ) -> ForceStopAttemptResponse:
+        """Close one active attempt from the server using its last persisted autosave."""
+        submission = await self.repo.get_submission_by_id_for_update(submission_id)
+        if submission is None:
+            raise ExaminationNotFoundException("Khong tim thay phien lam bai.")
+        quiz = await self.repo.get_quiz_by_id(submission.quiz_id)
+        if quiz is None:
+            raise ExaminationNotFoundException("Khong tim thay ky thi.")
+        await self._assert_instructor(quiz.course_id, actor)
+        if submission.status != SubmissionStatus.IN_PROGRESS.value:
+            raise ExaminationStateException("Chi co the dung phien thi dang lam.")
+        attempt_qs = await self.repo.list_attempt_questions(submission.id)
+        score, _, outcomes = self._evaluate_submission(
+            attempt_qs, dict(submission.student_answers or {}),
+            dict(getattr(submission, "manual_scores", None) or {}),
+        )
+        stopped_at = _ensure_utc(now or datetime.now(timezone.utc))
+        submission.submitted_at = stopped_at
+        submission.auto_score = score
+        submission.final_score = score
+        submission.status = SubmissionStatus.FORCE_STOPPED.value
+        await self.db.flush()
+        await self.repo.append_attempt_activity(
+            submission.id, "FORCE_STOPPED", actor_id=actor.id,
+            reason=payload.reason.strip(),
+            metadata={"seq_num": submission.seq_num, "question_outcomes": outcomes},
+        )
+        await self.repo.enqueue_outbox_event(
+            event_type="examination.attempt.stopped",
+            aggregate_type="QuizSubmission",
+            aggregate_id=submission.id,
+            payload={"course_id": str(quiz.course_id), "quiz_id": str(quiz.id),
+                     "submission_id": str(submission.id), "user_id": str(submission.user_id),
+                     "actor_id": str(actor.id), "stopped_at": stopped_at.isoformat(),
+                     "recipient_ids": [str(submission.user_id)],
+                     "target_id": str(submission.id),
+                     "target_url": f"/courses/{quiz.course_id}/exams/{quiz.id}/result?submissionId={submission.id}"},
+        )
+        return ForceStopAttemptResponse(
+            submission_id=submission.id,
+            status=SubmissionStatus.FORCE_STOPPED,
+            submitted_at=stopped_at,
+            auto_score=score,
+            final_score=score,
         )
 
     async def get_active_session(
@@ -2179,6 +2245,10 @@ class ExaminationService:
         logs.append(log_event)
         submission.violation_logs_json = logs
         submission.violation_logs = logs
+        await self.repo.append_attempt_activity(
+            submission.id, "VIOLATION", actor_id=actor.id,
+            metadata={"violation_type": payload.violation_type, "strike": current_strikes},
+        )
 
         await self.db.flush()
         return ViolationRecordResponse(
@@ -2219,6 +2289,7 @@ class ExaminationService:
                     review_decision=getattr(sub, "review_decision", None),
                     instructor_note=getattr(sub, "instructor_note", None),
                     violation_logs=list(getattr(sub, "violation_logs_json", None) or getattr(sub, "violation_logs", None) or []),
+                    activity_timeline=await self.repo.list_attempt_activity(sub.id),
                     started_at=sub.started_at,
                     submitted_at=sub.submitted_at,
                 )
