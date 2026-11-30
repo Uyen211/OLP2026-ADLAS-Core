@@ -96,6 +96,8 @@ class AssignmentAuthoringService:
         return assignment
 
     async def _emit_published(self, assignment: Assignment, actor_id: uuid.UUID) -> None:
+        if not assignment.instructions or not assignment.instructions.strip():
+            raise HTTPException(status_code=422, detail="Hoàn thiện nội dung hướng dẫn trước khi xuất bản.")
         if assignment.is_graded and assignment.grade_category not in {None, "PRACTICE"} and not assignment.grade_group_id:
             raise HTTPException(status_code=422, detail="Chọn nhóm cột điểm tương ứng trước khi xuất bản bài có tính điểm.")
         if assignment.grade_group_id and assignment.is_graded and assignment.grade_category != "PRACTICE":
@@ -132,9 +134,14 @@ class AssignmentAuthoringService:
         payload: AssignmentCreateRequest,
     ) -> AssignmentAuthoringResponse:
         await self._assert_instructor(course_id, user)
-        until_date = payload.until_date or (payload.due_date + timedelta(days=5))
-        validate_schedule(payload.available_from, payload.due_date, until_date)
+        # The workspace permits a minimal draft without a schedule. The
+        # non-null DB column receives a provisional date; publishing requires
+        # the instructor to replace/confirm the schedule through the checklist.
+        due_date = payload.due_date or (datetime.now(timezone.utc) + timedelta(days=7))
+        until_date = payload.until_date or (due_date + timedelta(days=5))
+        validate_schedule(payload.available_from, due_date, until_date)
         data = payload.model_dump(exclude={"publish", "grade_category"})
+        data["due_date"] = due_date
         data["until_date"] = until_date
         data["is_graded"] = payload.grade_category != "PRACTICE"
         if payload.grade_category:

@@ -79,6 +79,10 @@ class GroupService:
         """Instructor registers a project topic."""
         assignment = await self._get_assignment(assignment_id)
         await self._assert_instructor(assignment.course_id, user)
+        if assignment.topic_management_mode != "INSTRUCTOR_PROVIDED":
+            raise AssessmentAccessDeniedException(
+                "Không thể tạo danh mục đề tài khi bài tập dùng chế độ sinh viên đề xuất."
+            )
         topic = ProjectTopic(
             assignment_id=assignment.id,
             topic_code=topic_code,

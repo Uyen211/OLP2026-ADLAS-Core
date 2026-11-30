@@ -32,7 +32,9 @@ class AssignmentCreateRequest(BaseModel):
     """Payload to create an assignment as Draft (default) or Published."""
 
     title: str
-    instructions: str = Field(..., min_length=1)
+    # Draft creation is intentionally minimal; instructions and milestones are
+    # completed later in the Assignment Workspace before publish.
+    instructions: str = Field("", max_length=20000)
     attachment_url: Optional[str] = Field(None, max_length=500)
     submission_type: SubmissionType = "FILE_UPLOAD"
     allowed_extensions: str = Field(".zip,.pdf,.docx", max_length=100)
@@ -51,7 +53,8 @@ class AssignmentCreateRequest(BaseModel):
     grade_group_id: Optional[uuid.UUID] = None
     max_points: Decimal = Field(Decimal("10.0"), gt=0, le=1000)
     available_from: Optional[datetime] = None
-    due_date: datetime
+    # A draft may be created before its first milestone/schedule is known.
+    due_date: Optional[datetime] = None
     until_date: Optional[datetime] = None
     late_penalty_percent: Decimal = Field(Decimal("5.0"), ge=0, le=100)
     is_viva_required: bool = False
