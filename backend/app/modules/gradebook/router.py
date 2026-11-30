@@ -26,7 +26,7 @@ from app.modules.gradebook.ai_grading import (
 )
 from app.modules.identity.dependencies import CurrentUser, get_current_user
 from app.modules.assessment.service import AssessmentSubmissionService
-from app.modules.assessment.schemas import SubmissionReviewDetailResponse
+from app.modules.assessment.schemas import SubmissionReviewDetailResponse, SubmissionGradeRequest, SubmissionGradeResponse
 
 router = APIRouter(prefix="/api/v1/gradebook", tags=["Gradebook"])
 
@@ -153,3 +153,10 @@ async def speedgrader_review(submission_id: uuid.UUID, current: CurrentUser = De
     Assessment tables directly.
     """
     return await AssessmentSubmissionService().get_submission_review(db, submission_id, current.user)
+
+
+@router.post("/submissions/{submission_id}/speedgrader/grade", response_model=SubmissionGradeResponse)
+async def speedgrader_grade(submission_id: uuid.UUID, payload: SubmissionGradeRequest,
+                            current: CurrentUser = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    """Persist a teacher decision from SpeedGrader using Assessment's locked grading transaction."""
+    return await AssessmentSubmissionService().grade_submission(db, submission_id, payload, current.user)
