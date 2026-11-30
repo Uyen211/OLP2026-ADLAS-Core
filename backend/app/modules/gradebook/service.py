@@ -285,6 +285,7 @@ class GradebookService:
                     course_id=course_id,
                     group_name=name,
                     category_scope=item.category_scope,
+                    category_key=item.category_scope,
                     weight_percent=item.weight_percent,
                     distribution_mode=item.distribution_mode,
                     drop_lowest_count=item.drop_lowest_count,
@@ -303,6 +304,7 @@ class GradebookService:
                     raise self._error(409, "E-GB-VERSION", "Một nhóm điểm đã thay đổi. Hãy tải lại trước khi lưu.")
                 group.group_name = name
                 group.category_scope = item.category_scope
+                group.category_key = item.category_scope
                 group.weight_percent = item.weight_percent
                 group.distribution_mode = item.distribution_mode
                 group.drop_lowest_count = item.drop_lowest_count
@@ -627,6 +629,10 @@ class GradebookService:
             total_score_10=result.total_score_10,
             system_total_score_10=result.total_score_10,
             official_total_score_10=None,
+            assignments_score_10=result.category_scores_10.get("assignments"),
+            attendance_score_10=result.category_scores_10.get("attendance"),
+            midterm_score_10=result.category_scores_10.get("midterm"),
+            final_category_score_10=result.category_scores_10.get("final"),
             letter_grade=result.letter_grade,
             gpa_4=result.gpa_4,
             hurdle_status=hurdle_status,
@@ -857,6 +863,11 @@ class GradebookService:
             final.system_total_score_10 = result.total_score_10
             final.official_total_score_10 = None
             final.status = "PROVISIONAL" if result.is_provisional else "PROPOSED"
+            final.assignments_score_10 = result.category_scores_10.get("assignments")
+            final.attendance_score_10 = result.category_scores_10.get("attendance")
+            final.midterm_score_10 = result.category_scores_10.get("midterm")
+            final.final_category_score_10 = result.category_scores_10.get("final")
+            final.total_decision_status = "PROVISIONAL" if result.is_provisional else "READY_FOR_REVIEW"
             final.gpa_4 = result.gpa_4
             final.letter_grade = result.letter_grade
             final.hurdle_status = (
@@ -1046,6 +1057,11 @@ class GradebookService:
             final.system_total_score_10 = result.total_score_10
             final.official_total_score_10 = None
             final.status = "PROVISIONAL" if result.is_provisional else "PROPOSED"
+            final.assignments_score_10 = result.category_scores_10.get("assignments")
+            final.attendance_score_10 = result.category_scores_10.get("attendance")
+            final.midterm_score_10 = result.category_scores_10.get("midterm")
+            final.final_category_score_10 = result.category_scores_10.get("final")
+            final.total_decision_status = "PROVISIONAL" if result.is_provisional else "READY_FOR_REVIEW"
             final.gpa_4 = result.gpa_4
             final.letter_grade = result.letter_grade
             final.hurdle_status = (
