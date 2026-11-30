@@ -3,6 +3,7 @@
 
 import logging
 import uuid
+import inspect
 from datetime import datetime, timezone
 from typing import Dict, List, Optional
 import httpx
@@ -114,10 +115,15 @@ class GatewayAdminService:
             ("gradebook", "Gradebook & grading", "/api/v1/gradebook"),
             ("ai", "AI services", "/api/v1/ai"),
         )
-        rows = (await self.db.execute(text("""SELECT component_id,status,latency_ms,checked_at,
+        result = await self.db.execute(text("""SELECT component_id,status,latency_ms,checked_at,
             EXTRACT(EPOCH FROM (NOW()-checked_at))::INTEGER AS freshness_seconds
             FROM system.service_health_probes
-            WHERE component_id IN ('course','learning','examination','gradebook','ai')"""))).mappings().all()
+            WHERE component_id IN ('course','learning','examination','gradebook','ai')"""))
+        mapped = result.mappings()
+        if inspect.isawaitable(mapped):
+            mapped = await mapped
+        all_rows = mapped.all()
+        rows = await all_rows if inspect.isawaitable(all_rows) else all_rows
         by_id = {row["component_id"]: row for row in rows}
         return [ServiceModuleHealth(
             module_id=module_id, name=name, route_prefix=route_prefix,
