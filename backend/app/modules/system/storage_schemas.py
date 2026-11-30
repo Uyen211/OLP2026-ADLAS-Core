@@ -62,6 +62,13 @@ class OrphanedCleanupResponse(BaseModel):
     completed_at: datetime = Field(default_factory=datetime.utcnow)
 
 
+class QuarantinePurgeResponse(BaseModel):
+    purged_count: int
+    freed_mb: float
+    rechecked_at: datetime = Field(default_factory=datetime.utcnow)
+    message: str
+
+
 class GlobalQuotaConfig(BaseModel):
     max_slide_mb: int = Field(50, ge=5, le=100, description="Max slide file size in MB")
     max_video_mb: int = Field(500, ge=50, le=1000, description="Max video file size in MB")

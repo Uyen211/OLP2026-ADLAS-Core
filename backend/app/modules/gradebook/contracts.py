@@ -44,4 +44,5 @@ class CourseGradeMatrixDTO:
     columns: Tuple[GradeColumnDTO, ...]
     cells: Tuple[GradeCellDTO, ...]
     students: Tuple[StudentEnrollmentDTO, ...]
+    calculation_version: Optional[int] = None
 

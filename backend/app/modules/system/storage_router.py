@@ -15,6 +15,7 @@ from app.modules.system.storage_schemas import (
     GlobalQuotaConfig,
     GlobalQuotaUpdateRequest,
     OrphanedCleanupResponse,
+    QuarantinePurgeResponse,
     OrphanedFilesScanResponse,
     StorageBucketStats,
     VectorIndexStatus,
@@ -97,6 +98,22 @@ async def cleanup_orphaned_files(
         actor=admin,
         ip_address=client_ip,
         user_agent=user_agent,
+    )
+
+
+@router.post("/storage/quarantine/purge", response_model=QuarantinePurgeResponse)
+async def purge_quarantined_files(
+    request: Request,
+    retention_hours: int = 24,
+    db: AsyncSession = Depends(get_db),
+    admin: User = Depends(get_current_admin),
+):
+    """Destructive phase after quarantine and an independent reference recheck."""
+    service = StorageAdminService(db)
+    return await service.purge_quarantined_files(
+        actor=admin, retention_hours=retention_hours,
+        ip_address=request.client.host if request.client else None,
+        user_agent=request.headers.get("user-agent"),
     )
 
 

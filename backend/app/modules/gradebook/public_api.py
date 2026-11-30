@@ -12,7 +12,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from fastapi import HTTPException
 from app.modules.course.public_api import CoursePublicService
 from app.modules.gradebook.contracts import CourseGradeMatrixDTO, GradebookLockDTO, GradeCellDTO, GradeColumnDTO
-from app.modules.gradebook.models import CourseFinalGrade, CourseGradebookLock, CourseGradebookVersion, Grade, GradeAuditLog, GradebookColumn, GradebookGroup
+from app.modules.gradebook.models import CourseFinalGrade, CourseGradebookLock, CourseGradebookVersion, Grade, GradeAuditLog, GradebookColumn, GradebookGroup, GradeCalculationRun
 from app.modules.system.models import OutboxEvent
 
 
@@ -300,4 +300,9 @@ class GradebookPublicService:
             for row in grade_rows
         )
         students = await CoursePublicService(self.db).list_active_students(course_id)
-        return CourseGradeMatrixDTO(course_id, columns, cells, tuple(students))
+        version = await self.db.scalar(
+            select(func.max(GradeCalculationRun.calculation_version)).where(
+                GradeCalculationRun.course_id == course_id,
+            )
+        )
+        return CourseGradeMatrixDTO(course_id, columns, cells, tuple(students), version)

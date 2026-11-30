@@ -73,6 +73,7 @@ class ReportData:
     school_name: str = DEFAULT_SCHOOL_NAME
     faculty_name: str = DEFAULT_FACULTY_NAME
     generated_at: datetime = field(default_factory=datetime.now)
+    calculation_version: Optional[int] = None
 
     @property
     def missing_count(self) -> int:

@@ -205,6 +205,7 @@ class ReportingService:
             group_names=group_names,
             rows=rows,
             lo_rows=lo_rows,
+            calculation_version=matrix.calculation_version,
         )
 
     @staticmethod
@@ -291,6 +292,7 @@ class ReportingService:
                 "student_count": len(data.rows),
                 "missing_grade_count": data.missing_count,
                 "lo_count": len(data.lo_rows),
+                "calculation_version": data.calculation_version,
             },
         ))
         await self.db.commit()

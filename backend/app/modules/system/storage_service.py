@@ -23,7 +23,7 @@ from app.modules.system.storage_schemas import (
     DatabaseSchemaStats,
     GlobalQuotaConfig,
     GlobalQuotaUpdateRequest,
-    OrphanedCleanupResponse,
+    OrphanedCleanupResponse, QuarantinePurgeResponse,
     OrphanedFileItem,
     OrphanedFilesScanResponse,
     StorageBucketStats,
@@ -284,6 +284,55 @@ class StorageAdminService:
             freed_mb=freed_mb,
             message=f"Quarantined {quarantined} orphaned objects; permanent deletion requires a second reference scan.",
             completed_at=datetime.utcnow(),
+        )
+
+    async def purge_quarantined_files(self, actor: User, *, retention_hours: int = 24,
+                                      ip_address: Optional[str] = None,
+                                      user_agent: Optional[str] = None) -> QuarantinePurgeResponse:
+        """Second, explicit destructive phase after a fresh reference recheck.
+
+        Only objects under ``quarantine/`` older than the retention window are
+        considered. Active application references are checked again before each
+        delete; this endpoint is intentionally separate from orphan scanning.
+        """
+        if retention_hours < 1:
+            raise HTTPException(status_code=422, detail="retention_hours phải >= 1.")
+        client = self._s3()
+        referenced = await self._referenced_storage_keys()
+        now = datetime.now(timezone.utc)
+        purged = 0
+        freed = 0
+        listed = await asyncio.to_thread(client.list_buckets)
+        for bucket in [item["Name"] for item in listed.get("Buckets", [])]:
+            paginator = client.get_paginator("list_objects_v2")
+            pages = await asyncio.to_thread(lambda b=bucket: list(paginator.paginate(Bucket=b, Prefix="quarantine/")))
+            for page in pages:
+                for obj in page.get("Contents", []):
+                    modified = obj.get("LastModified")
+                    if modified is None:
+                        continue
+                    if modified.tzinfo is None:
+                        modified = modified.replace(tzinfo=timezone.utc)
+                    if (now - modified).total_seconds() < retention_hours * 3600:
+                        continue
+                    key = str(obj["Key"])
+                    original = key.split("/", 2)[-1]
+                    if f"temp/{original}" in referenced or key in referenced:
+                        continue
+                    await asyncio.to_thread(client.delete_object, Bucket=bucket, Key=key)
+                    purged += 1
+                    freed += int(obj.get("Size", 0))
+        self.db.add(SystemAuditLog(
+            actor_id=actor.id, actor_email=actor.email,
+            action="PURGE_QUARANTINED_FILES", module="storage", severity="WARNING",
+            details={"purged_count": purged, "freed_mb": round(freed / (1024 * 1024), 2),
+                     "retention_hours": retention_hours, "second_reference_scan": True},
+            ip_address=ip_address, user_agent=user_agent,
+        ))
+        await self.db.commit()
+        return QuarantinePurgeResponse(
+            purged_count=purged, freed_mb=round(freed / (1024 * 1024), 2),
+            message=f"Đã đối soát lần hai và xóa {purged} tệp quarantine an toàn.",
         )
 
     async def get_global_quotas(self) -> GlobalQuotaConfig:
