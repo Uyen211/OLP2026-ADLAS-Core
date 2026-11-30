@@ -6,9 +6,6 @@ import {
   Users,
   Search,
   Plus,
-  GitBranch,
-  ExternalLink,
-  Eye,
 } from "lucide-react";
 import type { StudentGroupResponse, TopicResponse, AssignmentGroupRosterStudent } from "../../../../types/assessment";
 import { assessmentService } from "../../../../services/assessmentService";
@@ -29,7 +26,6 @@ export const GroupSupervisionTable: React.FC<GroupSupervisionTableProps> = ({
   roster,
   canEdit,
   onRefresh,
-  onSelectGroupForDetails,
 }) => {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
@@ -48,7 +44,10 @@ export const GroupSupervisionTable: React.FC<GroupSupervisionTableProps> = ({
           (m.student_name || "").toLowerCase().includes(search.toLowerCase()) ||
           (m.student_email || "").toLowerCase().includes(search.toLowerCase())
       );
-    return matchSearch;
+    if (!matchSearch) return false;
+    if (statusFilter === "HAS_TOPIC") return Boolean(g.topic_id);
+    if (statusFilter === "NO_TOPIC") return !g.topic_id;
+    return true;
   });
 
   const handleAddMember = async (groupId: string) => {
@@ -97,56 +96,61 @@ export const GroupSupervisionTable: React.FC<GroupSupervisionTableProps> = ({
   };
 
   return (
-    <div className="rounded-2xl border border-[#539189]/20 bg-white p-5 shadow-sm space-y-4">
-      {/* Header & Controls */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#539189]/15 pb-3">
-        <div>
-          <h3 className="text-base font-bold text-[#0f2236] flex items-center gap-2">
-            <Users className="h-4 w-4 text-[#539189]" />
-            <span>Giám sát các nhóm ({groups.length} nhóm)</span>
-          </h3>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Bấm vào tên nhóm để xem chi tiết commit GitHub, đóng góp từng thành viên, duyệt mốc và bảng công việc.
-          </p>
+    <div className="rounded-2xl border border-[rgba(15,34,54,0.12)] bg-white p-6 shadow-sm space-y-5">
+      {/* Header & Quick Create */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[rgba(15,34,54,0.08)] pb-4">
+        <div className="flex items-center gap-2.5">
+          <div className="p-2 rounded-xl bg-[#EAF6FA] text-[#0F2236]">
+            <Users className="w-5 h-5" />
+          </div>
+          <div>
+            <h3 className="font-display text-base font-bold text-[#0F2236]">
+              Danh Sách Nhóm Sinh Viên ({groups.length} nhóm)
+            </h3>
+            <p className="text-xs text-[#4A5F75] mt-0.5">
+              Quản lý thành viên, mã mời tham gia và phân bổ đề tài theo chuẩn quy định
+            </p>
+          </div>
         </div>
 
         {canEdit && (
           <form onSubmit={handleCreateGroup} className="flex items-center gap-2">
             <input
               type="text"
+              placeholder="Tên nhóm mới..."
               value={newGroupName}
               onChange={(e) => setNewGroupName(e.target.value)}
-              placeholder="Tên nhóm mới..."
-              className="text-xs rounded-xl border border-slate-300 p-2 focus:border-[#539189] focus:outline-none"
+              className="px-3 py-2 text-xs rounded-[10px] border border-[rgba(15,34,54,0.2)] bg-white text-[#0F2236] focus:border-[#7FBBDD] focus:outline-none"
             />
             <button
               type="submit"
               disabled={loading}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-[#0f2236] text-white hover:bg-slate-800 transition-all whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[10px] bg-[#0F2236] text-white text-xs font-semibold hover:bg-[#173452] transition-colors shadow-sm disabled:opacity-50"
             >
-              <Plus className="h-3.5 w-3.5" />
-              <span>+ Lập nhóm</span>
+              <Plus className="w-4 h-4 text-[#F58B05]" />
+              <span>Lập nhóm</span>
             </button>
           </form>
         )}
       </div>
 
       {error && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 p-2.5 text-xs text-rose-700">
-          {error}
+        <div className="p-3.5 rounded-xl bg-[#FEF2F2] border border-[rgba(185,28,28,0.28)] text-xs text-[#B91C1C] flex items-center justify-between">
+          <span>{error}</span>
+          <button type="button" onClick={() => setError(null)} className="font-bold underline ml-2">Đóng</button>
         </div>
       )}
 
-      {/* Search & Filter Toolbar */}
-      <div className="flex flex-col sm:flex-row items-center gap-3">
-        <div className="relative flex-1 w-full">
-          <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+      {/* Filter and Search Bar */}
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
+        <div className="relative w-full sm:w-80">
+          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#4A5F75]" />
           <input
             type="text"
+            placeholder="Tìm theo tên nhóm, đề tài, sinh viên..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Tìm nhóm, đề tài, sinh viên, MSSV..."
-            className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-300 focus:border-[#539189] focus:outline-none"
+            className="w-full pl-9 pr-3 py-2 text-xs rounded-[10px] border border-[rgba(15,34,54,0.2)] bg-[#F5FBFD] text-[#0F2236] placeholder-[#4A5F75] focus:bg-white focus:border-[#7FBBDD] focus:outline-none"
           />
         </div>
 
@@ -154,72 +158,69 @@ export const GroupSupervisionTable: React.FC<GroupSupervisionTableProps> = ({
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="text-xs rounded-xl border border-slate-300 p-2 focus:border-[#539189] focus:outline-none"
+            className="px-3 py-2 text-xs rounded-[10px] border border-[rgba(15,34,54,0.2)] bg-white text-[#0F2236] focus:border-[#7FBBDD] focus:outline-none"
           >
-            <option value="ALL">Tất cả tình trạng ({groups.length})</option>
-            <option value="APPROVED">Đã duyệt đề tài</option>
-            <option value="PENDING">Chờ duyệt / Thiếu đề tài</option>
+            <option value="ALL">Tất cả tình trạng ({filteredGroups.length})</option>
+            <option value="HAS_TOPIC">Đã chọn đề tài</option>
+            <option value="NO_TOPIC">Chưa chọn đề tài</option>
           </select>
         </div>
       </div>
 
-      {/* Main Supervision Table */}
-      <div className="overflow-x-auto border border-slate-200 rounded-xl">
+      {/* Main Table */}
+      <div className="overflow-x-auto border border-[rgba(15,34,54,0.12)] rounded-xl">
         <table className="w-full border-collapse text-left text-xs">
           <thead>
-            <tr className="bg-slate-50 border-b border-slate-200 font-bold text-slate-700">
-              <th className="py-3 px-4">NHÓM</th>
-              <th className="py-3 px-4">THÀNH VIÊN</th>
-              <th className="py-3 px-4 min-w-[180px]">ĐỀ TÀI</th>
-              <th className="py-3 px-4">LIÊN KẾT &amp; GITHUB</th>
-              <th className="py-3 px-4">TIẾN ĐỘ</th>
-              <th className="py-3 px-4">CẢNH BÁO</th>
-              <th className="py-3 px-4">TRẠNG THÁI</th>
-              <th className="py-3 px-4 text-right">THAO TÁC</th>
+            <tr className="bg-[#F8FAFC] border-b border-[rgba(15,34,54,0.12)] font-semibold text-[#0F2236]">
+              <th className="py-3.5 px-4 w-[20%]">NHÓM &amp; MÃ MỜI</th>
+              <th className="py-3.5 px-4 w-[35%]">THÀNH VIÊN</th>
+              <th className="py-3.5 px-4 w-[30%]">ĐỀ TÀI ĐĂNG KÝ</th>
+              <th className="py-3.5 px-4 w-[15%] text-right">TRẠNG THÁI</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100 font-medium">
+          <tbody className="divide-y divide-[rgba(15,34,54,0.08)] font-normal text-[#0F2236]">
             {filteredGroups.length === 0 ? (
               <tr>
-                <td colSpan={8} className="py-8 text-center text-slate-500">
-                  Không tìm thấy nhóm phù hợp.
+                <td colSpan={4} className="py-10 text-center text-[#4A5F75]">
+                  Chưa có nhóm nào được lập hoặc không tìm thấy kết quả phù hợp.
                 </td>
               </tr>
             ) : (
               filteredGroups.map((group) => {
                 const members = group.members || [];
-                const hasRepo = Boolean(group.repo_url);
 
                 return (
-                  <tr key={group.id} className="hover:bg-slate-50/80 transition-colors">
+                  <tr key={group.id} className="hover:bg-[#F5FBFD] transition-colors">
                     {/* Nhóm & Mã */}
-                    <td className="py-3 px-4 align-top">
-                      <div className="font-bold text-[#0f2236] text-sm">{group.group_name}</div>
+                    <td className="py-3.5 px-4 align-top">
+                      <div className="font-bold text-[#0F2236] text-sm">{group.group_name}</div>
                       <div className="mt-1 flex items-center gap-1.5">
-                        <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200">
+                        <span className="text-xs font-mono font-semibold px-2 py-0.5 rounded-md bg-[#EAF6FA] text-[#0F2236] border border-[#7FBBDD]">
                           Mã {group.join_code}
                         </span>
                       </div>
                     </td>
 
                     {/* Thành viên */}
-                    <td className="py-3 px-4 align-top">
-                      <div className="space-y-1.5 min-w-[170px]">
+                    <td className="py-3.5 px-4 align-top">
+                      <div className="space-y-1.5">
                         {members.map((m) => (
-                          <div key={m.id} className="flex items-center justify-between gap-1 text-[11px]">
-                            <span className="truncate">
-                              <strong className="text-slate-800">{m.student_name || m.student_email}</strong>
-                              {m.role === "LEADER" && (
-                                <span className="ml-1 rounded bg-[#fdefb1] px-1.5 py-0.2 text-[9px] font-bold text-[#a15809]">
-                                  Trưởng
+                          <div key={m.id} className="flex items-center justify-between gap-2 text-xs">
+                            <span className="flex items-center gap-1.5 truncate">
+                              <span className="text-[#0F2236] font-medium">{m.student_name || m.student_email}</span>
+                              {m.role === "LEADER" ? (
+                                <span className="rounded-full bg-[#FFFBEB] px-2 py-0.5 text-[10px] font-bold text-[#B45309] border border-[rgba(245,139,5,0.45)]">
+                                  Trưởng nhóm
                                 </span>
+                              ) : (
+                                <span className="text-[10px] text-[#4A5F75]">Thành viên</span>
                               )}
                             </span>
                             {canEdit && m.role !== "LEADER" && (
                               <button
                                 type="button"
                                 onClick={() => handleRemoveMember(group.id, m.student_id, m.student_name || "")}
-                                className="text-rose-500 hover:text-rose-700 text-[10px]"
+                                className="text-[#B91C1C] hover:text-[#991B1B] text-xs font-medium ml-2"
                                 title="Gỡ khỏi nhóm"
                               >
                                 Gỡ
@@ -230,7 +231,7 @@ export const GroupSupervisionTable: React.FC<GroupSupervisionTableProps> = ({
 
                         {/* Add student inline */}
                         {canEdit && (
-                          <div className="flex items-center gap-1 pt-1">
+                          <div className="flex items-center gap-1.5 pt-2">
                             <select
                               value={selectedStudentToAdd[group.id] || ""}
                               onChange={(e) =>
@@ -239,9 +240,9 @@ export const GroupSupervisionTable: React.FC<GroupSupervisionTableProps> = ({
                                   [group.id]: e.target.value,
                                 }))
                               }
-                              className="w-full text-[10px] rounded border border-slate-300 p-1 bg-white"
+                              className="w-full text-xs rounded-[8px] border border-[rgba(15,34,54,0.2)] p-1.5 bg-white text-[#0F2236]"
                             >
-                              <option value="">+ Xếp sinh viên...</option>
+                              <option value="">+ Thêm sinh viên vào nhóm...</option>
                               {roster
                                 .filter((s) => !s.is_grouped)
                                 .map((s) => (
@@ -254,9 +255,9 @@ export const GroupSupervisionTable: React.FC<GroupSupervisionTableProps> = ({
                               <button
                                 type="button"
                                 onClick={() => handleAddMember(group.id)}
-                                className="px-1.5 py-1 text-[10px] font-bold rounded bg-slate-200 text-slate-800 hover:bg-slate-300"
+                                className="px-2.5 py-1.5 text-xs font-semibold rounded-[8px] bg-[#0F2236] text-white hover:bg-[#173452]"
                               >
-                                Xếp
+                                Thêm
                               </button>
                             )}
                           </div>
@@ -265,88 +266,25 @@ export const GroupSupervisionTable: React.FC<GroupSupervisionTableProps> = ({
                     </td>
 
                     {/* Đề tài */}
-                    <td className="py-3 px-4 align-top">
+                    <td className="py-3.5 px-4 align-top">
                       {group.topic_title ? (
-                        <div className="font-semibold text-slate-800 text-xs">
+                        <div className="font-medium text-[#0F2236] text-xs leading-relaxed">
                           {group.topic_title}
                         </div>
                       ) : (
-                        <div className="text-slate-400 italic">-- Chưa chọn đề tài --</div>
+                        <div className="text-[#4A5F75] italic text-xs">Chưa đăng ký đề tài</div>
                       )}
-                    </td>
-
-                    {/* Liên kết & GitHub */}
-                    <td className="py-3 px-4 align-top">
-                      {hasRepo ? (
-                        <a
-                          href={group.repo_url || "#"}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-1 text-slate-700 hover:text-slate-900 font-mono text-[11px]"
-                        >
-                          <GitBranch className="h-3 w-3 text-slate-500" />
-                          <span className="truncate max-w-[120px]">Repo</span>
-                          <ExternalLink className="h-2.5 w-2.5 text-slate-400" />
-                        </a>
-                      ) : (
-                        <span className="inline-block rounded-md bg-rose-50 px-2 py-0.5 text-[10px] font-semibold text-rose-700">
-                          Thiếu Repo
-                        </span>
-                      )}
-                    </td>
-
-                    {/* Tiến độ */}
-                    <td className="py-3 px-4 align-top">
-                      <div className="space-y-1">
-                        <div className="flex items-center justify-between text-[11px]">
-                          <span className="font-bold text-slate-700">8%</span>
-                          <span className="text-slate-400">0/0 việc</span>
-                        </div>
-                        <div className="h-1.5 w-24 rounded-full bg-slate-100 overflow-hidden">
-                          <div className="h-full bg-[#dda547] rounded-full" style={{ width: "8%" }} />
-                        </div>
-                        <div className="text-[10px] text-slate-400">Mốc: 0/4 đạt</div>
-                      </div>
-                    </td>
-
-                    {/* Cảnh báo */}
-                    <td className="py-3 px-4 align-top">
-                      <div className="space-y-1">
-                        {!hasRepo && (
-                          <span className="inline-block rounded-md bg-rose-50 px-2 py-0.5 text-[10px] font-semibold text-rose-700">
-                            Chưa nộp link GitHub
-                          </span>
-                        )}
-                        {members.length === 0 && (
-                          <span className="inline-block rounded-md bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700">
-                            Chưa có thành viên
-                          </span>
-                        )}
-                        {hasRepo && members.length > 0 && (
-                          <span className="inline-block rounded-md bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
-                            Bình thường
-                          </span>
-                        )}
-                      </div>
                     </td>
 
                     {/* Trạng thái */}
-                    <td className="py-3 px-4 align-top">
-                      <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
-                        {group.topic_id ? "Đã duyệt" : "Chờ duyệt"}
+                    <td className="py-3.5 px-4 text-right align-top">
+                      <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold border ${
+                        group.topic_id
+                          ? "bg-[#ECFDF5] text-[#15803D] border-[rgba(21,128,61,0.28)]"
+                          : "bg-[#FFFBEB] text-[#B45309] border-[rgba(245,139,5,0.45)]"
+                      }`}>
+                        {group.topic_id ? "Đã có đề tài" : "Chờ đề tài"}
                       </span>
-                    </td>
-
-                    {/* Thao tác */}
-                    <td className="py-3 px-4 text-right align-top">
-                      <button
-                        type="button"
-                        onClick={() => onSelectGroupForDetails?.(group)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50 font-semibold text-[11px]"
-                      >
-                        <Eye className="h-3 w-3 text-slate-500" />
-                        <span>Giám sát</span>
-                      </button>
                     </td>
                   </tr>
                 );

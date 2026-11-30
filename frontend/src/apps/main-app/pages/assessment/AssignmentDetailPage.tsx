@@ -401,22 +401,22 @@ export const AssignmentDetailPage: React.FC = () => {
     >
       <div className="space-y-6">
       {/* Top Breadcrumb & Title */}
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-[#e5e7eb] pb-5">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-[rgba(15,34,54,0.1)] pb-5">
         <div className="flex items-center gap-3">
           <Link
-            to={courseId ? `/courses/${courseId}` : "/courses"}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#e5e7eb] bg-white text-[#4b5563] transition-colors hover:bg-gray-50 hover:text-mm-dark"
+            to={courseId ? `/courses/${courseId}/assignments` : "/courses"}
+            className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[rgba(15,34,54,0.15)] bg-white text-[#4A5F75] transition-colors hover:bg-[#F5FBFD] hover:text-[#0F2236] shadow-xs"
             title="Quay lại danh sách bài tập môn học"
           >
             <ArrowLeft className="h-4 w-4" />
           </Link>
           <div>
-            <div className="flex items-center gap-2 text-xs font-medium text-[#6b7280]">
+            <div className="flex items-center gap-2 text-xs font-medium text-[#4A5F75]">
               <span>Môn học</span>
               <span>/</span>
-              <span className="text-mm-blue-primary">Đánh giá năng lực</span>
+              <span className="text-[#0284C7] font-semibold">Đánh giá năng lực</span>
             </div>
-            <h1 className="mt-1 font-mm-display text-2xl font-bold text-mm-dark tracking-tight sm:text-3xl">
+            <h1 className="mt-1 font-display text-2xl font-bold text-[#0F2236] tracking-tight sm:text-3xl">
               {assignment.title}
             </h1>
           </div>
@@ -425,19 +425,19 @@ export const AssignmentDetailPage: React.FC = () => {
         {/* Minimalist Academic Badges */}
         <div className="flex flex-wrap items-center gap-2">
           {assignmentVivaRequired && (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#dbeafe] bg-[#eff6ff] px-3 py-1 text-xs font-medium text-[#1e40af]">
-              <Sparkles className="h-3.5 w-3.5 text-mm-blue-primary" />
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#F58B05]/40 bg-[#FFFBEB] px-3 py-1 text-xs font-semibold text-[#B45309]">
+              <Sparkles className="h-3.5 w-3.5 text-[#F58B05]" />
               <span>Vấn đáp Viva ({assignment.viva_question_count || 3} câu)</span>
             </span>
           )}
           <span
             className={clsx(
-              "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium",
+              "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold",
               assignment.ai_policy_level === "GREEN"
-                ? "border-[#a7f3d0] bg-[#ecfdf5] text-[#047857]"
+                ? "border-[rgba(21,128,61,0.28)] bg-[#ECFDF5] text-[#15803D]"
                 : assignment.ai_policy_level === "RED"
-                ? "border-rose-200 bg-rose-50 text-rose-700"
-                : "border-amber-200 bg-amber-50 text-amber-800"
+                ? "border-[rgba(185,28,28,0.28)] bg-[#FEF2F2] text-[#B91C1C]"
+                : "border-[rgba(245,139,5,0.45)] bg-[#FFFBEB] text-[#B45309]"
             )}
           >
             <Bot className="h-3.5 w-3.5" />
@@ -453,17 +453,17 @@ export const AssignmentDetailPage: React.FC = () => {
       </div>
 
       {isInstructor && (
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#dbeafe] bg-[#eff6ff]/50 px-4 py-3">
-          <p className="text-xs font-medium text-[#1e3a8a]">
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[rgba(15,34,54,0.12)] bg-[#EAF6FA]/60 px-5 py-3.5">
+          <p className="text-xs font-medium text-[#0F2236]">
             Chế độ Giảng viên: Bạn có thể kiểm tra toàn bộ bản tóm tắt AI, câu hỏi Viva và câu trả lời của sinh viên.
           </p>
           <div className="flex flex-wrap items-center gap-2.5">
             {rubricEditHref && (
               <Link to={rubricEditHref}>
-                <MmButton variant="secondary" size="sm">
-                  <ClipboardList className="h-4 w-4" />
+                <button type="button" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] font-semibold text-xs border border-[rgba(15,34,54,0.2)] bg-white text-[#0F2236] hover:bg-[#F5FBFD] hover:border-[#7FBBDD] transition-colors shadow-xs">
+                  <ClipboardList className="h-4 w-4 text-[#4A5F75]" />
                   <span>Thiết kế Rubric</span>
-                </MmButton>
+                </button>
               </Link>
             )}
             <Link
@@ -473,10 +473,10 @@ export const AssignmentDetailPage: React.FC = () => {
                   : `/assignments/${assignment.id}/groups`
               }
             >
-              <MmButton variant="secondary" size="sm">
+              <button type="button" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] font-semibold text-xs border border-[#F58B05]/40 bg-[#FFFBEB] text-[#B45309] hover:bg-[#FDE68A]/40 transition-colors shadow-xs">
                 <Users className="h-4 w-4" />
                 <span>Nhóm đồ án & Giai đoạn</span>
-              </MmButton>
+              </button>
             </Link>
             <Link
               to={
@@ -485,18 +485,18 @@ export const AssignmentDetailPage: React.FC = () => {
                   : `/assignments/${assignment.id}/peer-review`
               }
             >
-              <MmButton variant="secondary" size="sm">
-                <CheckCircle2 className="h-4 w-4" />
+              <button type="button" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] font-semibold text-xs border border-[rgba(15,34,54,0.2)] bg-white text-[#0F2236] hover:bg-[#F5FBFD] hover:border-[#7FBBDD] transition-colors shadow-xs">
+                <CheckCircle2 className="h-4 w-4 text-[#15803D]" />
                 <span>Đánh giá chéo Fi</span>
-              </MmButton>
+              </button>
             </Link>
           </div>
         </div>
       )}
 
       {!isInstructor && assignment.is_group_assignment && (
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#7fbbdd]/60 bg-[#e6f5fc] px-5 py-3.5">
-          <span className="font-mm-ui text-sm font-semibold text-[#0f2236]">
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#7FBBDD]/60 bg-[#EAF6FA] px-5 py-3.5">
+          <span className="text-sm font-semibold text-[#0F2236]">
             Bài tập thực hiện theo nhóm — Quản lý nhóm &amp; đánh giá chéo thành viên
           </span>
           <div className="flex flex-wrap items-center gap-2.5">
@@ -507,10 +507,10 @@ export const AssignmentDetailPage: React.FC = () => {
                   : `/assignments/${assignment.id}/groups`
               }
             >
-              <MmButton variant="secondary" size="sm">
+              <button type="button" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] font-semibold text-xs border border-[#F58B05]/40 bg-[#FFFBEB] text-[#B45309] hover:bg-[#FDE68A]/40 transition-colors shadow-xs">
                 <Users className="h-4 w-4" />
                 <span>Không gian Nhóm &amp; Đề tài</span>
-              </MmButton>
+              </button>
             </Link>
             <Link
               to={
@@ -519,26 +519,29 @@ export const AssignmentDetailPage: React.FC = () => {
                   : `/assignments/${assignment.id}/peer-review`
               }
             >
-              <MmButton variant="brand" size="sm">
-                <CheckCircle2 className="h-4 w-4" />
+              <button type="button" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] font-semibold text-xs bg-[#0F2236] text-white hover:bg-[#173452] transition-colors shadow-xs">
+                <CheckCircle2 className="h-4 w-4 text-[#F58B05]" />
                 <span>Đánh giá chéo thành viên</span>
-              </MmButton>
+              </button>
             </Link>
           </div>
         </div>
       )}
 
       {isInstructor && assignmentId ? (
-        <section className="rounded-2xl border border-[#f2c987] bg-[#fff9ed] p-6 sm:p-8">
+        <section className="rounded-2xl border border-[#F58B05]/30 bg-[#FFFBEB]/70 p-6 sm:p-8">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <h2 className="font-mm-display text-lg font-bold text-mm-dark">Chấm bài trong SpeedGrader</h2>
-              <p className="mt-1 max-w-2xl text-sm leading-relaxed text-[#5b6470]">
+              <h2 className="font-display text-lg font-bold text-[#0F2236]">Chấm bài trong SpeedGrader</h2>
+              <p className="mt-1 max-w-2xl text-sm leading-relaxed text-[#4A5F75]">
                 Mở hồ sơ từng sinh viên để xem artifact đã lưu, bản tóm tắt, Viva và đề xuất AI trong đúng tab chấm điểm.
               </p>
             </div>
             {resolvedCourseId && <Link to={`/courses/${resolvedCourseId}/assignments/${assignment.id}/speedgrader`}>
-              <MmButton variant="brand"><CheckCircle2 className="h-4 w-4"/>Mở SpeedGrader</MmButton>
+              <button type="button" className="inline-flex items-center gap-2 px-4 py-2 rounded-[10px] font-semibold text-sm bg-[#0F2236] text-white hover:bg-[#173452] transition-colors shadow-sm">
+                <CheckCircle2 className="h-4 w-4 text-[#F58B05]"/>
+                <span>Mở SpeedGrader</span>
+              </button>
             </Link>}
           </div>
         </section>
@@ -549,31 +552,31 @@ export const AssignmentDetailPage: React.FC = () => {
         {/* Left Column */}
         <div className="lg:col-span-8 space-y-8">
           {/* Instructions Card with Rendered Markdown */}
-          <div className="rounded-2xl border border-[#e5e7eb] bg-white p-6 sm:p-7 shadow-xs">
-            <div className="mb-4 border-b border-[#f3f4f6] pb-3">
-              <h2 className="font-mm-display text-lg font-bold text-mm-dark">
+          <div className="rounded-2xl border border-[rgba(15,34,54,0.12)] bg-white p-6 sm:p-7 shadow-xs">
+            <div className="mb-4 border-b border-[rgba(15,34,54,0.08)] pb-3">
+              <h2 className="font-display text-lg font-bold text-[#0F2236]">
                 Nội dung đề bài & Hướng dẫn thực hiện
               </h2>
-              <p className="text-xs text-[#6b7280]">
+              <p className="text-xs text-[#4A5F75]">
                 Quy cách thực hiện bài làm do giảng viên công bố
               </p>
             </div>
 
-            <div className="prose prose-sm max-w-none text-[#374151] leading-relaxed">
+            <div className="prose prose-sm max-w-none text-[#2B4257] leading-relaxed">
               <MarkdownRenderer content={assignment.instructions} />
             </div>
 
             {assignment.attachment_url && (
-              <div className="mt-6 flex items-center justify-between rounded-xl border border-[#e5e7eb] bg-[#f9fafb] px-4 py-3">
-                <div className="flex items-center gap-2 text-xs font-medium text-mm-dark">
-                  <FileText className="h-4 w-4 text-mm-blue-primary" />
+              <div className="mt-6 flex items-center justify-between rounded-xl border border-[rgba(15,34,54,0.12)] bg-[#F5FBFD] px-4 py-3">
+                <div className="flex items-center gap-2 text-xs font-medium text-[#0F2236]">
+                  <FileText className="h-4 w-4 text-[#0284C7]" />
                   <span>Tài liệu đính kèm đề bài</span>
                 </div>
                 <a
                   href={assignment.attachment_url}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-mm-blue-primary hover:underline"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#0284C7] hover:underline"
                 >
                   <Download className="h-3.5 w-3.5" />
                   <span>Tải tệp</span>

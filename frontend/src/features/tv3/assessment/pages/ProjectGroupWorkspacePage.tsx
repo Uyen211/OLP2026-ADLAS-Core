@@ -131,14 +131,14 @@ export const ProjectGroupWorkspacePage: React.FC = () => {
 
               {/* View Switcher for Instructor */}
               {isInstructor && (
-                <div className="flex items-center gap-1.5 p-1 rounded-xl bg-slate-100 border border-slate-200">
+                <div className="flex items-center gap-1.5 p-1 rounded-xl bg-[#F1F5F9] border border-[rgba(15,34,54,0.12)]">
                   <button
                     type="button"
                     onClick={() => setActiveTab("workspace")}
                     className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
                       activeTab === "workspace"
-                        ? "bg-white text-[#a15809] shadow-sm font-bold"
-                        : "text-slate-600 hover:text-slate-900"
+                        ? "bg-[#0F2236] text-white shadow-sm font-bold"
+                        : "text-[#4A5F75] hover:text-[#0F2236]"
                     }`}
                   >
                     Quản trị đồ án
@@ -148,8 +148,8 @@ export const ProjectGroupWorkspacePage: React.FC = () => {
                     onClick={() => setActiveTab("topics")}
                     className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
                       activeTab === "topics"
-                        ? "bg-white text-[#a15809] shadow-sm font-bold"
-                        : "text-slate-600 hover:text-slate-900"
+                        ? "bg-[#0F2236] text-white shadow-sm font-bold"
+                        : "text-[#4A5F75] hover:text-[#0F2236]"
                     }`}
                   >
                     Danh mục đề tài ({topics.length})
@@ -159,8 +159,8 @@ export const ProjectGroupWorkspacePage: React.FC = () => {
                     onClick={() => setActiveTab("student_view")}
                     className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
                       activeTab === "student_view"
-                        ? "bg-white text-[#a15809] shadow-sm font-bold"
-                        : "text-slate-600 hover:text-slate-900"
+                        ? "bg-[#0F2236] text-white shadow-sm font-bold"
+                        : "text-[#4A5F75] hover:text-[#0F2236]"
                     }`}
                   >
                     Góc nhìn sinh viên
@@ -170,7 +170,7 @@ export const ProjectGroupWorkspacePage: React.FC = () => {
             </div>
 
             {isLoading ? (
-              <div className="p-12 text-center rounded-2xl bg-white border border-[#539189]/20 text-slate-500 font-medium">
+              <div className="p-12 text-center rounded-2xl bg-white border border-[rgba(15,34,54,0.12)] text-[#4A5F75] font-medium">
                 Đang tải dữ liệu đồ án nhóm và mốc tiến độ...
               </div>
             ) : (

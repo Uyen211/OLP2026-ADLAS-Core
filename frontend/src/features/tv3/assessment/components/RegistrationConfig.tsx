@@ -33,7 +33,7 @@ export const RegistrationConfig: React.FC<RegistrationConfigProps> = ({
   const [minVal, setMinVal] = useState(minMembers);
   const [maxVal, setMaxVal] = useState(maxMembers);
   const [deadlineVal, setDeadlineVal] = useState(deadline);
-  const [notesVal, setNotesVal] = useState(notes);
+  const [notesVal] = useState(notes);
   const [saving, setSaving] = useState(false);
   const [savedSuccess, setSavedSuccess] = useState(false);
 
@@ -59,97 +59,96 @@ export const RegistrationConfig: React.FC<RegistrationConfigProps> = ({
   };
 
   return (
-    <form
-      onSubmit={handleSave}
-      className="rounded-2xl border border-[#539189]/20 bg-white p-5 shadow-sm space-y-3"
-    >
-      <div className="flex items-center justify-between border-b border-[#539189]/15 pb-2.5">
-        <div className="flex items-center gap-2">
-          <Settings className="h-4 w-4 text-[#a15809]" />
-          <h3 className="text-sm font-bold text-[#0f2236]">Cấu hình đăng ký nhóm &amp; đề tài</h3>
+    <div className="rounded-2xl border border-[rgba(15,34,54,0.12)] bg-white p-6 shadow-sm space-y-4">
+      <div className="flex items-center justify-between border-b border-[rgba(15,34,54,0.08)] pb-3">
+        <div className="flex items-center gap-2.5">
+          <div className="p-2 rounded-xl bg-[#EAF6FA] text-[#0F2236]">
+            <Settings className="w-5 h-5" />
+          </div>
+          <div>
+            <h3 className="font-display text-base font-bold text-[#0F2236]">
+              Cấu Hình Đăng Ký Nhóm &amp; Đề Tài
+            </h3>
+            <p className="text-xs text-[#4A5F75] mt-0.5">
+              Quy định số lượng thành viên tối thiểu/tối đa và thời hạn lập nhóm
+            </p>
+          </div>
         </div>
-        {savedSuccess && (
-          <span className="flex items-center gap-1 text-xs font-semibold text-emerald-600">
-            <CheckCircle2 className="h-3.5 w-3.5" /> Đã lưu cấu hình
-          </span>
-        )}
       </div>
 
-      <p className="text-xs text-slate-500">
-        Khi mở đăng ký, sinh viên tự lập nhóm, vào nhóm bằng mã và nhóm trưởng chọn đề tài. Bạn vẫn xếp nhóm, gán đề tài được cả khi đã đóng.
-      </p>
+      <form onSubmit={handleSave} className="space-y-4">
+        <div className="flex flex-wrap items-center gap-4 sm:gap-6 text-xs text-[#0F2236]">
+          <label className="flex items-center gap-2 cursor-pointer font-semibold">
+            <input
+              type="checkbox"
+              disabled={!canEdit}
+              checked={isOpen}
+              onChange={(e) => setIsOpen(e.target.checked)}
+              className="h-4 w-4 rounded border-[rgba(15,34,54,0.2)] text-[#0F2236] focus:ring-0"
+            />
+            <span>Mở đăng ký cho sinh viên</span>
+          </label>
 
-      <div className="flex flex-wrap items-center gap-4 pt-1">
-        <label className="flex items-center gap-2 cursor-pointer text-xs font-bold text-slate-800">
-          <input
-            type="checkbox"
-            checked={isOpen}
-            onChange={(e) => setIsOpen(e.target.checked)}
-            disabled={!canEdit}
-            className="h-4 w-4 rounded border-slate-300 text-[#a15809] focus:ring-[#a15809]"
-          />
-          <span>Mở đăng ký cho sinh viên</span>
-        </label>
+          <div className="flex items-center gap-2">
+            <span className="font-medium text-[#4A5F75]">Tối thiểu:</span>
+            <input
+              type="number"
+              min={1}
+              max={10}
+              disabled={!canEdit}
+              value={minVal}
+              onChange={(e) => setMinVal(Number(e.target.value))}
+              className="w-14 rounded-[8px] border border-[rgba(15,34,54,0.2)] bg-white px-2 py-1 text-xs text-center font-mono font-bold"
+            />
+          </div>
 
-        <div className="flex items-center gap-2">
-          <label className="text-xs text-slate-600 font-medium">Tối thiểu:</label>
-          <input
-            type="number"
-            min={1}
-            max={maxVal}
-            value={minVal}
-            onChange={(e) => setMinVal(Number(e.target.value))}
-            disabled={!canEdit}
-            className="w-16 text-xs rounded-lg border border-slate-300 p-1.5 text-center focus:border-[#539189] focus:outline-none"
-          />
-        </div>
+          <div className="flex items-center gap-2">
+            <span className="font-medium text-[#4A5F75]">Tối đa:</span>
+            <input
+              type="number"
+              min={1}
+              max={20}
+              disabled={!canEdit}
+              value={maxVal}
+              onChange={(e) => setMaxVal(Number(e.target.value))}
+              className="w-14 rounded-[8px] border border-[rgba(15,34,54,0.2)] bg-white px-2 py-1 text-xs text-center font-mono font-bold"
+            />
+          </div>
 
-        <div className="flex items-center gap-2">
-          <label className="text-xs text-slate-600 font-medium">Tối đa:</label>
-          <input
-            type="number"
-            min={minVal}
-            max={20}
-            value={maxVal}
-            onChange={(e) => setMaxVal(Number(e.target.value))}
-            disabled={!canEdit}
-            className="w-16 text-xs rounded-lg border border-slate-300 p-1.5 text-center focus:border-[#539189] focus:outline-none"
-          />
-        </div>
-
-        <div className="flex items-center gap-2">
-          <label className="text-xs text-slate-600 font-medium">Hạn đăng ký:</label>
-          <input
-            type="datetime-local"
-            value={deadlineVal}
-            onChange={(e) => setDeadlineVal(e.target.value)}
-            disabled={!canEdit}
-            className="text-xs rounded-lg border border-slate-300 p-1.5 focus:border-[#539189] focus:outline-none"
-          />
-        </div>
-
-        <div className="flex-1 min-w-[200px]">
-          <input
-            type="text"
-            value={notesVal}
-            onChange={(e) => setNotesVal(e.target.value)}
-            disabled={!canEdit}
-            placeholder="Ghi chú cho sinh viên..."
-            className="w-full text-xs rounded-lg border border-slate-300 p-1.5 focus:border-[#539189] focus:outline-none"
-          />
+          <div className="flex items-center gap-2">
+            <span className="font-medium text-[#4A5F75]">Hạn đăng ký:</span>
+            <input
+              type="datetime-local"
+              disabled={!canEdit}
+              value={deadlineVal}
+              onChange={(e) => setDeadlineVal(e.target.value)}
+              className="rounded-[8px] border border-[rgba(15,34,54,0.2)] bg-white px-2.5 py-1 text-xs font-mono"
+            />
+          </div>
         </div>
 
         {canEdit && (
-          <button
-            type="submit"
-            disabled={saving}
-            className="px-4 py-1.5 rounded-xl text-xs font-semibold bg-[#0f2236] text-white hover:bg-slate-800 transition-all flex items-center gap-1.5"
-          >
-            <Save className="h-3.5 w-3.5" />
-            <span>{saving ? "Đang lưu..." : "Lưu cấu hình"}</span>
-          </button>
+          <div className="flex justify-end pt-2">
+            <button
+              type="submit"
+              disabled={saving}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[10px] bg-[#0F2236] text-white text-xs font-semibold hover:bg-[#173452] transition-colors shadow-sm disabled:opacity-50"
+            >
+              {savedSuccess ? (
+                <>
+                  <CheckCircle2 className="w-4 h-4 text-[#15803D]" />
+                  <span>Đã lưu</span>
+                </>
+              ) : (
+                <>
+                  <Save className="w-4 h-4 text-[#F58B05]" />
+                  <span>{saving ? "Đang lưu..." : "Lưu cấu hình"}</span>
+                </>
+              )}
+            </button>
+          </div>
         )}
-      </div>
-    </form>
+      </form>
+    </div>
   );
 };

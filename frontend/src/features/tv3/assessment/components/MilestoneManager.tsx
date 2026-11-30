@@ -55,16 +55,16 @@ export const MilestoneManager: React.FC<MilestoneManagerProps> = ({
   };
 
   return (
-    <div className="rounded-2xl border border-[#539189]/20 bg-white p-5 shadow-sm space-y-4">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#539189]/15 pb-3">
+    <div className="rounded-2xl border border-[rgba(15,34,54,0.12)] bg-white p-6 shadow-sm space-y-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[rgba(15,34,54,0.08)] pb-4">
         <div>
-          <h3 className="text-base font-bold text-[#0f2236] flex items-center gap-2">
+          <h3 className="text-base font-bold text-[#0F2236] flex items-center gap-2">
             <span>Tiến độ &amp; Các mốc đồ án (Milestones)</span>
-            <span className="rounded-full bg-[#fdefb1] px-2.5 py-0.5 text-xs font-bold text-[#a15809]">
+            <span className="rounded-full bg-[#EAF6FA] px-2.5 py-0.5 text-xs font-bold text-[#0F2236] border border-[#7FBBDD]">
               {milestones.length} mốc
             </span>
           </h3>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <p className="text-xs text-[#4A5F75] mt-0.5">
             Mỗi mốc có trọng số điểm, hạn chót và trạng thái duyệt cho toàn bộ nhóm sinh viên.
           </p>
         </div>
@@ -73,9 +73,9 @@ export const MilestoneManager: React.FC<MilestoneManagerProps> = ({
           <button
             type="button"
             onClick={() => setIsAdding(!isAdding)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#a15809] text-white hover:bg-[#a15809]/90 shadow-sm transition-all"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[10px] text-xs font-semibold bg-[#0F2236] text-white hover:bg-[#173452] shadow-sm transition-colors"
           >
-            <Plus className="h-4 w-4" />
+            <Plus className="h-4 w-4 text-[#F58B05]" />
             <span>Thêm mốc tiến độ</span>
           </button>
         )}
