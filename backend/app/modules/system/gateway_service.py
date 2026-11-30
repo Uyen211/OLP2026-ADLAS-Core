@@ -4,7 +4,7 @@
 import ipaddress
 import logging
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Dict, List, Optional
 import httpx
 from fastapi import HTTPException, status
@@ -20,7 +20,7 @@ from app.modules.system.gateway_schemas import (
     RateLimitUpdateRequest,
     ServiceModuleHealth,
 )
-from app.modules.system.models import SystemAuditLog, User
+from app.modules.system.models import GatewayRateLimitPolicy, SystemAuditLog, User
 
 logger = logging.getLogger(__name__)
 
@@ -148,7 +148,10 @@ class GatewayAdminService:
 
     async def get_rate_limits(self) -> RateLimitConfig:
         """Get current dynamic rate limit configuration."""
-        return self._current_rate_limits
+        policy = await self.db.get(GatewayRateLimitPolicy, 1)
+        if policy is None:
+            return self._current_rate_limits
+        return RateLimitConfig.model_validate(policy, from_attributes=True)
 
     async def update_rate_limits(
         self,
@@ -187,6 +190,16 @@ class GatewayAdminService:
                 detail="Block duration must be 1, 5, or 15 minutes.",
             )
 
+        policy = await self.db.get(GatewayRateLimitPolicy, 1)
+        if policy is None:
+            policy = GatewayRateLimitPolicy(id=1)
+            self.db.add(policy)
+        policy.standard_rpm = payload.standard_rpm
+        policy.exam_rpm = payload.exam_rpm
+        policy.ip_block_duration_minutes = payload.ip_block_duration_minutes
+        policy.exam_mode_enabled = bool(payload.exam_mode_enabled)
+        policy.updated_by = actor.id
+        policy.updated_at = datetime.now(timezone.utc)
         self._current_rate_limits = RateLimitConfig(
             standard_rpm=payload.standard_rpm,
             exam_rpm=payload.exam_rpm,
@@ -214,7 +227,7 @@ class GatewayAdminService:
         self.db.add(audit)
         await self.db.commit()
 
-        return self._current_rate_limits
+        return await self.get_rate_limits()
 
     async def list_ip_whitelist(self) -> List[IpWhitelistEntry]:
         """List all exam room CIDR whitelists."""
