@@ -1369,8 +1369,8 @@ class ExaminationService:
     ) -> AttemptStartResponse:
         """
         Idempotent exam entry (T2-P-M4-03):
-        - Enforces course membership, PUBLISHED status, exam window, IP CIDR (E-SEC-03),
-          and room passcode (E-SEC-02).
+        - Enforces course membership, PUBLISHED status, exam window, and room passcode.
+          IP range filtering is intentionally outside the current product contract.
         - Resumes an active IN_PROGRESS attempt if not yet expired (`resumed = True`).
         - Otherwise enforces `max_attempts`, freezes Tier-2 shuffled snapshot (`BR-EXAM-02`),
           and computes server-locked `expires_at` (`BR-08`).
