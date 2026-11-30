@@ -1,3 +1,6 @@
+# Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
+# SPDX-License-Identifier: MIT
+
 """PostgreSQL-backed API coverage for calculation snapshots and input digests."""
 
 from contextvars import ContextVar

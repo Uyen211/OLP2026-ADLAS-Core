@@ -143,6 +143,7 @@ class AssignmentAuthoringService:
         data = payload.model_dump(exclude={"publish", "grade_category"})
         data["due_date"] = due_date
         data["until_date"] = until_date
+        data["until_date_source"] = "MANUAL" if payload.until_date is not None else "AUTO"
         data["is_graded"] = payload.grade_category != "PRACTICE"
         if payload.grade_category:
             data["grade_category"] = _canonical_grade_category(payload.grade_category)
@@ -183,10 +184,12 @@ class AssignmentAuthoringService:
                 "max_attempts",
             }:
                 changes.pop(key)
-        if "due_date" in changes and "until_date" not in changes and assignment.until_date:
-            old_default = _aware(assignment.due_date) + timedelta(days=5)
-            if _aware(assignment.until_date) == old_default:
-                changes["until_date"] = changes["due_date"] + timedelta(days=5)
+        if "until_date" in changes:
+            changes["until_date_source"] = "MANUAL" if changes["until_date"] is not None else "AUTO"
+            if changes["until_date"] is None:
+                changes["until_date"] = changes.get("due_date", assignment.due_date) + timedelta(days=5)
+        elif "due_date" in changes and assignment.until_date_source == "AUTO":
+            changes["until_date"] = changes["due_date"] + timedelta(days=5)
         validate_schedule(
             changes.get("available_from", assignment.available_from),
             changes.get("due_date", assignment.due_date),
@@ -280,7 +283,15 @@ class AssignmentAuthoringService:
             ms.is_graded = item.is_graded
             ms.grade_category = item.grade_category if item.is_graded else None
             ms.due_date = item.due_date
-            ms.until_date = item.until_date or (item.due_date + timedelta(days=5))
+            if item.until_date is not None:
+                if ms.until_date != item.until_date or ms.until_date_source != "AUTO":
+                    ms.until_date_source = "MANUAL"
+                ms.until_date = item.until_date
+            elif ms.until_date_source in {"MANUAL", "LEGACY"} and ms.until_date is not None:
+                validate_schedule(None, item.due_date, ms.until_date)
+            else:
+                ms.until_date = item.due_date + timedelta(days=5)
+                ms.until_date_source = "AUTO"
             ms.sort_order = item.sort_order
             ms.is_viva_required = item.is_viva_required
             ms.viva_difficulty = item.viva_difficulty

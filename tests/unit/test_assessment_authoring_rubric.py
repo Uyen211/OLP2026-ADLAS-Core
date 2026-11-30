@@ -181,10 +181,12 @@ async def test_assignment_until_defaults_to_five_days_and_tracks_due_only_while_
         AssignmentCreateRequest(title="Bài tập cấu trúc dữ liệu", instructions="Mô tả", due_date=due),
     )
     created_assignment = repo.create_assignment.await_args.args[0]
+    assert created_assignment.until_date_source == 'AUTO'
     assert created_assignment.until_date == due + timedelta(days=5)
     assert created.until_date == due + timedelta(days=5)
 
     existing = _make_assignment(due_date=due, until_date=due + timedelta(days=5))
+    existing.until_date_source = 'AUTO'
     repo.get_assignment.return_value = existing
     moved_due = due + timedelta(days=2)
     await service.update_assignment(existing.id, user, AssignmentUpdateRequest(due_date=moved_due))
@@ -192,7 +194,8 @@ async def test_assignment_until_defaults_to_five_days_and_tracks_due_only_while_
     assert fields["until_date"] == moved_due + timedelta(days=5)
 
     repo.update_assignment.reset_mock()
-    existing.until_date = due + timedelta(days=8)
+    existing.until_date_source = 'MANUAL'
+    existing.until_date = due + timedelta(days=5)
     await service.update_assignment(existing.id, user, AssignmentUpdateRequest(due_date=moved_due))
     assert "until_date" not in repo.update_assignment.await_args.kwargs
 

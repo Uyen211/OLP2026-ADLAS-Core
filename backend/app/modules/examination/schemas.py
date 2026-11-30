@@ -692,6 +692,17 @@ class AttemptReviewSummaryResponse(BaseModel):
     activity_timeline: List[AttemptActivityEventResponse] = Field(default_factory=list)
 
 
+class ExamMonitorStudentResponse(BaseModel):
+    user_id: uuid.UUID
+    user_code: Optional[str] = None
+    full_name: str
+    status: str
+    attempt: Optional[AttemptReviewSummaryResponse] = None
+    last_ack_at: Optional[datetime] = None
+    last_activity_at: Optional[datetime] = None
+    connection_status: str = "UNKNOWN"
+
+
 class FinalizeReviewRequest(BaseModel):
     review_decision: str = Field(..., description="ACCEPTED or INVALIDATED")
     essay_scores: Dict[str, float] = Field(default_factory=dict)

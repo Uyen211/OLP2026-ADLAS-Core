@@ -311,7 +311,10 @@ async def enqueue_deadline_notifications(
 async def dispatch_pending_notifications(db: AsyncSession, *, limit: int = 50) -> int:
     """Project pending outbox events; row locks and recipient keys make retries safe."""
     rows = (await db.scalars(
-        select(OutboxEvent).where(OutboxEvent.status == "PENDING")
+        select(OutboxEvent).where(
+            OutboxEvent.status == "PENDING",
+            or_(OutboxEvent.next_retry_at.is_(None), OutboxEvent.next_retry_at <= func.now()),
+        )
         .order_by(OutboxEvent.created_at, OutboxEvent.id)
         .limit(limit).with_for_update(skip_locked=True)
     )).all()
@@ -329,6 +332,7 @@ async def dispatch_pending_notifications(db: AsyncSession, *, limit: int = 50) -
                 event.status = "COMPLETED"
                 event.processed_at = datetime.now(timezone.utc)
                 event.last_error = None
+                event.next_retry_at = None
             processed += 1
         except Exception as exc:  # keep the domain transaction independent of delivery
             event.retry_count = int(event.retry_count or 0) + 1
@@ -340,8 +344,9 @@ async def dispatch_pending_notifications(db: AsyncSession, *, limit: int = 50) -
                     retry_attempts=event.retry_count, status="DEAD_LETTER",
                 ))
                 event.status = "FAILED"
+                event.next_retry_at = None
             else:
-                # Keep it eligible for at-least-once retry on the next poll.
+                event.next_retry_at = datetime.now(timezone.utc) + timedelta(seconds=15 * 2 ** (event.retry_count - 1))
                 event.status = "PENDING"
             logger.exception("Notification outbox event %s failed", event.id)
     await db.commit()

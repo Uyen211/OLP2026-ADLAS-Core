@@ -227,7 +227,7 @@ class ReportingService:
             locked_at=data.locked_at,
             total_students=len(data.rows),
             missing_grade_students_count=data.missing_count,
-            requires_confirmation=(not data.is_locked and data.missing_count > 0),
+            requires_confirmation=not data.is_locked,
             watermark_text=None if data.is_locked else WATERMARK_TEXT,
             group_names=data.group_names,
             grade_rows=[
@@ -268,7 +268,7 @@ class ReportingService:
     ) -> ExportResult:
         await self._authorize(course_id, user)
         data = await self.build_report_data(course_id)
-        if not data.is_locked and data.missing_count > 0 and not confirm_draft:
+        if not data.is_locked and not confirm_draft:
             raise MissingGradesConfirmationRequiredException(data.missing_count)
         builders = {
             ExportFormat.EXCEL: build_excel,

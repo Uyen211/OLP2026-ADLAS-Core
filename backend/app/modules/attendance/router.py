@@ -43,6 +43,7 @@ class CheckIn(BaseModel):
 
 
 class RecordUpdate(BaseModel):
+    expected_version: int = Field(ge=0)
     status: str = Field(pattern="^(PRESENT|LATE|ABSENT_EXCUSED|ABSENT_UNEXCUSED)$")
     reason: str | None = Field(default=None, max_length=500)
 
@@ -54,7 +55,8 @@ class LeaveRequestCreate(BaseModel):
 
 class AttendancePolicyUpdate(BaseModel):
     count_excused_as_present: bool = True
-    exam_ban_enabled: bool = True
+    # Advisory by default; enforcement is an explicit instructor decision.
+    exam_ban_enabled: bool = False
     absence_threshold_percent: Decimal = Field(default=Decimal("20"), ge=0, le=100)
 
 
@@ -82,22 +84,11 @@ async def _sync_attendance_grade(db: AsyncSession, course_id: uuid.UUID, actor: 
     if policy is None: return
     sessions=(await db.execute(text("SELECT id FROM attendance.sessions WHERE course_id=:c AND status='CLOSED' ORDER BY starts_at"),{"c":course_id})).scalars().all()
     if not sessions: return
-    groups=(await db.execute(text("""SELECT id,distribution_mode FROM gradebook.gradebook_groups
-        WHERE course_id=:c AND category_scope='attendance' AND is_active=true
-        ORDER BY CASE WHEN lower(group_name) LIKE '%chuyên cần%' THEN 0 WHEN lower(group_name) LIKE '%attendance%' THEN 1 ELSE 2 END,id"""),{"c":course_id})).all()
-    if not groups: return
-    group_id,mode=groups[0]
-    column=(await db.execute(text("""SELECT id FROM gradebook.gradebook_columns WHERE group_id=:g AND item_type='ATTENDANCE'
-        AND is_active=true ORDER BY id LIMIT 1"""),{"g":group_id})).scalar_one_or_none()
+    from app.modules.gradebook.public_api import GradebookPublicService
+    gradebook = GradebookPublicService(db)
+    column = await gradebook.attendance_column(course_id)
     if column is None:
-        existing=(await db.execute(text("SELECT COUNT(*) FROM gradebook.gradebook_columns WHERE group_id=:g AND is_active=true"),{"g":group_id})).scalar_one()
-        if existing: return
-        column=(await db.execute(text("""INSERT INTO gradebook.gradebook_columns
-            (course_id,group_id,item_type,title,max_points,is_muted,is_active,weight_within_group,multiplier)
-            VALUES (:c,:g,'ATTENDANCE','Điểm chuyên cần',10,true,true,
-                CASE WHEN :mode='CUSTOM' THEN 100 ELSE NULL END,
-                CASE WHEN :mode='MULTIPLIER' THEN 1 ELSE NULL END) RETURNING id"""),
-            {"c":course_id,"g":group_id,"mode":mode})).scalar_one()
+        return
     rosters=(await db.execute(text("""SELECT user_id FROM course.course_enrollments WHERE course_id=:c
         AND contextual_role='STUDENT' AND enrollment_status='ACTIVE'"""),{"c":course_id})).scalars().all()
     for student_id in rosters:
@@ -114,13 +105,10 @@ async def _sync_attendance_grade(db: AsyncSession, course_id: uuid.UUID, actor: 
                   "closed_session_count":len(rows),"sessions":[{"session_id":str(row["id"]),"title":row["title"],
                       "status":row["status"] or "ABSENT_UNEXCUSED","checked_in_at":row["checked_in_at"].isoformat() if row["checked_in_at"] else None,
                       "method":row["check_in_method"]} for row in rows]}
-        await db.execute(text("""INSERT INTO gradebook.grades
-            (column_id,user_id,official_score,rubric_scores,source_type,graded_by,graded_at)
-            VALUES (:col,:u,:score,CAST(:evidence AS jsonb),'SYSTEM',:actor,NOW())
-            ON CONFLICT (column_id,user_id) DO UPDATE SET official_score=EXCLUDED.official_score,
-              rubric_scores=EXCLUDED.rubric_scores,source_type='SYSTEM',graded_by=EXCLUDED.graded_by,graded_at=NOW()
-              WHERE gradebook.grades.source_type='SYSTEM'"""),
-            {"col":column,"u":student_id,"score":score,"evidence":json.dumps(evidence),"actor":actor.id if actor else None})
+        await gradebook.sync_attendance_score(
+            course_id=course_id, column_id=column, user_id=student_id,
+            score=score, evidence=evidence, actor_id=actor.id if actor else None,
+        )
     if actor is not None:
         from app.modules.gradebook.service import GradebookService
         try:
@@ -156,12 +144,17 @@ async def create_session(course_id: uuid.UUID, payload: SessionCreate, current: 
     if starts > now + timedelta(minutes=5):
         raise HTTPException(422, "Chưa đến thời gian mở phiên điểm danh.")
     result = await db.execute(text("""INSERT INTO attendance.sessions
-        (course_id,title,status,scheduled_at,starts_at,valid_until,duration_seconds,rotation_seconds,opened_by)
-        VALUES (:course,:title,'ACTIVE',:starts,:starts,:until,:duration,:rotation,:actor) RETURNING id"""),
+        (course_id,title,status,session_date,scheduled_at,starts_at,valid_until,duration_seconds,rotation_seconds,opened_by,opened_at)
+        VALUES (:course,:title,'ACTIVE',CAST(CAST(:starts AS timestamptz) AT TIME ZONE 'Asia/Ho_Chi_Minh' AS date),:starts,:starts,:until,:duration,:rotation,:actor,NOW()) RETURNING id"""),
         {"course":course_id,"title":payload.title,"starts":starts,
          "until":now+timedelta(minutes=payload.valid_minutes),"duration":payload.valid_minutes*60,
          "rotation":payload.rotation_seconds,"actor":current.id})
     session_id = result.scalar_one()
+    await db.execute(text("""
+        INSERT INTO attendance.course_policies (course_id,count_excused_as_present,exam_ban_enabled,absence_threshold_percent)
+        VALUES (:course,:count_excused_as_present,:exam_ban_enabled,:absence_threshold_percent)
+        ON CONFLICT (course_id) DO NOTHING
+    """), {"course": course_id, **AttendancePolicyUpdate().model_dump()})
     credential = await _issue_generation(db, session_id, payload.rotation_seconds)
     await db.commit()
     return {"session_id":session_id,"course_id":course_id,"title":payload.title,"status":"ACTIVE",
@@ -172,7 +165,8 @@ async def create_session(course_id: uuid.UUID, payload: SessionCreate, current: 
 async def get_policy(course_id: uuid.UUID, current: CurrentUser = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     await _role(db,course_id,current,None)
     row=(await db.execute(text("SELECT * FROM attendance.course_policies WHERE course_id=:c"),{"c":course_id})).mappings().first()
-    if row is None: raise HTTPException(404,"Chưa có chính sách điểm danh cho môn học.")
+    if row is None:
+        return {"course_id": course_id, "version": 0, **AttendancePolicyUpdate().model_dump()}
     return dict(row)
 
 
@@ -189,6 +183,34 @@ async def update_policy(course_id: uuid.UUID, payload: AttendancePolicyUpdate, c
          "threshold":payload.absence_threshold_percent,"actor":current.id})
     await db.commit()
     return await get_policy(course_id,current,db)
+
+
+@router.get("/courses/{course_id}/exam-eligibility/{student_id}")
+async def exam_eligibility(course_id: uuid.UUID, student_id: uuid.UUID,
+                            current: CurrentUser = Depends(get_current_user),
+                            db: AsyncSession = Depends(get_db)):
+    """Return auditable attendance evidence; no denial occurs in this read API."""
+    role = await _role(db, course_id, current, None)
+    if role == "STUDENT" and student_id != current.id:
+        raise HTTPException(403, "Sinh viên chỉ được xem điều kiện của chính mình.")
+    policy = (await db.execute(text("SELECT * FROM attendance.course_policies WHERE course_id=:c"), {"c": course_id})).mappings().first()
+    if policy is None:
+        policy = {"exam_ban_enabled": False, "absence_threshold_percent": Decimal("20"), "count_excused_as_present": False, "version": 0}
+    stats = (await db.execute(text("""
+        SELECT COUNT(*) FILTER (WHERE s.status='CLOSED') AS total,
+               COUNT(*) FILTER (WHERE s.status='CLOSED' AND
+                 (r.status IN ('PRESENT','LATE') OR
+                  (r.status='ABSENT_EXCUSED' AND :count_excused))) AS attended
+        FROM attendance.sessions s LEFT JOIN attendance.records r
+          ON r.session_id=s.id AND r.student_id=:student
+        WHERE s.course_id=:course
+    """), {"course": course_id, "student": student_id, "count_excused": policy["count_excused_as_present"]})).mappings().one()
+    total, attended = int(stats["total"] or 0), int(stats["attended"] or 0)
+    absence = Decimal("0") if total == 0 else (Decimal(total-attended) * Decimal("100") / Decimal(total)).quantize(Decimal("0.01"))
+    return {"course_id": course_id, "student_id": student_id, "policy_version": policy.get("version", 0),
+            "enforcement_enabled": bool(policy["exam_ban_enabled"]), "absence_threshold_percent": policy["absence_threshold_percent"],
+            "closed_sessions": total, "attended_sessions": attended, "absence_percent": absence,
+            "eligible": (not policy["exam_ban_enabled"]) or absence <= Decimal(str(policy["absence_threshold_percent"]))}
 
 
 @router.get("/sessions/{session_id}/credential")
@@ -290,12 +312,12 @@ async def list_records(session_id: uuid.UUID, current: CurrentUser = Depends(get
     role=await _role(db,session["course_id"],current,None)
     if role=="INSTRUCTOR" or getattr(current.user,"system_role","USER")=="ADMIN":
         rows=(await db.execute(text("""SELECT e.user_id,u.full_name,u.email,COALESCE(r.status,'ABSENT_UNEXCUSED') status,
-            r.check_in_method,r.checked_in_at FROM course.course_enrollments e JOIN identity.users u ON u.id=e.user_id
+            r.check_in_method,r.checked_in_at,COALESCE(r.version,0) AS version FROM course.course_enrollments e JOIN identity.users u ON u.id=e.user_id
             LEFT JOIN attendance.records r ON r.session_id=:s AND r.student_id=e.user_id
             WHERE e.course_id=:c AND e.contextual_role='STUDENT' AND e.enrollment_status='ACTIVE' ORDER BY u.full_name"""),{"s":session_id,"c":session["course_id"]})).mappings().all()
     else:
         rows=(await db.execute(text("""SELECT e.user_id,u.full_name,u.email,COALESCE(r.status,'ABSENT_UNEXCUSED') status,
-            r.check_in_method,r.checked_in_at FROM course.course_enrollments e JOIN identity.users u ON u.id=e.user_id
+            r.check_in_method,r.checked_in_at,COALESCE(r.version,0) AS version FROM course.course_enrollments e JOIN identity.users u ON u.id=e.user_id
             LEFT JOIN attendance.records r ON r.session_id=:s AND r.student_id=e.user_id
             WHERE e.course_id=:c AND e.user_id=:u"""),{"s":session_id,"c":session["course_id"],"u":current.id})).mappings().all()
     return [dict(row) for row in rows]
@@ -309,20 +331,38 @@ async def update_record(session_id: uuid.UUID, student_id: uuid.UUID, payload: R
     enrolled=(await db.execute(text("""SELECT 1 FROM course.course_enrollments WHERE course_id=:c AND user_id=:u
         AND contextual_role='STUDENT' AND enrollment_status='ACTIVE'"""),{"c":session["course_id"],"u":student_id})).first()
     if not enrolled: raise HTTPException(404,"Sinh viên không thuộc lớp học này.")
-    old=(await db.execute(text("SELECT status FROM attendance.records WHERE session_id=:s AND student_id=:u"),{"s":session_id,"u":student_id})).scalar_one_or_none()
-    await db.execute(text("""INSERT INTO attendance.records
-        (session_id,course_id,student_id,status,check_in_method,token_generation,checked_in_at,updated_by)
-        VALUES (:s,:c,:u,CAST(:status AS VARCHAR),'MANUAL',NULL,CASE WHEN CAST(:status AS VARCHAR) IN ('PRESENT','LATE') THEN NOW() ELSE NULL END,:actor)
-        ON CONFLICT (session_id,student_id) DO UPDATE SET status=EXCLUDED.status,check_in_method='MANUAL',
-        token_generation=NULL,checked_in_at=EXCLUDED.checked_in_at,updated_by=:actor,updated_at=NOW()"""),
-        {"s":session_id,"c":session["course_id"],"u":student_id,"status":payload.status,"actor":current.id})
+    params = {"s": session_id, "c": session["course_id"], "u": student_id,
+              "status": payload.status, "actor": current.id, "expected": payload.expected_version}
+    previous = (await db.execute(text("""
+        SELECT status, version FROM attendance.records
+        WHERE session_id=:s AND student_id=:u FOR UPDATE
+    """), params)).mappings().first()
+    if payload.expected_version != (previous["version"] if previous else 0):
+        raise HTTPException(409, "Trạng thái điểm danh đã thay đổi. Hãy tải lại danh sách.")
+    old = previous["status"] if previous else None
+    if previous:
+        version = await db.scalar(text("""
+            UPDATE attendance.records SET status=:status,check_in_method='MANUAL',
+                token_generation=NULL,checked_in_at=CASE WHEN CAST(:status AS varchar) IN ('PRESENT','LATE') THEN NOW() END,
+                updated_by=:actor,updated_at=NOW(),version=version+1
+            WHERE session_id=:s AND student_id=:u AND version=:expected RETURNING version
+        """), params)
+    else:
+        version = await db.scalar(text("""
+            INSERT INTO attendance.records
+                (session_id,course_id,student_id,status,check_in_method,checked_in_at,updated_by)
+            VALUES (:s,:c,:u,:status,'MANUAL',CASE WHEN CAST(:status AS varchar) IN ('PRESENT','LATE') THEN NOW() END,:actor)
+            ON CONFLICT (session_id,student_id) DO NOTHING RETURNING version
+        """), params)
+    if version is None:
+        raise HTTPException(409, "Trạng thái điểm danh đã thay đổi. Hãy tải lại danh sách.")
     await db.execute(text("""INSERT INTO attendance.audit_logs
         (course_id,session_id,student_id,old_status,new_status,source,actor_id,reason)
         VALUES (:c,:s,:u,:old,:new,'MANUAL',:actor,:reason)"""),
         {"c":session["course_id"],"s":session_id,"u":student_id,"old":old,"new":payload.status,"actor":current.id,"reason":payload.reason or "Điều chỉnh bởi giảng viên"})
     await _sync_attendance_grade(db,session["course_id"],current.user)
     await db.commit()
-    return {"student_id":student_id,"old_status":old,"new_status":payload.status}
+    return {"student_id":student_id,"old_status":old,"new_status":payload.status,"version":version}
 
 
 @router.post("/sessions/{session_id}/close")
@@ -423,7 +463,7 @@ async def review_leave_request(session_id: uuid.UUID, student_id: uuid.UUID, sta
         await db.execute(text("""INSERT INTO attendance.records
             (session_id,course_id,student_id,status,check_in_method,updated_by)
             VALUES (:s,:c,:u,'ABSENT_EXCUSED','MANUAL',:a)
-            ON CONFLICT (session_id,student_id) DO UPDATE SET status='ABSENT_EXCUSED',updated_by=:a,updated_at=NOW()"""),
+            ON CONFLICT (session_id,student_id) DO UPDATE SET status='ABSENT_EXCUSED',updated_by=:a,updated_at=NOW(),version=attendance.records.version+1"""),
             {"s": session_id, "c": session["course_id"], "u": student_id, "a": current.id})
     await db.commit()
     return dict(row)

@@ -17,6 +17,7 @@ from app.modules.identity.schemas import (
     RegisterRequest,
     RegisterResponse,
     ResetPasswordRequest,
+    FirstPasswordChangeRequest,
     TokenResponse,
     UpdateProfileRequest,
 )
@@ -131,5 +132,18 @@ async def reset_password(
         token=payload.token,
         new_password=payload.new_password,
         confirm_password=payload.confirm_password,
+    )
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/password/first-change", status_code=status.HTTP_204_NO_CONTENT)
+async def first_password_change(
+    payload: FirstPasswordChangeRequest,
+    current: CurrentUser = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> Response:
+    """Complete activation of a provisioned account without exposing temporary credentials."""
+    await AuthService(db).change_initial_password(
+        current.user, payload.current_password, payload.new_password, payload.confirm_password
     )
     return Response(status_code=status.HTTP_204_NO_CONTENT)

@@ -126,7 +126,8 @@ class SystemAuthService:
             full_name=payload.full_name.strip(),
             password_hash=hashed,
             system_role=payload.system_role.upper().strip(),
-            is_active=True
+            is_active=True,
+            force_password_change=payload.force_password_change,
         )
 
         user = await self.repo.create_user(new_user)

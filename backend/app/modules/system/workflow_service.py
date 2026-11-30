@@ -133,6 +133,7 @@ class WorkflowAdminService:
             raise HTTPException(status_code=409, detail="DLQ không còn liên kết tới outbox event để thử lại.")
         event.status = "PENDING"
         event.retry_count = 0
+        event.next_retry_at = None
         event.last_error = None
         event.processed_at = None
         record.status = "RESOLVED"

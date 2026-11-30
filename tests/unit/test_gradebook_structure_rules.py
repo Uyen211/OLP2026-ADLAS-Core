@@ -10,7 +10,7 @@ from app.modules.gradebook.service import GradebookService
 
 
 def group(group_id="g1", mode="EQUAL", weight=100, category="assignments"):
-    return SimpleNamespace(id=group_id, is_active=True, distribution_mode=mode, weight_percent=weight, drop_lowest_count=0, category_scope=category)
+    return SimpleNamespace(id=group_id, is_active=True, distribution_mode=mode, weight_percent=weight, drop_lowest_count=0, category_key=category, category_scope=category)
 
 
 def column(group_id="g1", *, weight=None, multiplier=None, active=True):

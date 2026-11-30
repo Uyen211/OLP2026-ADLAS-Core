@@ -3,6 +3,7 @@
 
 """REST API router for Course, Syllabus, Learning Objectives, Roster, and Groups."""
 
+from decimal import Decimal
 from typing import List, Optional
 import uuid
 from fastapi import APIRouter, Depends, File, Form, Query, Response, UploadFile, status, HTTPException
@@ -10,7 +11,8 @@ from pydantic import BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db
-from app.modules.course.public_api import provide_course_roles_for_identity
+from app.modules.course.enums import ContextualRole
+from app.modules.course.public_api import CoursePublicService, provide_course_roles_for_identity
 from app.modules.course.roster_ingestion import build_roster_template_xlsx
 from app.modules.course.schemas import (
     CourseCloneRequest,
@@ -55,7 +57,7 @@ router = APIRouter(prefix="/api/v1/courses", tags=["Course & Roster Management"]
 class LearningObjectiveMappingPayload(BaseModel):
     assignment_ids: list[uuid.UUID] = Field(default_factory=list)
     question_ids: list[uuid.UUID] = Field(default_factory=list)
-    contribution_weight: float = Field(default=1, gt=0)
+    contribution_weight: Decimal = Field(default=Decimal("1"), gt=0, lt=1000, decimal_places=3)
 
 
 @router.put("/{course_id}/learning-objectives/{lo_id}/mappings")
@@ -64,18 +66,55 @@ async def replace_learning_objective_mappings(
     current: CurrentUser = Depends(get_current_user), db: AsyncSession = Depends(get_db),
 ):
     """Replace assignment/question LO links for a course LO atomically."""
-    lo = (await db.execute(text("SELECT id FROM course.learning_objectives WHERE id=:lo AND course_id=:course"),
-                           {"lo": lo_id, "course": course_id})).scalar_one_or_none()
+    await CoursePublicService(db).assert_course_role(
+        course_id, current.user.id, {ContextualRole.INSTRUCTOR},
+        is_admin=current.user.system_role in {"ADMIN", "SUPER_ADMIN"},
+    )
+    lo = await db.scalar(text("""
+        SELECT id FROM course.learning_objectives WHERE id=:lo AND course_id=:course FOR UPDATE
+    """), {"lo": lo_id, "course": course_id})
     if lo is None:
-        raise HTTPException(404, "Learning objective không thuộc course.")
-    await db.execute(text("DELETE FROM assessment.assignment_learning_objectives WHERE lo_id=:lo AND assignment_id IN (SELECT id FROM assessment.assignments WHERE course_id=:course)"), {"lo": lo_id, "course": course_id})
-    await db.execute(text("DELETE FROM examination.question_learning_objectives WHERE lo_id=:lo AND question_id IN (SELECT id FROM examination.questions WHERE course_id=:course)"), {"lo": lo_id, "course": course_id})
-    for assignment_id in payload.assignment_ids:
-        await db.execute(text("INSERT INTO assessment.assignment_learning_objectives (assignment_id, lo_id, contribution_weight) VALUES (:a,:lo,:w) ON CONFLICT DO NOTHING"), {"a": assignment_id, "lo": lo_id, "w": payload.contribution_weight})
-    for question_id in payload.question_ids:
-        await db.execute(text("INSERT INTO examination.question_learning_objectives (question_id, lo_id, mapping_status, suggested_by) VALUES (:q,:lo,'APPROVED','INSTRUCTOR') ON CONFLICT DO NOTHING"), {"q": question_id, "lo": lo_id})
+        raise HTTPException(404, "Chuẩn đầu ra không thuộc môn học.")
+
+    assignments = set(payload.assignment_ids)
+    questions = set(payload.question_ids)
+    params = {"course": course_id, "assignments": list(assignments), "questions": list(questions)}
+    valid_assignments = set((await db.scalars(text("""
+        SELECT id FROM assessment.assignments WHERE course_id=:course
+          AND id=ANY(CAST(:assignments AS uuid[]))
+    """), params)).all())
+    valid_questions = set((await db.scalars(text("""
+        SELECT q.id FROM examination.questions q
+        JOIN examination.question_banks b ON b.id=q.bank_id
+        WHERE b.course_id=:course AND q.is_active AND q.id=ANY(CAST(:questions AS uuid[]))
+    """), params)).all())
+    if assignments != valid_assignments or questions != valid_questions:
+        raise HTTPException(422, "Bài tập hoặc câu hỏi không hợp lệ trong môn học này.")
+
+    await db.execute(text("""
+        DELETE FROM assessment.assignment_learning_objectives WHERE lo_id=:lo AND milestone_id IS NULL
+          AND assignment_id IN (SELECT id FROM assessment.assignments WHERE course_id=:course)
+    """), {"lo": lo_id, "course": course_id})
+    await db.execute(text("""
+        DELETE FROM examination.question_learning_objectives WHERE lo_id=:lo
+          AND question_id IN (SELECT q.id FROM examination.questions q
+            JOIN examination.question_banks b ON b.id=q.bank_id WHERE b.course_id=:course)
+    """), {"lo": lo_id, "course": course_id})
+    if assignments:
+        await db.execute(text("""
+            INSERT INTO assessment.assignment_learning_objectives (assignment_id, lo_id, contribution_weight)
+            VALUES (:activity,:lo,:weight)
+        """), [{"activity": value, "lo": lo_id, "weight": payload.contribution_weight}
+               for value in sorted(assignments)])
+    if questions:
+        await db.execute(text("""
+            INSERT INTO examination.question_learning_objectives (question_id, lo_id, source, is_confirmed)
+            VALUES (:activity,:lo,'INSTRUCTOR',true)
+        """), [{"activity": value, "lo": lo_id} for value in sorted(questions)])
     await db.commit()
-    return {"course_id": course_id, "lo_id": lo_id, "assignment_ids": payload.assignment_ids, "question_ids": payload.question_ids}
+    return {"course_id": course_id, "lo_id": lo_id, "assignment_ids": sorted(assignments),
+            "question_ids": sorted(questions)}
+
 
 
 # ------------------------------------------------------------------

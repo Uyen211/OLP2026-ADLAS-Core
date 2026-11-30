@@ -992,3 +992,35 @@ class TestExamTakingAndRegradeRules:
         with pytest.raises(ExamAiLockedException) as exc:
             asyncio.run(pub.assert_ai_tutor_allowed(course_id, user_id, now=now))
         assert exc.value.detail["code"] == "E-13"
+
+@pytest.mark.asyncio
+async def test_exam_monitor_includes_roster_and_latest_ack():
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    from app.modules.examination.schemas import AttemptReviewSummaryResponse
+    from app.modules.examination.service import ExaminationService
+
+    quiz_id, course_id, active_id, absent_id = (uuid.uuid4() for _ in range(4))
+    timestamp = datetime.now(timezone.utc)
+    service = ExaminationService(AsyncMock())
+    service.repo = AsyncMock()
+    service.repo.get_quiz_by_id.return_value = SimpleNamespace(course_id=course_id)
+    service.course_public = AsyncMock()
+    service.course_public.list_active_students.return_value = [
+        SimpleNamespace(user_id=active_id, user_code="SV01", full_name="Sinh viên A"),
+        SimpleNamespace(user_id=absent_id, user_code="SV02", full_name="Sinh viên B"),
+    ]
+    service.list_quiz_attempts = AsyncMock(return_value=[
+        AttemptReviewSummaryResponse(
+            id=uuid.uuid4(), quiz_id=quiz_id, user_id=active_id, attempt_number=1,
+            status="IN_PROGRESS", started_at=timestamp,
+            activity_timeline=[{"sequence_no": 1, "event_type": "AUTOSAVED", "occurred_at": timestamp}],
+        ),
+    ])
+
+    actor = SimpleNamespace(id=uuid.uuid4())
+    active, absent = await service.get_quiz_monitor(quiz_id, actor)
+    service.list_quiz_attempts.assert_awaited_once_with(quiz_id, flagged_only=False, actor=actor)
+    assert active.last_ack_at == timestamp and active.connection_status == "UNKNOWN"
+    assert absent.status == "NOT_STARTED" and absent.attempt is None

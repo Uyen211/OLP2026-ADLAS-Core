@@ -10,7 +10,8 @@ from decimal import Decimal
 import hmac
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 import uuid
-from sqlalchemy import select
+import inspect
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.modules.course.enums import BloomLevel, ContextualRole
 from app.modules.course.public_api import CoursePublicService
@@ -52,6 +53,7 @@ from app.modules.examination.schemas import (
     AttemptQuestionResponse,
     AttemptResultResponse,
     AttemptReviewSummaryResponse,
+    ExamMonitorStudentResponse,
     AttemptStartRequest,
     AttemptStartResponse,
     AutosaveRequest,
@@ -1381,6 +1383,35 @@ class ExaminationService:
 
         await self._assert_course_member(quiz.course_id, actor)
 
+        # Attendance eligibility is an explicit, course-configured policy.  The
+        # default is advisory; denial only occurs when the instructor enabled
+        # enforcement in attendance.course_policies (BR-ATT-06).
+        policy = None
+        policy_result = self.db.execute(text("""
+            SELECT exam_ban_enabled, absence_threshold_percent, count_excused_as_present
+            FROM attendance.course_policies WHERE course_id=:course
+        """), {"course": quiz.course_id})
+        if inspect.isawaitable(policy_result):
+            policy_result = await policy_result
+            mapped = policy_result.mappings()
+            policy = mapped.first() if hasattr(mapped, "first") else None
+        if policy and policy["exam_ban_enabled"]:
+            stats = (await self.db.execute(text("""
+                SELECT COUNT(*) FILTER (WHERE s.status='CLOSED') AS total,
+                       COUNT(*) FILTER (WHERE s.status='CLOSED' AND
+                         (r.status IN ('PRESENT','LATE') OR
+                          (r.status='ABSENT_EXCUSED' AND :count_excused))) AS attended
+                FROM attendance.sessions s
+                LEFT JOIN attendance.records r ON r.session_id=s.id AND r.student_id=:student
+                WHERE s.course_id=:course
+            """), {"course": quiz.course_id, "student": actor.id,
+                   "count_excused": policy["count_excused_as_present"]})).mappings().one()
+            total, attended = int(stats["total"] or 0), int(stats["attended"] or 0)
+            absence_pct = 0 if total == 0 else ((total - attended) * 100 / total)
+            if absence_pct > float(policy["absence_threshold_percent"]):
+                raise ExaminationStateException(
+                    "Bạn chưa đủ điều kiện dự thi theo chính sách chuyên cần của học phần.")
+
         slot_lock = getattr(type(self.repo), "lock_quiz_attempt_slot", None)
         if slot_lock is not None:
             await self.repo.lock_quiz_attempt_slot(quiz.id, actor.id)
@@ -2294,6 +2325,32 @@ class ExaminationService:
                     submitted_at=sub.submitted_at,
                 )
             )
+        return results
+
+    async def get_quiz_monitor(self, quiz_id: uuid.UUID, actor: User) -> List[ExamMonitorStudentResponse]:
+        """Merge the course roster with each student's most recent attempt."""
+        attempts = await self.list_quiz_attempts(quiz_id, flagged_only=False, actor=actor)
+        quiz = await self.repo.get_quiz_by_id(quiz_id)
+        if quiz is None:
+            raise ExaminationNotFoundException("Không tìm thấy kỳ thi.")
+        roster = await self.course_public.list_active_students(quiz.course_id)
+        latest: dict[uuid.UUID, AttemptReviewSummaryResponse] = {}
+        for attempt in attempts:
+            previous = latest.get(attempt.user_id)
+            if previous is None or attempt.attempt_number > previous.attempt_number:
+                latest[attempt.user_id] = attempt
+        results = []
+        for student in roster:
+            attempt = latest.get(student.user_id)
+            timeline = attempt.activity_timeline if attempt else []
+            last_ack = max((event.occurred_at for event in timeline
+                            if event.event_type == "AUTOSAVED"), default=None)
+            last_activity = max((event.occurred_at for event in timeline), default=None)
+            results.append(ExamMonitorStudentResponse(
+                user_id=student.user_id, user_code=student.user_code, full_name=student.full_name,
+                status=attempt.status if attempt else "NOT_STARTED", attempt=attempt,
+                last_ack_at=last_ack, last_activity_at=last_activity,
+            ))
         return results
 
     async def finalize_attempt_review(

@@ -59,6 +59,7 @@ class MeResponse(BaseModel):
     system_role: str
     course_roles: List[CourseRoleClaim] = Field(default_factory=list)
     landing: Literal["ADMIN_CONSOLE", "TEACHING", "LEARNING"]
+    force_password_change: bool = False
 
 
 class UpdateProfileRequest(BaseModel):
@@ -137,3 +138,9 @@ class ResetPasswordRequest(BaseModel):
     token: str = Field(..., min_length=1)
     new_password: str = Field(..., min_length=1, max_length=128)
     confirm_password: str = Field(..., min_length=1, max_length=128)
+
+
+class FirstPasswordChangeRequest(BaseModel):
+    current_password: str = Field(..., min_length=1, max_length=128)
+    new_password: str = Field(..., min_length=8, max_length=128)
+    confirm_password: str = Field(..., min_length=8, max_length=128)

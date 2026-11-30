@@ -182,7 +182,20 @@ class AIGradingService:
         evidence_bytes = json.dumps({"rubric": rubric_payload, "evidence": sources}, ensure_ascii=False, sort_keys=True).encode("utf-8")
         digest = hashlib.sha256(evidence_bytes).hexdigest()
         base_grade_version = await self._current_grade_version(context)
+        await self.db.execute(select(func.pg_advisory_xact_lock(
+            func.hashtextextended(f"ai-rubric:{submission_id}:{digest}", 0)
+        )))
+        existing = await self.db.scalar(select(AIGradingSuggestion).where(
+            AIGradingSuggestion.submission_id == submission_id,
+            AIGradingSuggestion.input_digest_sha256 == digest,
+            AIGradingSuggestion.base_grade_version == base_grade_version,
+            AIGradingSuggestion.status == "COMPLETED",
+        ).order_by(AIGradingSuggestion.created_at.desc()).limit(1))
+        if existing is not None:
+            return self._response(existing)
         raw = await self.gateway.propose_rubric_scores(rubric=rubric_payload, evidence=sources) if sources else None
+        if not isinstance(raw, dict) or not isinstance(raw.get('criteria'), list):
+            raw = None
         proposals: List[Dict[str, Any]] = []
         scoreable_sources = {source["source_id"]: source["label"] for source in sources if source.get("scoring_allowed", True)}
         if not raw:
@@ -220,6 +233,14 @@ class AIGradingService:
                     "evidence_basis": basis,
                     "action": "PROPOSED" if score is not None else "HUMAN_REVIEW", "final_score": None,
                 })
+        if raw:
+            criterion_ids = [str(item.get("criterion_id")) for item in raw["criteria"] if isinstance(item, dict)]
+            expected_ids = {str(criterion.id) for criterion in context.rubric.criteria}
+            invalid = len(criterion_ids) != len(expected_ids) or set(criterion_ids) != expected_ids
+            if invalid or any(item["suggested_score"] is None for item in proposals):
+                for item in proposals:
+                    item.update(suggested_score=None, action="HUMAN_REVIEW", evidence_basis=[],
+                                rationale="Kết quả không hợp lệ hoặc thiếu minh chứng. Vui lòng chấm thủ công.")
         valid_count = sum(1 for item in proposals if item["suggested_score"] is not None)
         evidence_status = "HUMAN_REVIEW"
         requested_status = (raw or {}).get("evidence_status")

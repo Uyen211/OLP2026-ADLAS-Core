@@ -7,7 +7,7 @@ from collections import defaultdict, deque
 from datetime import datetime, timedelta, timezone
 from typing import Awaitable, Callable, Deque, Dict, List, Literal, Optional
 import uuid
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings
@@ -151,6 +151,7 @@ class AuthService:
             system_role=user.system_role,
             course_roles=course_roles,
             landing=resolve_landing(user.system_role, course_roles),
+            force_password_change=bool(getattr(user, "force_password_change", False)),
         )
 
     async def _issue_token_pair(
@@ -250,9 +251,12 @@ class AuthService:
 
         if not verify_password(password, user.password_hash):
             self.ip_limiter.record_failure(client_ip)
+            user.failed_login_count = (user.failed_login_count or 0) + 1
             await self.repo.record_login_attempt(user.id, success=False, client_ip=client_ip)
-            raise InvalidCredentialsWithAttemptsException()
+            remaining = max(0, 5 - user.failed_login_count)
+            raise InvalidCredentialsWithAttemptsException(remaining_attempts=remaining)
 
+        user.failed_login_count = 0
         await self.repo.record_login_attempt(user.id, success=True, client_ip=client_ip)
 
         tokens = await self._issue_token_pair(user, remember_me=remember_me, client_ip=client_ip, user_agent=user_agent)
@@ -264,12 +268,27 @@ class AuthService:
             user=tokens.user,
         )
 
+    async def change_initial_password(self, user: User, current_password: str,
+                                      new_password: str, confirm_password: str) -> None:
+        if not verify_password(current_password, user.password_hash):
+            raise InvalidCredentialsWithAttemptsException()
+        if new_password != confirm_password or not validate_password_strength(new_password):
+            raise InvalidCredentialsWithAttemptsException()
+        await self.repo.update_password_hash(user.id, hash_password(new_password))
+        user.force_password_change = False
+        user.updated_at = datetime.now(timezone.utc)
+        await self.db.commit()
+
     async def refresh_tokens(self, refresh_token: str) -> TokenResponse:
         """Rotate refresh token and issue a fresh access token with updated roles."""
         payload = decode_access_token(refresh_token)
         if payload is None or payload.get("type") != "refresh" or "sub" not in payload:
             raise UnauthorizedTokenException("Refresh token khong hop le hoac da het han.")
-        if await self.repo.is_token_revoked(token_identifier(refresh_token, payload), token=refresh_token):
+        refresh_jti = token_identifier(refresh_token, payload)
+        await self.db.execute(select(func.pg_advisory_xact_lock(
+            func.hashtextextended(f"identity-refresh:{refresh_jti}", 0)
+        )))
+        if await self.repo.is_token_revoked(refresh_jti, token=refresh_token):
             raise UnauthorizedTokenException("Refresh token đã bị thu hồi.")
 
         try:
@@ -283,7 +302,7 @@ class AuthService:
 
         await self.repo.persist_token_revocation(refresh_token, payload, "Refresh token rotated")
         prior_session = (await self.db.execute(select(SystemAuthSession).where(
-            SystemAuthSession.refresh_jti == token_identifier(refresh_token, payload)
+            SystemAuthSession.refresh_jti == refresh_jti
         ))).scalar_one_or_none()
         if prior_session:
             prior_session.revoked_at = datetime.now(timezone.utc)

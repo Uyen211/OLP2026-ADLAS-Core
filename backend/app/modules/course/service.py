@@ -9,6 +9,9 @@ from html import escape
 from html.parser import HTMLParser
 from typing import Deque, Dict, List, Optional, Tuple
 import uuid
+import hashlib
+import hmac
+from datetime import timedelta
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -55,6 +58,7 @@ from app.modules.course.models import (
 )
 from app.modules.course.repository import CourseRepository
 from app.modules.course.roster_ingestion import build_roster_export_xlsx, parse_roster_bytes
+from app.core.config import settings
 from app.modules.course.schemas import (
     CourseCloneRequest,
     CourseCreate,
@@ -703,6 +707,10 @@ class RosterService:
 
     async def get_join_code(self, course_id: uuid.UUID, actor: User) -> JoinCodeResponse:
         course = await self.course_svc._assert_instructor(course_id, actor)
+        if course.join_code and not course.join_code_hash:
+            course.join_code_hash = self._join_digest(course.join_code)
+            course.join_code_expires_at = datetime.now(timezone.utc) + timedelta(days=90)
+            await self.db.flush()
         return JoinCodeResponse(
             join_code=course.join_code,
             is_enrollment_open=course.is_enrollment_open,
@@ -716,6 +724,8 @@ class RosterService:
             raise InvalidCourseStateException("Mon hoc mau khong ho tro cap ma vao lop.")
 
         course.join_code = await self.course_svc._generate_unique_join_code()
+        course.join_code_hash = self._join_digest(course.join_code)
+        course.join_code_expires_at = datetime.now(timezone.utc) + timedelta(days=90)
         course.updated_at = datetime.now(timezone.utc)
         await self.db.flush()
         return JoinCodeResponse(
@@ -764,7 +774,11 @@ class RosterService:
                 status_code=404,
             )
 
-        course = await self.repo.get_course_by_join_code(code)
+        digest = self._join_digest(code)
+        course = await self.repo.get_course_by_join_code(code, join_code_hash=digest)
+        if course is not None and getattr(course, "join_code_hash", None) is None:
+            course.join_code_hash = digest
+            course.join_code_expires_at = datetime.now(timezone.utc) + timedelta(days=90)
         if course is None:
             raise JoinCodeInvalidException(
                 detail="Ma tham gia lop khong ton tai trong he thong.",
@@ -781,6 +795,9 @@ class RosterService:
                 detail="Mon hoc dang o che do Nhap (chua xuat ban). Vui long bao Giang vien xuat ban mon hoc truoc khi tham gia.",
                 status_code=403,
             )
+
+        if course.join_code_expires_at and course.join_code_expires_at <= datetime.now(timezone.utc):
+            raise JoinCodeInvalidException(detail="Ma vao lop da het han.", status_code=403)
 
         existing = await self.repo.get_enrollment(course.id, actor.id)
         if existing is not None:
@@ -808,6 +825,10 @@ class RosterService:
             student_count=student_counts.get(course.id, 0),
             lo_count=lo_counts.get(course.id, 0),
         )
+
+    @staticmethod
+    def _join_digest(code: str) -> str:
+        return hmac.new(settings.SECRET_KEY.encode(), code.encode(), hashlib.sha256).hexdigest()
 
     async def list_roster(
         self,

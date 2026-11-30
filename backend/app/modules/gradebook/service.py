@@ -119,7 +119,7 @@ class GradebookService:
         return GradeGroupResponse(
             id=group.id,
             group_name=group.group_name,
-            category_scope=group.category_scope,
+            category_scope=group.category_key,
             weight_percent=group.weight_percent,
             distribution_mode=group.distribution_mode,
             drop_lowest_count=group.drop_lowest_count,
@@ -177,7 +177,7 @@ class GradebookService:
         if not GradebookService._subweights_ready(groups, columns):
             return False
         for category in active_categories:
-            category_groups = [group for group in groups if group.is_active and group.category_scope == category.category_key]
+            category_groups = [group for group in groups if group.is_active and group.category_key == category.category_key]
             if category.weight_percent > ZERO and not category_groups:
                 return False
             if category_groups and sum((Decimal(str(group.weight_percent)) for group in category_groups), ZERO) != HUNDRED:
@@ -220,7 +220,7 @@ class GradebookService:
         old_structure = [
             {
                 "id": str(group.id), "group_name": group.group_name,
-                "category_scope": group.category_scope, "weight_percent": group.weight_percent,
+                "category_scope": group.category_key, "weight_percent": group.weight_percent,
                 "distribution_mode": group.distribution_mode,
                 "drop_lowest_count": group.drop_lowest_count,
                 "is_hurdle": group.is_hurdle,
@@ -239,9 +239,9 @@ class GradebookService:
         category_keys = [item.category_key for item in payload.categories]
         if set(category_keys) != {"assignments", "attendance", "final", "midterm"} or len(category_keys) != 4:
             raise self._error(422, "E-GB-CATEGORY", "Cần cấu hình đúng bốn category assignments, attendance, final, midterm.")
-        expected_order = {"assignments": 1, "attendance": 2, "final": 3, "midterm": 4}
+        expected_order = {"assignments": 1, "attendance": 2, "midterm": 3, "final": 4}
         if any(item.display_order != expected_order[item.category_key] for item in payload.categories):
-            raise self._error(422, "E-GB-CATEGORY-ORDER", "Thứ tự category phải là assignments, attendance, final, midterm.")
+            raise self._error(422, "E-GB-CATEGORY-ORDER", "Thứ tự category phải là assignments, attendance, midterm, final.")
         if any(not item.is_active for item in payload.categories):
             raise self._error(422, "E-GB-CATEGORY-ACTIVE", "Bốn category luôn được giữ trên sổ điểm; dùng trọng số 0% nếu môn không tính category đó.")
         category_total = sum((item.weight_percent for item in payload.categories), ZERO)
@@ -322,7 +322,7 @@ class GradebookService:
         new_structure = [
             {
                 "id": str(group.id), "group_name": group.group_name,
-                "category_scope": group.category_scope, "weight_percent": group.weight_percent,
+                "category_scope": group.category_key, "weight_percent": group.weight_percent,
                 "distribution_mode": group.distribution_mode,
                 "drop_lowest_count": group.drop_lowest_count,
                 "is_hurdle": group.is_hurdle,
@@ -508,7 +508,7 @@ class GradebookService:
             inputs.append(
                 GroupInput(
                     group_id=str(group.id),
-                    category_scope=group.category_scope,
+                    category_scope=group.category_key,
                     weight_percent=Decimal(str(group.weight_percent)),
                     distribution_mode=group.distribution_mode,
                     columns=[
@@ -556,10 +556,10 @@ class GradebookService:
             GroupBreakdownItem(
                 group_id=group.id,
                 group_name=group.group_name,
-                category_scope=group.category_scope,
+                category_scope=group.category_key,
                 score_10=by_id[str(group.id)].score_10,
                 weight_percent=Decimal(str(group.weight_percent)),
-                category_weight_percent=category_weights.get(group.category_scope, ZERO),
+                category_weight_percent=category_weights.get(group.category_key, ZERO),
                 missing_count=by_id[str(group.id)].missing_count,
                 dropped_column_ids=list(by_id[str(group.id)].dropped_column_ids),
                 hurdle_failed=by_id[str(group.id)].hurdle_failed,
@@ -587,7 +587,7 @@ class GradebookService:
                         effective_weight_percent=column.effective_weight_percent,
                         contribution_to_group=column.contribution_to_group,
                         contribution_to_total=(column.contribution_to_group * Decimal(str(group.weight_percent)) / HUNDRED
-                                               * category_weights.get(group.category_scope, ZERO) / HUNDRED),
+                                               * category_weights.get(group.category_key, ZERO) / HUNDRED),
                         is_missing=column.is_missing,
                         is_dropped=column.is_dropped,
                     )
@@ -667,7 +667,7 @@ class GradebookService:
                 contribution_to_total=group_result.contribution_to_total,
                 is_hurdle_source=group.is_hurdle,
                 explanation_json={
-                    "category_scope": group.category_scope,
+                    "category_scope": group.category_key,
                     "distribution_mode": group.distribution_mode,
                     "rounding_rule": "ROUND_HALF_UP_1DP",
                     "dropped_column_ids": list(group_result.dropped_column_ids),
@@ -701,7 +701,7 @@ class GradebookService:
                     is_dropped=column_result.is_dropped,
                     is_hurdle_source=group.is_hurdle,
                     explanation_json={
-                        "category_scope": group.category_scope,
+                        "category_scope": group.category_key,
                         "distribution_mode": group.distribution_mode,
                         "rounding_rule": "ROUND_HALF_UP_1DP",
                         "grade_id": str(source_grade.id) if source_grade else None,

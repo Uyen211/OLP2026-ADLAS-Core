@@ -34,7 +34,7 @@ from app.modules.assessment.models import (
     StudentGroup,
 )
 from app.modules.course.models import CourseEnrollment
-from app.modules.system.models import OutboxEvent, User
+from app.modules.system.models import OutboxEvent, User, UserNotification
 
 
 class GroupService:
@@ -389,6 +389,18 @@ class GroupService:
         self.db.add(request)
         await self.db.flush()
         assignment = await self._get_assignment(group.assignment_id)
+        if group.leader_student_id:
+            self.db.add(UserNotification(
+                recipient_id=group.leader_student_id,
+                course_id=assignment.course_id,
+                event_type="GROUP_JOIN_REQUESTED",
+                title="Yêu cầu tham gia nhóm",
+                body=f"Sinh viên yêu cầu tham gia nhóm {group.group_name}.",
+                target_type="GROUP",
+                target_id=group.id,
+                dedupe_key=f"group_join_req:{request.id}:{group.leader_student_id}",
+                payload={"group_id": str(group.id), "requester_id": str(user.id)},
+            ))
         self.db.add(OutboxEvent(
             event_type="assessment.group_join_requested", aggregate_type="GroupJoinRequest",
             aggregate_id=request.id,
@@ -480,6 +492,17 @@ class GroupService:
         request.decided_at = datetime.now(timezone.utc)
         request.decided_by = actor.id
         request.decision_note = note
+        self.db.add(UserNotification(
+            recipient_id=request.requester_id,
+            course_id=assignment.course_id,
+            event_type="GROUP_JOIN_DECIDED",
+            title="Kết quả yêu cầu tham gia nhóm",
+            body=f"Yêu cầu tham gia nhóm {group.group_name} đã được {request.status}.",
+            target_type="GROUP",
+            target_id=group.id,
+            dedupe_key=f"group_join_decided:{request.id}:{request.status}",
+            payload={"group_id": str(group.id), "status": request.status},
+        ))
         self.db.add(OutboxEvent(
             event_type="assessment.group_join_decided", aggregate_type="GroupJoinRequest",
             aggregate_id=request.id,

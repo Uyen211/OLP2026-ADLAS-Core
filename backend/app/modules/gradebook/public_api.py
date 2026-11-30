@@ -30,6 +30,44 @@ class GradebookPublicService:
         if lock and (lock.is_locked or (lock.unlock_expires_at is not None and lock.unlock_expires_at <= datetime.now(timezone.utc))):
             raise HTTPException(status_code=409, detail={"code": "E-GB-LOCKED", "message": "Sổ điểm đã khóa; không thể ghi dữ liệu học vụ."})
 
+    async def attendance_column(self, course_id: uuid.UUID) -> uuid.UUID | None:
+        """Find or create the configured attendance source within Gradebook."""
+        await self._assert_unlocked(course_id)
+        groups = (await self.db.execute(text("""SELECT id, distribution_mode FROM gradebook.gradebook_groups
+            WHERE course_id=:c AND category_key='attendance' AND is_active=true
+            ORDER BY id"""), {"c": course_id})).all()
+        if not groups:
+            return None
+        group_id, mode = groups[0]
+        column = (await self.db.execute(text("""SELECT id FROM gradebook.gradebook_columns
+            WHERE group_id=:g AND item_type='ATTENDANCE' AND is_active=true ORDER BY id LIMIT 1"""), {"g": group_id})).scalar_one_or_none()
+        if column is not None:
+            return column
+        existing = (await self.db.execute(text("SELECT COUNT(*) FROM gradebook.gradebook_columns WHERE group_id=:g AND is_active=true"), {"g": group_id})).scalar_one()
+        if existing:
+            return None
+        return (await self.db.execute(text("""INSERT INTO gradebook.gradebook_columns
+            (course_id,group_id,item_type,title,max_points,is_muted,is_active,weight_within_group,multiplier)
+            VALUES (:c,:g,'ATTENDANCE','Điểm chuyên cần',10,true,true,
+                CASE WHEN :mode='CUSTOM' THEN 100 ELSE NULL END,
+                CASE WHEN :mode='MULTIPLIER' THEN 1 ELSE NULL END) RETURNING id"""),
+            {"c": course_id, "g": group_id, "mode": mode})).scalar_one()
+
+    async def sync_attendance_score(self, *, course_id: uuid.UUID, column_id: uuid.UUID,
+                                    user_id: uuid.UUID, score: Decimal, evidence: dict,
+                                    actor_id: uuid.UUID | None) -> None:
+        """Update a system attendance grade without overwriting a manual grade."""
+        import json
+        await self._assert_unlocked(course_id)
+        await self.db.execute(text("""INSERT INTO gradebook.grades
+            (column_id,user_id,official_score,rubric_scores,source_type,graded_by,graded_at)
+            VALUES (:col,:u,:score,CAST(:evidence AS jsonb),'SYSTEM',:actor,NOW())
+            ON CONFLICT (column_id,user_id) DO UPDATE SET official_score=EXCLUDED.official_score,
+              rubric_scores=EXCLUDED.rubric_scores,graded_by=EXCLUDED.graded_by,graded_at=NOW()
+              WHERE gradebook.grades.source_type='SYSTEM'"""),
+            {"col": column_id, "u": user_id, "score": score,
+             "evidence": json.dumps(evidence), "actor": actor_id})
+
     async def register_source_column(
         self, *, course_id: uuid.UUID, group_id: uuid.UUID, item_type: str,
         item_id: uuid.UUID, title: str, max_points: Decimal, multiplier: Decimal | None = None,

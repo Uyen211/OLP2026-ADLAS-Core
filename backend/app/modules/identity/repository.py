@@ -96,6 +96,7 @@ class IdentityRepository:
         password_hash: str,
         user_code: Optional[str] = None,
         system_role: str = "USER",
+        force_password_change: bool = False,
     ) -> User:
         """Persist a new end-user account in identity.users."""
         user = User(
@@ -103,6 +104,7 @@ class IdentityRepository:
             user_code=user_code.strip().upper() if user_code else None,
             full_name=full_name.strip(),
             password_hash=password_hash,
+            force_password_change=force_password_change,
             system_role=system_role.strip().upper(),
             is_active=True,
         )

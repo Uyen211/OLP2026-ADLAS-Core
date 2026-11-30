@@ -668,13 +668,25 @@ class AssessmentSubmissionService:
             raise AssessmentAccessDeniedException()
 
         previous_grade = ((sub.ai_disclosure_data or {}).get("_teacher_grade") or {})
-        if "expected_graded_at" in payload.model_fields_set:
-            actual_version = previous_grade.get("graded_at")
-            if actual_version != payload.expected_graded_at:
-                raise HTTPException(
-                    status_code=409,
-                    detail={"code": "E-GRADE-CONFLICT", "message": "Điểm đã được thay đổi ở phiên khác. Tải lại dữ liệu trước khi lưu."},
-                )
+        if previous_grade.get("graded_at") != payload.expected_graded_at:
+            raise HTTPException(
+                status_code=409,
+                detail={"code": "E-GRADE-CONFLICT", "message": "Điểm đã được thay đổi ở phiên khác. Tải lại dữ liệu trước khi lưu."},
+            )
+
+        if payload.rubric_scores:
+            rubric = await db.scalar(select(Rubric).where(
+                Rubric.assignment_id == sub.assignment_id,
+                Rubric.version == sub.rubric_version,
+                Rubric.is_frozen.is_(True),
+            ).options(selectinload(Rubric.criteria)))
+            if rubric is None:
+                raise InvalidSubmissionPayloadException("Không tìm thấy rubric đã đóng băng của bài nộp.")
+            limits = {str(criterion.id): criterion.max_points for criterion in rubric.criteria}
+            for criterion_id, score in payload.rubric_scores.items():
+                value = Decimal(str(score))
+                if criterion_id not in limits or not value.is_finite() or not 0 <= value <= limits[criterion_id]:
+                    raise InvalidSubmissionPayloadException("Tiêu chí hoặc điểm rubric không hợp lệ.")
 
         if payload.score > float(sub.assignment.max_points or 10):
             raise InvalidSubmissionPayloadException("Grade exceeds the assignment maximum score.")

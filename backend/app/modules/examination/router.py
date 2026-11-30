@@ -12,6 +12,7 @@ from app.modules.examination.schemas import (
     ActiveSessionResponse,
     AttemptResultResponse,
     AttemptReviewSummaryResponse,
+    ExamMonitorStudentResponse,
     AttemptStartRequest,
     AttemptStartResponse,
     AutosaveRequest,
@@ -458,6 +459,15 @@ async def list_quiz_attempts(
         flagged_only=flagged_only,
         actor=current.user,
     )
+
+
+@router.get("/quizzes/{quiz_id}/monitor", response_model=List[ExamMonitorStudentResponse])
+async def get_quiz_monitor(
+    quiz_id: uuid.UUID,
+    current: CurrentUser = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> List[ExamMonitorStudentResponse]:
+    return await ExaminationService(db).get_quiz_monitor(quiz_id, current.user)
 
 
 @router.post(

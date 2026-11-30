@@ -1,3 +1,6 @@
+# Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
+# SPDX-License-Identifier: MIT
+
 """PostgreSQL-backed recipient privacy, idempotency, read state, and dashboard tests."""
 
 import os

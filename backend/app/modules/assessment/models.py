@@ -56,6 +56,7 @@ class Assignment(Base):
     grade_category = Column(String(20), nullable=True)
     due_date = Column(DateTime(timezone=True), nullable=False)
     until_date = Column(DateTime(timezone=True), nullable=True)
+    until_date_source = Column(String(10), nullable=False, server_default='LEGACY')
     late_penalty_percent = Column(Numeric(4, 2), nullable=False, default=5.0)
     is_viva_required = Column(Boolean, nullable=False, default=True)
     viva_question_count = Column(Integer, nullable=False, default=3)
@@ -278,6 +279,8 @@ class IntegrityPledge(Base):
     client_ip = Column(String(45), nullable=True)
     user_agent = Column(String(255), nullable=True)
     signed_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+    previous_hash = Column(String(64), nullable=True)
+    current_hash = Column(String(64), nullable=False, default="")
 
 
 class AssignmentMilestone(Base):
@@ -292,6 +295,7 @@ class AssignmentMilestone(Base):
     weight_percent = Column(Numeric(5, 2), nullable=False)
     due_date = Column(DateTime(timezone=True), nullable=False)
     until_date = Column(DateTime(timezone=True), nullable=True)
+    until_date_source = Column(String(10), nullable=False, server_default='LEGACY')
     sort_order = Column(Integer, nullable=False, default=1)
     is_viva_required = Column(Boolean, nullable=False, default=False)
     viva_difficulty = Column(String(10), nullable=False, default="MEDIUM")

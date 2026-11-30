@@ -39,8 +39,11 @@ class CourseRepository:
         result = await self.db.execute(stmt)
         return result.scalar_one_or_none()
 
-    async def get_course_by_join_code(self, join_code: str) -> Optional[Course]:
-        stmt = select(Course).where(Course.join_code == join_code)
+    async def get_course_by_join_code(self, join_code: str, join_code_hash: Optional[str] = None) -> Optional[Course]:
+        if join_code_hash:
+            stmt = select(Course).where((Course.join_code == join_code) | (Course.join_code_hash == join_code_hash))
+        else:
+            stmt = select(Course).where(Course.join_code == join_code)
         result = await self.db.execute(stmt)
         return result.scalar_one_or_none()
 

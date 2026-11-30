@@ -1,3 +1,6 @@
+# Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
+# SPDX-License-Identifier: MIT
+
 """PostgreSQL API coverage for rotating QR/PIN attendance and privacy."""
 
 from contextvars import ContextVar
@@ -56,8 +59,8 @@ async def test_qr_checkin_is_idempotent_and_teacher_edits_are_audited(attendance
         VALUES (:c,:i,'INSTRUCTOR'),(:c,:s,'STUDENT')"""),{"c":course,"i":instructor,"s":student})
     await db.execute(text("""UPDATE gradebook.course_gradebook_categories
         SET weight_percent=CASE category_key WHEN 'attendance' THEN 100 ELSE 0 END WHERE course_id=:c"""),{"c":course})
-    await db.execute(text("""INSERT INTO gradebook.gradebook_groups(course_id,group_name,category_scope,weight_percent)
-        VALUES (:c,'Chuyên cần','attendance',100)"""),{"c":course})
+    await db.execute(text("""INSERT INTO gradebook.gradebook_groups(course_id,group_name,category_scope,category_key,weight_percent)
+        VALUES (:c,'Chuyên cần','attendance','attendance',100)"""),{"c":course})
     active.append(User(id=instructor,email=f"att-{instructor.hex}@test.local",full_name="INSTRUCTOR",password_hash="x",system_role="ADMIN"))
     created=await client.post(f"/api/v1/attendance/courses/{course}/sessions",json={"title":"Lecture 1","rotation_seconds":30})
     assert created.status_code==201,created.text
@@ -77,7 +80,7 @@ async def test_qr_checkin_is_idempotent_and_teacher_edits_are_audited(attendance
     assert student_sessions.json()[0]["student_count"] is None
     again=await client.post("/api/v1/attendance/check-in",json={"session_id":str(session["session_id"]),"method":"QR","credential":session["qr_payload"]})
     assert again.status_code==200 and again.json()["already_checked_in"] is True
-    await db.execute(text("""UPDATE learning.attendance_session_tokens SET valid_from=NOW()-INTERVAL '31 seconds',
+    await db.execute(text("""UPDATE attendance.session_tokens SET valid_from=NOW()-INTERVAL '31 seconds',
         valid_until=NOW()-INTERVAL '1 second' WHERE session_id=:s"""),{"s":session["session_id"]})
     active[0]=User(id=instructor,email=f"att-{instructor.hex}@test.local",full_name="INSTRUCTOR",password_hash="x",system_role="ADMIN")
     rotated=await client.get(f"/api/v1/attendance/sessions/{session['session_id']}/credential")
@@ -88,9 +91,15 @@ async def test_qr_checkin_is_idempotent_and_teacher_edits_are_audited(attendance
     fresh=await client.post("/api/v1/attendance/check-in",json={"session_id":str(session["session_id"]),"method":"QR","credential":rotated.json()["qr_payload"]})
     assert fresh.status_code==200 and fresh.json()["already_checked_in"] is True
     active[0]=User(id=instructor,email=f"att-{instructor.hex}@test.local",full_name="INSTRUCTOR",password_hash="x",system_role="ADMIN")
-    edit=await client.patch(f"/api/v1/attendance/sessions/{session['session_id']}/records/{student}",json={"status":"LATE","reason":"Đến lớp sau giờ bắt đầu"})
+    edit=await client.patch(f"/api/v1/attendance/sessions/{session['session_id']}/records/{student}",json={"status":"LATE","reason":"Đến lớp sau giờ bắt đầu","expected_version":1})
     assert edit.status_code==200,edit.text
-    audit=await db.scalar(text("SELECT COUNT(*) FROM learning.attendance_audit_logs WHERE session_id=:id"),{"id":session["session_id"]})
+    assert edit.json()["version"] == 2
+    stale = await client.patch(
+        f"/api/v1/attendance/sessions/{session['session_id']}/records/{student}",
+        json={"status": "PRESENT", "expected_version": 1},
+    )
+    assert stale.status_code == 409, stale.text
+    audit=await db.scalar(text("SELECT COUNT(*) FROM attendance.audit_logs WHERE session_id=:id"),{"id":session["session_id"]})
     assert audit==2
     closed=await client.post(f"/api/v1/attendance/sessions/{session['session_id']}/close")
     assert closed.status_code==200,closed.text
@@ -107,3 +116,44 @@ async def test_qr_checkin_is_idempotent_and_teacher_edits_are_audited(attendance
     assert exported.status_code==200 and exported.headers["content-type"].startswith("application/vnd.openxmlformats-officedocument")
     workbook=load_workbook(BytesIO(exported.content),read_only=True,data_only=False)
     assert workbook.active.cell(2,4).value=="'=2+3"
+
+
+    # Exercise grade import against the migrated batch/row schema.
+    group_id = await db.scalar(text("""
+        SELECT id FROM gradebook.gradebook_groups WHERE course_id=:course
+    """), {"course": course})
+    column_id = await db.scalar(text("""
+        INSERT INTO gradebook.gradebook_columns (course_id,group_id,item_type,title,max_points)
+        VALUES (:course,:group,'MANUAL','Import test',10) RETURNING id
+    """), {"course": course, "group": group_id})
+    import_payload = {"template_version": "1", "template_hash": "a" * 64,
+                      "upload_digest_sha256": "b" * 64,
+                      "rows": [{"user_id": str(student), "column_id": str(column_id), "score": "7.50"}]}
+    preview = await client.post(f"/api/v1/gradebook/courses/{course}/imports/preview", json=import_payload)
+    assert preview.status_code == 201 and preview.json()["can_commit"], preview.text
+    batch_id = preview.json()["batch_id"]
+    commit_url = f"/api/v1/gradebook/imports/{batch_id}/commit"
+    committed = await client.post(commit_url)
+    assert committed.status_code == 200 and committed.json()["status"] == "COMMITTED", committed.text
+    retry = await client.post(commit_url)
+    assert retry.status_code == 200, retry.text
+    imported = (await db.execute(text("""
+        SELECT g.official_score,g.source_type,g.version,r.status
+        FROM gradebook.grade_import_rows r JOIN gradebook.grades g ON g.id=r.committed_grade_id
+        WHERE r.batch_id=:batch
+    """), {"batch": uuid.UUID(batch_id)})).one()
+    assert imported == (7.5, "IMPORT", 1, "COMMITTED")
+
+    # The LO endpoint must reject students and IDs from outside the selected course.
+    lo = await client.post(f"/api/v1/courses/{course}/learning-objectives",
+                           json={"code": "LO1", "description": "Mô tả chuẩn đầu ra", "bloom_level": "APPLY"})
+    assert lo.status_code == 201, lo.text
+    mapping_url = f"/api/v1/courses/{course}/learning-objectives/{lo.json()['id']}/mappings"
+    active[0] = User(id=student, email="student@test.local", full_name="STUDENT", password_hash="x", system_role="USER")
+    denied = await client.put(mapping_url, json={})
+    assert denied.status_code == 403, denied.text
+    active[0] = User(id=instructor, email="instructor@test.local", full_name="INSTRUCTOR", password_hash="x", system_role="ADMIN")
+    invalid = await client.put(mapping_url, json={"question_ids": [str(uuid.uuid4())]})
+    assert invalid.status_code == 422, invalid.text
+    accepted = await client.put(mapping_url, json={})
+    assert accepted.status_code == 200, accepted.text
