@@ -225,6 +225,23 @@ async def submit_submission_draft(draft_id: uuid.UUID, payload: SubmissionCreate
     return result
 
 
+@router.post("/submission-drafts/{draft_id}/artifacts/finalize")
+async def finalize_submission_artifact(draft_id: uuid.UUID, payload: dict,
+                                      current: CurrentUser = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    """Record checksum/metadata after the client completes its direct object upload."""
+    draft = (await db.execute(text("SELECT payload FROM assessment.submission_drafts WHERE id=:id AND user_id=:user FOR UPDATE"), {"id": draft_id, "user": current.user.id})).mappings().first()
+    if not draft:
+        raise HTTPException(404, "Draft không tồn tại.")
+    artifact = {"artifact_id": str(payload.get("artifact_id", uuid.uuid4())), "storage_key": payload.get("storage_key"),
+                "sha256_checksum": payload.get("sha256_checksum"), "file_name": payload.get("file_name"), "finalized": True}
+    merged = dict(draft["payload"] or {})
+    merged.setdefault("artifacts", []).append(artifact)
+    await db.execute(text("UPDATE assessment.submission_drafts SET payload=CAST(:payload AS jsonb), updated_at=NOW() WHERE id=:id"),
+                     {"payload": json.dumps(merged, default=str), "id": draft_id})
+    await db.commit()
+    return artifact
+
+
 @router.post(
     "/submissions/{submission_id}/viva/start",
     response_model=VivaStartResponse
