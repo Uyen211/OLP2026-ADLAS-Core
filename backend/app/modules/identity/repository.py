@@ -4,7 +4,7 @@
 """Data access repository for end-user identity operations reusing system.models.User."""
 
 from datetime import datetime, timedelta, timezone
-from typing import Dict, Iterable, List, Optional, Tuple
+from typing import Dict, Iterable, List, Optional
 import uuid
 from sqlalchemy import func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -62,45 +62,6 @@ class IdentityRepository:
             reason=reason,
         ).on_conflict_do_nothing(index_elements=["jti"])
         await self.db.execute(statement)
-
-    async def increment_failed_login(
-        self,
-        user_id: uuid.UUID,
-        lock_threshold: int = 5,
-        lock_duration_seconds: int = 900,
-    ) -> Tuple[int, Optional[datetime]]:
-        """
-        Atomically record a failed attempt without locking the account (BR-02).
-
-        The legacy parameters remain accepted for callers during migration, but
-        request throttling belongs at the gateway and must not create account locks.
-        """
-        now = datetime.now(timezone.utc)
-        inc_stmt = (
-            update(User)
-            .where(User.id == user_id)
-            .values(
-                failed_login_count=User.failed_login_count + 1,
-                updated_at=now,
-            )
-            .returning(User.failed_login_count)
-        )
-        result = await self.db.execute(inc_stmt)
-        new_count = int(result.scalar_one())
-
-        await self.db.flush()
-        return new_count, None
-
-    async def reset_failed_login(self, user_id: uuid.UUID) -> None:
-        """Reset failed login counter and clear any temporary lock."""
-        now = datetime.now(timezone.utc)
-        stmt = (
-            update(User)
-            .where(User.id == user_id)
-            .values(failed_login_count=0, locked_until=None, updated_at=now)
-        )
-        await self.db.execute(stmt)
-        await self.db.flush()
 
     async def record_login_attempt(
         self,

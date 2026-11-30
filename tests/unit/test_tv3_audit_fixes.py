@@ -54,13 +54,10 @@ async def test_disabled_user_raises_e_auth_04_without_mutating_failed_count():
         failed_login_count=0,
     )
     svc.repo.get_by_identifier = AsyncMock(return_value=user)
-    svc.repo.increment_failed_login = AsyncMock()
-
     with pytest.raises(AccountDisabledException) as exc:
         await svc.authenticate("locked@adlas.edu.vn", "AnyPass123!")
     assert exc.value.status_code == 403
     assert exc.value.detail["code"] == "E-AUTH-04"
-    svc.repo.increment_failed_login.assert_not_called()
 
 
 @pytest.mark.asyncio
