@@ -39,6 +39,10 @@ def _make_user(*, password="Teacher@2026!", failed_login_count=0, locked_until=N
 
 
 def _service(db, repo, provider=None):
+    db.add = MagicMock()
+    if provider is None:
+        async def provider(_db, _uid):
+            return []
     return AuthService(db=db, repo=repo, ip_limiter=IpRateLimiter(), course_roles_provider=provider)
 
 

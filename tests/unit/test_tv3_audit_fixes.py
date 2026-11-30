@@ -293,7 +293,7 @@ async def test_regrade_preserves_zero_decimal_and_blocks_practice_mode():
         regrade.id,
         RegradeReviewRequest(
             approved=True,
-            regrade_scope=RegradeScope.SINGLE_STUDENT,
+                regrade_scope=RegradeScope.SINGLE_STUDENT.value,
             new_score=Decimal("2.00"),
             reviewer_feedback="Approved.",
         ),
