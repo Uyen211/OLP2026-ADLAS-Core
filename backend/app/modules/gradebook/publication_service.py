@@ -330,6 +330,31 @@ class GradebookPublicationService:
         await self.db.commit()
         return GradebookUnlockRequestResponse.model_validate(request)
 
+    async def emergency_unlock(self, course_id: uuid.UUID, actor: User, reason: str):
+        """Administrative emergency unlock contract (M0-01), with audit/outbox."""
+        if str(getattr(actor, "system_role", "")).upper() not in {"ADMIN", "SUPER_ADMIN"}:
+            raise self._error(403, "E-GB-ADMIN", "Chỉ quản trị viên được mở khóa khẩn cấp.")
+        if len(reason.strip()) < 30:
+            raise self._error(422, "E-GB-REASON", "Lý do mở khóa phải có ít nhất 30 ký tự.")
+        lock = await self.repo.get_course_lock(course_id, for_update=True)
+        if lock is None:
+            raise self._error(404, "E-GB-LOCK-404", "Không tìm thấy trạng thái khóa của môn học.")
+        now = datetime.now(timezone.utc)
+        old = {"is_locked": bool(lock.is_locked), "lock_version": lock.lock_version}
+        lock.is_locked = False
+        lock.unlock_expires_at = now + timedelta(hours=24)
+        lock.lock_version += 1
+        await self._audit(actor_id=actor.id, course_id=course_id,
+                          action="GRADEBOOK_EMERGENCY_UNLOCKED", entity_name="CourseGradebookLock",
+                          entity_id=lock.id, old_values=old,
+                          new_values={"is_locked": False, "unlock_expires_at": lock.unlock_expires_at.isoformat()},
+                          reason=reason.strip())
+        await self._outbox("gradebook.emergency_unlocked", course_id,
+                           {"course_id": str(course_id), "expires_at": lock.unlock_expires_at.isoformat()})
+        await self.db.commit()
+        return {"course_id": course_id, "is_locked": False, "unlock_expires_at": lock.unlock_expires_at,
+                "lock_version": lock.lock_version, "reason": reason.strip()}
+
     async def list_pending_unlocks(self, actor: User) -> list[GradebookUnlockRequestResponse]:
         if str(getattr(actor, "system_role", "")).upper() not in {"ADMIN", "SUPER_ADMIN"}:
             raise self._error(403, "E-GB-ADMIN", "Chỉ quản trị viên được xem yêu cầu mở khóa.")

@@ -170,6 +170,19 @@ async def batch_save_questions(
     return await ExaminationService(db).batch_save_extracted_questions(course_id, payload, current.user)
 
 
+@router.post("/courses/{course_id}/questions/extract-1click", response_model=ExtractionPreviewResponse)
+async def extract_questions_1click(course_id: uuid.UUID, body: Dict[str, str],
+                                   current: CurrentUser = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    """Design-system alias for the one-click extraction contract."""
+    return await ExaminationService(db).preview_extract_from_text(body.get("text", ""), course_id=course_id, actor=current.user)
+
+
+@router.post("/courses/{course_id}/questions/bulk-save", response_model=List[QuestionResponse], status_code=status.HTTP_201_CREATED)
+async def bulk_save_questions(course_id: uuid.UUID, payload: ExtractionBatchSaveRequest,
+                              current: CurrentUser = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    return await ExaminationService(db).batch_save_extracted_questions(course_id, payload, current.user)
+
+
 # ------------------------------------------------------------------
 # Question Banks (T2-P-M4-01)
 # ------------------------------------------------------------------
@@ -303,6 +316,12 @@ async def create_quiz(
     current: CurrentUser = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> QuizDetailResponse:
+    return await ExaminationService(db).create_quiz(course_id, payload, current.user)
+
+
+@router.post("/courses/{course_id}/exams", response_model=QuizDetailResponse, status_code=status.HTTP_201_CREATED)
+async def create_exam_alias(course_id: uuid.UUID, payload: QuizCreate,
+                            current: CurrentUser = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     return await ExaminationService(db).create_quiz(course_id, payload, current.user)
 
 

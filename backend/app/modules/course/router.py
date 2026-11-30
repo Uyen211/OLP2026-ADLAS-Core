@@ -5,7 +5,9 @@
 
 from typing import List, Optional
 import uuid
-from fastapi import APIRouter, Depends, File, Form, Query, Response, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, Query, Response, UploadFile, status, HTTPException
+from pydantic import BaseModel, Field
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db
 from app.modules.course.public_api import provide_course_roles_for_identity
@@ -48,6 +50,32 @@ from app.modules.identity.service import register_course_roles_provider
 register_course_roles_provider(provide_course_roles_for_identity)
 
 router = APIRouter(prefix="/api/v1/courses", tags=["Course & Roster Management"])
+
+
+class LearningObjectiveMappingPayload(BaseModel):
+    assignment_ids: list[uuid.UUID] = Field(default_factory=list)
+    question_ids: list[uuid.UUID] = Field(default_factory=list)
+    contribution_weight: float = Field(default=1, gt=0)
+
+
+@router.put("/{course_id}/learning-objectives/{lo_id}/mappings")
+async def replace_learning_objective_mappings(
+    course_id: uuid.UUID, lo_id: uuid.UUID, payload: LearningObjectiveMappingPayload,
+    current: CurrentUser = Depends(get_current_user), db: AsyncSession = Depends(get_db),
+):
+    """Replace assignment/question LO links for a course LO atomically."""
+    lo = (await db.execute(text("SELECT id FROM course.learning_objectives WHERE id=:lo AND course_id=:course"),
+                           {"lo": lo_id, "course": course_id})).scalar_one_or_none()
+    if lo is None:
+        raise HTTPException(404, "Learning objective không thuộc course.")
+    await db.execute(text("DELETE FROM assessment.assignment_learning_objectives WHERE lo_id=:lo AND assignment_id IN (SELECT id FROM assessment.assignments WHERE course_id=:course)"), {"lo": lo_id, "course": course_id})
+    await db.execute(text("DELETE FROM examination.question_learning_objectives WHERE lo_id=:lo AND question_id IN (SELECT id FROM examination.questions WHERE course_id=:course)"), {"lo": lo_id, "course": course_id})
+    for assignment_id in payload.assignment_ids:
+        await db.execute(text("INSERT INTO assessment.assignment_learning_objectives (assignment_id, lo_id, contribution_weight) VALUES (:a,:lo,:w) ON CONFLICT DO NOTHING"), {"a": assignment_id, "lo": lo_id, "w": payload.contribution_weight})
+    for question_id in payload.question_ids:
+        await db.execute(text("INSERT INTO examination.question_learning_objectives (question_id, lo_id, mapping_status, suggested_by) VALUES (:q,:lo,'APPROVED','INSTRUCTOR') ON CONFLICT DO NOTHING"), {"q": question_id, "lo": lo_id})
+    await db.commit()
+    return {"course_id": course_id, "lo_id": lo_id, "assignment_ids": payload.assignment_ids, "question_ids": payload.question_ids}
 
 
 # ------------------------------------------------------------------

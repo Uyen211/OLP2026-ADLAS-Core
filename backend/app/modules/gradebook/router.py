@@ -6,6 +6,7 @@
 import uuid
 from typing import List
 from fastapi import APIRouter, Depends
+from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db
 from app.modules.gradebook.schemas import (
@@ -29,6 +30,77 @@ from app.modules.assessment.service import AssessmentSubmissionService
 from app.modules.assessment.schemas import SubmissionReviewDetailResponse, SubmissionGradeRequest, SubmissionGradeResponse
 
 router = APIRouter(prefix="/api/v1/gradebook", tags=["Gradebook"])
+
+
+class EmergencyUnlockPayload(BaseModel):
+    reason: str = Field(min_length=30, max_length=4000)
+
+
+class GradeImportRowPayload(BaseModel):
+    user_id: uuid.UUID
+    column_id: uuid.UUID
+    score: float = Field(ge=0, le=1000)
+
+
+class GradeImportPayload(BaseModel):
+    template_version: str = Field(min_length=1, max_length=40)
+    template_hash: str = Field(min_length=1, max_length=128)
+    upload_digest_sha256: str = Field(min_length=1, max_length=128)
+    rows: list[GradeImportRowPayload] = Field(min_length=1)
+
+
+@router.post("/courses/{course_id}/emergency-unlock")
+async def emergency_unlock(course_id: uuid.UUID, payload: EmergencyUnlockPayload,
+                           current: CurrentUser = Depends(get_current_user),
+                           db: AsyncSession = Depends(get_db)):
+    return await GradebookPublicationService(db).emergency_unlock(course_id, current.user, payload.reason)
+
+
+@router.post("/courses/{course_id}/imports/preview", status_code=201)
+async def preview_grade_import(course_id: uuid.UUID, payload: GradeImportPayload,
+                               current: CurrentUser = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    """Validate and persist an auditable grade-import preview batch."""
+    from sqlalchemy import text
+    batch_id = uuid.uuid4()
+    await db.execute(text("""INSERT INTO gradebook.grade_import_batches
+        (id, course_id, actor_id, template_version, template_hash, upload_digest_sha256, status)
+        VALUES (:id,:course,:actor,:version,:hash,:digest,'PREVIEW')"""), {
+            "id": batch_id, "course": course_id, "actor": current.user.id,
+            "version": payload.template_version, "hash": payload.template_hash,
+            "digest": payload.upload_digest_sha256,
+        })
+    for index, row in enumerate(payload.rows, start=1):
+        await db.execute(text("""INSERT INTO gradebook.grade_import_rows
+            (batch_id,row_number,user_id,column_id,parsed_value,validation_errors)
+            VALUES (:batch,:number,:user,:column,:score,'[]'::jsonb)"""), {
+                "batch": batch_id, "number": index, "user": row.user_id,
+                "column": row.column_id, "score": row.score,
+            })
+    await db.commit()
+    return {"batch_id": batch_id, "status": "PREVIEW", "row_count": len(payload.rows)}
+
+
+@router.post("/imports/{batch_id}/commit")
+async def commit_grade_import(batch_id: uuid.UUID, current: CurrentUser = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    """Commit a validated import into gradebook grades with IMPORT provenance."""
+    from sqlalchemy import text
+    rows = (await db.execute(text("SELECT * FROM gradebook.grade_import_rows WHERE batch_id=:id ORDER BY row_number"), {"id": batch_id})).mappings().all()
+    if not rows:
+        from fastapi import HTTPException
+        raise HTTPException(404, "Không tìm thấy import batch hoặc batch rỗng.")
+    for row in rows:
+        await db.execute(text("""INSERT INTO gradebook.grades
+            (id,column_id,user_id,official_score,graded_by,graded_at,source_type,source_ref,version)
+            VALUES (gen_random_uuid(),:column,:user,:score,:actor,NOW(),'IMPORT',:batch,1)
+            ON CONFLICT (column_id,user_id) DO UPDATE SET official_score=EXCLUDED.official_score,
+              graded_by=EXCLUDED.graded_by,graded_at=EXCLUDED.graded_at,source_type='IMPORT',source_ref=EXCLUDED.source_ref,version=gradebook.grades.version+1"""), {
+                "column": row["column_id"], "user": row["user_id"], "score": row["parsed_value"],
+                "actor": current.user.id, "batch": batch_id,
+            })
+    await db.execute(text("UPDATE gradebook.grade_import_batches SET status='COMMITTED', committed_at=NOW() WHERE id=:id"), {"id": batch_id})
+    await db.execute(text("UPDATE gradebook.grade_import_rows SET status='COMMITTED', committed_at=NOW() WHERE batch_id=:id"), {"id": batch_id})
+    await db.commit()
+    return {"batch_id": batch_id, "status": "COMMITTED", "row_count": len(rows)}
 
 
 @router.get("/courses/{course_id}/students/me", response_model=StudentGradebookResponse)

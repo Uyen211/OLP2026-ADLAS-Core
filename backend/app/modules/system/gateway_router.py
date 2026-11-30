@@ -5,6 +5,7 @@ from typing import List
 import ipaddress
 from fastapi import APIRouter, Depends, Request, status, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import text
 from app.core.database import get_db
 from app.modules.system.gateway_schemas import (
     GatewayMetricsResponse,
@@ -19,7 +20,6 @@ from app.modules.system.router import get_current_admin
 
 router = APIRouter(prefix="/api/v1/system/gateway", tags=["Platform Admin - Gateway & Traffic"])
 
-_ip_whitelist: set[str] = set()
 
 
 @router.get("/metrics", response_model=GatewayMetricsResponse)
@@ -93,25 +93,31 @@ async def update_rate_limits(
 
 
 @router.get("/ip-whitelist")
-async def get_ip_whitelist(admin: User = Depends(get_current_admin)):
+async def get_ip_whitelist(db: AsyncSession = Depends(get_db), admin: User = Depends(get_current_admin)):
     """Return the declarative exam-room CIDR allow-list."""
-    return {"items": sorted(_ip_whitelist)}
+    rows = (await db.execute(text(
+        "SELECT cidr FROM system.gateway_ip_whitelist ORDER BY cidr"))).scalars().all()
+    return {"items": list(rows)}
 
 
 @router.post("/ip-whitelist", status_code=status.HTTP_201_CREATED)
-async def add_ip_whitelist(payload: dict, admin: User = Depends(get_current_admin)):
+async def add_ip_whitelist(payload: dict, db: AsyncSession = Depends(get_db), admin: User = Depends(get_current_admin)):
     """Validate and add a CIDR used by the gateway exam-room policy."""
     cidr = str(payload.get("cidr", "")).strip()
     try:
         network = str(ipaddress.ip_network(cidr, strict=False))
     except ValueError as exc:
         raise HTTPException(status_code=422, detail="cidr must be a valid IPv4/IPv6 network") from exc
-    _ip_whitelist.add(network)
-    return {"cidr": network, "items": sorted(_ip_whitelist)}
+    await db.execute(text(
+        "INSERT INTO system.gateway_ip_whitelist (cidr, updated_by) VALUES (:cidr, :user) ON CONFLICT (cidr) DO UPDATE SET updated_at=NOW(), updated_by=:user"),
+        {"cidr": network, "user": admin.id})
+    await db.commit()
+    return {"cidr": network, "items": (await get_ip_whitelist(db, admin))["items"]}
 
 
 @router.delete("/ip-whitelist/{cidr:path}", status_code=status.HTTP_204_NO_CONTENT)
-async def remove_ip_whitelist(cidr: str, admin: User = Depends(get_current_admin)):
-    _ip_whitelist.discard(cidr)
+async def remove_ip_whitelist(cidr: str, db: AsyncSession = Depends(get_db), admin: User = Depends(get_current_admin)):
+    await db.execute(text("DELETE FROM system.gateway_ip_whitelist WHERE cidr=:cidr"), {"cidr": cidr})
+    await db.commit()
 
 
