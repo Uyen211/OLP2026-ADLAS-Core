@@ -5,12 +5,14 @@
 
 import os
 import hashlib
+import json
 from datetime import datetime, timezone
 from typing import List, Optional
 import uuid
-from fastapi import APIRouter, BackgroundTasks, Depends, File, UploadFile, status
+from fastapi import APIRouter, BackgroundTasks, Depends, File, UploadFile, status, HTTPException
 from fastapi.responses import FileResponse
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import text
 from app.core.database import get_db
 from app.modules.assessment.exceptions import InvalidSubmissionPayloadException
 from app.modules.assessment.schemas import (
@@ -178,6 +180,49 @@ async def create_submission(
         payload=payload,
         background_tasks=background_tasks
     )
+
+
+@router.post("/milestones/{milestone_id}/submission-drafts", status_code=status.HTTP_201_CREATED)
+async def create_submission_draft(milestone_id: uuid.UUID, payload: dict,
+                                  current: CurrentUser = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    """Create an idempotent draft envelope before immutable submit."""
+    draft_id = payload.get("idempotency_key") or uuid.uuid4()
+    result = await db.execute(text("""INSERT INTO assessment.submission_drafts
+        (id,milestone_id,user_id,idempotency_key,payload) VALUES (:id,:milestone,:user,:idem,CAST(:payload AS jsonb))
+        ON CONFLICT (milestone_id,user_id,idempotency_key) DO UPDATE SET payload=EXCLUDED.payload,updated_at=NOW()
+        RETURNING id,status"""), {"id": draft_id, "milestone": milestone_id, "user": current.user.id,
+                                  "idem": payload.get("idempotency_key"), "payload": json.dumps(payload, default=str)})
+    row = result.mappings().one()
+    await db.commit()
+    return {"draft_id": row["id"], "status": row["status"], "idempotency_scope": f"milestone:{milestone_id}:user:{current.user.id}"}
+
+
+@router.post("/submission-drafts/{draft_id}/artifacts/presign")
+async def presign_submission_artifact(draft_id: uuid.UUID, payload: dict,
+                                      current: CurrentUser = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    draft = (await db.execute(text("SELECT * FROM assessment.submission_drafts WHERE id=:id AND user_id=:user"), {"id": draft_id, "user": current.user.id})).mappings().first()
+    if not draft or draft["status"] != "DRAFT":
+        raise HTTPException(404, "Draft không tồn tại hoặc đã submit.")
+    artifact_id = uuid.uuid4()
+    key = f"submissions/drafts/{draft_id}/{artifact_id}/{payload.get('file_name','artifact')}"
+    return {"artifact_id": artifact_id, "storage_key": key, "upload_url": f"/api/v1/storage/presigned/{artifact_id}", "expires_in": 900}
+
+
+@router.post("/submission-drafts/{draft_id}/submit")
+async def submit_submission_draft(draft_id: uuid.UUID, payload: SubmissionCreateRequest,
+                                 background_tasks: BackgroundTasks,
+                                 current: CurrentUser = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    draft = (await db.execute(text("SELECT * FROM assessment.submission_drafts WHERE id=:id AND user_id=:user"), {"id": draft_id, "user": current.user.id})).mappings().first()
+    if not draft or draft["status"] != "DRAFT":
+        raise HTTPException(404, "Draft không tồn tại hoặc đã submit.")
+    milestone = await db.scalar(text("SELECT assignment_id FROM assessment.assignment_milestones WHERE id=:id"), {"id": draft["milestone_id"]})
+    if milestone is None:
+        raise HTTPException(404, "Milestone không tồn tại.")
+    result = await submission_service.create_submission(db=db, assignment_id=milestone, user_id=current.user.id,
+                                                        payload=payload, background_tasks=background_tasks)
+    await db.execute(text("UPDATE assessment.submission_drafts SET status='SUBMITTED', updated_at=NOW() WHERE id=:id"), {"id": draft_id})
+    await db.commit()
+    return result
 
 
 @router.post(
