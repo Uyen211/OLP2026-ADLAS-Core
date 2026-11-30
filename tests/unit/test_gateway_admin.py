@@ -6,7 +6,6 @@ import pytest
 from unittest.mock import AsyncMock, MagicMock
 from fastapi import HTTPException
 from app.modules.system.gateway_schemas import (
-    AddIpWhitelistRequest,
     RateLimitUpdateRequest,
 )
 from app.modules.system.gateway_service import GatewayAdminService
@@ -55,10 +54,9 @@ async def test_modules_health_probes(mock_db_session):
     service = GatewayAdminService(mock_db_session)
     modules = await service.get_modules_health()
 
-    assert len(modules) == 1
-    assert modules[0].module_id == "application-api"
-    assert modules[0].status == "UNKNOWN"
-    assert modules[0].latency_ms is None
+    assert len(modules) == 5
+    assert {item.module_id for item in modules} == {"course", "learning", "examination", "gradebook", "ai"}
+    assert all(item.status == "UNKNOWN" and item.latency_ms is None for item in modules)
 
 
 @pytest.mark.asyncio
@@ -77,7 +75,6 @@ async def test_rate_limit_validation_out_of_range_e_gateway_02(mock_db_session, 
     low_payload = RateLimitUpdateRequest(
         standard_rpm=5,
         exam_rpm=300,
-        ip_block_duration_minutes=5,
     )
     with pytest.raises(HTTPException) as exc_info:
         await service.update_rate_limits(low_payload, mock_admin_user)
@@ -88,7 +85,6 @@ async def test_rate_limit_validation_out_of_range_e_gateway_02(mock_db_session, 
     high_payload = RateLimitUpdateRequest(
         standard_rpm=20000,
         exam_rpm=300,
-        ip_block_duration_minutes=5,
     )
     with pytest.raises(HTTPException) as exc_info:
         await service.update_rate_limits(high_payload, mock_admin_user)
@@ -104,50 +100,11 @@ async def test_exam_rate_limit_protection_br_gateway_01(mock_db_session, mock_ad
     payload = RateLimitUpdateRequest(
         standard_rpm=100,
         exam_rpm=250,  # Below 300
-        ip_block_duration_minutes=5,
     )
     with pytest.raises(HTTPException) as exc_info:
         await service.update_rate_limits(payload, mock_admin_user)
     assert exc_info.value.status_code == 422
     assert "BR-GATEWAY-01" in exc_info.value.detail
-
-
-@pytest.mark.asyncio
-async def test_ip_whitelist_cidr_validation_e_sys_02(mock_db_session, mock_admin_user):
-    service = GatewayAdminService(mock_db_session)
-
-    invalid_payload = AddIpWhitelistRequest(
-        cidr="999.999.999.999/24",
-        description="Exam Room Lab 1",
-    )
-    with pytest.raises(HTTPException) as exc_info:
-        await service.add_ip_whitelist(invalid_payload, mock_admin_user)
-    assert exc_info.value.status_code == 400
-    assert "E-SYS-02" in exc_info.value.detail
-
-
-@pytest.mark.asyncio
-async def test_ip_whitelist_add_and_delete_lifecycle(mock_db_session, mock_admin_user):
-    service = GatewayAdminService(mock_db_session)
-
-    # 1. Add valid CIDR
-    add_payload = AddIpWhitelistRequest(
-        cidr="192.168.10.0/24",
-        description="Main Lab Exam Hall",
-    )
-    entry = await service.add_ip_whitelist(add_payload, mock_admin_user)
-    assert entry.cidr == "192.168.10.0/24"
-    assert entry.created_by == mock_admin_user.email
-    assert entry.is_active is True
-
-    # 2. Verify in list
-    whitelist = await service.list_ip_whitelist()
-    assert any(e.id == entry.id for e in whitelist)
-
-    # 3. Delete entry
-    await service.delete_ip_whitelist(entry.id, mock_admin_user)
-    whitelist_after = await service.list_ip_whitelist()
-    assert not any(e.id == entry.id for e in whitelist_after)
 
 
 @pytest.mark.asyncio

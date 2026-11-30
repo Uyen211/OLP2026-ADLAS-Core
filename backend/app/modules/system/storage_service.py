@@ -243,11 +243,22 @@ class StorageAdminService:
         referenced = await self._referenced_storage_keys()
         candidates = [item for item in scan.items if item.file_path.startswith("temp/") and item.file_path not in referenced]
         client = self._s3()
+        quarantine_prefix = f"quarantine/{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}/"
+        quarantined = 0
         for item in candidates:
+            # First action is reversible quarantine, never permanent deletion.
+            # A later retention worker may purge only after a second reference scan.
+            quarantine_key = f"{quarantine_prefix}{item.file_path.removeprefix('temp/')}"
+            await asyncio.to_thread(
+                client.copy_object,
+                Bucket=item.bucket_name,
+                CopySource={"Bucket": item.bucket_name, "Key": item.file_path},
+                Key=quarantine_key,
+                MetadataDirective="COPY",
+            )
             await asyncio.to_thread(client.delete_object, Bucket=item.bucket_name, Key=item.file_path)
-        count = len(candidates)
-        freed_bytes = sum(f.size_bytes for f in candidates)
-        freed_mb = round(freed_bytes / (1024 * 1024), 2)
+            quarantined += 1
+        freed_mb = 0.0
 
         audit = SystemAuditLog(
             actor_id=actor.id,
@@ -256,7 +267,8 @@ class StorageAdminService:
             module="storage",
             severity="WARNING",
             details={
-                "deleted_count": count,
+                "deleted_count": 0,
+                "quarantined_count": quarantined,
                 "freed_mb": freed_mb,
                 "rule": "BR-STORAGE-01",
             },
@@ -267,9 +279,10 @@ class StorageAdminService:
         await self.db.commit()
 
         return OrphanedCleanupResponse(
-            cleaned_count=count,
+            cleaned_count=0,
+            quarantined_count=quarantined,
             freed_mb=freed_mb,
-            message=f"Successfully purged {count} orphaned objects, freeing {freed_mb} MB.",
+            message=f"Quarantined {quarantined} orphaned objects; permanent deletion requires a second reference scan.",
             completed_at=datetime.utcnow(),
         )
 

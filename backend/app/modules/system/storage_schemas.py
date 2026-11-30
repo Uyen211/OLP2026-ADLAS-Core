@@ -56,6 +56,7 @@ class OrphanedFilesScanResponse(BaseModel):
 
 class OrphanedCleanupResponse(BaseModel):
     cleaned_count: int
+    quarantined_count: int = 0
     freed_mb: float
     message: str
     completed_at: datetime = Field(default_factory=datetime.utcnow)

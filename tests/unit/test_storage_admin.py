@@ -112,8 +112,11 @@ async def test_orphaned_files_scan_and_cleanup_lifecycle(mock_db_session, mock_a
 
     # 2. Cleanup orphaned files (BR-STORAGE-01)
     cleanup_result = await service.cleanup_orphaned_files(mock_admin_user)
-    assert cleanup_result.cleaned_count == scan_result.total_orphaned_files
-    assert cleanup_result.freed_mb == scan_result.total_size_mb
+    assert cleanup_result.cleaned_count == 0
+    assert cleanup_result.quarantined_count == scan_result.total_orphaned_files
+    assert cleanup_result.freed_mb == 0
+    assert cleanup_result.freed_mb == 0
+    client.copy_object.assert_called_once()
     client.delete_object.assert_called_once_with(Bucket="adlas-submissions", Key="temp/orphan.pdf")
     assert mock_db_session.add.called
     assert mock_db_session.commit.called

@@ -101,6 +101,7 @@ class GatewayRateLimitPolicy(Base):
     id = Column(Integer, primary_key=True, default=1)
     standard_rpm = Column(Integer, nullable=False, default=120)
     exam_rpm = Column(Integer, nullable=False, default=300)
+    # Legacy compatibility column; API no longer exposes IP/account blocking.
     ip_block_duration_minutes = Column(Integer, nullable=False, default=5)
     exam_mode_enabled = Column(Boolean, nullable=False, default=False)
     updated_by = Column(UUID(as_uuid=True), ForeignKey("identity.users.id", ondelete="SET NULL"), nullable=True)

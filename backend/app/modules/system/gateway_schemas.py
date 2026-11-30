@@ -1,7 +1,6 @@
 # Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
 # SPDX-License-Identifier: MIT
 
-import uuid
 from datetime import datetime
 from typing import Literal, Optional
 from pydantic import BaseModel, Field
@@ -45,7 +44,6 @@ class ServiceModuleHealth(BaseModel):
 class RateLimitConfig(BaseModel):
     standard_rpm: int = Field(120, ge=10, le=10000, description="Rate limit for regular students/teachers")
     exam_rpm: int = Field(300, ge=300, le=10000, description="Rate limit for exam room autosave (BR-GATEWAY-01)")
-    ip_block_duration_minutes: int = Field(5, description="IP block duration: 1, 5, or 15 minutes")
     exam_mode_enabled: bool = Field(False, description="Whether strict exam prioritization is active")
     updated_at: datetime = Field(default_factory=datetime.utcnow)
 
@@ -53,22 +51,7 @@ class RateLimitConfig(BaseModel):
 class RateLimitUpdateRequest(BaseModel):
     standard_rpm: int = Field(..., description="Regular rate limit in requests per minute")
     exam_rpm: int = Field(..., description="Exam room rate limit in requests per minute")
-    ip_block_duration_minutes: int = Field(..., description="Temporary block duration")
     exam_mode_enabled: Optional[bool] = False
-
-
-class IpWhitelistEntry(BaseModel):
-    id: uuid.UUID = Field(default_factory=uuid.uuid4)
-    cidr: str = Field(..., description="IPv4 or IPv6 CIDR block")
-    description: str = Field(..., max_length=255)
-    created_at: datetime = Field(default_factory=datetime.utcnow)
-    created_by: str
-    is_active: bool = True
-
-
-class AddIpWhitelistRequest(BaseModel):
-    cidr: str = Field(..., description="CIDR network block, e.g. 192.168.10.0/24")
-    description: str = Field(..., min_length=3, max_length=255)
 
 
 class ModuleRestartResponse(BaseModel):

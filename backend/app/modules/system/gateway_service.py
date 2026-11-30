@@ -1,7 +1,6 @@
 # Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
 # SPDX-License-Identifier: MIT
 
-import ipaddress
 import logging
 import uuid
 from datetime import datetime, timezone
@@ -11,9 +10,7 @@ from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings
 from app.modules.system.gateway_schemas import (
-    AddIpWhitelistRequest,
     GatewayMetricsResponse,
-    IpWhitelistEntry,
     KongLiveTelemetry,
     ModuleRestartResponse,
     RateLimitConfig,
@@ -32,15 +29,6 @@ class GatewayAdminService:
     """
 
     # In-memory storage for declarative gateway state
-    _current_rate_limits: RateLimitConfig = RateLimitConfig(
-        standard_rpm=120,
-        exam_rpm=300,
-        ip_block_duration_minutes=5,
-        exam_mode_enabled=False,
-    )
-
-    _ip_whitelist: Dict[uuid.UUID, IpWhitelistEntry] = {}
-
     _modules_health: Dict[str, ServiceModuleHealth] = {}
 
     def __init__(self, db: AsyncSession):
@@ -102,13 +90,28 @@ class GatewayAdminService:
         """
         Probe health status across all modular business subsystems.
         """
-        # Business modules share one process; per-module traffic telemetry is not instrumented.
-        return [ServiceModuleHealth(
-            module_id="application-api",
-            name="ADLAS API (modular monolith)",
-            route_prefix="/api/v1",
-            status="UNKNOWN",
-        )]
+        # Business modules share one process; per-module traffic telemetry is not
+        # instrumented. Return explicit UNKNOWN rows instead of inventing traffic
+        # numbers or collapsing five required modules into one fake probe.
+        modules = (
+            ("course", "Course & roster", "/api/v1/courses"),
+            ("learning", "Learning materials", "/api/v1/learning"),
+            ("examination", "Examination", "/api/v1/examination"),
+            ("gradebook", "Gradebook & grading", "/api/v1/gradebook"),
+            ("ai", "AI services", "/api/v1/ai"),
+        )
+        return [
+            ServiceModuleHealth(
+                module_id=module_id,
+                name=name,
+                route_prefix=route_prefix,
+                status="UNKNOWN",
+                req_per_min=None,
+                error_rate_pct=None,
+                latency_ms=None,
+            )
+            for module_id, name, route_prefix in modules
+        ]
 
     async def restart_module(
         self,
@@ -150,8 +153,13 @@ class GatewayAdminService:
         """Get current dynamic rate limit configuration."""
         policy = await self.db.get(GatewayRateLimitPolicy, 1)
         if policy is None:
-            return self._current_rate_limits
-        return RateLimitConfig.model_validate(policy, from_attributes=True)
+            return RateLimitConfig()
+        return RateLimitConfig(
+            standard_rpm=policy.standard_rpm,
+            exam_rpm=policy.exam_rpm,
+            exam_mode_enabled=policy.exam_mode_enabled,
+            updated_at=policy.updated_at,
+        )
 
     async def update_rate_limits(
         self,
@@ -184,30 +192,15 @@ class GatewayAdminService:
                 detail="Exam rate limit must be between 300 and 10,000 req/min (Rule E-GATEWAY-02).",
             )
 
-        if payload.ip_block_duration_minutes not in [1, 5, 15]:
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail="Block duration must be 1, 5, or 15 minutes.",
-            )
-
         policy = await self.db.get(GatewayRateLimitPolicy, 1)
         if policy is None:
             policy = GatewayRateLimitPolicy(id=1)
             self.db.add(policy)
         policy.standard_rpm = payload.standard_rpm
         policy.exam_rpm = payload.exam_rpm
-        policy.ip_block_duration_minutes = payload.ip_block_duration_minutes
         policy.exam_mode_enabled = bool(payload.exam_mode_enabled)
         policy.updated_by = actor.id
         policy.updated_at = datetime.now(timezone.utc)
-        self._current_rate_limits = RateLimitConfig(
-            standard_rpm=payload.standard_rpm,
-            exam_rpm=payload.exam_rpm,
-            ip_block_duration_minutes=payload.ip_block_duration_minutes,
-            exam_mode_enabled=bool(payload.exam_mode_enabled),
-            updated_at=datetime.utcnow(),
-        )
-
         # Audit trail (BR-SYS-03)
         audit = SystemAuditLog(
             actor_id=actor.id,
@@ -218,7 +211,6 @@ class GatewayAdminService:
             details={
                 "standard_rpm": payload.standard_rpm,
                 "exam_rpm": payload.exam_rpm,
-                "ip_block_duration_minutes": payload.ip_block_duration_minutes,
                 "exam_mode_enabled": payload.exam_mode_enabled,
             },
             ip_address=ip_address,
@@ -228,86 +220,3 @@ class GatewayAdminService:
         await self.db.commit()
 
         return await self.get_rate_limits()
-
-    async def list_ip_whitelist(self) -> List[IpWhitelistEntry]:
-        """List all exam room CIDR whitelists."""
-        return list(self._ip_whitelist.values())
-
-    async def add_ip_whitelist(
-        self,
-        payload: AddIpWhitelistRequest,
-        actor: User,
-        ip_address: Optional[str] = None,
-        user_agent: Optional[str] = None,
-    ) -> IpWhitelistEntry:
-        """
-        Register a new CIDR block for exam room security (BR-SYS-04).
-        Validates CIDR using standard ipaddress library (Rule E-SYS-02).
-        """
-        clean_cidr = payload.cidr.strip()
-        try:
-            # Validate CIDR format
-            network = ipaddress.ip_network(clean_cidr, strict=False)
-            normalized_cidr = str(network)
-        except ValueError:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Invalid CIDR address format '{clean_cidr}' (Rule E-SYS-02).",
-            )
-
-        entry_id = uuid.uuid4()
-        entry = IpWhitelistEntry(
-            id=entry_id,
-            cidr=normalized_cidr,
-            description=payload.description.strip(),
-            created_at=datetime.utcnow(),
-            created_by=actor.email,
-            is_active=True,
-        )
-        self._ip_whitelist[entry_id] = entry
-
-        # Audit trail
-        audit = SystemAuditLog(
-            actor_id=actor.id,
-            actor_email=actor.email,
-            action="ADD_IP_WHITELIST",
-            module="gateway",
-            severity="WARNING",
-            details={"cidr": normalized_cidr, "description": entry.description},
-            ip_address=ip_address,
-            user_agent=user_agent,
-        )
-        self.db.add(audit)
-        await self.db.commit()
-
-        return entry
-
-    async def delete_ip_whitelist(
-        self,
-        entry_id: uuid.UUID,
-        actor: User,
-        ip_address: Optional[str] = None,
-        user_agent: Optional[str] = None,
-    ) -> None:
-        """Remove a CIDR block from the exam whitelist."""
-        if entry_id not in self._ip_whitelist:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="IP whitelist entry not found.",
-            )
-
-        removed = self._ip_whitelist.pop(entry_id)
-
-        # Audit trail
-        audit = SystemAuditLog(
-            actor_id=actor.id,
-            actor_email=actor.email,
-            action="DELETE_IP_WHITELIST",
-            module="gateway",
-            severity="WARNING",
-            details={"cidr": removed.cidr, "description": removed.description},
-            ip_address=ip_address,
-            user_agent=user_agent,
-        )
-        self.db.add(audit)
-        await self.db.commit()
