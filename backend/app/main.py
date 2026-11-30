@@ -19,7 +19,7 @@ from app.modules.identity.router import router as identity_router
 from app.modules.gradebook import models as _gradebook_models  # noqa: F401 - register canonical ORM metadata
 from app.modules.gradebook.router import router as gradebook_router
 from app.modules.system.gateway_router import router as gateway_router
-from app.modules.system.router import router as system_router
+from app.modules.system.router import router as system_router, design_router as system_design_router
 from app.modules.system.notification_router import router as notification_router
 from app.modules.system.dashboard_router import router as dashboard_router
 from app.modules.system.notification_dispatcher import notification_worker_loop
@@ -68,6 +68,7 @@ app.include_router(reporting_router)
 app.include_router(examination_router)
 app.include_router(gradebook_router)
 app.include_router(system_router)
+app.include_router(system_design_router)
 app.include_router(notification_router)
 app.include_router(dashboard_router)
 app.include_router(gateway_router)

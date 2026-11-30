@@ -258,6 +258,16 @@ async def check_in(payload: CheckIn, current: CurrentUser = Depends(get_current_
     return {"status":"PRESENT","checked_in_at":now,"already_checked_in":False}
 
 
+@router.post("/sessions/{session_id}/check-ins")
+async def session_check_in(session_id: uuid.UUID, payload: CheckIn,
+                           current: CurrentUser = Depends(get_current_user),
+                           db: AsyncSession = Depends(get_db)):
+    """Design-contract resource-scoped alias for self-service check-in."""
+    if payload.session_id != session_id:
+        raise HTTPException(422, "session_id không khớp với resource path")
+    return await check_in(payload, current, db)
+
+
 @router.get("/courses/{course_id}/sessions")
 async def list_sessions(course_id: uuid.UUID, current: CurrentUser = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     role=await _role(db,course_id,current,None)
@@ -417,6 +427,24 @@ async def review_leave_request(session_id: uuid.UUID, student_id: uuid.UUID, sta
             {"s": session_id, "c": session["course_id"], "u": student_id, "a": current.id})
     await db.commit()
     return dict(row)
+
+
+@router.get("/sessions/{session_id}/leave-requests")
+async def list_leave_requests(session_id: uuid.UUID,
+                              current: CurrentUser = Depends(get_current_user),
+                              db: AsyncSession = Depends(get_db)):
+    """List leave workflow records for a session, scoped by course role."""
+    session = (await db.execute(text("SELECT course_id FROM attendance.sessions WHERE id=:id"), {"id": session_id})).mappings().first()
+    if not session:
+        raise HTTPException(404, "Không tìm thấy phiên điểm danh.")
+    role = await _role(db, session["course_id"], current, None)
+    params = {"s": session_id}
+    where = ""
+    if role == "STUDENT":
+        where = " AND student_id=:u"
+        params["u"] = current.id
+    rows = (await db.execute(text(f"SELECT * FROM attendance.leave_requests WHERE session_id=:s{where} ORDER BY created_at DESC"), params)).mappings().all()
+    return [dict(row) for row in rows]
 
 
 @router.get("/courses/{course_id}/export.xlsx")

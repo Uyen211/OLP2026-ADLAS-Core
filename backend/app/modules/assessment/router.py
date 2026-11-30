@@ -5,6 +5,7 @@
 
 import os
 import hashlib
+from datetime import datetime, timezone
 from typing import List, Optional
 import uuid
 from fastapi import APIRouter, BackgroundTasks, Depends, File, UploadFile, status
@@ -194,6 +195,40 @@ async def start_viva_session(
         submission_id=submission_id,
         user_id=current_user.user.id
     )
+
+
+@router.get("/submissions/{submission_id}/viva")
+async def get_viva_state(
+    submission_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    current_user: CurrentUser = Depends(get_current_user),
+):
+    """Return the current Viva state without mutating the session."""
+    from sqlalchemy import select
+    from app.modules.assessment.models import VivaTranscript, VivaMemberSession
+    transcript = await db.scalar(select(VivaTranscript).where(
+        VivaTranscript.submission_id == submission_id,
+    ))
+    member = await db.scalar(select(VivaMemberSession).where(
+        VivaMemberSession.submission_id == submission_id,
+        VivaMemberSession.student_id == current_user.user.id,
+    ))
+    session = member or transcript
+    if session is None:
+        from fastapi import HTTPException
+        raise HTTPException(status_code=404, detail="Viva session not found")
+    qa = session.questions_answers or {}
+    deadline = getattr(session, "deadline_at", None)
+    remaining = None
+    if deadline:
+        remaining = max(0, int((deadline - datetime.now(timezone.utc)).total_seconds()))
+    return {
+        "status": session.status,
+        "current_question": qa.get("questions", [])[getattr(session, "current_question_index", 1) - 1]
+            if qa.get("questions") and 0 < getattr(session, "current_question_index", 1) <= len(qa["questions"]) else None,
+        "remaining_seconds": remaining,
+        "version": getattr(session, "submission_version", None),
+    }
 
 
 @router.post(

@@ -24,6 +24,7 @@ from app.modules.system.schemas import (
 from app.modules.system.service import SystemAuthService
 
 router = APIRouter(prefix="/api/v1/system/auth", tags=["Platform Admin - Identity & Sessions"])
+design_router = APIRouter(prefix="/api/v1/system", tags=["Platform Admin - Identity & Sessions"])
 
 
 async def get_current_admin(
@@ -160,6 +161,39 @@ async def revoke_session(
         actor=admin,
         ip_address=client_ip,
         user_agent=user_agent
+    )
+
+
+@router.post("/users/{user_id}/revoke-sessions")
+async def revoke_user_sessions(
+    user_id: uuid.UUID,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    admin: User = Depends(get_current_admin),
+):
+    """Design-contract alias: revoke all active sessions for one user."""
+    service = SystemAuthService(db)
+    return await service.revoke_user_sessions(
+        user_id=user_id,
+        actor=admin,
+        ip_address=request.client.host if request.client else None,
+        user_agent=request.headers.get("user-agent"),
+    )
+
+
+@design_router.post("/users/{user_id}/revoke-sessions")
+async def revoke_user_sessions_design(
+    user_id: uuid.UUID,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    admin: User = Depends(get_current_admin),
+):
+    """Canonical M0-01 path; the /system/auth alias remains supported."""
+    return await SystemAuthService(db).revoke_user_sessions(
+        user_id=user_id,
+        actor=admin,
+        ip_address=request.client.host if request.client else None,
+        user_agent=request.headers.get("user-agent"),
     )
 
 

@@ -318,6 +318,33 @@ class SystemAuthService:
             "message": "Session has been revoked immediately."
         }
 
+    async def revoke_user_sessions(
+        self, user_id: uuid.UUID, actor: User, ip_address: Optional[str] = None,
+        user_agent: Optional[str] = None,
+    ) -> dict:
+        """Revoke every active access/refresh session for a user (M0-01)."""
+        now = datetime.now(timezone.utc)
+        sessions = (await self.db.execute(select(SystemAuthSession).where(
+            SystemAuthSession.user_id == user_id,
+            SystemAuthSession.revoked_at.is_(None),
+            SystemAuthSession.access_expires_at > now,
+        ).with_for_update())).scalars().all()
+        for tracked in sessions:
+            for jti, expires_at in ((tracked.access_jti, tracked.access_expires_at),
+                                    (tracked.refresh_jti, tracked.refresh_expires_at)):
+                exists = await self.db.execute(select(RevokedToken.jti).where(RevokedToken.jti == jti))
+                if exists.scalar_one_or_none() is None:
+                    self.db.add(RevokedToken(jti=jti, user_id=user_id, expires_at=expires_at,
+                                             reason="ADMIN_REVOKE_ALL_SESSIONS"))
+            tracked.revoked_at = now
+        await self.repo.log_audit(
+            actor_id=actor.id, actor_email=actor.email, action="USER_SESSIONS_REVOKED",
+            module="identity", details={"target_user_id": str(user_id), "count": len(sessions)},
+            ip_address=ip_address, user_agent=user_agent, severity="WARNING",
+        )
+        await self.db.commit()
+        return {"status": "success", "user_id": str(user_id), "revoked_count": len(sessions)}
+
     async def list_active_sessions(self):
         """Return unexpired sessions issued after session tracking was enabled."""
         from app.modules.system.schemas import ActiveSessionResponse

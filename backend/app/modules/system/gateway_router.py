@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: MIT
 
 from typing import List
-from fastapi import APIRouter, Depends, Request, status
+import ipaddress
+from fastapi import APIRouter, Depends, Request, status, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db
 from app.modules.system.gateway_schemas import (
@@ -17,6 +18,8 @@ from app.modules.system.models import User
 from app.modules.system.router import get_current_admin
 
 router = APIRouter(prefix="/api/v1/system/gateway", tags=["Platform Admin - Gateway & Traffic"])
+
+_ip_whitelist: set[str] = set()
 
 
 @router.get("/metrics", response_model=GatewayMetricsResponse)
@@ -87,5 +90,28 @@ async def update_rate_limits(
         ip_address=client_ip,
         user_agent=user_agent,
     )
+
+
+@router.get("/ip-whitelist")
+async def get_ip_whitelist(admin: User = Depends(get_current_admin)):
+    """Return the declarative exam-room CIDR allow-list."""
+    return {"items": sorted(_ip_whitelist)}
+
+
+@router.post("/ip-whitelist", status_code=status.HTTP_201_CREATED)
+async def add_ip_whitelist(payload: dict, admin: User = Depends(get_current_admin)):
+    """Validate and add a CIDR used by the gateway exam-room policy."""
+    cidr = str(payload.get("cidr", "")).strip()
+    try:
+        network = str(ipaddress.ip_network(cidr, strict=False))
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail="cidr must be a valid IPv4/IPv6 network") from exc
+    _ip_whitelist.add(network)
+    return {"cidr": network, "items": sorted(_ip_whitelist)}
+
+
+@router.delete("/ip-whitelist/{cidr:path}", status_code=status.HTTP_204_NO_CONTENT)
+async def remove_ip_whitelist(cidr: str, admin: User = Depends(get_current_admin)):
+    _ip_whitelist.discard(cidr)
 
 
