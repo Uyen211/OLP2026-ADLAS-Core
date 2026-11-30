@@ -193,13 +193,6 @@ export const GradeReportPage: React.FC = () => {
           {/* Header & Điều hướng */}
           <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-start">
             <div className="space-y-2">
-              <Link
-                to={`/courses/${courseId}`}
-                className="inline-flex items-center gap-1.5 font-mm-ui text-sm font-medium text-mm-text-secondary transition-colors hover:text-mm-heading"
-              >
-                <ArrowLeft className="h-4 w-4" />
-                <span>Quay lại chi tiết môn học</span>
-              </Link>
               <div className="flex flex-wrap items-center gap-2.5">
                 <h1 className="font-mm-display text-2xl font-semibold text-mm-heading">
                   Kết xuất Bảng điểm &amp; Báo cáo Đào tạo

@@ -279,10 +279,10 @@ export const SpeedGraderPage: React.FC = () => {
 
   if (loading) return <div className="flex min-h-[60vh] items-center justify-center text-sm text-slate-600"><LoaderCircle className="mr-2 h-5 w-5 animate-spin" />Đang mở buồng chấm…</div>;
 
-  return <main className="min-h-screen bg-[#f5f7fa] pb-8">
-    <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur sm:px-6">
+  return <main className="min-h-screen bg-[#F5FBFD] text-[#0F2236] pb-8">
+    <header className="sticky top-0 z-20 border-b border-[rgba(15,34,54,0.12)] bg-white/95 px-4 py-3 backdrop-blur sm:px-6">
       <div className="mx-auto flex max-w-[1800px] flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0"><Link to={`/courses/${courseId}/assignments/${assignmentId}`} className="text-xs font-semibold text-blue-700 hover:underline">← Quay lại bài tập</Link><h1 className="mt-1 truncate font-mm-display text-lg font-bold text-slate-900">SpeedGrader</h1></div>
+        <div className="min-w-0"><Link to={`/courses/${courseId}/assignments/${assignmentId}`} className="text-xs font-semibold text-[#2A6E94] hover:text-[#0F2236] hover:underline">← Quay lại bài tập</Link><h1 className="mt-1 truncate font-display text-lg font-bold text-[#0F2236]">SpeedGrader</h1></div>
         <div className="flex flex-wrap items-center gap-2">
           <label className="relative"><span className="sr-only">Tìm sinh viên</span><Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-slate-400"/><input value={search} onChange={(e)=>setSearch(e.target.value)} placeholder="Tìm sinh viên" className="w-36 rounded-lg border border-slate-300 bg-white py-2 pl-8 pr-2 text-xs"/></label>
           <label className="sr-only" htmlFor="sg-filter">Lọc sinh viên</label><select id="sg-filter" value={filter} onChange={(e)=>setFilter(e.target.value as Filter)} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"><option value="ALL">Tất cả</option><option value="NEEDS_GRADING">Cần chấm</option><option value="GRADED">Đã chấm</option><option value="REVIEW">Có cảnh báo cần rà soát</option></select>

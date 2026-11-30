@@ -24,7 +24,7 @@ import {
   type AttendanceStatus,
 } from "../../../../services/attendanceService";
 import { useAuthStore } from "../../../../stores/authStore";
-import { CourseSubNav } from "../../layouts/CourseSubNav";
+import { CourseWorkspaceLayout } from "../../layouts/CourseWorkspaceLayout";
 
 export const AttendancePage: React.FC = () => {
   const { courseId = "" } = useParams<{ courseId: string }>();
@@ -227,10 +227,8 @@ export const AttendancePage: React.FC = () => {
   const inspectingSession = sessions.find((s) => s.id === inspectingSessionId);
 
   return (
-    <div className="min-h-screen bg-[#ffffff] text-[#0F2236] flex flex-col">
-      {courseId && <CourseSubNav courseId={courseId} activeSegment="attendance" />}
-
-      <main className="flex-1 w-full max-w-7xl mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
+    <CourseWorkspaceLayout activeSegment="attendance">
+      <div className="space-y-6">
         {/* Notice & Error Banners */}
         {error && (
           <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs sm:text-sm text-rose-700 flex items-center justify-between">
@@ -1005,7 +1003,6 @@ export const AttendancePage: React.FC = () => {
             </div>
           </div>
         )}
-      </main>
 
       {/* QR Code Fullscreen Modal */}
       {isQrModalOpen && activeSession && (
@@ -1033,6 +1030,7 @@ export const AttendancePage: React.FC = () => {
           </div>
         </div>
       )}
-    </div>
+      </div>
+    </CourseWorkspaceLayout>
   );
 };

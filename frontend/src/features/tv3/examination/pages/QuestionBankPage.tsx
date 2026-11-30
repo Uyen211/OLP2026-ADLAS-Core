@@ -13,10 +13,7 @@ import {
 } from "../../../../design-system";
 import { QuestionFolderTree } from "../components/QuestionFolderTree";
 import { OneClickExtractorWizard } from "../components/OneClickExtractorWizard";
-import { AppFooter } from "../../../../apps/main-app/layouts/AppFooter";
-import { AppSidebar } from "../../../../apps/main-app/layouts/AppSidebar";
-import { AppTopNav } from "../../../../apps/main-app/layouts/AppTopNav";
-import { CourseSubNav } from "../../../../apps/main-app/layouts/CourseSubNav";
+import { CourseWorkspaceLayout } from "../../../../apps/main-app/layouts/CourseWorkspaceLayout";
 import { examinationService } from "../../../../services/examinationService";
 import type {
   QuestionBankResponse,
@@ -102,19 +99,14 @@ export const QuestionBankPage: React.FC = () => {
   }, [questions, selectedFolderId, filterDifficulty, filterType, searchQuery]);
 
   return (
-    <div className="min-h-screen bg-white text-[#0F2236] flex flex-col">
-      <AppTopNav />
-      <CourseSubNav courseId={courseId || ""} activeSegment="question-bank" />
-      <div className="flex flex-1 min-h-0 bg-[#fbfdfc]">
-        <AppSidebar />
-        <div className="flex-1 flex flex-col min-w-0 justify-between">
-          <main className="w-full max-w-7xl mx-auto p-4 sm:p-6 lg:p-8">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 pb-4 border-b border-[#539189]/15">
+    <CourseWorkspaceLayout activeSegment="question-bank">
+      <div className="space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[rgba(15,34,54,0.1)]">
               <div>
-                <h1 className="font-mm-display text-xl sm:text-2xl font-bold text-[#0F2236]">
+                <h1 className="font-display text-xl sm:text-2xl font-bold text-[#0F2236]">
                   Ngân Hàng Câu Hỏi & Trích Xuất AI
                 </h1>
-                <p className="font-mm-ui text-xs sm:text-sm text-[#4A5F75] mt-1">
+                <p className="text-xs sm:text-sm text-[#4A5F75] mt-1">
                   Quản lý thư mục, phân loại độ khó, soạn câu hỏi và bóc tách tự động bằng Gemini AI.
                 </p>
               </div>
@@ -301,10 +293,7 @@ export const QuestionBankPage: React.FC = () => {
                 }
               />
             )}
-          </main>
-          <AppFooter />
-        </div>
       </div>
-    </div>
+    </CourseWorkspaceLayout>
   );
 };

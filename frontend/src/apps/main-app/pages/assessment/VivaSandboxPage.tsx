@@ -468,7 +468,7 @@ export const VivaSandboxPage: React.FC = () => {
   const progressPercent = Math.round((currentIdx / totalQuestions) * 100);
 
   return (
-    <div className="min-h-screen bg-[#fafbfc]">
+    <div className="min-h-screen bg-[#F5FBFD] text-[#0F2236]">
       {/* Top Professional Security Bar */}
       <header className="sticky top-0 z-30 border-b border-[#e5e7eb] bg-white/95 backdrop-blur shadow-xs">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">

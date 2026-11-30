@@ -1,48 +1,72 @@
-/*
- * Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
- * SPDX-License-Identifier: MIT
- */
+// Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
+// SPDX-License-Identifier: MIT
 
-import React from "react";
+import React, { useMemo } from "react";
 import { useParams } from "react-router-dom";
 import type { CourseDetail } from "../../../types/course";
-import { AppFooter } from "./AppFooter";
-import { AppSidebar } from "./AppSidebar";
-import { AppTopNav } from "./AppTopNav";
-import { CourseSubNav, type CourseNavSegment } from "./CourseSubNav";
+import { AppShell, type BreadcrumbItem } from "../../../components/layouts";
+import type { CourseNavSegment } from "./CourseSubNav";
 
 export interface CourseWorkspaceLayoutProps {
   children: React.ReactNode;
   course?: CourseDetail | null;
   activeSegment?: CourseNavSegment;
+  breadcrumbLabel?: string;
 }
+
+const SEGMENT_LABELS: Record<CourseNavSegment, string> = {
+  overview: "Tổng quan & Đề cương",
+  assignments: "Bài tập & Đồ án",
+  exams: "Kiểm tra & Khảo thí",
+  "question-bank": "Ngân hàng câu hỏi",
+  roster: "Thành viên & Nhóm",
+  attendance: "Điểm danh QR/PIN",
+  gradebook: "Sổ điểm & Báo cáo",
+};
 
 export const CourseWorkspaceLayout: React.FC<CourseWorkspaceLayoutProps> = ({
   children,
   course,
   activeSegment,
+  breadcrumbLabel,
 }) => {
   const { courseId } = useParams<{ courseId?: string }>();
 
+  const breadcrumbs: BreadcrumbItem[] = useMemo(() => {
+    const list: BreadcrumbItem[] = [{ label: "Khóa học", to: "/courses" }];
+    if (courseId) {
+      const courseLabel = course?.name || "Không gian môn học";
+      if (activeSegment || breadcrumbLabel) {
+        list.push({ label: courseLabel, to: `/courses/${courseId}` });
+        list.push({
+          label:
+            breadcrumbLabel ||
+            (activeSegment ? SEGMENT_LABELS[activeSegment] : ""),
+        });
+      } else {
+        list.push({ label: courseLabel });
+      }
+    }
+    return list;
+  }, [courseId, course?.name, activeSegment, breadcrumbLabel]);
+
+  const isInstructorOverride =
+    course?.my_role === "INSTRUCTOR" || course?.my_role === "TA"
+      ? true
+      : course?.my_role === "STUDENT"
+      ? false
+      : undefined;
+
   return (
-    <div className="min-h-screen bg-[#FDFBF7] text-[#0F2236] flex flex-col">
-      <AppTopNav />
-      {courseId && (
-        <CourseSubNav
-          courseId={courseId}
-          course={course}
-          activeSegment={activeSegment}
-        />
-      )}
-      <div className="flex flex-1 min-h-0">
-        <AppSidebar />
-        <div className="flex-1 flex flex-col min-w-0 justify-between">
-          <main className="mx-auto w-full max-w-7xl px-4 py-7 sm:px-6 lg:px-8">
-            {children}
-          </main>
-          <AppFooter />
-        </div>
-      </div>
-    </div>
+    <AppShell
+      breadcrumbs={breadcrumbs}
+      courseTitle={course?.name}
+      courseCode={
+        course ? `${course.course_code} · ${course.section_code}` : undefined
+      }
+      isInstructorOverride={isInstructorOverride}
+    >
+      {children}
+    </AppShell>
   );
 };

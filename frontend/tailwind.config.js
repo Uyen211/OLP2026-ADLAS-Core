@@ -12,6 +12,31 @@ export default {
   theme: {
     extend: {
       colors: {
+        adlas: {
+          primary: "var(--color-primary)",
+          "primary-hover": "var(--color-primary-hover)",
+          "sky-ice": "var(--color-sky-ice)",
+          "sky-cerulean": "var(--color-sky-cerulean)",
+          "sky-deep": "var(--color-sky-deep)",
+          amber: "var(--color-amber-vivid)",
+          "amber-hover": "var(--color-amber-hover)",
+          gold: "var(--color-gold-sun)",
+          "accent-ink": "var(--color-accent-ink)",
+          "gold-ink": "var(--color-gold-ink)",
+          surface: "var(--surface-base)",
+          tint: "var(--surface-tint)",
+          subtle: "var(--surface-subtle)",
+          ink: "var(--text-primary)",
+          muted: "var(--text-muted)",
+          correct: "var(--color-correct)",
+          "correct-bg": "var(--color-correct-bg)",
+          incorrect: "var(--color-incorrect)",
+          "incorrect-bg": "var(--color-incorrect-bg)",
+          warning: "var(--color-warning)",
+          "warning-bg": "var(--color-warning-bg)",
+          info: "var(--color-info)",
+          "info-bg": "var(--color-info-bg)",
+        },
         edu: {
           surface: "var(--edu-surface, #ffffff)",
           "surface-tint": "var(--edu-surface-tint, #fffdf5)",

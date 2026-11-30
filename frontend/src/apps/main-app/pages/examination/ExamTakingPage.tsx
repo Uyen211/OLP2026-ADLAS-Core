@@ -583,7 +583,7 @@ export const ExamTakingPage: React.FC = () => {
   // Pre-exam Gate Screen
   if (!attempt) {
     return (
-      <div className="min-h-screen bg-mm-bg px-4 py-10">
+      <div className="min-h-screen bg-[#F5FBFD] text-[#0F2236] px-4 py-10">
         <div className="mx-auto max-w-xl space-y-6">
           <Link
             to={`/courses/${courseId}/exams`}

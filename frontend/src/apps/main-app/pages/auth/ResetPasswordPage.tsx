@@ -1,17 +1,14 @@
-/*
- * Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
- * SPDX-License-Identifier: MIT
- */
+// Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
+// SPDX-License-Identifier: MIT
 
 import React, { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { AlertCircle, ArrowLeft, KeyRound } from "lucide-react";
 import { authService } from "../../../../services/authService";
 import { ApiError } from "../../../../services/httpClient";
-import { FormField, mmInputClass } from "../../components/FormField";
-import { MmButton } from "../../components/MmButton";
+import { AuthShell } from "../../../../components/layouts";
+import { Button, Input } from "../../../../components/ui";
 import { showToast } from "../../components/Toast";
-import { AuthLayout } from "../../layouts/AuthLayout";
 
 export const ResetPasswordPage: React.FC = () => {
   const navigate = useNavigate();
@@ -62,73 +59,73 @@ export const ResetPasswordPage: React.FC = () => {
   };
 
   return (
-    <AuthLayout
+    <AuthShell
       title="Đặt lại mật khẩu"
-      subtitle="Tạo mật khẩu mới có ít nhất 8 ký tự gồm chữ hoa, chữ thường, số và ký tự đặc biệt"
+      subtitle="Tạo mật khẩu mới có ít nhất 8 ký tự gồm chữ hoa, chữ thường và chữ số"
     >
       {error && (
         <div
           role="alert"
-          className="mb-4 flex items-start gap-2 rounded-mm-panel border border-mm-danger/30 bg-mm-danger-bg px-3.5 py-2.5 text-mm-danger"
+          className="flex items-start gap-2 rounded-[10px] border border-[rgba(185,28,28,0.3)] bg-[#FEF2F2] px-4 py-3 text-sm text-[#B91C1C]"
         >
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-          <span className="font-mm-ui text-sm">{error}</span>
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>{error}</span>
         </div>
       )}
 
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
         {!initialToken && (
-          <FormField label="Mã đặt lại mật khẩu" htmlFor="reset-token" required>
-            <input
-              id="reset-token"
-              type="text"
-              value={token}
-              onChange={(e) => setToken(e.target.value)}
-              placeholder="Dán mã token nhận được từ email"
-              className={mmInputClass(false)}
-            />
-          </FormField>
+          <Input
+            label="Mã đặt lại mật khẩu"
+            required
+            value={token}
+            onChange={(e) => setToken(e.target.value)}
+            placeholder="Dán mã token nhận được từ email"
+            className="font-mono"
+          />
         )}
 
-        <FormField label="Mật khẩu mới" htmlFor="reset-new-password" required>
-          <input
-            id="reset-new-password"
-            type="password"
-            autoComplete="new-password"
-            value={newPassword}
-            onChange={(e) => setNewPassword(e.target.value)}
-            placeholder="Tối thiểu 8 ký tự"
-            className={mmInputClass(false)}
-          />
-        </FormField>
+        <Input
+          label="Mật khẩu mới"
+          required
+          type="password"
+          autoComplete="new-password"
+          value={newPassword}
+          onChange={(e) => setNewPassword(e.target.value)}
+          placeholder="Tối thiểu 8 ký tự"
+        />
 
-        <FormField label="Xác nhận mật khẩu mới" htmlFor="reset-confirm-password" required>
-          <input
-            id="reset-confirm-password"
-            type="password"
-            autoComplete="new-password"
-            value={confirmPassword}
-            onChange={(e) => setConfirmPassword(e.target.value)}
-            placeholder="Nhập lại mật khẩu mới"
-            className={mmInputClass(false)}
-          />
-        </FormField>
+        <Input
+          label="Xác nhận mật khẩu mới"
+          required
+          type="password"
+          autoComplete="new-password"
+          value={confirmPassword}
+          onChange={(e) => setConfirmPassword(e.target.value)}
+          placeholder="Nhập lại mật khẩu mới"
+        />
 
-        <MmButton type="submit" variant="brand" fullWidth loading={loading}>
-          <KeyRound className="h-4 w-4" />
-          <span>Lưu mật khẩu mới</span>
-        </MmButton>
+        <Button
+          type="submit"
+          variant="primary"
+          size="lg"
+          loading={loading}
+          leftIcon={<KeyRound className="w-4 h-4" />}
+          className="w-full"
+        >
+          Lưu mật khẩu mới
+        </Button>
 
-        <div className="pt-1 text-center">
+        <div className="text-center pt-1">
           <Link
             to="/login"
-            className="inline-flex items-center gap-1.5 font-mm-ui text-sm font-medium text-mm-text-secondary hover:text-mm-heading"
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-[#4A5F75] hover:text-[#0F2236]"
           >
-            <ArrowLeft className="h-4 w-4" />
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             <span>Quay lại đăng nhập</span>
           </Link>
         </div>
       </form>
-    </AuthLayout>
+    </AuthShell>
   );
 };

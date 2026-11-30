@@ -1,35 +1,35 @@
-/*
- * Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
- * SPDX-License-Identifier: MIT
- */
+// Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
+// SPDX-License-Identifier: MIT
 
 import React, { useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { AlertCircle, Eye, EyeOff, Lock, LogIn } from "lucide-react";
 import { authService } from "../../../../services/authService";
 import { ApiError } from "../../../../services/httpClient";
 import { useAuthStore } from "../../../../stores/authStore";
 import type { LandingTarget } from "../../../../types/auth";
+import { AuthShell } from "../../../../components/layouts";
+import { Button, Input } from "../../../../components/ui";
 import { CountdownTimer } from "../../components/CountdownTimer";
-import { FormField, mmInputClass } from "../../components/FormField";
-import { MmButton } from "../../components/MmButton";
 import { showToast } from "../../components/Toast";
-import { AuthLayout } from "../../layouts/AuthLayout";
 
 export function resolveLandingPath(landing: LandingTarget): string {
-  if (landing === "ADMIN_CONSOLE") return "/admin";
+  if (landing === "ADMIN_CONSOLE") return "/admin/identity";
   if (landing === "TEACHING") return "/courses?filter=teaching";
   return "/courses?filter=learning";
 }
 
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { setSession, setPendingMfaToken } = useAuthStore();
+
+  const locationState = (location.state as { registeredEmail?: string; message?: string } | null) ?? null;
 
   const identifierRef = useRef<HTMLInputElement | null>(null);
   const passwordRef = useRef<HTMLInputElement | null>(null);
 
-  const [identifier, setIdentifier] = useState("");
+  const [identifier, setIdentifier] = useState(locationState?.registeredEmail ?? "");
   const [password, setPassword] = useState("");
   const [rememberMe, setRememberMe] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -50,10 +50,10 @@ export const LoginPage: React.FC = () => {
 
     const nextErrors: { identifier?: string; password?: string } = {};
     if (!identifier.trim()) {
-      nextErrors.identifier = "Vui lòng nhập email hoặc MSSV / Mã giảng viên.";
+      nextErrors.identifier = "Vui lòng không để trống trường này.";
     }
     if (!password) {
-      nextErrors.password = "Vui lòng nhập mật khẩu.";
+      nextErrors.password = "Vui lòng không để trống trường này.";
     }
 
     if (Object.keys(nextErrors).length > 0) {
@@ -110,13 +110,11 @@ export const LoginPage: React.FC = () => {
         } else if (err.code === "E-5") {
           const attemptsNote =
             typeof err.remainingAttempts === "number"
-              ? ` Bạn còn ${err.remainingAttempts} lần thử trước khi tài khoản tạm khóa.`
+              ? ` Bạn còn ${err.remainingAttempts} lần thử.`
               : "";
           setBannerError(`${err.message}${attemptsNote}`);
           setPassword("");
           passwordRef.current?.focus();
-        } else if (err.code === "E-1") {
-          setBannerError(err.message);
         } else {
           setBannerError(err.message);
         }
@@ -129,21 +127,38 @@ export const LoginPage: React.FC = () => {
   };
 
   return (
-    <AuthLayout
+    <AuthShell
       title="Đăng nhập ADLAS"
       subtitle="Sử dụng email trường hoặc MSSV / Mã giảng viên để tiếp tục"
+      footer={
+        <span>
+          Chưa có tài khoản?{" "}
+          <Link to="/register" className="font-semibold text-[#2A6E94] hover:text-[#0F2236] underline">
+            Đăng ký tài khoản mới
+          </Link>
+        </span>
+      }
     >
+      {locationState?.message && !bannerError && (
+        <div
+          role="status"
+          className="rounded-[10px] border border-[rgba(21,128,61,0.3)] bg-[#ECFDF5] px-4 py-3 text-sm font-medium text-[#15803D]"
+        >
+          {locationState.message}
+        </div>
+      )}
+
       {bannerError && (
         <div
           role="alert"
-          className="mb-5 flex items-start gap-2.5 rounded-mm-panel border border-mm-danger/30 bg-mm-danger-bg px-4 py-3 text-mm-danger"
+          className="flex items-start gap-2.5 rounded-[10px] border border-[rgba(185,28,28,0.3)] bg-[#FEF2F2] px-4 py-3 text-[#B91C1C]"
         >
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-          <div className="font-mm-ui text-sm leading-snug">
-            <p>{bannerError}</p>
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <div className="text-sm leading-snug">
+            <p className="font-medium">{bannerError}</p>
             {isLocked && (
               <p className="mt-1.5 flex items-center gap-1.5 text-xs">
-                <Lock className="h-3.5 w-3.5" />
+                <Lock className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Mở khóa sau:</span>
                 <CountdownTimer
                   initialSeconds={lockSeconds}
@@ -151,7 +166,7 @@ export const LoginPage: React.FC = () => {
                     setLockSeconds(0);
                     setBannerError(null);
                   }}
-                  className="font-mm-mono text-sm font-medium tabular-nums"
+                  className="font-mono text-xs font-semibold tabular-nums"
                 />
               </p>
             )}
@@ -160,107 +175,82 @@ export const LoginPage: React.FC = () => {
       )}
 
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
-        <FormField
+        <Input
+          ref={identifierRef}
           label="Email hoặc MSSV / Mã giảng viên"
-          htmlFor="login-identifier"
           required
+          type="text"
+          autoComplete="username"
+          disabled={isLocked || loading}
+          value={identifier}
+          onChange={(e) => {
+            setIdentifier(e.target.value);
+            if (fieldErrors.identifier) {
+              setFieldErrors((prev) => ({ ...prev, identifier: undefined }));
+            }
+          }}
+          placeholder="vd: gv001@adlas.edu.vn hoặc SV2026001"
           error={fieldErrors.identifier}
-        >
-          <input
-            ref={identifierRef}
-            id="login-identifier"
-            type="text"
-            autoComplete="username"
-            disabled={isLocked || loading}
-            value={identifier}
-            onChange={(e) => {
-              setIdentifier(e.target.value);
-              if (fieldErrors.identifier) {
-                setFieldErrors((prev) => ({ ...prev, identifier: undefined }));
-              }
-            }}
-            placeholder="vd: gv001@adlas.edu.vn hoặc SV2026001"
-            className={mmInputClass(Boolean(fieldErrors.identifier))}
-          />
-        </FormField>
+        />
 
-        <FormField
+        <Input
+          ref={passwordRef}
           label="Mật khẩu"
-          htmlFor="login-password"
           required
+          type={showPassword ? "text" : "password"}
+          autoComplete="current-password"
+          disabled={isLocked || loading}
+          value={password}
+          onChange={(e) => {
+            setPassword(e.target.value);
+            if (fieldErrors.password) {
+              setFieldErrors((prev) => ({ ...prev, password: undefined }));
+            }
+          }}
+          placeholder="Nhập mật khẩu của bạn"
           error={fieldErrors.password}
-        >
-          <div className="relative">
-            <input
-              ref={passwordRef}
-              id="login-password"
-              type={showPassword ? "text" : "password"}
-              autoComplete="current-password"
-              disabled={isLocked || loading}
-              value={password}
-              onChange={(e) => {
-                setPassword(e.target.value);
-                if (fieldErrors.password) {
-                  setFieldErrors((prev) => ({ ...prev, password: undefined }));
-                }
-              }}
-              placeholder="Nhập mật khẩu của bạn"
-              className={`${mmInputClass(Boolean(fieldErrors.password))} pr-10`}
-            />
+          rightElement={
             <button
               type="button"
-              tabIndex={-1}
-              aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
               onClick={() => setShowPassword((prev) => !prev)}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-mm-text-muted hover:text-mm-heading"
+              className="p-1.5 rounded-md text-[#4A5F75] hover:text-[#0F2236]"
+              aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
             >
-              {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
             </button>
-          </div>
-        </FormField>
+          }
+        />
 
-        <div className="flex items-center justify-between pt-1">
-          <label className="inline-flex cursor-pointer items-center gap-2 font-mm-ui text-sm text-mm-text-secondary">
+        <div className="flex items-center justify-between gap-2 pt-0.5">
+          <label className="inline-flex items-center gap-2 text-xs text-[#2B4257] cursor-pointer select-none">
             <input
               type="checkbox"
               checked={rememberMe}
-              disabled={isLocked || loading}
               onChange={(e) => setRememberMe(e.target.checked)}
-              className="h-4 w-4 rounded border-mm-border text-mm-blue-hover focus:ring-mm-blue-hover/30"
+              className="h-4 w-4 rounded border-[rgba(15,34,54,0.3)] text-[#0F2236] focus:ring-[#7FBBDD]"
             />
-            <span>Ghi nhớ đăng nhập trên thiết bị này trong 7 ngày</span>
+            <span>Ghi nhớ đăng nhập 7 ngày</span>
           </label>
-
           <Link
             to="/forgot-password"
-            className="font-mm-ui text-sm font-medium text-mm-blue-hover hover:text-mm-blue-active"
+            className="text-xs font-semibold text-[#2A6E94] hover:text-[#0F2236]"
           >
             Quên mật khẩu?
           </Link>
         </div>
 
-        <MmButton
+        <Button
           type="submit"
           variant="primary"
-          fullWidth
+          size="lg"
           loading={loading}
           disabled={isLocked}
-          className="mt-2"
+          leftIcon={<LogIn className="w-4 h-4" />}
+          className="w-full mt-2"
         >
-          <LogIn className="h-4 w-4" />
-          <span>{isLocked ? "Tài khoản đang tạm khóa" : "Đăng nhập"}</span>
-        </MmButton>
-
-        <div className="mt-4 text-center font-mm-ui text-sm text-mm-text-secondary border-t border-mm-divider pt-4">
-          <span>Chưa có tài khoản? </span>
-          <Link
-            to="/register"
-            className="font-semibold text-mm-blue-hover hover:text-mm-blue-active underline-offset-2 hover:underline"
-          >
-            Đăng ký ngay
-          </Link>
-        </div>
+          Đăng nhập
+        </Button>
       </form>
-    </AuthLayout>
+    </AuthShell>
   );
 };

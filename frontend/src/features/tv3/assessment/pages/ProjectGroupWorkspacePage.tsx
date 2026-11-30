@@ -2,11 +2,8 @@
 // SPDX-License-Identifier: MIT
 
 import React, { useCallback, useEffect, useState } from "react";
-import { useParams, Link } from "react-router-dom";
-import { AppFooter } from "../../../../apps/main-app/layouts/AppFooter";
-import { AppSidebar } from "../../../../apps/main-app/layouts/AppSidebar";
-import { AppTopNav } from "../../../../apps/main-app/layouts/AppTopNav";
-import { CourseSubNav } from "../../../../apps/main-app/layouts/CourseSubNav";
+import { useParams } from "react-router-dom";
+import { CourseWorkspaceLayout } from "../../../../apps/main-app/layouts/CourseWorkspaceLayout";
 import { GroupFormationPanel } from "../components/GroupFormationPanel";
 import { TopicSlotList } from "../components/TopicSlotList";
 import { MilestoneManager } from "../components/MilestoneManager";
@@ -113,29 +110,16 @@ export const ProjectGroupWorkspacePage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#ffffff] text-[#0F2236] flex flex-col">
-      <AppTopNav />
-      {courseId && <CourseSubNav courseId={courseId} course={course} activeSegment="assignments" />}
-      <div className="flex flex-1 min-h-0">
-        <AppSidebar />
-        <div className="flex-1 flex flex-col min-w-0 justify-between bg-[#fffdf5]/30">
-          <main className="w-full max-w-7xl mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
-            {/* Header with clean breadcrumbs */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#539189]/15 pb-4">
+    <CourseWorkspaceLayout
+      course={course}
+      activeSegment="assignments"
+      breadcrumbLabel="Nhóm & Đề tài đồ án"
+    >
+      <div className="space-y-6">
+            {/* Header */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[rgba(15,34,54,0.1)] pb-4">
               <div>
-                <div className="flex items-center gap-2 text-xs text-slate-500 mb-1">
-                  <Link to="/courses" className="hover:text-[#a15809]">Môn học</Link>
-                  <span>/</span>
-                  <Link
-                    to={courseId ? `/courses/${courseId}?tab=assignments` : "/courses"}
-                    className="hover:text-[#a15809]"
-                  >
-                    {course ? course.name : "Bài tập & Đồ án"}
-                  </Link>
-                  <span>/</span>
-                  <span className="text-slate-700 font-semibold">Quản trị Nhóm &amp; Mốc Đồ án</span>
-                </div>
-                <h1 className="text-xl sm:text-2xl font-bold text-[#0f2236]">
+                <h1 className="font-display text-xl sm:text-2xl font-bold text-[#0f2236]">
                   {isInstructor
                     ? "Quản Trị Đồ Án Nhóm, Mốc Tiến Độ &amp; Phân Bổ Đề Tài"
                     : "Không Gian Nhóm Đồ Án &amp; Tiến Độ Thực Hiện"}
@@ -260,10 +244,7 @@ export const ProjectGroupWorkspacePage: React.FC = () => {
                 )}
               </>
             )}
-          </main>
-          <AppFooter />
-        </div>
       </div>
-    </div>
+    </CourseWorkspaceLayout>
   );
 };

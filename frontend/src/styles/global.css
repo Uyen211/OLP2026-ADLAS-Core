@@ -1,0 +1,96 @@
+/*
+ * Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
+ * SPDX-License-Identifier: MIT
+ */
+
+@layer base {
+  html {
+    font-family: var(--font-body);
+    color: var(--text-primary);
+    background-color: var(--surface-tint);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: var(--surface-tint);
+    color: var(--text-primary);
+    overflow-x: hidden;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+    color: var(--text-primary);
+  }
+
+  code, pre, .font-mono {
+    font-family: var(--font-mono);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-amber-vivid);
+    outline-offset: 2px;
+  }
+}
+
+/* Tabular figures for scores, timers, student codes, metrics */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Interactive Sketchbook Dot-Grid Canvas for Learning & Assessment surfaces */
+.dot-grid-canvas {
+  background-color: var(--surface-base);
+  background-image: radial-gradient(rgba(15, 34, 54, 0.1) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+/* Reading measure constraint (60-75ch) */
+.reading-measure {
+  max-width: 68ch;
+  line-height: 1.65;
+}
+
+/* Tactile Press Effect */
+.btn-tactile {
+  touch-action: manipulation;
+  transition: transform var(--duration-fast) var(--ease-out),
+              background-color var(--duration-fast) var(--ease-out),
+              border-color var(--duration-fast) var(--ease-out),
+              opacity var(--duration-fast) var(--ease-out);
+}
+
+.btn-tactile:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+/* Scroll containment inside modals, drawers, code viewers */
+.scroll-contain {
+  overscroll-behavior: contain;
+}
+
+/* Subtle shake animation for validation / blocked paste */
+@keyframes adlas-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-5px); }
+  40% { transform: translateX(5px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(4px); }
+}
+
+.animate-shake {
+  animation: adlas-shake 320ms var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

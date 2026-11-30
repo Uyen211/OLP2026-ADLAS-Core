@@ -4,8 +4,7 @@
 import React, { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { PageHeader, EduTabs } from "../../../../design-system";
-import { AppTopNav } from "../../../../apps/main-app/layouts/AppTopNav";
-import { CourseSubNav } from "../../../../apps/main-app/layouts/CourseSubNav";
+import { AppShell } from "../../../../components/layouts";
 import { PeerReviewMatrix } from "../components/PeerReviewMatrix";
 import { PeerReviewFactorTable } from "../components/PeerReviewFactorTable";
 import { assessmentService } from "../../../../services/assessmentService";
@@ -62,16 +61,16 @@ export const PeerReviewPage: React.FC = () => {
   ];
 
   return (
-    <div className="min-h-screen bg-[#F5FBFD] text-[#0F2236]">
-      <AppTopNav />
-      {courseId && <CourseSubNav courseId={courseId} activeSegment="assignments" />}
-      <div className="w-full max-w-5xl mx-auto p-4 sm:p-6 lg:p-8">
+    <AppShell
+      breadcrumbs={[
+        { label: "Khóa học", to: "/courses" },
+        { label: "Bài tập & Đồ án", to: courseId ? `/courses/${courseId}?tab=assignments` : "/courses" },
+        { label: "Đánh giá chéo (Peer Review)" },
+      ]}
+      isInstructorOverride={isInstructor}
+    >
+      <div className="space-y-6">
       <PageHeader
-        breadcrumbs={[
-          { label: "Môn học", href: "/courses" },
-          { label: "Bài tập & Đồ án", href: `/courses` },
-          { label: "Đánh giá chéo Blind Peer Review" },
-        ]}
         title="Đánh giá chéo Năng lực & Đóng góp (Blind Peer Review)"
         description="Đánh giá ẩn danh sự đóng góp của các thành viên trong nhóm nhằm xác định hệ số điều chỉnh điểm Fi công bằng và minh bạch."
       />
@@ -106,6 +105,6 @@ export const PeerReviewPage: React.FC = () => {
         </>
       )}
       </div>
-    </div>
+    </AppShell>
   );
 };

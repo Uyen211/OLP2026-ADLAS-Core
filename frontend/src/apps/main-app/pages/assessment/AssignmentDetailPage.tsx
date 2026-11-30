@@ -28,6 +28,7 @@ import { clsx } from "clsx";
 import { assessmentService } from "../../../../services/assessmentService";
 import { courseService } from "../../../../services/courseService";
 import { useCourseContextStore } from "../../../../stores/courseContextStore";
+import { AppShell } from "../../../../components/layouts";
 import type {
   AssignmentDetail,
   PledgeStatusResponse,
@@ -390,7 +391,15 @@ export const AssignmentDetailPage: React.FC = () => {
   };
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+    <AppShell
+      breadcrumbs={[
+        { label: "Khóa học", to: "/courses" },
+        { label: "Bài tập & Đồ án", to: resolvedCourseId ? `/courses/${resolvedCourseId}?tab=assignments` : "/courses" },
+        { label: assignment.title },
+      ]}
+      isInstructorOverride={isInstructor}
+    >
+      <div className="space-y-6">
       {/* Top Breadcrumb & Title */}
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-[#e5e7eb] pb-5">
         <div className="flex items-center gap-3">
@@ -1175,6 +1184,7 @@ export const AssignmentDetailPage: React.FC = () => {
       />
         </>
       )}
-    </div>
+      </div>
+    </AppShell>
   );
 };

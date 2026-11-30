@@ -1,7 +1,5 @@
-/*
- * Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
- * SPDX-License-Identifier: MIT
- */
+// Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
+// SPDX-License-Identifier: MIT
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -19,37 +17,29 @@ import { ApiError } from "../../../../services/httpClient";
 import { useAuthStore } from "../../../../stores/authStore";
 import { useCourseContextStore } from "../../../../stores/courseContextStore";
 import type { CourseStatus, CourseSummary } from "../../../../types/course";
-import { MmButton } from "../../components/MmButton";
-import { MmCard } from "../../components/MmCard";
-import { PillFilter, type PillFilterOption } from "../../components/PillFilter";
+import { AppShell, PageHeader } from "../../../../components/layouts";
+import {
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  type BadgeVariant,
+} from "../../../../components/ui";
 import { showToast } from "../../components/Toast";
-import { StudentLayout } from "../../layouts/StudentLayout";
-import { TeacherLayout } from "../../layouts/TeacherLayout";
 import { CloneTemplateModal } from "./CloneTemplateModal";
 import { CreateCourseModal } from "./CreateCourseModal";
 import { JoinCourseModal } from "./JoinCourseModal";
-import { JoinByCodeBanner } from "../../../../features/tv3/course/components/JoinByCodeBanner";
 import { DashboardTasksPanel } from "./DashboardTasksPanel";
 
 type FilterValue = "all" | "teaching" | "learning" | "template";
 
-const STATUS_LABELS: Record<CourseStatus, { label: string; className: string }> = {
-  UNPUBLISHED: {
-    label: "Bản nháp",
-    className: "bg-mm-btn-secondary text-mm-text-secondary",
-  },
-  PUBLISHED: {
-    label: "Đang mở",
-    className: "bg-mm-success-bg text-mm-success",
-  },
-  ENROLLMENT_CLOSED: {
-    label: "Đóng ghi danh",
-    className: "bg-mm-warning-bg text-mm-warning",
-  },
-  ARCHIVED: {
-    label: "Đã lưu trữ",
-    className: "bg-mm-divider text-mm-text-muted",
-  },
+const STATUS_LABELS: Record<CourseStatus, { label: string; variant: BadgeVariant }> = {
+  UNPUBLISHED: { label: "Bản nháp", variant: "neutral" },
+  PUBLISHED: { label: "Đang mở", variant: "success" },
+  ENROLLMENT_CLOSED: { label: "Đóng ghi danh", variant: "warning" },
+  ARCHIVED: { label: "Đã lưu trữ", variant: "neutral" },
 };
 
 export const CourseListPage: React.FC = () => {
@@ -67,6 +57,7 @@ export const CourseListPage: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const [courses, setCourses] = useState<CourseSummary[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   const [createOpen, setCreateOpen] = useState(false);
   const [cloneOpen, setCloneOpen] = useState(false);
@@ -80,14 +71,16 @@ export const CourseListPage: React.FC = () => {
 
   const loadCourses = useCallback(async () => {
     setLoading(true);
+    setError(null);
     try {
       const data = await courseService.listCourses();
       setCourses(data);
     } catch (err) {
-      showToast(
-        "error",
-        err instanceof ApiError ? err.message : "Không thể tải danh sách môn học."
-      );
+      if (err instanceof ApiError) {
+        setError(err.message);
+      } else {
+        setError("Không thể tải danh sách môn học.");
+      }
     } finally {
       setLoading(false);
     }
@@ -117,7 +110,7 @@ export const CourseListPage: React.FC = () => {
     });
   }, [courses, filter, searchQuery]);
 
-  const filterOptions: PillFilterOption<FilterValue>[] = useMemo(() => {
+  const filterOptions: { value: FilterValue; label: string; count: number }[] = useMemo(() => {
     const teachingCount = courses.filter(
       (c) => c.my_role === "INSTRUCTOR" && !c.is_template
     ).length;
@@ -140,175 +133,183 @@ export const CourseListPage: React.FC = () => {
     navigate(`/courses/${course.id}`);
   };
 
-  const Layout = canCreateCourse ? TeacherLayout : StudentLayout;
-
   return (
-    <Layout>
+    <AppShell breadcrumbs={[{ label: "Khóa học của tôi" }]}>
       <div className="space-y-6">
-        {/* Top Solar Banner */}
-        <div className="relative mb-6 overflow-hidden rounded-[28px] bg-gradient-to-r from-[#F58B05] via-[#FFC22F] to-[#F58B05] p-6 sm:p-8 text-[#1A1000] shadow-xl">
-          <div className="relative z-10 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-            <div>
-              <div className="inline-flex items-center gap-2 rounded-full bg-white/90 px-3.5 py-1 text-xs font-black text-[#0F2236] shadow-sm mb-2">
-                <Target className="h-3.5 w-3.5 text-[#F58B05]" />
-                <span>{canCreateCourse ? "Không gian giảng dạy" : `Đang học ${courses.filter((course) => course.my_role === "STUDENT").length} môn học`}</span>
-              </div>
-              <h1 className="font-mm-display text-2xl sm:text-4xl font-black tracking-tight text-[#1A1000]">
-                Môn Học Của Tôi
-              </h1>
-              <p className="mt-1 max-w-2xl font-mm-ui text-sm font-semibold text-[#1A1000] sm:text-base">
-                {canCreateCourse
-                  ? "Theo dõi lớp học, hoạt động và tiến độ của người học."
-                  : "Theo dõi bài tập cần làm và thông báo ở bảng Việc cần làm bên phải."}
-              </p>
-            </div>
+        <PageHeader
+          title="Khóa học của tôi"
+          description={
+            canCreateCourse
+              ? "Quản lý lớp học phần, đề cương chuẩn đầu ra, khảo thí và sổ điểm."
+              : "Theo dõi tiến độ môn học, điểm danh, bài tập sắp hạn và bảng điểm cá nhân."
+          }
+          actions={
+            canCreateCourse ? (
+              <>
+                <Button
+                  variant="secondary"
+                  leftIcon={<Copy className="w-4 h-4" />}
+                  onClick={() => setCloneOpen(true)}
+                >
+                  Nhân bản môn mẫu
+                </Button>
+                <Button
+                  variant="accent"
+                  leftIcon={<Plus className="w-4 h-4" />}
+                  onClick={() => setCreateOpen(true)}
+                >
+                  Tạo môn học mới
+                </Button>
+              </>
+            ) : (
+              <Button
+                variant="accent"
+                leftIcon={<KeyRound className="w-4 h-4" />}
+                onClick={() => setJoinOpen(true)}
+              >
+                Tham gia lớp bằng mã
+              </Button>
+            )
+          }
+        />
 
-            <div className="flex flex-wrap items-center gap-2.5">
-              {canCreateCourse && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => setCloneOpen(true)}
-                    className="btn-tactile inline-flex items-center gap-2 rounded-full bg-white/90 text-[#0F2236] px-4 py-2.5 font-mm-ui text-sm font-bold shadow hover:bg-white"
+        {/* Filter & Search Bar */}
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Lọc môn học">
+            {filterOptions.map((opt) => {
+              const active = filter === opt.value;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => {
+                    setFilter(opt.value);
+                    setSearchParams(opt.value === "all" ? {} : { filter: opt.value });
+                  }}
+                  className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-full text-xs font-semibold border transition-colors ${
+                    active
+                      ? "bg-[#0F2236] text-white border-[#0F2236]"
+                      : "bg-white text-[#2B4257] border-[rgba(15,34,54,0.16)] hover:bg-[#EAF6FA]"
+                  }`}
+                >
+                  <span>{opt.label}</span>
+                  <span
+                    className={`px-1.5 py-0.5 rounded-full text-[11px] tabular-nums ${
+                      active ? "bg-white/20 text-white" : "bg-[#EAF6FA] text-[#0F2236]"
+                    }`}
                   >
-                    <Copy className="h-4 w-4 text-[#F58B05]" />
-                    <span>Nhân bản môn mẫu</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setCreateOpen(true)}
-                    className="btn-tactile inline-flex items-center gap-2 rounded-full bg-[#1A1000] text-[#FFC22F] px-5 py-2.5 font-mm-ui text-sm font-black shadow-lg hover:bg-black"
-                  >
-                    <Plus className="h-4 w-4" />
-                    <span>Tạo môn học mới</span>
-                  </button>
-                </>
-              )}
-            </div>
+                    {opt.count}
+                  </span>
+                </button>
+              );
+            })}
           </div>
-          <div className="absolute -right-8 -bottom-8 h-40 w-40 rounded-full bg-white/20 blur-xl pointer-events-none" />
-        </div>
-
-        <div className="flex flex-col justify-between gap-4 border-b border-mm-divider pb-4 md:flex-row md:items-center">
-          <PillFilter
-            options={filterOptions}
-            value={filter}
-            onChange={(next) => {
-              setFilter(next);
-              setSearchParams(next === "all" ? {} : { filter: next });
-            }}
-          />
 
           <div className="relative w-full md:w-72">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-mm-text-muted" />
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#4A5F75]" aria-hidden="true" />
             <input
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Tìm theo tên môn hoặc mã môn..."
-              className="w-full rounded-full border border-mm-border bg-mm-bg py-2 pl-10 pr-4 font-mm-ui text-sm text-mm-text placeholder:text-mm-text-muted focus:border-mm-blue-hover focus:outline-none focus:ring-2 focus:ring-mm-blue-hover/20"
+              placeholder="Tìm tên môn, mã học phần…"
+              className="w-full min-h-[40px] pl-10 pr-4 py-2 rounded-[10px] border border-[rgba(15,34,54,0.2)] bg-white text-sm text-[#0F2236] placeholder:text-[#64748B] focus:outline-none focus:ring-2 focus:ring-[#7FBBDD]/40 focus:border-[#2A6E94]"
             />
           </div>
         </div>
 
-        {!canCreateCourse && (
-          <JoinByCodeBanner onSuccess={() => loadCourses()} className="mb-6" />
-        )}
-
-        <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_21rem]">
+        {/* Main Grid: Courses + Tasks Feed */}
+        <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_21rem] items-start">
           <section aria-label="Danh sách môn học" className="min-w-0">
-        {loading ? (
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 2xl:grid-cols-3">
-            {[1, 2, 3, 4].map((skeleton) => (
-              <div
-                key={skeleton}
-                className="h-64 animate-pulse rounded-mm-card border border-mm-border bg-mm-divider/50"
+            {loading ? (
+              <LoadingState label="Đang tải danh sách môn học…" rows={4} />
+            ) : error ? (
+              <ErrorState
+                message={error}
+                onRetry={loadCourses}
               />
-            ))}
-          </div>
-        ) : filteredCourses.length === 0 ? (
-          <MmCard variant="standard" className="py-14 text-center">
-            <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-mm-blue-light/40 text-mm-blue-primary">
-              <BookOpen className="h-7 w-7" />
-            </div>
-            <h2 className="font-mm-display text-xl font-medium text-mm-heading">
-              Chưa có môn học phù hợp
-            </h2>
-            <p className="mx-auto mt-2 max-w-md font-mm-ui text-sm text-mm-text-secondary">
-              Bạn có thể tham gia lớp học mới bằng mã 6 ký tự từ giảng viên
-              {canCreateCourse ? " hoặc tạo môn học mới để bắt đầu giảng dạy." : "."}
-            </p>
-            <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-              {!canCreateCourse && (
-                <MmButton variant="secondary" onClick={() => setJoinOpen(true)}>
-                  <KeyRound className="h-4 w-4" />
-                  <span>Nhập mã vào lớp</span>
-                </MmButton>
-              )}
-              {canCreateCourse && (
-                <MmButton variant="brand" onClick={() => setCreateOpen(true)}>
-                  <Plus className="h-4 w-4" />
-                  <span>Tạo môn học mới</span>
-                </MmButton>
-              )}
-            </div>
-          </MmCard>
-        ) : (
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 2xl:grid-cols-3">
-            {filteredCourses.map((course, idx) => {
-              const statusMeta = STATUS_LABELS[course.status];
-              const isTemplate = course.is_template;
-              const tintClass = isTemplate
-                ? "card-solar-tint"
-                : idx % 2 === 0
-                ? "card-sky-tint"
-                : "bg-gradient-to-br from-white via-[#F5FBFD] to-[#FFFBEB] border-2 border-[rgba(127,187,221,0.6)]";
-              return (
-                <div
-                  key={course.id}
-                  onClick={() => handleOpenCourse(course)}
-                  className={`btn-tactile group relative flex flex-col justify-between overflow-hidden rounded-[22px] p-5 shadow-md hover:border-[#F58B05] hover:shadow-xl hover:-translate-y-1 transition-all cursor-pointer min-h-[225px] ${tintClass}`}
-                >
-                  <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-[#7FBBDD] via-[#FFC22F] to-[#F58B05] opacity-85" />
-                  <div>
-                    <div className="flex items-start justify-between gap-2 mb-3 mt-1">
-                      <span className="rounded-full bg-[#C4E9F2] px-3 py-1 font-mm-data text-xs font-black text-[#0F2236] border border-[#7FBBDD]">
-                        {course.course_code} · {course.section_code}
-                      </span>
-                      <span
-                        className={`inline-flex items-center rounded-full px-2.5 py-0.5 font-mm-ui text-[11px] font-bold ${statusMeta.className}`}
-                      >
-                        {statusMeta.label}
-                      </span>
-                    </div>
+            ) : filteredCourses.length === 0 ? (
+              <EmptyState
+                variant={searchQuery || filter !== "all" ? "no-results" : "first-use"}
+                icon={<BookOpen className="w-6 h-6 text-[#2A6E94]" />}
+                title={
+                  searchQuery || filter !== "all"
+                    ? "Không tìm thấy môn học phù hợp"
+                    : "Chưa có môn học nào"
+                }
+                description={
+                  searchQuery || filter !== "all"
+                    ? "Thử xóa bộ lọc hoặc tìm kiếm với từ khóa khác."
+                    : canCreateCourse
+                    ? "Hãy tạo môn học mới hoặc nhân bản từ môn học mẫu để bắt đầu."
+                    : "Sử dụng mã tham gia 6 ký tự do giảng viên cung cấp ở nút phía trên để vào lớp."
+                }
+                actionLabel={searchQuery || filter !== "all" ? "Xóa bộ lọc" : undefined}
+                onAction={
+                  searchQuery || filter !== "all"
+                    ? () => {
+                        setSearchQuery("");
+                        setFilter("all");
+                        setSearchParams({});
+                      }
+                    : undefined
+                }
+              />
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-3 gap-5">
+                {filteredCourses.map((course) => {
+                  const statusMeta = STATUS_LABELS[course.status];
+                  return (
+                    <Card
+                      key={course.id}
+                      interactive
+                      variant={course.is_template ? "accent" : "default"}
+                      onClick={() => handleOpenCourse(course)}
+                      className="flex flex-col justify-between min-h-[210px] relative overflow-hidden group"
+                    >
+                      <div
+                        className={`absolute top-0 left-0 right-0 h-1 ${
+                          course.is_template ? "bg-[#F58B05]" : "bg-[#7FBBDD]"
+                        }`}
+                        aria-hidden="true"
+                      />
 
-                    <h2 className="line-clamp-2 font-mm-display text-lg font-bold leading-snug text-[#0F2236] group-hover:text-[#F58B05] transition-colors">
-                      {course.name}
-                    </h2>
-                    <p className="mt-1 font-mm-data text-xs text-[#4A5F75]">
-                      {course.semester} · {course.credits} tín chỉ
-                    </p>
-                  </div>
+                      <div className="space-y-3 pt-1">
+                        <div className="flex items-start justify-between gap-2">
+                          <span className="inline-flex items-center px-2.5 py-1 rounded-[6px] bg-[#EAF6FA] border border-[#7FBBDD]/60 font-mono text-xs font-bold text-[#0F2236] tabular-nums">
+                            {course.course_code} · {course.section_code}
+                          </span>
+                          <Badge variant={statusMeta.variant}>{statusMeta.label}</Badge>
+                        </div>
 
-                  <div>
-                    <div className="mt-4 flex items-center justify-between border-t border-[rgba(15,34,54,0.08)] pt-3 font-mm-data text-xs font-semibold text-[#4A5F75]">
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-white/80 px-2.5 py-1 border border-[#C4E9F2]">
-                        <Users className="h-3.5 w-3.5 text-[#F58B05]" />
-                        {course.student_count} SV
-                      </span>
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-white/80 px-2.5 py-1 border border-[#C4E9F2]">
-                        <Target className="h-3.5 w-3.5 text-[#0F2236]" />
-                        {course.lo_count} LO
-                      </span>
-                    </div>
+                        <div>
+                          <h2 className="font-display text-base font-bold text-[#0F2236] group-hover:text-[#2A6E94] line-clamp-2 transition-colors">
+                            {course.name}
+                          </h2>
+                          <p className="text-xs text-[#4A5F75] mt-1 font-mono tabular-nums">
+                            {course.semester} · {course.credits} tín chỉ
+                          </p>
+                        </div>
+                      </div>
 
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
+                      <div className="mt-4 pt-3 border-t border-[rgba(15,34,54,0.08)] flex items-center justify-between text-xs font-semibold text-[#4A5F75]">
+                        <span className="inline-flex items-center gap-1.5 tabular-nums">
+                          <Users className="w-3.5 h-3.5 text-[#2A6E94]" aria-hidden="true" />
+                          {course.student_count} SV
+                        </span>
+                        <span className="inline-flex items-center gap-1.5 tabular-nums">
+                          <Target className="w-3.5 h-3.5 text-[#F58B05]" aria-hidden="true" />
+                          {course.lo_count} LO
+                        </span>
+                      </div>
+                    </Card>
+                  );
+                })}
+              </div>
+            )}
           </section>
+
           <DashboardTasksPanel />
         </div>
       </div>
@@ -318,6 +319,12 @@ export const CourseListPage: React.FC = () => {
         onClose={() => setCreateOpen(false)}
         onCreated={(created) => {
           setCreateOpen(false);
+          setActiveCourse({
+            courseId: created.id,
+            role: created.my_role ?? "INSTRUCTOR",
+            courseName: created.name,
+          });
+          showToast("success", "Khởi tạo lớp học thành công!");
           navigate(`/courses/${created.id}`);
         }}
       />
@@ -327,6 +334,13 @@ export const CourseListPage: React.FC = () => {
         mode="create-course"
         onClose={() => setCloneOpen(false)}
         onClonedCourse={(created) => {
+          setCloneOpen(false);
+          setActiveCourse({
+            courseId: created.id,
+            role: created.my_role ?? "INSTRUCTOR",
+            courseName: created.name,
+          });
+          showToast("success", "Nhân bản môn học mẫu thành công!");
           navigate(`/courses/${created.id}`);
         }}
       />
@@ -334,10 +348,17 @@ export const CourseListPage: React.FC = () => {
       <JoinCourseModal
         open={joinOpen}
         onClose={() => setJoinOpen(false)}
-        onJoined={() => {
+        onJoined={(course) => {
+          setJoinOpen(false);
+          setActiveCourse({
+            courseId: course.id,
+            role: course.my_role ?? "STUDENT",
+            courseName: course.name,
+          });
           void loadCourses();
+          navigate(`/courses/${course.id}`);
         }}
       />
-    </Layout>
+    </AppShell>
   );
 };

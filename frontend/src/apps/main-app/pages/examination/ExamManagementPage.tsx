@@ -362,14 +362,6 @@ export const ExamManagementPage: React.FC = () => {
       ) : (
         <div className="space-y-6">
           <div>
-            <Link
-              to={`/courses/${course.id}`}
-              className="mb-3 inline-flex items-center gap-1.5 font-mm-ui text-sm font-medium text-mm-text-secondary hover:text-mm-heading"
-            >
-              <ArrowLeft className="h-4 w-4" />
-              <span>Quay lại môn học: {course.name}</span>
-            </Link>
-
             <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
               <div>
                 <p className="font-mm-data text-xs text-mm-text-muted">
