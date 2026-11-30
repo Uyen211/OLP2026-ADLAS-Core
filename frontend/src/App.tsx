@@ -3,7 +3,8 @@
  * SPDX-License-Identifier: MIT
  */
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   Activity,
   Boxes,
@@ -13,7 +14,10 @@ import {
   Server,
   Shield,
   UserCheck,
+  LogOut,
 } from "lucide-react";
+import { authService } from "./services/authService";
+import { useAuthStore } from "./stores/authStore";
 import { GatewayMonitoring } from "./apps/admin-console/pages/GatewayMonitoring";
 import { HealthDashboard } from "./apps/admin-console/pages/HealthDashboard";
 import { StorageConfiguration } from "./apps/admin-console/pages/StorageConfiguration";
@@ -22,6 +26,38 @@ import { UserManagement } from "./apps/admin-console/pages/UserManagement";
 
 export const App: React.FC = () => {
   const [activeMenu, setActiveMenu] = useState("identity");
+  const navigate = useNavigate();
+  const { accessToken, me, setMe, clearSession } = useAuthStore();
+  const [checkingAdmin, setCheckingAdmin] = useState(true);
+
+  useEffect(() => {
+    if (!accessToken) {
+      navigate("/login", { replace: true });
+      return;
+    }
+    authService.getMe().then((profile) => {
+      if (profile.system_role !== "ADMIN" && profile.system_role !== "SUPER_ADMIN") {
+        clearSession();
+        navigate("/courses", { replace: true });
+        return;
+      }
+      setMe(profile);
+      setCheckingAdmin(false);
+    }).catch(() => {
+      clearSession();
+      navigate("/login", { replace: true });
+    });
+  }, [accessToken, clearSession, navigate, setMe]);
+
+  const handleLogout = async () => {
+    try { await authService.logout(); } catch { /* Revoke may already have expired; local session still clears. */ }
+    clearSession();
+    window.location.replace("/login");
+  };
+
+  if (checkingAdmin) {
+    return <div role="status" className="grid min-h-screen place-items-center text-sm text-slate-600">Đang xác minh quyền quản trị…</div>;
+  }
 
   const navigationItems = [
     {
@@ -118,8 +154,8 @@ export const App: React.FC = () => {
           <div className="flex items-center gap-3 p-3 bg-white rounded-xl border border-slate-200">
             <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
             <div className="flex-1 min-w-0">
-              <p className="text-xs font-medium text-slate-800 truncate">Supabase & Kong Đang Hoạt Động</p>
-              <p className="text-[10px] font-mono text-slate-400">PostgreSQL 16 - Chuẩn ACID</p>
+              <p className="text-xs font-medium text-slate-800 truncate">Trạng thái theo health probe</p>
+              <p className="text-[10px] font-mono text-slate-400">Mở mục Giám sát để xem số đo mới</p>
             </div>
             <Server className="w-4 h-4 text-slate-400" />
           </div>
@@ -140,11 +176,14 @@ export const App: React.FC = () => {
             <div className="flex items-center gap-2.5 px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-pill text-xs">
               <UserCheck className="w-4 h-4 text-emerald-600" />
               <span className="text-slate-600">Đăng nhập bởi:</span>
-              <span className="font-semibold text-slate-900">admin@adlas.edu.vn</span>
+              <span className="font-semibold text-slate-900">{me?.email || ""}</span>
               <span className="px-1.5 py-0.2 text-[10px] bg-blue-100 text-blue-700 font-mono font-bold rounded">
                 QUẢN TRỊ VIÊN
               </span>
             </div>
+            <button type="button" onClick={() => void handleLogout()} className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50" aria-label="Đăng xuất quản trị">
+              <LogOut className="h-4 w-4" /> Đăng xuất
+            </button>
           </div>
         </header>
 

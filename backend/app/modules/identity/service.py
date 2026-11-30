@@ -344,7 +344,10 @@ class AuthService:
         return await self._build_me_response(user)
 
     async def logout(self, access_token: str) -> None:
-        """Revoke the current access token via core.security token blacklist."""
+        """Persist revocation so logout remains effective across API workers/restarts."""
+        payload = decode_access_token(access_token)
+        if payload and payload.get("type") == "access":
+            await self.repo.persist_token_revocation(access_token, payload, "User logout")
         revoke_token(access_token)
 
     async def setup_mfa(self, user: User) -> MfaSetupResponse:

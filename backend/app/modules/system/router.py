@@ -41,7 +41,7 @@ async def get_current_admin(
     if await repo.is_token_revoked(token_identifier(token, claims), token=token):
         raise UnauthorizedTokenException()
     user = await repo.get_by_id(user_id)
-    if user is None or not user.is_active or user.system_role.upper() != "ADMIN":
+    if user is None or not user.is_active or user.system_role.upper() not in {"ADMIN", "SUPER_ADMIN"}:
         raise UnauthorizedTokenException()
     return user
 

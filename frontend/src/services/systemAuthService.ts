@@ -11,18 +11,11 @@ import {
   UserSession,
   UserStatusUpdatePayload,
 } from "../types/system";
+import { getAdminAuthHeaders } from "./adminAuthHeaders";
 
 const BASE_URL = import.meta.env.VITE_BACKEND_API_URL || "/api/v1";
 
 export class SystemAuthService {
-  private static getHeaders(): HeadersInit {
-    const token = localStorage.getItem("adlas_token");
-    return {
-      "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    };
-  }
-
   /**
    * Fetch paginated list of users with optional filtering.
    */
@@ -41,7 +34,7 @@ export class SystemAuthService {
     if (params.pageSize) queryParams.set("page_size", String(params.pageSize));
 
     const response = await fetch(`${BASE_URL}/system/auth/users?${queryParams.toString()}`, {
-      headers: this.getHeaders(),
+      headers: getAdminAuthHeaders(),
     });
 
     if (!response.ok) {
@@ -58,7 +51,7 @@ export class SystemAuthService {
   static async createUser(payload: UserCreatePayload): Promise<User> {
     const response = await fetch(`${BASE_URL}/system/auth/users`, {
       method: "POST",
-      headers: this.getHeaders(),
+      headers: getAdminAuthHeaders(),
       body: JSON.stringify(payload),
     });
 
@@ -79,7 +72,7 @@ export class SystemAuthService {
   ): Promise<User> {
     const response = await fetch(`${BASE_URL}/system/auth/users/${userId}/status`, {
       method: "PUT",
-      headers: this.getHeaders(),
+      headers: getAdminAuthHeaders(),
       body: JSON.stringify(payload),
     });
 
@@ -100,7 +93,7 @@ export class SystemAuthService {
   }> {
     const response = await fetch(`${BASE_URL}/system/auth/revoke-session`, {
       method: "POST",
-      headers: this.getHeaders(),
+      headers: getAdminAuthHeaders(),
       body: JSON.stringify(payload),
     });
 
@@ -117,7 +110,7 @@ export class SystemAuthService {
    */
   static async listActiveSessions(): Promise<UserSession[]> {
     const response = await fetch(`${BASE_URL}/system/auth/sessions`, {
-      headers: this.getHeaders(),
+      headers: getAdminAuthHeaders(),
     });
 
     if (!response.ok) {

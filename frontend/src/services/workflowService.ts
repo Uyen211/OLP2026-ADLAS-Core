@@ -4,30 +4,23 @@
  */
 
 import {
-  ActiveBackgroundTask,
+  TaskQueueSummary,
   CoreInfrastructureHealth,
   DeadLetterItem,
   OutboxEventItem,
   PaginatedAuditLogsResponse,
 } from "../types/workflow";
+import { getAdminAuthHeaders } from "./adminAuthHeaders";
 
 const BASE_URL = import.meta.env.VITE_BACKEND_API_URL || "/api/v1";
 
 export class WorkflowService {
-  private static getHeaders(): HeadersInit {
-    const token = localStorage.getItem("adlas_token");
-    return {
-      "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    };
-  }
-
   /**
    * Fetch recent Outbox events (BR-SYS-08).
    */
   static async getOutboxEvents(limit: number = 20): Promise<OutboxEventItem[]> {
     const response = await fetch(`${BASE_URL}/system/events/outbox?limit=${limit}`, {
-      headers: this.getHeaders(),
+      headers: getAdminAuthHeaders(),
     });
 
     if (!response.ok) {
@@ -39,9 +32,9 @@ export class WorkflowService {
   /**
    * Fetch actively executing background worker tasks.
    */
-  static async getActiveTasks(): Promise<ActiveBackgroundTask[]> {
+  static async getActiveTasks(): Promise<TaskQueueSummary[]> {
     const response = await fetch(`${BASE_URL}/system/tasks/active`, {
-      headers: this.getHeaders(),
+      headers: getAdminAuthHeaders(),
     });
 
     if (!response.ok) {
@@ -55,7 +48,7 @@ export class WorkflowService {
    */
   static async getDlqEvents(): Promise<DeadLetterItem[]> {
     const response = await fetch(`${BASE_URL}/system/tasks/dlq`, {
-      headers: this.getHeaders(),
+      headers: getAdminAuthHeaders(),
     });
 
     if (!response.ok) {
@@ -74,7 +67,7 @@ export class WorkflowService {
   }> {
     const response = await fetch(`${BASE_URL}/system/tasks/dlq/${dlqId}/retry`, {
       method: "POST",
-      headers: this.getHeaders(),
+      headers: getAdminAuthHeaders(),
     });
 
     if (!response.ok) {
@@ -89,7 +82,7 @@ export class WorkflowService {
   static async discardDlqEvent(dlqId: string): Promise<void> {
     const response = await fetch(`${BASE_URL}/system/tasks/dlq/${dlqId}/discard`, {
       method: "POST",
-      headers: this.getHeaders(),
+      headers: getAdminAuthHeaders(),
     });
 
     if (!response.ok) {
@@ -102,7 +95,7 @@ export class WorkflowService {
    */
   static async getInfrastructureHealth(): Promise<CoreInfrastructureHealth[]> {
     const response = await fetch(`${BASE_URL}/system/infrastructure/health`, {
-      headers: this.getHeaders(),
+      headers: getAdminAuthHeaders(),
     });
 
     if (!response.ok) {
@@ -129,7 +122,7 @@ export class WorkflowService {
     if (params.pageSize) queryParams.set("page_size", String(params.pageSize));
 
     const response = await fetch(`${BASE_URL}/system/audit-logs?${queryParams.toString()}`, {
-      headers: this.getHeaders(),
+      headers: getAdminAuthHeaders(),
     });
 
     if (!response.ok) {

@@ -12,24 +12,17 @@ import {
   StorageBucketStats,
   VectorIndexStatus,
 } from "../types/storage";
+import { getAdminAuthHeaders } from "./adminAuthHeaders";
 
 const BASE_URL = import.meta.env.VITE_BACKEND_API_URL || "/api/v1";
 
 export class StorageService {
-  private static getHeaders(): HeadersInit {
-    const token = localStorage.getItem("adlas_token");
-    return {
-      "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    };
-  }
-
   /**
    * Fetch 7-schema database storage stats.
    */
   static async getDatabaseSchemas(): Promise<DatabaseSchemaStats[]> {
     const response = await fetch(`${BASE_URL}/system/database/schemas`, {
-      headers: this.getHeaders(),
+      headers: getAdminAuthHeaders(),
     });
 
     if (!response.ok) {
@@ -43,7 +36,7 @@ export class StorageService {
    */
   static async getVectorIndexStatus(): Promise<VectorIndexStatus> {
     const response = await fetch(`${BASE_URL}/system/database/vector-index`, {
-      headers: this.getHeaders(),
+      headers: getAdminAuthHeaders(),
     });
 
     if (!response.ok) {
@@ -58,7 +51,7 @@ export class StorageService {
   static async reindexVector(): Promise<VectorIndexStatus> {
     const response = await fetch(`${BASE_URL}/system/database/reindex`, {
       method: "POST",
-      headers: this.getHeaders(),
+      headers: getAdminAuthHeaders(),
     });
 
     if (!response.ok) {
@@ -72,7 +65,7 @@ export class StorageService {
    */
   static async getStorageBuckets(): Promise<StorageBucketStats[]> {
     const response = await fetch(`${BASE_URL}/system/storage/buckets`, {
-      headers: this.getHeaders(),
+      headers: getAdminAuthHeaders(),
     });
 
     if (!response.ok) {
@@ -86,7 +79,7 @@ export class StorageService {
    */
   static async scanOrphanedFiles(): Promise<OrphanedFilesScanResponse> {
     const response = await fetch(`${BASE_URL}/system/storage/orphaned-files`, {
-      headers: this.getHeaders(),
+      headers: getAdminAuthHeaders(),
     });
 
     if (!response.ok) {
@@ -105,7 +98,7 @@ export class StorageService {
   }> {
     const response = await fetch(`${BASE_URL}/system/storage/cleanup-orphaned`, {
       method: "POST",
-      headers: this.getHeaders(),
+      headers: getAdminAuthHeaders(),
     });
 
     if (!response.ok) {
@@ -119,7 +112,7 @@ export class StorageService {
    */
   static async getGlobalQuotas(): Promise<GlobalQuotaConfig> {
     const response = await fetch(`${BASE_URL}/system/storage/quotas`, {
-      headers: this.getHeaders(),
+      headers: getAdminAuthHeaders(),
     });
 
     if (!response.ok) {
@@ -134,7 +127,7 @@ export class StorageService {
   static async updateGlobalQuotas(payload: GlobalQuotaUpdatePayload): Promise<GlobalQuotaConfig> {
     const response = await fetch(`${BASE_URL}/system/storage/quotas`, {
       method: "PUT",
-      headers: this.getHeaders(),
+      headers: getAdminAuthHeaders(),
       body: JSON.stringify(payload),
     });
 
@@ -156,7 +149,7 @@ export class StorageService {
   }> {
     const response = await fetch(`${BASE_URL}/system/database/backup`, {
       method: "POST",
-      headers: this.getHeaders(),
+      headers: getAdminAuthHeaders(),
     });
 
     if (!response.ok) {
@@ -170,7 +163,7 @@ export class StorageService {
    */
   static async getBackupHistory(): Promise<BackupHistoryItem[]> {
     const response = await fetch(`${BASE_URL}/system/database/backups`, {
-      headers: this.getHeaders(),
+      headers: getAdminAuthHeaders(),
     });
 
     if (!response.ok) {
