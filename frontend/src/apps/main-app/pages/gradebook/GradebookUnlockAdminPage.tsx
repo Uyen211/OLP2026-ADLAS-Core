@@ -1,5 +1,5 @@
-// Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
 // SPDX-License-Identifier: MIT
+// Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
 
 import React, { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
@@ -39,7 +39,9 @@ export const GradebookUnlockAdminPage: React.FC = () => {
       setItems(await gradebookService.listPendingUnlockRequests());
     } catch (e) {
       setError(
-        e instanceof ApiError ? e.message : "Không thể tải danh sách yêu cầu mở khóa."
+        e instanceof ApiError
+          ? e.message
+          : "Không thể tải danh sách yêu cầu mở khóa."
       );
     } finally {
       setLoading(false);
@@ -75,7 +77,7 @@ export const GradebookUnlockAdminPage: React.FC = () => {
       <PageHeader
         title="Yêu cầu mở khóa sổ điểm khẩn cấp"
         description="Phê duyệt có lý do và lưu vết kiểm toán; người gửi không thể tự duyệt. Chấp thuận mở quyền ghi tối đa 24 giờ."
-        badge={<Badge variant="amber">T2-P-M5-05</Badge>}
+        badge={<Badge variant="warning">T2-P-M5-05</Badge>}
         actions={
           <Button
             variant="secondary"
@@ -95,54 +97,66 @@ export const GradebookUnlockAdminPage: React.FC = () => {
         <LoadingState label="Đang tải danh sách yêu cầu mở khóa…" rows={3} />
       ) : items.length === 0 ? (
         <EmptyState
-          icon={<LockOpen className="w-6 h-6 text-[#2A6E94]" />}
+          icon={<LockOpen className="w-6 h-6 text-sky-link" />}
           title="Không có yêu cầu đang chờ"
           description="Hiện chưa có giảng viên nào gửi yêu cầu mở khóa sổ điểm khẩn cấp."
         />
       ) : (
         <div className="space-y-4">
           {items.map((item) => (
-            <Card key={item.id} className="space-y-4">
+            <Card
+              key={item.id}
+              className="space-y-4 rounded-[var(--radius-lg)] border-[var(--border-default)] shadow-xs"
+            >
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div className="space-y-1.5">
-                  <div className="flex flex-wrap items-center gap-2 text-xs text-[#4A5F75]">
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-ink-secondary">
                     <span>
                       Môn học:{" "}
-                      <code className="px-1.5 py-0.5 rounded bg-[#EAF6FA] font-mono text-[#0F2236]">
+                      <code
+                        className="px-1.5 py-0.5 rounded-[var(--radius-sm)] bg-sky-mist font-mono text-ink"
+                        translate="no"
+                      >
                         {item.course_id}
                       </code>
                     </span>
-                    <span>•</span>
+                    <span aria-hidden="true">•</span>
                     <span>
                       Người yêu cầu:{" "}
-                      <code className="px-1.5 py-0.5 rounded bg-[#EAF6FA] font-mono text-[#0F2236]">
+                      <code
+                        className="px-1.5 py-0.5 rounded-[var(--radius-sm)] bg-sky-mist font-mono text-ink"
+                        translate="no"
+                      >
                         {item.requester_id}
                       </code>
                     </span>
-                    <span>•</span>
-                    <span className="tabular-nums">
+                    <span aria-hidden="true">•</span>
+                    <span className="font-mono tabular-nums">
                       {new Date(item.created_at).toLocaleString("vi-VN")}
                     </span>
                   </div>
-                  <p className="text-sm font-bold text-[#0F2236]">
-                    Mã công văn / Quyết định: {item.reference_code}
+                  <p className="font-display text-sm font-bold text-ink">
+                    Mã công văn / Quyết định:{" "}
+                    <span className="font-mono" translate="no">
+                      {item.reference_code}
+                    </span>
                   </p>
-                  <p className="text-sm text-[#2B4257] whitespace-pre-wrap leading-relaxed">
+                  <p className="text-sm text-ink-secondary whitespace-pre-wrap leading-relaxed">
                     {item.request_reason}
                   </p>
                 </div>
 
                 <Link
                   to={`/courses/${item.course_id}/gradebook`}
-                  className="text-xs font-semibold text-[#2A6E94] hover:text-[#0F2236] underline shrink-0"
+                  className="text-xs font-semibold text-sky-link hover:text-ink underline underline-offset-2 shrink-0 transition-colors"
                 >
                   Mở Sổ điểm môn học
                 </Link>
               </div>
 
-              <div className="flex justify-end gap-2.5 pt-3 border-t border-[rgba(15,34,54,0.08)]">
+              <div className="flex justify-end gap-2.5 pt-3 border-t border-[var(--border-subtle)]">
                 <Button
-                  variant="outline"
+                  variant="secondary"
                   size="sm"
                   leftIcon={<X className="w-4 h-4" />}
                   onClick={() => {
@@ -181,7 +195,11 @@ export const GradebookUnlockAdminPage: React.FC = () => {
         strict
         footer={
           <>
-            <Button variant="outline" onClick={() => setSelected(null)} disabled={saving}>
+            <Button
+              variant="secondary"
+              onClick={() => setSelected(null)}
+              disabled={saving}
+            >
               Hủy bỏ
             </Button>
             <Button

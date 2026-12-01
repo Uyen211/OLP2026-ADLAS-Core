@@ -1,7 +1,5 @@
-/*
- * Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
- * SPDX-License-Identifier: MIT
- */
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
 
 import React, { useCallback, useEffect, useState } from "react";
 import {
@@ -20,7 +18,7 @@ import {
   Trash2,
   Video,
 } from "lucide-react";
-import { Badge } from "../../../components/ui/Badge";
+import { Badge, Button, Card } from "../../../components/ui";
 import { StorageService } from "../../../services/storageService";
 import {
   BackupHistoryItem,
@@ -37,7 +35,8 @@ export const StorageConfiguration: React.FC = () => {
   const [vectorStatus, setVectorStatus] = useState<VectorIndexStatus | null>(null);
   const [buckets, setBuckets] = useState<StorageBucketStats[]>([]);
   const [backups, setBackups] = useState<BackupHistoryItem[]>([]);
-  const [orphanedScan, setOrphanedScan] = useState<OrphanedFilesScanResponse | null>(null);
+  const [orphanedScan, setOrphanedScan] =
+    useState<OrphanedFilesScanResponse | null>(null);
 
   // Form Quota Edit States
   const [maxSlideMb, setMaxSlideMb] = useState(50);
@@ -112,7 +111,10 @@ export const StorageConfiguration: React.FC = () => {
     try {
       const res = await StorageService.reindexVector();
       setVectorStatus(res);
-      showNotification("success", "pgvector HNSW index tree rebuilt successfully (m=16, ef_construction=64).");
+      showNotification(
+        "success",
+        "pgvector HNSW index tree rebuilt successfully (m=16, ef_construction=64)."
+      );
     } catch (err: unknown) {
       if (err instanceof Error) {
         showNotification("error", err.message);
@@ -125,7 +127,11 @@ export const StorageConfiguration: React.FC = () => {
   // Handle Purge Orphaned Files
   const handlePurgeOrphaned = async () => {
     if (!orphanedScan || orphanedScan.total_orphaned_files === 0) return;
-    if (!window.confirm(`Purge ${orphanedScan.total_orphaned_files} unreferenced temporary files (${orphanedScan.total_size_mb} MB)? Active student submissions are guaranteed protected (Rule BR-STORAGE-01).`)) {
+    if (
+      !window.confirm(
+        `Purge ${orphanedScan.total_orphaned_files} unreferenced temporary files (${orphanedScan.total_size_mb} MB)? Active student submissions are guaranteed protected (Rule BR-STORAGE-01).`
+      )
+    ) {
       return;
     }
 
@@ -148,9 +154,11 @@ export const StorageConfiguration: React.FC = () => {
   const handleSaveQuotas = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    // Validation AC-02
     if (maxSlideMb < 5 || maxSlideMb > 100) {
-      showNotification("error", "Slide file size must be between 5 and 100 MB (Rule AC-02).");
+      showNotification(
+        "error",
+        "Slide file size must be between 5 and 100 MB (Rule AC-02)."
+      );
       return;
     }
     if (maxVideoMb < 50 || maxVideoMb > 1000) {
@@ -158,7 +166,10 @@ export const StorageConfiguration: React.FC = () => {
       return;
     }
     if (maxSubmissionMb < 5 || maxSubmissionMb > 50) {
-      showNotification("error", "Submission file size must be between 5 and 50 MB (Rule AC-01).");
+      showNotification(
+        "error",
+        "Submission file size must be between 5 and 50 MB (Rule AC-01)."
+      );
       return;
     }
     if (maxCourseStorageGb < 1 || maxCourseStorageGb > 50) {
@@ -177,7 +188,10 @@ export const StorageConfiguration: React.FC = () => {
     setIsSavingQuotas(true);
     try {
       await StorageService.updateGlobalQuotas(payload);
-      showNotification("success", "Storage upload quotas updated successfully across all student and teacher interfaces.");
+      showNotification(
+        "success",
+        "Storage upload quotas updated successfully across all student and teacher interfaces."
+      );
     } catch (err: unknown) {
       if (err instanceof Error) {
         showNotification("error", err.message);
@@ -189,14 +203,21 @@ export const StorageConfiguration: React.FC = () => {
 
   // Handle Manual Backup Trigger
   const handleTriggerBackup = async () => {
-    if (!window.confirm("Trigger manual full snapshot backup of all academic databases and scorebooks?")) {
+    if (
+      !window.confirm(
+        "Trigger manual full snapshot backup of all academic databases and scorebooks?"
+      )
+    ) {
       return;
     }
 
     setIsCreatingBackup(true);
     try {
       await StorageService.triggerBackup();
-      showNotification("success", "Academic snapshot backup completed and cataloged in backup repository.");
+      showNotification(
+        "success",
+        "Academic snapshot backup completed and cataloged in backup repository."
+      );
       const updatedBackups = await StorageService.getBackupHistory();
       setBackups(updatedBackups);
     } catch (err: unknown) {
@@ -216,122 +237,165 @@ export const StorageConfiguration: React.FC = () => {
       else window.location.assign(url);
     } catch (err: unknown) {
       openedWindow?.close();
-      showNotification("error", err instanceof Error ? err.message : "Không thể tải backup.");
+      showNotification(
+        "error",
+        err instanceof Error ? err.message : "Không thể tải backup."
+      );
     }
   };
 
   const databaseSizeMb = schemas.reduce((total, schema) => total + schema.size_mb, 0);
-  const objectStorageSizeMb = buckets.reduce((total, bucket) => total + bucket.size_mb, 0);
+  const objectStorageSizeMb = buckets.reduce(
+    (total, bucket) => total + bucket.size_mb,
+    0
+  );
 
   return (
     <div className="space-y-6">
       {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-slate-200">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-[var(--border-subtle)]">
         <div>
           <div className="flex items-center gap-2">
-            <Database className="w-6 h-6 text-blue-600" />
-            <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
-              Database & Storage Administration
+            <Database className="w-6 h-6 text-sky-link shrink-0" aria-hidden="true" />
+            <h1 className="font-display text-2xl font-bold text-ink tracking-tight">
+              Database &amp; Storage Administration
             </h1>
           </div>
-          <p className="text-sm text-slate-500 mt-1">
-            PostgreSQL telemetry, pgvector HNSW maintenance, S3 storage, and snapshot backups (Use Case T1-C-M0-03 & T1-A-M0-03).
+          <p className="text-sm text-ink-secondary mt-1">
+            PostgreSQL telemetry, pgvector HNSW maintenance, S3 storage, and snapshot
+            backups (Use Case T1-C-M0-03 &amp; T1-A-M0-03).
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
+        <div className="flex items-center gap-2.5">
+          <Button
+            variant="secondary"
+            size="sm"
+            leftIcon={
+              <RefreshCw className={`w-4 h-4 ${isLoading ? "animate-spin" : ""}`} />
+            }
             onClick={() => loadAllStorageData()}
-            className="inline-flex items-center gap-2 px-3.5 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-pill shadow-sm transition-colors"
           >
-            <RefreshCw className={`w-4 h-4 ${isLoading ? "animate-spin" : ""}`} />
             Refresh
-          </button>
-          <button
-            type="button"
-            disabled={isCreatingBackup}
+          </Button>
+          <Button
+            variant="primary"
+            size="sm"
+            loading={isCreatingBackup}
+            leftIcon={<DownloadCloud className="w-4 h-4" />}
             onClick={handleTriggerBackup}
-            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-pill shadow-brand transition-all disabled:opacity-50"
           >
-            <DownloadCloud className="w-4 h-4" />
-            {isCreatingBackup ? "Packaging Backup..." : "Create Backup Now"}
-          </button>
+            {isCreatingBackup ? "Packaging Backup…" : "Create Backup Now"}
+          </Button>
         </div>
       </div>
 
       {/* Notification Banner */}
       {notification && (
         <div
-          className={`flex items-center gap-3 p-4 rounded-xl border text-sm transition-all ${
+          role={notification.type === "error" ? "alert" : "status"}
+          aria-live="polite"
+          className={`flex items-center gap-3 p-4 rounded-[var(--radius-md)] border text-sm ${
             notification.type === "success"
-              ? "bg-emerald-50 border-emerald-200 text-emerald-800"
-              : "bg-rose-50 border-rose-200 text-rose-800"
+              ? "bg-semantic-success-bg border-[var(--status-success-border)] text-semantic-success"
+              : "bg-semantic-danger-bg border-[var(--status-danger-border)] text-semantic-danger"
           }`}
         >
           {notification.type === "success" ? (
-            <CheckCircle2 className="w-5 h-5 flex-shrink-0 text-emerald-600" />
+            <CheckCircle2 className="w-5 h-5 shrink-0" aria-hidden="true" />
           ) : (
-            <AlertCircle className="w-5 h-5 flex-shrink-0 text-rose-600" />
+            <AlertCircle className="w-5 h-5 shrink-0" aria-hidden="true" />
           )}
           <span className="font-medium">{notification.message}</span>
         </div>
       )}
 
-      {/* Storage Overview Progress Card (Main Flow Step 2.a) */}
-      <div className="p-6 bg-white rounded-2xl border border-slate-200 shadow-card space-y-4">
+      {/* Storage Overview Card */}
+      <Card
+        padding="lg"
+        className="rounded-[var(--radius-lg)] border-[var(--border-default)] shadow-xs space-y-4"
+      >
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
           <div>
-            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+            <span className="text-xs font-semibold text-ink-secondary uppercase tracking-wider">
               Dung lượng đang theo dõi từ database và object storage
             </span>
-            <div className="flex items-baseline gap-2 mt-1">
-              <span className="text-2xl font-bold text-slate-900 tracking-tight">
+            <div className="flex flex-wrap items-baseline gap-2 mt-1">
+              <span className="font-mono tabular-nums text-2xl font-bold text-ink tracking-tight">
                 {schemas.length || buckets.length
                   ? `${((databaseSizeMb + objectStorageSizeMb) / 1024).toFixed(2)} GB`
                   : "—"}
               </span>
-              <span className="text-xs text-slate-400 font-mono">Tổng hợp từ nguồn đã kết nối; chưa bao gồm quota ổ đĩa host.</span>
+              <span className="text-xs text-ink-secondary font-mono">
+                Tổng hợp từ nguồn đã kết nối; chưa bao gồm quota ổ đĩa host.
+              </span>
             </div>
           </div>
           <Badge variant={schemas.length && buckets.length ? "success" : "neutral"}>
-            {schemas.length && buckets.length ? "LIVE STORAGE READINGS" : "ĐANG TẢI / CHƯA CÓ DỮ LIỆU"}
+            {schemas.length && buckets.length
+              ? "LIVE STORAGE READINGS"
+              : "ĐANG TẢI / CHƯA CÓ DỮ LIỆU"}
           </Badge>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 text-xs">
-          <div className="rounded-xl bg-slate-50 border border-slate-100 p-3">
-            PostgreSQL: <strong>{(databaseSizeMb / 1024).toFixed(2)} GB</strong>
+          <div className="rounded-[var(--radius-md)] bg-sky-whisper border border-[var(--border-subtle)] p-3 text-ink-secondary">
+            PostgreSQL:{" "}
+            <strong className="font-mono tabular-nums text-ink">
+              {(databaseSizeMb / 1024).toFixed(2)} GB
+            </strong>
           </div>
-          <div className="rounded-xl bg-slate-50 border border-slate-100 p-3">
-            S3 objects: <strong>{(objectStorageSizeMb / 1024).toFixed(2)} GB</strong>
+          <div className="rounded-[var(--radius-md)] bg-sky-whisper border border-[var(--border-subtle)] p-3 text-ink-secondary">
+            S3 objects:{" "}
+            <strong className="font-mono tabular-nums text-ink">
+              {(objectStorageSizeMb / 1024).toFixed(2)} GB
+            </strong>
           </div>
         </div>
-      </div>
+      </Card>
 
       {/* Two Column Layout: Schemas + pgvector & Buckets + Orphaned */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Left Column: 7 Schemas & pgvector */}
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-card p-6 flex flex-col justify-between">
+        {/* Left Column: Schemas & pgvector */}
+        <Card
+          padding="lg"
+          className="rounded-[var(--radius-lg)] border-[var(--border-default)] shadow-xs flex flex-col justify-between"
+        >
           <div>
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+            <div className="flex items-center justify-between pb-3 border-b border-[var(--border-subtle)]">
               <div className="flex items-center gap-2">
-                <Layers className="w-5 h-5 text-blue-600" />
-                <h3 className="font-bold text-slate-900 text-sm">PostgreSQL Multi-Schema Telemetry</h3>
+                <Layers className="w-5 h-5 text-sky-link" aria-hidden="true" />
+                <h2 className="font-display font-bold text-ink text-sm">
+                  PostgreSQL Multi-Schema Telemetry
+                </h2>
               </div>
-              <span className="text-xs font-mono text-slate-500">ACID Isolation</span>
+              <span className="text-xs font-mono text-ink-secondary">
+                ACID Isolation
+              </span>
             </div>
 
-            <div className="mt-4 divide-y divide-slate-100 max-h-72 overflow-y-auto pr-1">
+            <div className="mt-4 divide-y divide-[var(--border-subtle)] max-h-72 overflow-y-auto pr-1">
               {schemas.map((s) => (
-                <div key={s.schema_name} className="py-2.5 flex items-center justify-between">
+                <div
+                  key={s.schema_name}
+                  className="py-2.5 flex items-center justify-between gap-2"
+                >
                   <div>
-                    <span className="font-mono text-xs font-bold text-slate-900">{s.schema_name}</span>
-                    <p className="text-[11px] text-slate-500 truncate max-w-xs">{s.description}</p>
+                    <span
+                      className="font-mono text-xs font-bold text-ink"
+                      translate="no"
+                    >
+                      {s.schema_name}
+                    </span>
+                    <p className="text-xs text-ink-secondary truncate max-w-xs">
+                      {s.description}
+                    </p>
                   </div>
-                  <div className="text-right">
-                    <span className="font-mono text-xs font-semibold text-slate-800">{s.size_mb} MB</span>
-                    <p className="text-[10px] text-slate-400 font-mono">
+                  <div className="text-right shrink-0">
+                    <span className="font-mono tabular-nums text-xs font-semibold text-ink">
+                      {s.size_mb} MB
+                    </span>
+                    <p className="text-xs text-ink-muted font-mono tabular-nums">
                       {s.table_count} tables | {s.record_count.toLocaleString()} rows
                     </p>
                   </div>
@@ -340,93 +404,132 @@ export const StorageConfiguration: React.FC = () => {
             </div>
           </div>
 
-          {/* pgvector Vector Maintenance Card (BR-SYS-06) */}
-          <div className="mt-4 p-4 bg-slate-50 rounded-xl border border-slate-200">
-            <div className="flex items-center justify-between">
+          {/* pgvector Maintenance Card */}
+          <div className="mt-4 p-4 bg-sky-whisper rounded-[var(--radius-md)] border border-[var(--border-subtle)]">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <p className="text-xs font-bold text-slate-800">pgvector HNSW Vector Tree</p>
-                <p className="text-[11px] text-slate-500">
+                <p className="text-xs font-bold text-ink">
+                  pgvector HNSW Vector Tree
+                </p>
+                <p className="text-xs text-ink-secondary font-mono tabular-nums mt-0.5">
                   {vectorStatus?.index_exists
                     ? `${vectorStatus.indexed_vectors_count.toLocaleString()} vectors · HNSW m=${vectorStatus.m_parameter}, ef=${vectorStatus.ef_construction}`
                     : "Không tìm thấy HNSW index trong PostgreSQL."}
                 </p>
               </div>
-              <button
-                type="button"
+              <Button
+                variant="secondary"
+                size="sm"
                 disabled={isReindexing || !vectorStatus?.index_exists}
                 onClick={handleReindex}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-100 rounded-pill shadow-sm transition-colors disabled:opacity-50"
+                leftIcon={
+                  <RotateCw
+                    className={`w-3.5 h-3.5 ${isReindexing ? "animate-spin" : ""}`}
+                  />
+                }
               >
-                <RotateCw className={`w-3.5 h-3.5 ${isReindexing ? "animate-spin text-blue-600" : ""}`} />
-                {isReindexing ? "Re-indexing..." : "Re-Index HNSW"}
-              </button>
+                {isReindexing ? "Re-indexing…" : "Re-Index HNSW"}
+              </Button>
             </div>
           </div>
-        </div>
+        </Card>
 
         {/* Right Column: S3 Buckets & Orphaned Files */}
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-card p-6 flex flex-col justify-between">
+        <Card
+          padding="lg"
+          className="rounded-[var(--radius-lg)] border-[var(--border-default)] shadow-xs flex flex-col justify-between"
+        >
           <div>
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+            <div className="flex items-center justify-between gap-2 pb-3 border-b border-[var(--border-subtle)]">
               <div className="flex items-center gap-2">
-                <HardDrive className="w-5 h-5 text-blue-600" />
-                <h3 className="font-bold text-slate-900 text-sm">Object Storage Buckets (MinIO / S3)</h3>
+                <HardDrive className="w-5 h-5 text-sky-link" aria-hidden="true" />
+                <h2 className="font-display font-bold text-ink text-sm">
+                  Object Storage Buckets (MinIO / S3)
+                </h2>
               </div>
               <button
                 type="button"
-                disabled={isPurgingOrphaned || !orphanedScan || orphanedScan.total_orphaned_files === 0}
+                disabled={
+                  isPurgingOrphaned ||
+                  !orphanedScan ||
+                  orphanedScan.total_orphaned_files === 0
+                }
                 onClick={handlePurgeOrphaned}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-rose-700 bg-rose-50 border border-rose-200 hover:bg-rose-100 rounded-pill shadow-sm transition-colors disabled:opacity-40"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-semantic-danger bg-semantic-danger-bg border border-[var(--status-danger-border)] hover:opacity-90 rounded-pill transition-opacity disabled:opacity-40"
               >
-                <Trash2 className="w-3.5 h-3.5" />
-                Purge Orphaned ({orphanedScan?.total_orphaned_files || 0})
+                <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                <span className="font-mono tabular-nums">
+                  Purge Orphaned ({orphanedScan?.total_orphaned_files || 0})
+                </span>
               </button>
             </div>
 
             <div className="mt-4 space-y-3">
               {buckets.map((b) => (
-                <div key={b.bucket_name} className="p-3 bg-slate-50 rounded-xl border border-slate-100">
-                  <div className="flex justify-between items-center mb-1">
-                    <span className="font-mono text-xs font-bold text-slate-900">{b.bucket_name}</span>
-                    <span className="font-mono text-xs font-medium text-slate-600">
-                      {(b.size_mb / 1024).toFixed(2)} GB · {b.object_count.toLocaleString()} objects
+                <div
+                  key={b.bucket_name}
+                  className="p-3 bg-sky-whisper rounded-[var(--radius-md)] border border-[var(--border-subtle)]"
+                >
+                  <div className="flex justify-between items-center mb-1.5">
+                    <span
+                      className="font-mono text-xs font-bold text-ink"
+                      translate="no"
+                    >
+                      {b.bucket_name}
+                    </span>
+                    <span className="font-mono tabular-nums text-xs font-semibold text-ink-secondary">
+                      {(b.size_mb / 1024).toFixed(2)} GB ·{" "}
+                      {b.object_count.toLocaleString()} objects
                     </span>
                   </div>
-                  <div className="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
+                  <div className="w-full h-2 bg-sky-mist rounded-pill overflow-hidden">
                     <div
-                      style={{ width: b.usage_pct == null ? "0%" : `${b.usage_pct}%` }}
-                      className="h-full rounded-full bg-blue-600"
+                      style={{
+                        width: b.usage_pct == null ? "0%" : `${b.usage_pct}%`,
+                      }}
+                      className="h-full rounded-pill bg-sky-link"
                     />
                   </div>
-                  <p className="text-[11px] text-slate-400 mt-1">
-                    {b.description}{b.max_quota_mb == null ? " · Bucket quota chưa được cấu hình." : ""}
+                  <p className="text-xs text-ink-secondary mt-1.5">
+                    {b.description}
+                    {b.max_quota_mb == null
+                      ? " · Bucket quota chưa được cấu hình."
+                      : ""}
                   </p>
                 </div>
               ))}
             </div>
           </div>
 
-          <div className="mt-4 p-3 bg-amber-50/70 border border-amber-200 rounded-xl text-xs text-amber-800 flex items-start gap-2">
-            <AlertTriangle className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
+          <div className="mt-4 p-3 bg-semantic-warning-bg border border-[var(--status-warning-border)] rounded-[var(--radius-md)] text-xs text-semantic-warning flex items-start gap-2">
+            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
             <span>
-              Rule BR-STORAGE-01: Student submissions and official scorebooks are never purged automatically. Orphaned cleanups only target temp unreferenced files older than 24 hours.
+              Rule BR-STORAGE-01: Student submissions and official scorebooks are never
+              purged automatically. Orphaned cleanups only target temp unreferenced files
+              older than 24 hours.
             </span>
           </div>
-        </div>
+        </Card>
       </div>
 
-      {/* Global Quota Settings Form (Main Flow Step 2.b / Rules AC-01, AC-02) */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-card p-6">
-        <div className="flex items-center gap-2 pb-3 border-b border-slate-100">
-          <FileText className="w-5 h-5 text-blue-600" />
-          <h3 className="font-bold text-slate-900 text-sm">Global System Storage Quotas (Rule BR-STORAGE-02)</h3>
+      {/* Global Quota Settings Form */}
+      <Card
+        padding="lg"
+        className="rounded-[var(--radius-lg)] border-[var(--border-default)] shadow-xs"
+      >
+        <div className="flex items-center gap-2 pb-3 border-b border-[var(--border-subtle)]">
+          <FileText className="w-5 h-5 text-sky-link" aria-hidden="true" />
+          <h2 className="font-display font-bold text-ink text-sm">
+            Global System Storage Quotas (Rule BR-STORAGE-02)
+          </h2>
         </div>
 
         <form onSubmit={handleSaveQuotas} className="mt-4 space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-                Max Slide/PDF Size (MB) <span className="text-rose-500">*</span>
+              <label className="block text-xs font-semibold text-ink uppercase tracking-wider mb-1.5">
+                Max Slide/PDF Size (MB){" "}
+                <span className="text-semantic-danger">*</span>
               </label>
               <div className="relative">
                 <input
@@ -436,16 +539,21 @@ export const StorageConfiguration: React.FC = () => {
                   required
                   value={maxSlideMb}
                   onChange={(e) => setMaxSlideMb(Number(e.target.value))}
-                  className="w-full pl-9 pr-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full pl-9 pr-3 py-2 font-mono tabular-nums text-sm bg-canvas border border-[var(--border-default)] rounded-[var(--radius-md)] text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-focus)]"
                 />
-                <FileText className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                <FileText
+                  className="w-4 h-4 text-ink-muted absolute left-3 top-2.5"
+                  aria-hidden="true"
+                />
               </div>
-              <p className="text-[10px] text-slate-400 mt-1">Allowed: 5 - 100 MB (Default: 50 MB)</p>
+              <p className="text-xs text-ink-secondary mt-1">
+                Allowed: 5 – 100 MB (Default: 50 MB)
+              </p>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-                Max Video Size (MB) <span className="text-rose-500">*</span>
+              <label className="block text-xs font-semibold text-ink uppercase tracking-wider mb-1.5">
+                Max Video Size (MB) <span className="text-semantic-danger">*</span>
               </label>
               <div className="relative">
                 <input
@@ -455,16 +563,22 @@ export const StorageConfiguration: React.FC = () => {
                   required
                   value={maxVideoMb}
                   onChange={(e) => setMaxVideoMb(Number(e.target.value))}
-                  className="w-full pl-9 pr-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full pl-9 pr-3 py-2 font-mono tabular-nums text-sm bg-canvas border border-[var(--border-default)] rounded-[var(--radius-md)] text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-focus)]"
                 />
-                <Video className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                <Video
+                  className="w-4 h-4 text-ink-muted absolute left-3 top-2.5"
+                  aria-hidden="true"
+                />
               </div>
-              <p className="text-[10px] text-slate-400 mt-1">Allowed: 50 - 1000 MB (Default: 500 MB)</p>
+              <p className="text-xs text-ink-secondary mt-1">
+                Allowed: 50 – 1000 MB (Default: 500 MB)
+              </p>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-                Max Submission (.zip) (MB) <span className="text-rose-500">*</span>
+              <label className="block text-xs font-semibold text-ink uppercase tracking-wider mb-1.5">
+                Max Submission (.zip) (MB){" "}
+                <span className="text-semantic-danger">*</span>
               </label>
               <div className="relative">
                 <input
@@ -474,16 +588,21 @@ export const StorageConfiguration: React.FC = () => {
                   required
                   value={maxSubmissionMb}
                   onChange={(e) => setMaxSubmissionMb(Number(e.target.value))}
-                  className="w-full pl-9 pr-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full pl-9 pr-3 py-2 font-mono tabular-nums text-sm bg-canvas border border-[var(--border-default)] rounded-[var(--radius-md)] text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-focus)]"
                 />
-                <Archive className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                <Archive
+                  className="w-4 h-4 text-ink-muted absolute left-3 top-2.5"
+                  aria-hidden="true"
+                />
               </div>
-              <p className="text-[10px] text-slate-400 mt-1">Allowed: 5 - 50 MB (Rule AC-01)</p>
+              <p className="text-xs text-ink-secondary mt-1">
+                Allowed: 5 – 50 MB (Rule AC-01)
+              </p>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-                Course Quota (GB) <span className="text-rose-500">*</span>
+              <label className="block text-xs font-semibold text-ink uppercase tracking-wider mb-1.5">
+                Course Quota (GB) <span className="text-semantic-danger">*</span>
               </label>
               <div className="relative">
                 <input
@@ -493,41 +612,52 @@ export const StorageConfiguration: React.FC = () => {
                   required
                   value={maxCourseStorageGb}
                   onChange={(e) => setMaxCourseStorageGb(Number(e.target.value))}
-                  className="w-full pl-9 pr-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full pl-9 pr-3 py-2 font-mono tabular-nums text-sm bg-canvas border border-[var(--border-default)] rounded-[var(--radius-md)] text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-focus)]"
                 />
-                <HardDrive className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                <HardDrive
+                  className="w-4 h-4 text-ink-muted absolute left-3 top-2.5"
+                  aria-hidden="true"
+                />
               </div>
-              <p className="text-[10px] text-slate-400 mt-1">Per section limit (Default: 10 GB)</p>
+              <p className="text-xs text-ink-secondary mt-1">
+                Per section limit (Default: 10 GB)
+              </p>
             </div>
           </div>
 
-          <div className="flex items-center justify-end pt-3 border-t border-slate-100">
-            <button
+          <div className="flex items-center justify-end pt-3 border-t border-[var(--border-subtle)]">
+            <Button
               type="submit"
-              disabled={isSavingQuotas}
-              className="inline-flex items-center gap-2 px-5 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-pill shadow-brand transition-all disabled:opacity-50"
+              variant="primary"
+              loading={isSavingQuotas}
+              leftIcon={<Save className="w-4 h-4" />}
             >
-              <Save className="w-4 h-4" />
-              {isSavingQuotas ? "Saving..." : "Save Storage Quotas"}
-            </button>
+              {isSavingQuotas ? "Saving…" : "Save Storage Quotas"}
+            </Button>
           </div>
         </form>
-      </div>
+      </Card>
 
-      {/* Backup History Table (Subflow A-1 / AC-03) */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-card overflow-hidden">
-        <div className="p-4 border-b border-slate-100 bg-slate-50/50 flex items-center justify-between">
+      {/* Backup History Table */}
+      <Card
+        padding="none"
+        className="rounded-[var(--radius-lg)] border-[var(--border-default)] shadow-xs overflow-hidden"
+      >
+        <div className="p-4 border-b border-[var(--border-subtle)] bg-sky-whisper flex items-center justify-between">
           <div>
-            <h3 className="text-sm font-bold text-slate-900">Academic Database Snapshots & Backup History</h3>
-            <p className="text-xs text-slate-500 mt-0.5">
-                PostgreSQL custom-format snapshot stored in the academic S3 backup bucket; completed records link to an expiring download URL.
+            <h2 className="font-display text-sm font-bold text-ink">
+              Academic Database Snapshots &amp; Backup History
+            </h2>
+            <p className="text-xs text-ink-secondary mt-0.5">
+              PostgreSQL custom-format snapshot stored in the academic S3 backup bucket;
+              completed records link to an expiring download URL.
             </p>
           </div>
         </div>
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <thead className="bg-slate-50 text-slate-600 text-xs uppercase tracking-wider font-semibold border-b border-slate-100">
+            <thead className="bg-sky-whisper text-ink-secondary text-xs uppercase tracking-wider font-semibold border-b border-[var(--border-default)]">
               <tr>
                 <th className="px-6 py-3.5">Backup Archive Name</th>
                 <th className="px-6 py-3.5">File Size</th>
@@ -537,41 +667,55 @@ export const StorageConfiguration: React.FC = () => {
                 <th className="px-6 py-3.5 text-right">Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-[var(--border-subtle)] bg-canvas">
               {backups.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-6 py-8 text-center text-slate-400 text-xs">
-                    No snapshot backups recorded yet. Click &apos;Create Backup Now&apos; to trigger manual packaging.
+                  <td
+                    colSpan={6}
+                    className="px-6 py-8 text-center text-ink-secondary text-xs"
+                  >
+                    No snapshot backups recorded yet. Click &lsquo;Create Backup Now&rsquo;
+                    to trigger manual packaging.
                   </td>
                 </tr>
               ) : (
                 backups.map((b) => (
-                  <tr key={b.id} className="hover:bg-slate-50/70 transition-colors">
-                    <td className="px-6 py-4 font-mono text-xs font-semibold text-slate-900">
+                  <tr
+                    key={b.id}
+                    className="hover:bg-sky-whisper transition-colors"
+                  >
+                    <td
+                      className="px-6 py-4 font-mono text-xs font-semibold text-ink"
+                      translate="no"
+                    >
                       {b.backup_name}
                     </td>
-                    <td className="px-6 py-4 font-mono text-xs text-slate-600">
+                    <td className="px-6 py-4 font-mono tabular-nums text-xs text-ink-secondary">
                       {(b.file_size_bytes / (1024 * 1024)).toFixed(1)} MB
                     </td>
-                    <td className="px-6 py-4 text-xs text-slate-500 font-mono">
+                    <td className="px-6 py-4 text-xs text-ink-secondary font-mono tabular-nums">
                       {new Date(b.created_at).toLocaleString()}
                     </td>
-                    <td className="px-6 py-4 text-xs text-slate-600">
+                    <td className="px-6 py-4 text-xs text-ink-secondary">
                       {b.created_by || "System Admin"}
                     </td>
                     <td className="px-6 py-4">
-                      <Badge variant={b.status === "COMPLETED" ? "success" : "warning"}>{b.status}</Badge>
+                      <Badge
+                        variant={b.status === "COMPLETED" ? "success" : "warning"}
+                      >
+                        {b.status}
+                      </Badge>
                     </td>
                     <td className="px-6 py-4 text-right">
-                      <button
-                        type="button"
+                      <Button
+                        variant="secondary"
+                        size="sm"
                         disabled={b.status !== "COMPLETED"}
                         onClick={() => void handleDownloadBackup(b.id)}
-                        className="inline-flex items-center gap-1 px-3 py-1 text-xs font-medium text-blue-700 bg-blue-50 border border-blue-200 hover:bg-blue-100 rounded-pill transition-colors"
+                        leftIcon={<DownloadCloud className="w-3.5 h-3.5" />}
                       >
-                        <DownloadCloud className="w-3.5 h-3.5" />
                         Download
-                      </button>
+                      </Button>
                     </td>
                   </tr>
                 ))
@@ -579,7 +723,7 @@ export const StorageConfiguration: React.FC = () => {
             </tbody>
           </table>
         </div>
-      </div>
+      </Card>
     </div>
   );
 };

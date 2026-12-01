@@ -1,7 +1,5 @@
-/*
- * Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
- * SPDX-License-Identifier: MIT
- */
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
 
 import React, { useCallback, useEffect, useState } from "react";
 import {
@@ -16,7 +14,7 @@ import {
   UserPlus,
   Users,
 } from "lucide-react";
-import { Badge } from "../../../components/ui/Badge";
+import { Badge, Button, Card } from "../../../components/ui";
 import { SystemAuthService } from "../../../services/systemAuthService";
 import { PaginatedUsersResponse, User, UserSession } from "../../../types/system";
 import { CreateUserModal } from "../components/CreateUserModal";
@@ -42,7 +40,8 @@ export const UserManagement: React.FC = () => {
   // Sessions State
   const [sessions, setSessions] = useState<UserSession[]>([]);
   const [isLoadingSessions, setIsLoadingSessions] = useState(false);
-  const [selectedSessionForRevoke, setSelectedSessionForRevoke] = useState<UserSession | null>(null);
+  const [selectedSessionForRevoke, setSelectedSessionForRevoke] =
+    useState<UserSession | null>(null);
 
   // Modals & Feedback
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
@@ -111,7 +110,10 @@ export const UserManagement: React.FC = () => {
         is_active: !user.is_active,
         reason: `Administrator status toggle to ${action}`,
       });
-      showNotification("success", `User ${user.user_code} has been successfully ${action}d.`);
+      showNotification(
+        "success",
+        `User ${user.user_code} has been successfully ${action}d.`
+      );
       loadUsers();
     } catch (err: unknown) {
       if (err instanceof Error) {
@@ -123,71 +125,80 @@ export const UserManagement: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-slate-200">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-[var(--border-subtle)]">
         <div>
           <div className="flex items-center gap-2">
-            <Shield className="w-6 h-6 text-blue-600" />
-            <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
-              Identity & Session Admin
+            <Shield className="w-6 h-6 text-sky-link shrink-0" aria-hidden="true" />
+            <h1 className="font-display text-2xl font-bold text-ink tracking-tight">
+              Identity &amp; Session Admin
             </h1>
           </div>
-          <p className="text-sm text-slate-500 mt-1">
-            Platform-level identity provisioning, role governance, and real-time session revocation (Use Case T1-A-M0-01).
+          <p className="text-sm text-ink-secondary mt-1">
+            Platform-level identity provisioning, role governance, and real-time session
+            revocation (Use Case T1-A-M0-01).
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
+        <div className="flex items-center gap-2.5">
+          <Button
+            variant="secondary"
+            size="sm"
+            leftIcon={
+              <RefreshCw
+                className={`w-4 h-4 ${
+                  isLoadingUsers || isLoadingSessions ? "animate-spin" : ""
+                }`}
+              />
+            }
             onClick={() => (activeTab === "users" ? loadUsers() : loadSessions())}
-            className="inline-flex items-center gap-2 px-3.5 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-pill shadow-sm transition-colors"
           >
-            <RefreshCw className={`w-4 h-4 ${isLoadingUsers || isLoadingSessions ? "animate-spin" : ""}`} />
             Refresh
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            variant="primary"
+            size="sm"
+            leftIcon={<UserPlus className="w-4 h-4" />}
             onClick={() => setIsCreateModalOpen(true)}
-            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-pill shadow-brand transition-all"
           >
-            <UserPlus className="w-4 h-4" />
             Create Identity
-          </button>
+          </Button>
         </div>
       </div>
 
       {/* Alert / Notification Banner */}
       {notification && (
         <div
-          className={`flex items-center gap-3 p-4 rounded-xl border text-sm transition-all ${
+          role={notification.type === "error" ? "alert" : "status"}
+          aria-live="polite"
+          className={`flex items-center gap-3 p-4 rounded-[var(--radius-md)] border text-sm ${
             notification.type === "success"
-              ? "bg-emerald-50 border-emerald-200 text-emerald-800"
-              : "bg-rose-50 border-rose-200 text-rose-800"
+              ? "bg-semantic-success-bg border-[var(--status-success-border)] text-semantic-success"
+              : "bg-semantic-danger-bg border-[var(--status-danger-border)] text-semantic-danger"
           }`}
         >
           {notification.type === "success" ? (
-            <CheckCircle2 className="w-5 h-5 flex-shrink-0 text-emerald-600" />
+            <CheckCircle2 className="w-5 h-5 shrink-0" aria-hidden="true" />
           ) : (
-            <AlertCircle className="w-5 h-5 flex-shrink-0 text-rose-600" />
+            <AlertCircle className="w-5 h-5 shrink-0" aria-hidden="true" />
           )}
           <span className="font-medium">{notification.message}</span>
         </div>
       )}
 
       {/* Navigation Tabs */}
-      <div className="flex border-b border-slate-200">
+      <div className="flex border-b border-[var(--border-subtle)]">
         <button
           type="button"
           onClick={() => setActiveTab("users")}
-          className={`inline-flex items-center gap-2 px-5 py-3 text-sm font-medium border-b-2 transition-colors ${
+          className={`inline-flex items-center gap-2 px-5 py-3 text-sm font-semibold border-b-2 transition-colors ${
             activeTab === "users"
-              ? "border-blue-600 text-blue-600"
-              : "border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300"
+              ? "border-solar text-ink"
+              : "border-transparent text-ink-secondary hover:text-ink hover:border-[var(--border-default)]"
           }`}
         >
-          <Users className="w-4 h-4" />
-          User Accounts & RBAC
-          <span className="ml-1.5 px-2 py-0.5 text-xs bg-slate-100 rounded-full font-semibold">
+          <Users className="w-4 h-4" aria-hidden="true" />
+          <span>User Accounts &amp; RBAC</span>
+          <span className="ml-1 px-2 py-0.5 text-xs bg-sky-mist text-ink rounded-pill font-mono tabular-nums font-semibold">
             {usersData.total}
           </span>
         </button>
@@ -195,15 +206,15 @@ export const UserManagement: React.FC = () => {
         <button
           type="button"
           onClick={() => setActiveTab("sessions")}
-          className={`inline-flex items-center gap-2 px-5 py-3 text-sm font-medium border-b-2 transition-colors ${
+          className={`inline-flex items-center gap-2 px-5 py-3 text-sm font-semibold border-b-2 transition-colors ${
             activeTab === "sessions"
-              ? "border-blue-600 text-blue-600"
-              : "border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300"
+              ? "border-solar text-ink"
+              : "border-transparent text-ink-secondary hover:text-ink hover:border-[var(--border-default)]"
           }`}
         >
-          <ShieldAlert className="w-4 h-4" />
-          Active Sessions & Threat Monitor
-          <span className="ml-1.5 px-2 py-0.5 text-xs bg-slate-100 rounded-full font-semibold">
+          <ShieldAlert className="w-4 h-4" aria-hidden="true" />
+          <span>Active Sessions &amp; Threat Monitor</span>
+          <span className="ml-1 px-2 py-0.5 text-xs bg-sky-mist text-ink rounded-pill font-mono tabular-nums font-semibold">
             {sessions.length}
           </span>
         </button>
@@ -211,11 +222,17 @@ export const UserManagement: React.FC = () => {
 
       {/* Tab 1: Users Table */}
       {activeTab === "users" && (
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-card overflow-hidden">
+        <Card
+          padding="none"
+          className="rounded-[var(--radius-lg)] border-[var(--border-default)] shadow-xs overflow-hidden"
+        >
           {/* Filters Bar */}
-          <div className="p-4 border-b border-slate-100 bg-slate-50/50 flex flex-col md:flex-row items-center justify-between gap-3">
+          <div className="p-4 border-b border-[var(--border-subtle)] bg-sky-whisper flex flex-col md:flex-row items-center justify-between gap-3">
             <div className="relative w-full md:w-80">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+              <Search
+                className="w-4 h-4 text-ink-muted absolute left-3.5 top-3"
+                aria-hidden="true"
+              />
               <input
                 type="text"
                 value={searchQuery}
@@ -223,8 +240,8 @@ export const UserManagement: React.FC = () => {
                   setSearchQuery(e.target.value);
                   setCurrentPage(1);
                 }}
-                placeholder="Tìm kiếm mã, tên, email..."
-                className="w-full pl-10 pr-4 py-2 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                placeholder="Tìm kiếm mã, tên, email…"
+                className="w-full pl-10 pr-4 py-2 text-sm bg-canvas border border-[var(--border-default)] rounded-[var(--radius-md)] text-ink placeholder:text-ink-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-focus)]"
               />
             </div>
 
@@ -235,7 +252,7 @@ export const UserManagement: React.FC = () => {
                   setRoleFilter(e.target.value);
                   setCurrentPage(1);
                 }}
-                className="px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-slate-700"
+                className="px-3 py-2 text-sm bg-canvas border border-[var(--border-default)] rounded-[var(--radius-md)] text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-focus)]"
               >
                 <option value="">Tất cả Vai trò</option>
                 <option value="ADMIN">Chỉ Quản trị viên</option>
@@ -248,7 +265,7 @@ export const UserManagement: React.FC = () => {
                   setStatusFilter(e.target.value);
                   setCurrentPage(1);
                 }}
-                className="px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-slate-700"
+                className="px-3 py-2 text-sm bg-canvas border border-[var(--border-default)] rounded-[var(--radius-md)] text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-focus)]"
               >
                 <option value="">Tất cả Trạng thái</option>
                 <option value="true">Chỉ Hoạt động</option>
@@ -260,7 +277,7 @@ export const UserManagement: React.FC = () => {
           {/* Table */}
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="bg-slate-50 text-slate-600 text-xs uppercase tracking-wider font-semibold border-b border-slate-100">
+              <thead className="bg-sky-whisper text-ink-secondary text-xs uppercase tracking-wider font-semibold border-b border-[var(--border-default)]">
                 <tr>
                   <th className="px-6 py-3.5">Thông tin Người dùng</th>
                   <th className="px-6 py-3.5">System Role</th>
@@ -269,31 +286,53 @@ export const UserManagement: React.FC = () => {
                   <th className="px-6 py-3.5 text-right">Hành động</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-[var(--border-subtle)] bg-canvas">
                 {isLoadingUsers ? (
                   <tr>
-                    <td colSpan={5} className="px-6 py-12 text-center text-slate-400">
-                      Loading user records...
+                    <td
+                      colSpan={5}
+                      className="px-6 py-12 text-center text-ink-secondary"
+                    >
+                      Loading user records…
                     </td>
                   </tr>
                 ) : usersData.items.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="px-6 py-12 text-center text-slate-400">
+                    <td
+                      colSpan={5}
+                      className="px-6 py-12 text-center text-ink-secondary"
+                    >
                       No user accounts found matching current criteria.
                     </td>
                   </tr>
                 ) : (
                   usersData.items.map((user) => (
-                    <tr key={user.id} className="hover:bg-slate-50/70 transition-colors">
+                    <tr
+                      key={user.id}
+                      className="hover:bg-sky-whisper transition-colors"
+                    >
                       <td className="px-6 py-4">
                         <div className="flex flex-col">
-                          <span className="font-semibold text-slate-900">{user.full_name}</span>
-                          <span className="text-xs text-slate-500">{user.email}</span>
-                          <span className="font-mono text-xs text-slate-400 mt-0.5">{user.user_code}</span>
+                          <span className="font-semibold text-ink">
+                            {user.full_name}
+                          </span>
+                          <span className="text-xs text-ink-secondary">
+                            {user.email}
+                          </span>
+                          <span
+                            className="font-mono text-xs text-ink-muted mt-0.5"
+                            translate="no"
+                          >
+                            {user.user_code}
+                          </span>
                         </div>
                       </td>
                       <td className="px-6 py-4">
-                        <Badge variant={user.system_role === "ADMIN" ? "primary" : "neutral"}>
+                        <Badge
+                          variant={
+                            user.system_role === "ADMIN" ? "info" : "neutral"
+                          }
+                        >
                           {user.system_role}
                         </Badge>
                       </td>
@@ -302,7 +341,7 @@ export const UserManagement: React.FC = () => {
                           {user.is_active ? "ACTIVE" : "LOCKED"}
                         </Badge>
                       </td>
-                      <td className="px-6 py-4 text-xs text-slate-500 font-mono">
+                      <td className="px-6 py-4 text-xs text-ink-secondary font-mono tabular-nums">
                         {new Date(user.created_at).toLocaleDateString()}
                       </td>
                       <td className="px-6 py-4 text-right">
@@ -310,20 +349,20 @@ export const UserManagement: React.FC = () => {
                           type="button"
                           onClick={() => handleToggleUserStatus(user)}
                           title={user.is_active ? "Lock user" : "Unlock user"}
-                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-pill text-xs font-medium border transition-colors ${
+                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-pill text-xs font-semibold border transition-opacity hover:opacity-90 ${
                             user.is_active
-                              ? "text-rose-700 bg-rose-50 border-rose-200 hover:bg-rose-100"
-                              : "text-emerald-700 bg-emerald-50 border-emerald-200 hover:bg-emerald-100"
+                              ? "text-semantic-danger bg-semantic-danger-bg border-[var(--status-danger-border)]"
+                              : "text-semantic-success bg-semantic-success-bg border-[var(--status-success-border)]"
                           }`}
                         >
                           {user.is_active ? (
                             <>
-                              <Lock className="w-3.5 h-3.5" />
+                              <Lock className="w-3.5 h-3.5" aria-hidden="true" />
                               Lock
                             </>
                           ) : (
                             <>
-                              <Unlock className="w-3.5 h-3.5" />
+                              <Unlock className="w-3.5 h-3.5" aria-hidden="true" />
                               Unlock
                             </>
                           )}
@@ -337,44 +376,49 @@ export const UserManagement: React.FC = () => {
           </div>
 
           {/* Pagination Footer */}
-          <div className="px-6 py-3.5 bg-slate-50 border-t border-slate-100 flex items-center justify-between text-xs text-slate-600">
-            <span>
-              Showing {usersData.items.length} of {usersData.total} records (Page {usersData.page} of {usersData.total_pages})
+          <div className="px-6 py-3.5 bg-sky-whisper border-t border-[var(--border-subtle)] flex items-center justify-between text-xs text-ink-secondary">
+            <span className="font-mono tabular-nums">
+              Showing {usersData.items.length} of {usersData.total} records (Page{" "}
+              {usersData.page} of {usersData.total_pages})
             </span>
             <div className="flex items-center gap-2">
-              <button
-                type="button"
+              <Button
+                variant="secondary"
+                size="sm"
                 disabled={currentPage <= 1 || isLoadingUsers}
                 onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                className="px-3 py-1.5 bg-white border border-slate-200 rounded-lg hover:bg-slate-100 disabled:opacity-40 transition-colors"
               >
                 Previous
-              </button>
-              <button
-                type="button"
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
                 disabled={currentPage >= usersData.total_pages || isLoadingUsers}
                 onClick={() => setCurrentPage((p) => p + 1)}
-                className="px-3 py-1.5 bg-white border border-slate-200 rounded-lg hover:bg-slate-100 disabled:opacity-40 transition-colors"
               >
                 Next
-              </button>
+              </Button>
             </div>
           </div>
-        </div>
+        </Card>
       )}
 
       {/* Tab 2: Sessions Table */}
       {activeTab === "sessions" && (
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-card overflow-hidden">
-          <div className="p-4 border-b border-slate-100 bg-slate-50/50">
-            <p className="text-xs text-slate-500">
-              Live token sessions issued by Auth Engine. Forced revocation sends instant invalidation signal to Gateway edge proxies (Rule BR-SYS-02).
+        <Card
+          padding="none"
+          className="rounded-[var(--radius-lg)] border-[var(--border-default)] shadow-xs overflow-hidden"
+        >
+          <div className="p-4 border-b border-[var(--border-subtle)] bg-sky-whisper">
+            <p className="text-xs text-ink-secondary">
+              Live token sessions issued by Auth Engine. Forced revocation sends instant
+              invalidation signal to Gateway edge proxies (Rule BR-SYS-02).
             </p>
           </div>
 
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="bg-slate-50 text-slate-600 text-xs uppercase tracking-wider font-semibold border-b border-slate-100">
+              <thead className="bg-sky-whisper text-ink-secondary text-xs uppercase tracking-wider font-semibold border-b border-[var(--border-default)]">
                 <tr>
                   <th className="px-6 py-3.5">Session / User</th>
                   <th className="px-6 py-3.5">Client IP</th>
@@ -384,42 +428,63 @@ export const UserManagement: React.FC = () => {
                   <th className="px-6 py-3.5 text-right">Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-[var(--border-subtle)] bg-canvas">
                 {isLoadingSessions ? (
                   <tr>
-                    <td colSpan={6} className="px-6 py-12 text-center text-slate-400">
-                      Scanning active session table...
+                    <td
+                      colSpan={6}
+                      className="px-6 py-12 text-center text-ink-secondary"
+                    >
+                      Scanning active session table…
                     </td>
                   </tr>
                 ) : sessions.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="px-6 py-12 text-center text-slate-400">
+                    <td
+                      colSpan={6}
+                      className="px-6 py-12 text-center text-ink-secondary"
+                    >
                       No active unexpired sessions are currently recorded.
                     </td>
                   </tr>
                 ) : (
                   sessions.map((sess) => (
-                    <tr key={sess.session_id} className="hover:bg-slate-50/70 transition-colors">
+                    <tr
+                      key={sess.session_id}
+                      className="hover:bg-sky-whisper transition-colors"
+                    >
                       <td className="px-6 py-4">
                         <div className="flex flex-col">
-                          <span className="font-semibold text-slate-900">{sess.full_name}</span>
-                          <span className="text-xs text-slate-500">{sess.email}</span>
-                          <span className="font-mono text-xs text-slate-400 mt-0.5">
-                            {sess.session_id.slice(0, 16)}...
+                          <span className="font-semibold text-ink">
+                            {sess.full_name}
+                          </span>
+                          <span className="text-xs text-ink-secondary">
+                            {sess.email}
+                          </span>
+                          <span
+                            className="font-mono text-xs text-ink-muted mt-0.5"
+                            translate="no"
+                          >
+                            {sess.session_id.slice(0, 16)}…
                           </span>
                         </div>
                       </td>
-                      <td className="px-6 py-4 font-mono text-xs text-slate-700">
+                      <td
+                        className="px-6 py-4 font-mono tabular-nums text-xs text-ink"
+                        translate="no"
+                      >
                         {sess.ip_address}
                       </td>
-                      <td className="px-6 py-4 text-xs text-slate-500 max-w-xs truncate">
+                      <td className="px-6 py-4 text-xs text-ink-secondary max-w-xs truncate">
                         {sess.user_agent}
                       </td>
-                      <td className="px-6 py-4 text-xs text-slate-500 font-mono">
+                      <td className="px-6 py-4 text-xs text-ink-secondary font-mono tabular-nums">
                         {new Date(sess.issued_at).toLocaleString()}
                       </td>
                       <td className="px-6 py-4">
-                        <Badge variant={sess.status === "ACTIVE" ? "success" : "danger"}>
+                        <Badge
+                          variant={sess.status === "ACTIVE" ? "success" : "danger"}
+                        >
                           {sess.status}
                         </Badge>
                       </td>
@@ -428,9 +493,9 @@ export const UserManagement: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => setSelectedSessionForRevoke(sess)}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-pill text-xs font-medium text-rose-700 bg-rose-50 border border-rose-200 hover:bg-rose-100 transition-colors"
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-pill text-xs font-semibold text-semantic-danger bg-semantic-danger-bg border border-[var(--status-danger-border)] hover:opacity-90 transition-opacity"
                           >
-                            <ShieldAlert className="w-3.5 h-3.5" />
+                            <ShieldAlert className="w-3.5 h-3.5" aria-hidden="true" />
                             Revoke
                           </button>
                         )}
@@ -441,7 +506,7 @@ export const UserManagement: React.FC = () => {
               </tbody>
             </table>
           </div>
-        </div>
+        </Card>
       )}
 
       {/* Modals */}
@@ -459,7 +524,10 @@ export const UserManagement: React.FC = () => {
         isOpen={Boolean(selectedSessionForRevoke)}
         onClose={() => setSelectedSessionForRevoke(null)}
         onSuccess={() => {
-          showNotification("success", "Session revoked successfully and blacklisted.");
+          showNotification(
+            "success",
+            "Session revoked successfully and blacklisted."
+          );
           loadSessions();
         }}
       />
