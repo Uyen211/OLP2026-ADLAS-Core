@@ -14,11 +14,13 @@
     "e2e": "playwright test"
   },
   "dependencies": {
+    "@fontsource/be-vietnam-pro": "^5.3.0",
+    "@fontsource/caveat": "^5.3.0",
     "@fontsource/dm-sans": "^5.1.0",
     "@fontsource/jetbrains-mono": "^5.1.0",
-    "@fontsource/outfit": "^5.1.0",
     "@fontsource/poppins": "^5.1.0",
     "@fontsource/roboto": "^5.1.0",
+    "@fontsource/space-grotesk": "^5.3.0",
     "@supabase/supabase-js": "^2.43.4",
     "@tiptap/extension-table": "^2.11.5",
     "@tiptap/extension-table-cell": "^2.11.5",

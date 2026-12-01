@@ -18,7 +18,7 @@ export interface InputProps
 }
 
 const CONTROL_BASE =
-  "w-full rounded-[var(--radius-sm)] bg-[var(--color-paper-white)] text-[var(--color-ink)] placeholder:text-[var(--color-muted-ink)] border transition-colors duration-[var(--duration-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] focus-visible:outline-offset-2 disabled:bg-[var(--color-warm-sand)] disabled:text-[var(--color-muted-ink)] disabled:cursor-not-allowed";
+  "w-full rounded-[var(--radius-md)] bg-[var(--color-canvas)] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] border shadow-[var(--shadow-xs)] transition-colors duration-[var(--duration-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] focus-visible:outline-offset-2 disabled:bg-[var(--color-sky-mist)] disabled:text-[var(--ink-muted)] disabled:cursor-not-allowed";
 
 export const Input = React.forwardRef<HTMLInputElement, InputProps>(
   (
@@ -44,11 +44,11 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
         {label && (
           <label
             htmlFor={inputId}
-            className="block text-sm font-semibold text-[var(--color-ink)]"
+            className="block text-[13px] sm:text-sm font-medium text-[var(--ink-primary)]"
           >
             {label}
             {required && (
-              <span className="text-[var(--color-danger)] ml-1" aria-hidden="true">
+              <span className="text-[var(--status-danger)] ml-1" aria-hidden="true">
                 *
               </span>
             )}
@@ -61,10 +61,10 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
             required={required}
             aria-invalid={Boolean(error) || undefined}
             aria-describedby={msgId}
-            className={`${CONTROL_BASE} h-[44px] px-3 text-base ${
+            className={`${CONTROL_BASE} h-[44px] sm:h-[40px] px-3.5 text-base sm:text-sm ${
               error
-                ? "border-[var(--color-danger)]"
-                : "border-[var(--color-border-control)]"
+                ? "border-[var(--status-danger)]"
+                : "border-[var(--border-default)] hover:border-[var(--border-strong)]"
             } ${rightElement ? "pr-11" : ""} ${className}`}
             {...rest}
           />
@@ -75,12 +75,12 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
           )}
         </div>
         {error ? (
-          <p id={msgId} className="text-xs font-medium text-[var(--color-danger)]" role="alert">
+          <p id={msgId} className="text-[13px] font-medium text-[var(--status-danger)]" role="alert">
             {error}
           </p>
         ) : (
           hint && (
-            <p id={msgId} className="text-xs text-[var(--color-muted-ink)]">
+            <p id={msgId} className="text-xs text-[var(--ink-secondary)]">
               {hint}
             </p>
           )
@@ -109,11 +109,11 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
         {label && (
           <label
             htmlFor={textareaId}
-            className="block text-sm font-semibold text-[var(--color-ink)]"
+            className="block text-[13px] sm:text-sm font-medium text-[var(--ink-primary)]"
           >
             {label}
             {required && (
-              <span className="text-[var(--color-danger)] ml-1" aria-hidden="true">
+              <span className="text-[var(--status-danger)] ml-1" aria-hidden="true">
                 *
               </span>
             )}
@@ -125,20 +125,20 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
           required={required}
           aria-invalid={Boolean(error) || undefined}
           aria-describedby={msgId}
-          className={`${CONTROL_BASE} min-h-[88px] px-3 py-2.5 text-base ${
+          className={`${CONTROL_BASE} min-h-[88px] px-3.5 py-2.5 text-base sm:text-sm ${
             error
-              ? "border-[var(--color-danger)]"
-              : "border-[var(--color-border-control)]"
+              ? "border-[var(--status-danger)]"
+              : "border-[var(--border-default)] hover:border-[var(--border-strong)]"
           } ${className}`}
           {...rest}
         />
         {error ? (
-          <p id={msgId} className="text-xs font-medium text-[var(--color-danger)]" role="alert">
+          <p id={msgId} className="text-[13px] font-medium text-[var(--status-danger)]" role="alert">
             {error}
           </p>
         ) : (
           hint && (
-            <p id={msgId} className="text-xs text-[var(--color-muted-ink)]">
+            <p id={msgId} className="text-xs text-[var(--ink-secondary)]">
               {hint}
             </p>
           )
@@ -177,11 +177,11 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
         {label && (
           <label
             htmlFor={selectId}
-            className="block text-sm font-semibold text-[var(--color-ink)]"
+            className="block text-[13px] sm:text-sm font-medium text-[var(--ink-primary)]"
           >
             {label}
             {required && (
-              <span className="text-[var(--color-danger)] ml-1" aria-hidden="true">
+              <span className="text-[var(--status-danger)] ml-1" aria-hidden="true">
                 *
               </span>
             )}
@@ -193,22 +193,22 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
           required={required}
           aria-invalid={Boolean(error) || undefined}
           aria-describedby={msgId}
-          className={`${CONTROL_BASE} h-[44px] px-3 text-base ${
+          className={`${CONTROL_BASE} h-[44px] sm:h-[40px] px-3.5 text-base sm:text-sm ${
             error
-              ? "border-[var(--color-danger)]"
-              : "border-[var(--color-border-control)]"
+              ? "border-[var(--status-danger)]"
+              : "border-[var(--border-default)] hover:border-[var(--border-strong)]"
           } ${className}`}
           {...rest}
         >
           {children}
         </select>
         {error ? (
-          <p id={msgId} className="text-xs font-medium text-[var(--color-danger)]" role="alert">
+          <p id={msgId} className="text-[13px] font-medium text-[var(--status-danger)]" role="alert">
             {error}
           </p>
         ) : (
           hint && (
-            <p id={msgId} className="text-xs text-[var(--color-muted-ink)]">
+            <p id={msgId} className="text-xs text-[var(--ink-secondary)]">
               {hint}
             </p>
           )

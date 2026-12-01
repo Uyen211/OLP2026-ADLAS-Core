@@ -8,10 +8,12 @@ export type BadgeVariant =
   | "warning"
   | "danger"
   | "info"
-  | "citrus-lime"
+  | "sunshine"
+  | "sky"
   | "ai"
   | "neutral"
-  /* Legacy aliases */
+  /* Backward-compatibility aliases */
+  | "citrus-lime"
   | "primary"
   | "amber";
 
@@ -24,26 +26,30 @@ export interface BadgeProps {
 
 const VARIANT_STYLES: Record<BadgeVariant, string> = {
   success:
-    "bg-[var(--color-success-bg)] text-[var(--color-success)] border-[var(--color-success-border)]",
+    "bg-[var(--status-success-bg)] text-[var(--status-success)] border-[var(--status-success-border)]",
   warning:
-    "bg-[var(--color-warning-bg)] text-[var(--color-warning)] border-[var(--color-warning-border)]",
+    "bg-[var(--status-warning-bg)] text-[var(--status-warning)] border-[var(--status-warning-border)]",
   danger:
-    "bg-[var(--color-danger-bg)] text-[var(--color-danger)] border-[var(--color-danger-border)]",
+    "bg-[var(--status-danger-bg)] text-[var(--status-danger)] border-[var(--status-danger-border)]",
   info:
-    "bg-[var(--color-info-bg)] text-[var(--color-info)] border-[var(--color-info-border)]",
-  /* DESIGN.md v1.1: On citrus-lime, use ink only */
-  "citrus-lime":
-    "bg-[var(--color-citrus-lime)] text-[var(--color-ink)] border-[var(--color-border)]",
+    "bg-[var(--status-info-bg)] text-[var(--status-info)] border-[var(--status-info-border)]",
+  /* DESIGN-CORE.md §7.3: Sunshine Yellow (#FFC22F) + Deep Navy (#0F2236) ink */
+  sunshine:
+    "bg-[var(--color-sunshine)] text-[var(--ink-primary)] border-transparent",
+  sky:
+    "bg-[var(--color-sky-ice)] text-[var(--ink-primary)] border-[var(--border-sky)]",
   ai:
-    "bg-[var(--color-soft-lavender)] text-[var(--color-ai)] border-[var(--color-ai-border)]",
+    "bg-[var(--color-ai-surface)] text-[var(--color-ai)] border-[var(--color-ai-border)]",
   neutral:
-    "bg-[var(--color-warm-sand)] text-[var(--color-ink)] border-[var(--color-border)]",
+    "bg-[var(--color-sky-mist)] text-[var(--ink-primary)] border-[var(--border-sky)]",
 
   /* Legacy aliases */
+  "citrus-lime":
+    "bg-[var(--color-sunshine)] text-[var(--ink-primary)] border-transparent",
   primary:
-    "bg-[var(--color-info-bg)] text-[var(--color-cobalt)] border-[var(--color-info-border)]",
+    "bg-[var(--status-info-bg)] text-[var(--status-info)] border-[var(--status-info-border)]",
   amber:
-    "bg-[var(--color-warning-bg)] text-[var(--color-warning)] border-[var(--color-warning-border)]",
+    "bg-[var(--status-warning-bg)] text-[var(--status-warning)] border-[var(--status-warning-border)]",
 };
 
 export const Badge: React.FC<BadgeProps> = ({
@@ -54,7 +60,7 @@ export const Badge: React.FC<BadgeProps> = ({
 }) => {
   return (
     <span
-      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-[var(--radius-full)] text-xs font-semibold border whitespace-nowrap ${VARIANT_STYLES[variant]} ${className}`}
+      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-[var(--radius-pill)] text-xs font-semibold border whitespace-nowrap ${VARIANT_STYLES[variant]} ${className}`}
     >
       {icon && (
         <span className="inline-flex items-center shrink-0" aria-hidden="true">

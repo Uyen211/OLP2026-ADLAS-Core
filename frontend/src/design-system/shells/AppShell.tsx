@@ -223,29 +223,35 @@ export const AppShell: React.FC<AppShellProps> = ({
   const mobileBarItems = navItems.slice(0, 4);
 
   const sidebarContent = (
-    <div className="flex flex-col h-full bg-[var(--color-paper-white)] border-r border-[var(--color-border)]">
+    <div className="flex flex-col h-full bg-[var(--color-sky-mist)] border-r border-[var(--border-subtle)]">
       {/* Brand Header */}
-      <div className="h-[var(--topbar-height)] px-5 flex items-center justify-between border-b border-[var(--color-border)]">
+      <div className="h-[var(--topbar-height)] px-5 flex items-center justify-between bg-[var(--color-canvas)] border-b border-[var(--border-subtle)]">
         <Link
           to="/courses"
-          className="inline-flex items-center gap-2.5 text-[var(--color-ink)] hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] focus-visible:outline-offset-2 rounded-[var(--radius-sm)]"
+          className="inline-flex items-center gap-2.5 text-[var(--ink-primary)] hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] focus-visible:outline-offset-2 rounded-[var(--radius-sm)]"
           onClick={() => setMobileMenuOpen(false)}
         >
-          <div className="w-8 h-8 rounded-[var(--radius-md)] bg-[var(--color-primary)] text-[var(--color-on-primary)] font-display font-semibold text-sm flex items-center justify-center">
+          <div
+            translate="no"
+            className="w-8 h-8 rounded-[var(--radius-md)] bg-[var(--color-solar)] text-[var(--ink-on-solar)] font-display font-bold text-sm flex items-center justify-center shadow-[var(--shadow-xs)]"
+          >
             A
           </div>
           <div>
-            <span className="font-display font-semibold text-base tracking-tight block leading-none text-[var(--color-ink)]">
+            <span
+              translate="no"
+              className="font-display font-bold text-base tracking-tight block leading-none text-[var(--ink-primary)]"
+            >
               ADLAS
             </span>
-            <span className="text-[11px] font-medium text-[var(--color-muted-ink)]">
+            <span className="text-[12px] font-medium text-[var(--ink-secondary)]">
               Học tập &amp; Thẩm định
             </span>
           </div>
         </Link>
         <button
           type="button"
-          className="lg:hidden p-1.5 rounded-[var(--radius-md)] text-[var(--color-muted-ink)] hover:text-[var(--color-ink)] hover:bg-[var(--color-warm-sand)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] focus-visible:outline-offset-2"
+          className="lg:hidden p-1.5 rounded-[var(--radius-md)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--color-sky-mist)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] focus-visible:outline-offset-2"
           onClick={() => setMobileMenuOpen(false)}
           aria-label="Đóng thanh điều hướng"
         >
@@ -255,28 +261,31 @@ export const AppShell: React.FC<AppShellProps> = ({
 
       {/* Course Context Card when inside a course */}
       {courseId && (
-        <div className="p-4 border-b border-[var(--color-border)] space-y-2.5">
+        <div className="p-4 border-b border-[var(--border-subtle)] space-y-2.5">
           <Link
             to="/courses"
             onClick={() => {
               clearActiveCourse();
               setMobileMenuOpen(false);
             }}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--color-cobalt)] hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] focus-visible:outline-offset-2 rounded-[var(--radius-sm)]"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--color-sky-link)] hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] focus-visible:outline-offset-2 rounded-[var(--radius-sm)]"
           >
             <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Quay lại danh sách môn</span>
           </Link>
-          <div className="rounded-[var(--radius-md)] bg-[var(--color-paper)] border border-[var(--color-border)] p-3 space-y-1">
+          <div className="rounded-[var(--radius-md)] bg-[var(--color-canvas)] border border-[var(--border-sky)] p-3 space-y-1 shadow-[var(--shadow-xs)]">
             {courseCode && (
-              <span className="inline-block px-2 py-0.5 rounded-[var(--radius-sm)] bg-[var(--color-warm-sand)] text-[var(--color-ink)] font-mono text-[11px] font-medium">
+              <span
+                translate="no"
+                className="inline-block px-2 py-0.5 rounded-[var(--radius-sm)] bg-[var(--color-sky-mist)] text-[var(--ink-primary)] font-mono text-xs font-medium"
+              >
                 {courseCode}
               </span>
             )}
-            <p className="text-sm font-semibold text-[var(--color-ink)] line-clamp-2">
+            <p className="text-sm font-semibold text-[var(--ink-primary)] line-clamp-2">
               {courseTitle || activeCourseName || "Không gian môn học"}
             </p>
-            <p className="text-[11px] font-medium text-[var(--color-muted-ink)]">
+            <p className="text-xs font-medium text-[var(--ink-secondary)]">
               Vai trò: {isCourseInstructor ? "Giảng viên / Trợ giảng" : "Sinh viên"}
             </p>
           </div>
@@ -288,7 +297,7 @@ export const AppShell: React.FC<AppShellProps> = ({
         className="flex-1 p-3 space-y-1 overflow-y-auto scroll-contain"
         aria-label="Điều hướng chính"
       >
-        <p className="px-3 pb-1 text-[11px] font-medium uppercase tracking-wider text-[var(--color-muted-ink)]">
+        <p className="px-3 pb-1 text-xs font-semibold uppercase tracking-wider text-[var(--ink-secondary)]">
           {courseId ? "Không gian môn học" : "Điều hướng"}
         </p>
         {navItems.map((item) => {
@@ -299,21 +308,21 @@ export const AppShell: React.FC<AppShellProps> = ({
               to={item.to}
               aria-current={active ? "page" : undefined}
               onClick={() => setMobileMenuOpen(false)}
-              className={`relative flex items-center gap-3 px-3.5 py-2.5 rounded-[var(--radius-md)] text-sm font-medium transition-colors duration-[var(--duration-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] focus-visible:outline-offset-2 ${
+              className={`relative flex items-center gap-3 px-3.5 py-2.5 rounded-[var(--radius-md)] text-sm transition-colors duration-[var(--duration-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] focus-visible:outline-offset-2 ${
                 active
-                  ? "bg-[var(--color-info-bg)] text-[var(--color-cobalt)] font-semibold"
-                  : "text-[var(--color-ink)] hover:bg-[var(--color-warm-sand)]/60"
+                  ? "bg-[var(--color-canvas)] text-[var(--ink-primary)] font-semibold shadow-[var(--shadow-xs)] border border-[var(--border-sky)]"
+                  : "text-[var(--ink-primary)] font-medium hover:bg-[var(--color-canvas)]/70"
               }`}
             >
               {active && (
                 <span
-                  className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-[var(--color-cobalt)]"
+                  className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-[var(--color-solar)]"
                   aria-hidden="true"
                 />
               )}
               <span
                 className={
-                  active ? "text-[var(--color-cobalt)]" : "text-[var(--color-muted-ink)]"
+                  active ? "text-[var(--ink-solar-text)]" : "text-[var(--ink-secondary)]"
                 }
               >
                 {item.icon}
@@ -325,13 +334,13 @@ export const AppShell: React.FC<AppShellProps> = ({
       </nav>
 
       {/* Bottom User Card */}
-      <div className="p-3 border-t border-[var(--color-border)] bg-[var(--color-paper)]/60 space-y-2">
+      <div className="p-3 border-t border-[var(--border-subtle)] bg-[var(--color-sky-whisper)] space-y-2">
         <Link
           to="/profile"
           onClick={() => setMobileMenuOpen(false)}
-          className="flex items-center gap-2.5 p-2 rounded-[var(--radius-md)] hover:bg-[var(--color-warm-sand)]/60 transition-colors duration-[var(--duration-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] focus-visible:outline-offset-2"
+          className="flex items-center gap-2.5 p-2 rounded-[var(--radius-md)] hover:bg-[var(--color-canvas)] transition-colors duration-[var(--duration-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] focus-visible:outline-offset-2"
         >
-          <div className="w-9 h-9 rounded-[var(--radius-full)] bg-[var(--color-ink)] text-[var(--color-paper-white)] flex items-center justify-center text-xs font-semibold shrink-0">
+          <div className="w-9 h-9 rounded-[var(--radius-full)] bg-[var(--color-navy)] text-[var(--ink-on-navy)] flex items-center justify-center text-xs font-semibold shrink-0">
             {me?.full_name ? (
               me.full_name.slice(0, 2).toUpperCase()
             ) : (
@@ -339,10 +348,10 @@ export const AppShell: React.FC<AppShellProps> = ({
             )}
           </div>
           <div className="min-w-0 flex-1">
-            <p className="text-xs font-semibold text-[var(--color-ink)] truncate">
+            <p className="text-xs font-semibold text-[var(--ink-primary)] truncate">
               {me?.full_name || "Người dùng"}
             </p>
-            <p className="text-[11px] font-mono text-[var(--color-muted-ink)] truncate tabular-nums">
+            <p className="text-xs font-mono text-[var(--ink-secondary)] truncate tabular-nums">
               {me?.user_code || me?.email || ""}
             </p>
           </div>
@@ -350,7 +359,7 @@ export const AppShell: React.FC<AppShellProps> = ({
         <button
           type="button"
           onClick={handleLogout}
-          className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-[var(--radius-md)] text-xs font-semibold text-[var(--color-danger)] bg-[var(--color-danger-bg)] border border-[var(--color-danger-border)] hover:opacity-90 transition-opacity duration-[var(--duration-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] focus-visible:outline-offset-2"
+          className="btn-tactile w-full flex items-center justify-center gap-2 px-3 py-2 rounded-[var(--radius-md)] text-xs font-semibold text-[var(--status-danger)] bg-[var(--status-danger-bg)] border border-[var(--status-danger-border)] hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] focus-visible:outline-offset-2"
         >
           <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
           <span>Đăng xuất</span>
@@ -360,8 +369,8 @@ export const AppShell: React.FC<AppShellProps> = ({
   );
 
   return (
-    <div className="min-h-screen bg-[var(--color-paper)] text-[var(--color-ink)] flex">
-      {/* Desktop Fixed Sidebar */}
+    <div className="min-h-screen bg-[var(--color-sky-whisper)] text-[var(--ink-primary)] flex">
+      {/* Desktop Fixed Sidebar (260px) */}
       <aside className="hidden lg:block w-[var(--sidebar-width)] shrink-0 sticky top-0 h-screen">
         {sidebarContent}
       </aside>
@@ -369,12 +378,12 @@ export const AppShell: React.FC<AppShellProps> = ({
       {/* Mobile Drawer Sidebar */}
       {mobileMenuOpen && (
         <div
-          className="fixed inset-0 z-[var(--z-drawer)] lg:hidden flex bg-[var(--color-ink)]/45"
+          className="fixed inset-0 z-[var(--z-drawer)] lg:hidden flex bg-[rgba(15,34,54,0.42)] backdrop-blur-[2px]"
           onMouseDown={(e) => {
             if (e.target === e.currentTarget) setMobileMenuOpen(false);
           }}
         >
-          <aside className="w-[var(--sidebar-width)] h-full shadow-[var(--elevation-2)]">
+          <aside className="w-[var(--sidebar-width)] h-full shadow-[var(--shadow-lg)]">
             {sidebarContent}
           </aside>
         </div>
@@ -382,13 +391,13 @@ export const AppShell: React.FC<AppShellProps> = ({
 
       {/* Main Content Area */}
       <div className="flex-1 min-w-0 flex flex-col">
-        {/* Sticky TopBar (z-index: 100) */}
-        <header className="sticky top-0 z-[var(--z-sticky)] h-[var(--topbar-height)] bg-[var(--color-paper-white)] border-b border-[var(--color-border)] px-4 sm:px-6 flex items-center justify-between gap-4">
+        {/* Sticky TopBar (60px, translucent white per DESIGN-CORE.md §9) */}
+        <header className="sticky top-0 z-[var(--z-sticky)] h-[var(--topbar-height)] bg-[rgba(255,255,255,0.94)] backdrop-blur-[8px] border-b border-[var(--border-subtle)] px-4 sm:px-6 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
-              className="lg:hidden p-2 rounded-[var(--radius-md)] text-[var(--color-ink)] hover:bg-[var(--color-warm-sand)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] focus-visible:outline-offset-2"
+              className="lg:hidden p-2 rounded-[var(--radius-md)] text-[var(--ink-primary)] hover:bg-[var(--color-sky-mist)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] focus-visible:outline-offset-2"
               aria-label="Mở thanh điều hướng"
             >
               <Menu className="w-5 h-5" aria-hidden="true" />
@@ -396,28 +405,28 @@ export const AppShell: React.FC<AppShellProps> = ({
 
             <nav
               aria-label="Breadcrumb"
-              className="flex items-center gap-1.5 text-sm min-w-0 overflow-x-auto"
+              className="flex items-center gap-1.5 text-[13px] min-w-0 overflow-x-auto"
             >
               <Link
                 to="/courses"
-                className="font-medium text-[var(--color-muted-ink)] hover:text-[var(--color-cobalt)] whitespace-nowrap focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] focus-visible:outline-offset-2 rounded-[var(--radius-sm)]"
+                className="font-medium text-[var(--ink-secondary)] hover:text-[var(--color-sky-link)] whitespace-nowrap focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] focus-visible:outline-offset-2 rounded-[var(--radius-sm)]"
               >
                 Trang chủ
               </Link>
               {breadcrumbs.map((crumb, idx) => (
                 <React.Fragment key={`${crumb.label}-${idx}`}>
-                  <span className="text-[var(--color-border-control)]" aria-hidden="true">
+                  <span className="text-[var(--ink-muted)]" aria-hidden="true">
                     /
                   </span>
                   {crumb.to ? (
                     <Link
                       to={crumb.to}
-                      className="font-medium text-[var(--color-muted-ink)] hover:text-[var(--color-cobalt)] whitespace-nowrap truncate max-w-[200px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] focus-visible:outline-offset-2 rounded-[var(--radius-sm)]"
+                      className="font-medium text-[var(--ink-secondary)] hover:text-[var(--color-sky-link)] whitespace-nowrap truncate max-w-[200px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] focus-visible:outline-offset-2 rounded-[var(--radius-sm)]"
                     >
                       {crumb.label}
                     </Link>
                   ) : (
-                    <span className="font-semibold text-[var(--color-ink)] whitespace-nowrap truncate max-w-[240px]">
+                    <span className="font-semibold text-[var(--ink-primary)] whitespace-nowrap truncate max-w-[240px]">
                       {crumb.label}
                     </span>
                   )}
@@ -429,7 +438,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           <div className="flex items-center gap-2.5 shrink-0">
             {headerActions}
             <NotificationsButton />
-            <span className="hidden sm:inline-flex items-center px-2.5 py-1 rounded-[var(--radius-full)] bg-[var(--color-warm-sand)] border border-[var(--color-border)] text-xs font-semibold text-[var(--color-ink)]">
+            <span className="hidden sm:inline-flex items-center px-2.5 py-1 rounded-[var(--radius-pill)] bg-[var(--color-sky-mist)] border border-[var(--border-sky)] text-xs font-semibold text-[var(--ink-primary)]">
               {isAdmin
                 ? "Quản trị viên"
                 : isCourseInstructor
@@ -439,15 +448,15 @@ export const AppShell: React.FC<AppShellProps> = ({
           </div>
         </header>
 
-        {/* Page Body */}
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 pb-20 lg:pb-8 max-w-[1440px] w-full mx-auto">
+        {/* Page Body (max-w-[1320px] per DESIGN-CORE.md §4) */}
+        <main className="flex-1 px-4 py-6 sm:px-6 lg:py-8 pb-24 lg:pb-10 max-w-[var(--content-max-width)] w-full mx-auto">
           {children}
         </main>
 
-        {/* Mobile Primary Navigation Bar (EXPERIENCE.md §5) */}
+        {/* Mobile Primary Navigation Bar */}
         <nav
           aria-label="Điều hướng nhanh di động"
-          className="lg:hidden fixed bottom-0 inset-x-0 z-[var(--z-sticky)] bg-[var(--color-paper-white)] border-t border-[var(--color-border)] px-2 py-1 flex items-center justify-around"
+          className="lg:hidden fixed bottom-0 inset-x-0 z-[var(--z-sticky)] bg-[var(--color-canvas)] border-t border-[var(--border-subtle)] px-2 py-1 flex items-center justify-around"
         >
           {mobileBarItems.map((item) => {
             const active = isNavActive(item);
@@ -456,15 +465,15 @@ export const AppShell: React.FC<AppShellProps> = ({
                 key={item.to}
                 to={item.to}
                 aria-current={active ? "page" : undefined}
-                className={`relative flex flex-col items-center justify-center gap-0.5 px-2 py-1.5 min-h-[44px] min-w-[56px] rounded-[var(--radius-sm)] text-[11px] font-medium transition-colors ${
+                className={`relative flex flex-col items-center justify-center gap-0.5 px-2 py-1.5 min-h-[44px] min-w-[56px] rounded-[var(--radius-sm)] text-[12px] transition-colors ${
                   active
-                    ? "text-[var(--color-cobalt)] font-semibold"
-                    : "text-[var(--color-muted-ink)]"
+                    ? "text-[var(--ink-primary)] font-semibold"
+                    : "text-[var(--ink-secondary)] font-medium"
                 }`}
               >
                 {active && (
                   <span
-                    className="absolute top-0 inset-x-3 h-[2px] rounded-full bg-[var(--color-cobalt)]"
+                    className="absolute top-0 inset-x-3 h-[2px] rounded-full bg-[var(--color-solar)]"
                     aria-hidden="true"
                   />
                 )}
@@ -476,7 +485,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           <button
             type="button"
             onClick={() => setMobileMenuOpen(true)}
-            className="flex flex-col items-center justify-center gap-0.5 px-2 py-1.5 min-h-[44px] min-w-[56px] rounded-[var(--radius-sm)] text-[11px] font-medium text-[var(--color-muted-ink)]"
+            className="flex flex-col items-center justify-center gap-0.5 px-2 py-1.5 min-h-[44px] min-w-[56px] rounded-[var(--radius-sm)] text-[12px] font-medium text-[var(--ink-secondary)]"
             aria-label="Thêm mục điều hướng"
           >
             <Menu className="w-4 h-4" aria-hidden="true" />

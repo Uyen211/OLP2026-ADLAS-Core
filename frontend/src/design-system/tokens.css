@@ -2,85 +2,122 @@
 /* Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track */
 
 /* ==========================================================================
-   PAPER / PLAY — Design System v1.1 Canonical Tokens
-   Strict source of truth aligned with DESIGN.md v1.1.
-   All fonts are strictly self-hosted via @fontsource/*.
+   CRISP SKY & SOLAR ACADEMY — Official ADLAS Design System Tokens
+   Strict source of truth aligned with DESIGN-CORE.md.
+   All fonts are strictly self-hosted via @fontsource/* (Zero CDN / PoF).
    ========================================================================== */
 
 :root {
-  /* ------------------------------------------------------------------------
-     1. Core Light Theme Colors (DESIGN.md v1.1 Exact Values)
-     ------------------------------------------------------------------------ */
-  --color-primary: #F16B45;
-  --color-on-primary: #252821;
-  --color-primary-hover: #F58260;
-
-  --color-paper: #F5F1E8;
-  --color-paper-white: #FFFEFA;
-  --color-warm-sand: #E8DFCE;
-  --color-soft-lavender: #E7E2F6;
-  --color-citrus-lime: #D7E66B;
-
-  --color-ink: #252821;
-  --color-muted-ink: #5C5E56;
-  --color-coral-text: #A8421F;
-
-  --color-cobalt: #4055C0;
-  --color-on-cobalt: #FFFEFA;
-
-  --color-border: #DED9CE;
-  --color-border-control: #7E7A6C;
-  --color-focus: #4055C0;
-
-  /* Semantic Status Colors */
-  --color-success: #1F6642;
-  --color-success-bg: #EBF5EF;
-  --color-success-border: rgba(31, 102, 66, 0.30);
-
-  --color-warning: #84520F;
-  --color-warning-bg: #FDF4E7;
-  --color-warning-border: rgba(132, 82, 15, 0.32);
-
-  --color-danger: #A8352D;
-  --color-on-danger: #FFFEFA;
-  --color-danger-bg: #FCEEEB;
-  --color-danger-border: rgba(168, 53, 45, 0.30);
-
-  --color-info: #4055C0;
-  --color-info-bg: #EEF1FB;
-  --color-info-border: rgba(64, 85, 192, 0.30);
-
-  --color-ai: #6248A8;
-  --color-ai-surface: var(--color-soft-lavender);
-  --color-ai-border: rgba(98, 72, 168, 0.28);
-
-  /* Surface Elevation Helpers (Light) */
-  --color-surface-elevated: #FFFEFA;
-  --color-on-accent: #252821;
+  color-scheme: light;
 
   /* ------------------------------------------------------------------------
-     2. Typography Scale (Strictly Local @fontsource/* Families)
+     1. Core 8 Approved Brand Swatches (DESIGN-CORE.md §2.1)
      ------------------------------------------------------------------------ */
-  --font-display: "Outfit", "Poppins", Georgia, serif;
-  --font-body: "DM Sans", "Roboto", system-ui, -apple-system, sans-serif;
+  --color-canvas: #FFFFFF;
+  --color-sky-whisper: #F5FBFD;
+  --color-sky-page: #F7FAFC;
+  --color-sky-mist: #EAF6FA;
+  --color-sky-ice: #C4E9F2;
+  --color-cerulean: #7FBBDD;
+  --color-navy: #0F2236;
+  --color-solar: #F58B05;
+  --color-sunshine: #FFC22F;
+
+  /* ------------------------------------------------------------------------
+     2. Functional & Accessibility-Support Tokens (DESIGN-CORE.md §2.2)
+     ------------------------------------------------------------------------ */
+  --ink-primary: #0F2236;
+  --ink-secondary: #4A5F75;
+  --ink-muted: #62778C;
+  --ink-on-solar: #0F2236; /* ~7.5:1 WCAG AA on #F58B05; never white text */
+  --ink-on-navy: #FFFFFF;
+  --ink-solar-text: #9A5200; /* ~5.5:1 AA-safe darkened amber on #FFFFFF */
+
+  --color-sky-link: #1D70B8; /* ~5.2:1 WCAG AA accessible blue */
+  --color-teal-accent: #0D9488;
+  --color-solar-gold: #F5B700;
+
+  --border-subtle: rgba(15, 34, 54, 0.10);
+  --border-default: rgba(15, 34, 54, 0.16);
+  --border-strong: rgba(15, 34, 54, 0.28);
+  --border-sky: rgba(127, 187, 221, 0.55);
+
+  /* Interactive States */
+  --solar-hover: #DC7A04;
+  --solar-active: #C26B03;
+  --navy-hover: #1A3552;
+
+  /* Pedagogical & System Status */
+  --status-success: #15803D;
+  --status-success-bg: #ECFDF5;
+  --status-success-border: rgba(21, 128, 61, 0.28);
+
+  --status-warning: #B45309;
+  --status-warning-bg: #FFFBEB;
+  --status-warning-border: rgba(180, 83, 9, 0.28);
+
+  --status-danger: #B91C1C;
+  --status-danger-bg: #FEF2F2;
+  --status-danger-border: rgba(185, 28, 28, 0.28);
+
+  --status-info: #1D70B8;
+  --status-info-bg: #EAF6FA;
+  --status-info-border: rgba(29, 112, 184, 0.28);
+
+  /* Canonical Primary / Semantic Aliases */
+  --color-primary: var(--color-solar);
+  --color-on-primary: var(--ink-on-solar);
+  --color-primary-hover: var(--solar-hover);
+  --color-primary-active: var(--solar-active);
+
+  --color-focus: var(--ink-primary);
+
+  --color-success: var(--status-success);
+  --color-success-bg: var(--status-success-bg);
+  --color-success-border: var(--status-success-border);
+
+  --color-warning: var(--status-warning);
+  --color-warning-bg: var(--status-warning-bg);
+  --color-warning-border: var(--status-warning-border);
+
+  --color-danger: var(--status-danger);
+  --color-on-danger: #FFFFFF;
+  --color-danger-bg: var(--status-danger-bg);
+  --color-danger-border: var(--status-danger-border);
+
+  --color-info: var(--status-info);
+  --color-info-bg: var(--status-info-bg);
+  --color-info-border: var(--status-info-border);
+
+  --color-ai: #0D9488;
+  --color-ai-surface: var(--color-sky-mist);
+  --color-ai-border: rgba(13, 148, 136, 0.30);
+
+  --color-surface-elevated: var(--color-canvas);
+  --color-on-accent: var(--ink-primary);
+
+  /* ------------------------------------------------------------------------
+     3. Typography Scale (Strictly Local @fontsource/* Families)
+     ------------------------------------------------------------------------ */
+  --font-display: "Space Grotesk", "Be Vietnam Pro", system-ui, -apple-system, sans-serif;
+  --font-body: "Be Vietnam Pro", "DM Sans", system-ui, -apple-system, sans-serif;
+  --font-handwriting: "Caveat", cursive;
+  --font-accent: var(--font-handwriting);
   --font-data: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  --text-display-xl: 3rem;      /* 48px */
-  --text-display-l: 2.5rem;     /* 40px */
-  --text-h1: 2rem;              /* 32px */
-  --text-h2: 1.5rem;            /* 24px */
-  --text-h3: 1.25rem;           /* 20px */
-  --text-h4: 1rem;              /* 16px */
-  --text-body-l: 1rem;          /* 16px */
-  --text-body-m: 0.875rem;      /* 14px */
-  --text-body-s: 0.8125rem;     /* 13px */
+  --text-display: 2.25rem;      /* 36px */
+  --text-h1: 1.75rem;           /* 28px */
+  --text-h2: 1.25rem;           /* 20px */
+  --text-h3: 1rem;              /* 16px */
+  --text-body: 1rem;            /* 16px */
+  --text-ui: 0.875rem;          /* 14px */
   --text-caption: 0.75rem;      /* 12px */
-  --text-micro: 0.6875rem;      /* 11px */
+  --text-accent-note: 1.25rem;  /* 20px */
   --text-data: 0.8125rem;       /* 13px */
 
   /* ------------------------------------------------------------------------
-     3. Spacing Scale (4px Base Unit) & Layout Dimensions
+     4. Spacing Scale (8px Primary Rhythm, 4px Half-Step) & Shell Dimensions
      ------------------------------------------------------------------------ */
   --space-1: 4px;
   --space-2: 8px;
@@ -95,243 +132,212 @@
   --space-20: 80px;
 
   --topbar-height: 60px;
-  --sidebar-width: 272px;
+  --sidebar-width: 260px;
+  --content-max-width: 1320px;
 
   /* ------------------------------------------------------------------------
-     4. Exact Border Radii (DESIGN.md v1.1)
+     5. Border Radii (DESIGN-CORE.md §5.1 — Concentric Scale)
      ------------------------------------------------------------------------ */
   --radius-none: 0px;
-  --radius-sm: 4px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
-  --radius-xl: 12px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 18px;
+  --radius-pill: 9999px;
   --radius-full: 9999px;
 
   /* ------------------------------------------------------------------------
-     5. Elevation Shadows & Z-Index Layers (DESIGN.md v1.1)
+     6. L0–L4 Elevation Shadows & Z-Index Layers (DESIGN-CORE.md §5.2 & §6)
      ------------------------------------------------------------------------ */
-  --elevation-0: none;
-  --elevation-1: 0 2px 8px rgb(37 40 33 / 0.10);
-  --elevation-2: 0 8px 24px rgb(37 40 33 / 0.16);
+  --shadow-none: none;
+  --shadow-xs: 0 1px 2px rgba(15, 34, 54, 0.05);
+  --shadow-sm: 0 2px 6px rgba(15, 34, 54, 0.06), 0 1px 2px rgba(15, 34, 54, 0.04);
+  --shadow-md: 0 8px 20px rgba(15, 34, 54, 0.08), 0 2px 6px rgba(15, 34, 54, 0.04);
+  --shadow-lg: 0 16px 36px rgba(15, 34, 54, 0.12), 0 4px 12px rgba(15, 34, 54, 0.05);
 
-  --shadow-card: var(--elevation-0);
-  --shadow-popover: var(--elevation-1);
-  --shadow-modal: var(--elevation-2);
-  --shadow-elevated: var(--elevation-2);
+  --elevation-0: var(--shadow-none);
+  --elevation-1: var(--shadow-sm);
+  --elevation-2: var(--shadow-lg);
+
+  --shadow-card: var(--shadow-xs);
+  --shadow-popover: var(--shadow-md);
+  --shadow-modal: var(--shadow-lg);
+  --shadow-elevated: var(--shadow-lg);
 
   --z-base: 0;
-  --z-sticky: 100;
+  --z-sticky: 30;
   --z-dropdown: 200;
   --z-drawer: 300;
   --z-dialog: 400;
   --z-toast: 500;
 
   /* ------------------------------------------------------------------------
-     6. Motion Durations & Easing (DESIGN.md v1.1)
+     7. Motion Durations & Easing (MOTION-AND-EFFECTS.md §2)
      ------------------------------------------------------------------------ */
   --duration-hover: 120ms;
   --duration-button: 150ms;
   --duration-dropdown: 180ms;
   --duration-drawer: 220ms;
-  --duration-page: 220ms;
+  --duration-page: 240ms;
   --duration-progress: 400ms;
 
   --ease-out: cubic-bezier(0.2, 0, 0, 1);
   --ease-in: cubic-bezier(0.3, 0, 1, 1);
   --ease-in-out: ease-in-out;
 
-  /* Motion legacy aliases */
   --duration-fast: var(--duration-hover);
   --duration-panel: var(--duration-drawer);
   --duration-exit: var(--duration-button);
 
   /* ------------------------------------------------------------------------
-     7. Backward-Compatibility Aliases (Preserved through Phase 5 Migration)
+     8. Backward-Compatibility Aliases (Clean Bridge for Unmigrated Pages)
      ------------------------------------------------------------------------ */
-  --color-coral: var(--color-primary);
-  --color-coral-hover: var(--color-primary-hover);
-  --color-coral-soft: var(--color-warm-sand);
-  --color-coral-ink: var(--color-coral-text);
+  --color-paper: var(--color-sky-page);
+  --color-paper-white: var(--color-canvas);
+  --color-warm-sand: var(--color-sky-mist);
+  --color-soft-lavender: var(--color-sky-mist);
+  --color-citrus-lime: var(--color-sunshine);
 
-  --color-cobalt-hover: var(--color-cobalt);
-  --color-cobalt-soft: var(--color-info-bg);
-  --color-cobalt-deep: var(--color-cobalt);
+  --color-ink: var(--ink-primary);
+  --color-muted-ink: var(--ink-secondary);
+  --color-coral-text: var(--ink-solar-text);
 
-  --color-citrus: var(--color-citrus-lime);
-  --color-citrus-hover: var(--color-citrus-lime);
-  --color-citrus-soft: var(--color-warm-sand);
-  --color-citrus-ink: var(--color-ink);
+  --color-cobalt: var(--color-sky-link);
+  --color-on-cobalt: #FFFFFF;
 
-  --color-paper-subtle: var(--color-warm-sand);
-  --color-paper-muted: var(--color-warm-sand);
-  --color-ink-secondary: var(--color-muted-ink);
-  --color-placeholder-ink: var(--color-muted-ink);
-  --color-on-ink: var(--color-paper-white);
-  --color-border-strong: var(--color-border-control);
-  --color-border-soft: var(--color-border);
+  --color-border: var(--border-subtle);
+  --color-border-control: var(--border-default);
 
-  --color-sky-ice: var(--color-info-bg);
-  --color-sky-cerulean: var(--color-cobalt);
-  --color-sky-deep: var(--color-cobalt);
-  --color-amber-vivid: var(--color-primary);
-  --color-amber-hover: var(--color-primary-hover);
-  --color-gold-sun: var(--color-citrus-lime);
-  --color-accent-ink: var(--color-coral-text);
-  --color-gold-ink: var(--color-ink);
+  --color-coral: var(--color-solar);
+  --color-coral-hover: var(--solar-hover);
+  --color-coral-soft: var(--color-sky-mist);
+  --color-coral-ink: var(--ink-solar-text);
 
-  --surface-base: var(--color-paper-white);
-  --surface-tint: var(--color-paper);
-  --surface-subtle: var(--color-warm-sand);
-  --surface-container: var(--color-paper-white);
-  --surface-muted: var(--color-warm-sand);
+  --color-cobalt-hover: var(--color-navy);
+  --color-cobalt-soft: var(--color-sky-mist);
+  --color-cobalt-deep: var(--color-navy);
 
-  --text-primary: var(--color-ink);
-  --text-secondary: var(--color-muted-ink);
-  --text-muted: var(--color-muted-ink);
-  --text-placeholder: var(--color-muted-ink);
+  --color-citrus: var(--color-sunshine);
+  --color-citrus-hover: var(--color-solar-gold);
+  --color-citrus-soft: var(--color-sky-mist);
+  --color-citrus-ink: var(--ink-primary);
 
-  --border-default: var(--color-border);
-  --border-strong: var(--color-border-control);
-  --border-sky: var(--color-border);
+  --color-paper-subtle: var(--color-sky-whisper);
+  --color-paper-muted: var(--color-sky-mist);
+  --color-ink-secondary: var(--ink-secondary);
+  --color-placeholder-ink: var(--ink-muted);
+  --color-on-ink: #FFFFFF;
+  --color-border-strong: var(--border-strong);
+  --color-border-soft: var(--border-subtle);
 
-  --color-correct: var(--color-success);
-  --color-correct-bg: var(--color-success-bg);
-  --color-correct-border: var(--color-success-border);
-  --color-incorrect: var(--color-danger);
-  --color-incorrect-bg: var(--color-danger-bg);
-  --color-incorrect-border: var(--color-danger-border);
+  --color-sky-cerulean: var(--color-cerulean);
+  --color-sky-deep: var(--color-sky-link);
+  --color-amber-vivid: var(--color-solar);
+  --color-amber-hover: var(--solar-hover);
+  --color-gold-sun: var(--color-sunshine);
+  --color-accent-ink: var(--ink-solar-text);
+  --color-gold-ink: var(--ink-primary);
+
+  --surface-base: var(--color-canvas);
+  --surface-tint: var(--color-sky-whisper);
+  --surface-subtle: var(--color-sky-mist);
+  --surface-container: var(--color-canvas);
+  --surface-muted: var(--color-sky-mist);
+
+  --text-primary: var(--ink-primary);
+  --text-secondary: var(--ink-secondary);
+  --text-muted: var(--ink-muted);
+  --text-placeholder: var(--ink-muted);
+
+  --color-correct: var(--status-success);
+  --color-correct-bg: var(--status-success-bg);
+  --color-correct-border: var(--status-success-border);
+  --color-incorrect: var(--status-danger);
+  --color-incorrect-bg: var(--status-danger-bg);
+  --color-incorrect-border: var(--status-danger-border);
 
   /* Legacy design-system (edu.*) aliases */
-  --edu-surface: var(--color-paper-white);
-  --edu-surface-tint: var(--color-paper);
-  --edu-surface-subtle: var(--color-warm-sand);
-  --edu-surface-container: var(--color-paper-white);
-  --edu-amber-deep: var(--color-coral-text);
-  --edu-amber-honey: var(--color-primary);
-  --edu-teal-sea: var(--color-cobalt);
-  --edu-sky-blue: var(--color-info-bg);
-  --edu-butter-soft: var(--color-citrus-lime);
-  --edu-sky-ice: var(--color-info-bg);
-  --edu-sky-cerulean: var(--color-cobalt);
-  --edu-border: var(--color-border);
-  --edu-border-sky: var(--color-border);
-  --edu-amber-vivid: var(--color-primary);
-  --edu-gold-sun: var(--color-citrus-lime);
-  --edu-accent-ink: var(--color-coral-text);
-  --edu-gold-ink: var(--color-ink);
-  --edu-primary: var(--color-ink);
-  --edu-on-primary: var(--color-paper-white);
-  --edu-muted: var(--color-muted-ink);
-  --edu-correct: var(--color-success);
-  --edu-correct-bg: var(--color-success-bg);
-  --edu-incorrect: var(--color-danger);
-  --edu-incorrect-bg: var(--color-danger-bg);
-  --edu-hint-bg: var(--color-warning-bg);
-  --edu-hint-border: var(--color-warning);
+  --edu-surface: var(--color-canvas);
+  --edu-surface-tint: var(--color-sky-whisper);
+  --edu-surface-subtle: var(--color-sky-mist);
+  --edu-surface-container: var(--color-canvas);
+  --edu-amber-deep: var(--ink-solar-text);
+  --edu-amber-honey: var(--color-solar);
+  --edu-teal-sea: var(--color-teal-accent);
+  --edu-sky-blue: var(--color-sky-ice);
+  --edu-butter-soft: var(--color-sunshine);
+  --edu-sky-ice: var(--color-sky-ice);
+  --edu-sky-cerulean: var(--color-cerulean);
+  --edu-border: var(--border-subtle);
+  --edu-border-sky: var(--border-sky);
+  --edu-amber-vivid: var(--color-solar);
+  --edu-gold-sun: var(--color-sunshine);
+  --edu-accent-ink: var(--ink-solar-text);
+  --edu-gold-ink: var(--ink-primary);
+  --edu-primary: var(--ink-primary);
+  --edu-on-primary: #FFFFFF;
+  --edu-muted: var(--ink-secondary);
+  --edu-correct: var(--status-success);
+  --edu-correct-bg: var(--status-success-bg);
+  --edu-incorrect: var(--status-danger);
+  --edu-incorrect-bg: var(--status-danger-bg);
+  --edu-hint-bg: var(--status-warning-bg);
+  --edu-hint-border: var(--status-warning);
   --edu-radius-sm: var(--radius-sm);
   --edu-radius-md: var(--radius-md);
   --edu-radius-lg: var(--radius-lg);
-  --edu-radius-xl: var(--radius-lg);
-  --edu-radius-pill: var(--radius-full);
-  --edu-shadow-ambient: var(--elevation-1);
-  --edu-shadow-card: var(--elevation-0);
-  --edu-shadow-elevated: var(--elevation-2);
+  --edu-radius-xl: var(--radius-xl);
+  --edu-radius-pill: var(--radius-pill);
+  --edu-shadow-ambient: var(--shadow-sm);
+  --edu-shadow-card: var(--shadow-xs);
+  --edu-shadow-elevated: var(--shadow-lg);
   --edu-font-display: var(--font-display);
   --edu-font-body: var(--font-body);
-  --edu-font-script: var(--font-display);
+  --edu-font-script: var(--font-handwriting);
   --edu-font-mono: var(--font-mono);
-}
-
-/* ==========================================================================
-   Dark Theme Tokens (DESIGN.md v1.1 colors.dark — Never invert light theme)
-   ========================================================================== */
-[data-theme="dark"],
-.dark {
-  --color-paper: #191A19;
-  --color-paper-white: #242622;
-  --color-surface-elevated: #30322C;
-  --color-soft-lavender: #34304A;
-  --color-warm-sand: #3A372F;
-
-  --color-ink: #F5F1E8;
-  --color-muted-ink: #B7B7AC;
-
-  --color-primary: #FF8967;
-  --color-primary-hover: #FFA185;
-  --color-on-primary: #191A19;
-  --color-coral-text: #FF8967;
-
-  --color-cobalt: #9AA8F8;
-  --color-on-cobalt: #191A19;
-  --color-focus: #9AA8F8;
-
-  --color-citrus-lime: #D7E66B;
-  --color-on-accent: #191A19;
-
-  --color-success: #6FCF9B;
-  --color-success-bg: rgba(111, 207, 155, 0.14);
-  --color-success-border: rgba(111, 207, 155, 0.35);
-
-  --color-warning: #E5AD5C;
-  --color-warning-bg: rgba(229, 173, 92, 0.14);
-  --color-warning-border: rgba(229, 173, 92, 0.35);
-
-  --color-danger: #FF8F85;
-  --color-on-danger: #191A19;
-  --color-danger-bg: rgba(255, 143, 133, 0.14);
-  --color-danger-border: rgba(255, 143, 133, 0.35);
-
-  --color-info: #9AA8F8;
-  --color-info-bg: rgba(154, 168, 248, 0.14);
-  --color-info-border: rgba(154, 168, 248, 0.35);
-
-  --color-ai: #BBA6F0;
-  --color-ai-surface: #34304A;
-  --color-ai-border: rgba(187, 166, 240, 0.35);
-
-  --color-border: #3F423A;
-  --color-border-control: #8C8E83;
-
-  --elevation-1: 0 2px 8px rgb(0 0 0 / 0.32);
-  --elevation-2: 0 8px 24px rgb(0 0 0 / 0.48);
 }
 
 /* ==========================================================================
    Canonical Surface & Utility Patterns (Single Definition — Zero Collisions)
    ========================================================================== */
 
+/* Restricted strictly to Interactive Sketchbook & Content-Authoring canvases */
+.adlas-dot-grid,
 .edu-dot-grid {
-  background-color: var(--color-paper);
-  background-image: radial-gradient(var(--color-border) 1.25px, transparent 1.25px);
+  background-color: var(--color-canvas);
+  background-image: radial-gradient(rgba(127, 187, 221, 0.42) 1px, transparent 1px);
   background-size: 20px 20px;
 }
 
 .card-sky-tint {
-  background-color: var(--color-paper-white);
-  border: 1px solid var(--color-border);
+  background-color: var(--color-canvas);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-xs);
 }
 
 .card-solar-tint {
-  background-color: var(--color-warm-sand);
-  border: 1px solid var(--color-border);
+  background-color: var(--color-sky-mist);
+  border: 1px solid var(--border-sky);
 }
 
 .sidebar-active-solar {
-  background-color: var(--color-warm-sand);
-  border-left: 3px solid var(--color-primary);
-  color: var(--color-ink);
+  background-color: var(--color-canvas);
+  border-left: 3px solid var(--color-solar);
+  color: var(--ink-primary);
   font-weight: 600;
 }
 
-.font-script {
-  font-family: var(--font-display);
+.font-script,
+.font-handwriting {
+  font-family: var(--font-handwriting);
 }
 
 .hand-note {
-  font-family: var(--font-display);
-  font-size: 1.25rem;
+  font-family: var(--font-handwriting);
+  font-size: var(--text-accent-note);
   font-weight: 600;
-  color: var(--color-coral-text);
+  line-height: 1.2;
+  color: var(--ink-solar-text);
   display: inline-block;
 }
 
@@ -340,71 +346,73 @@
   transition: transform var(--duration-button) var(--ease-out),
     background-color var(--duration-hover) var(--ease-out),
     border-color var(--duration-hover) var(--ease-out),
-    color var(--duration-hover) var(--ease-out);
+    color var(--duration-hover) var(--ease-out),
+    box-shadow var(--duration-hover) var(--ease-out);
 }
 
 .btn-tactile:active:not(:disabled) {
-  transform: scale(0.98);
+  transform: scale(0.97);
 }
 
 .btn-amber-solar {
-  background-color: var(--color-primary);
-  color: var(--color-on-primary);
+  background-color: var(--color-solar);
+  color: var(--ink-on-solar);
   font-weight: 600;
 }
 
 .btn-amber-solar:hover:not(:disabled) {
-  background-color: var(--color-primary-hover);
+  background-color: var(--solar-hover);
 }
 
 .btn-gold-solar {
-  background-color: var(--color-citrus-lime);
-  color: var(--color-ink);
+  background-color: var(--color-sunshine);
+  color: var(--ink-primary);
   font-weight: 600;
 }
 
 .btn-sky-solar {
-  background-color: var(--color-paper-white);
-  color: var(--color-ink);
-  border: 1px solid var(--color-border-control);
+  background-color: var(--color-sky-mist);
+  color: var(--ink-primary);
+  border: 1px solid var(--border-sky);
   font-weight: 600;
 }
 
 .btn-sky-solar:hover:not(:disabled) {
-  background-color: var(--color-warm-sand);
+  background-color: var(--color-sky-ice);
 }
 
 .streak-pill-solar {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  background-color: var(--color-citrus-lime);
-  color: var(--color-ink);
+  background-color: var(--color-sunshine);
+  color: var(--ink-primary);
   font-weight: 600;
   font-size: 0.75rem;
   padding: 4px 12px;
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-pill);
 }
 
 .color-band-solar {
-  background-color: var(--color-warm-sand);
-  border-radius: var(--radius-lg);
+  background-color: var(--color-sky-mist);
+  border: 1px solid var(--border-sky);
+  border-radius: var(--radius-xl);
   padding: 28px 24px;
   position: relative;
 }
 
 .notebook-sheet-solar {
-  background: var(--color-paper-white);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  background: var(--color-canvas);
+  border: 1px solid var(--border-sky);
+  border-radius: var(--radius-lg);
   padding: 24px;
 }
 
 .sticker-sun-solar {
   width: 56px;
   height: 56px;
-  background: var(--color-primary);
-  color: var(--color-on-primary);
+  background: var(--color-solar);
+  color: var(--ink-on-solar);
   border-radius: var(--radius-full);
   display: grid;
   place-items: center;
@@ -414,8 +422,8 @@
   width: 84px;
   height: 84px;
   border-radius: var(--radius-full);
-  background: var(--color-citrus-lime);
-  color: var(--color-ink);
+  background: var(--color-sunshine);
+  color: var(--ink-primary);
   display: grid;
   place-items: center;
   text-align: center;

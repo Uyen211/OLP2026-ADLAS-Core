@@ -6,6 +6,7 @@ import { Loader2 } from "lucide-react";
 
 export type ButtonVariant =
   | "primary"
+  | "navy"
   | "secondary"
   | "tertiary"
   | "destructive"
@@ -27,35 +28,38 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
 }
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
-  /* DESIGN.md v1.1: Primary (#F16B45 fill + #252821 ink text, never white text) */
+  /* DESIGN-CORE.md §7.1: Solar Orange (#F58B05) + Deep Navy (#0F2236) ink (~7.5:1 AA) */
   primary:
-    "bg-[var(--color-primary)] text-[var(--color-on-primary)] border-transparent hover:bg-[var(--color-primary-hover)]",
-  /* DESIGN.md v1.1: Secondary (#FFFEFA fill + 1px solid #7E7A6C border-control) */
+    "bg-[var(--color-primary)] text-[var(--color-on-primary)] border-transparent hover:bg-[var(--color-primary-hover)] active:bg-[var(--color-primary-active)] shadow-[var(--shadow-xs)]",
+  /* Authoritative Secondary: Deep Navy (#0F2236) + Pure White (#FFFFFF) ink */
+  navy:
+    "bg-[var(--color-navy)] text-[var(--ink-on-navy)] border-transparent hover:bg-[var(--navy-hover)] shadow-[var(--shadow-xs)]",
+  /* Secondary: Sky Mist (#EAF6FA) + Deep Navy (#0F2236) + Sky border */
   secondary:
-    "bg-[var(--color-paper-white)] text-[var(--color-ink)] border-[var(--color-border-control)] hover:bg-[var(--color-warm-sand)]",
-  /* DESIGN.md v1.1: Tertiary (#4055C0 text-only) */
+    "bg-[var(--color-sky-mist)] text-[var(--ink-primary)] border-[var(--border-sky)] hover:bg-[var(--color-sky-ice)]",
+  /* Ghost / Tertiary: Transparent + Deep Navy ink, Sky Mist hover */
   tertiary:
-    "bg-transparent text-[var(--color-cobalt)] border-transparent hover:bg-[var(--color-info-bg)]",
-  /* DESIGN.md v1.1: Destructive (#A8352D fill + #FFFEFA text) */
+    "bg-transparent text-[var(--ink-primary)] border-transparent hover:bg-[var(--color-sky-mist)]",
+  /* Destructive: Danger Red (#B91C1C) + White ink */
   destructive:
-    "bg-[var(--color-danger)] text-[var(--color-on-danger)] border-transparent hover:opacity-90",
-  /* DESIGN.md v1.1: Icon-only (requires aria-label on consumer) */
+    "bg-[var(--status-danger)] text-[var(--color-on-danger)] border-transparent hover:opacity-90",
+  /* Icon-only: requires aria-label on consumer */
   "icon-only":
-    "bg-transparent text-[var(--color-ink)] border-transparent hover:bg-[var(--color-warm-sand)] !px-0",
+    "bg-transparent text-[var(--ink-primary)] border-transparent hover:bg-[var(--color-sky-mist)] !px-0",
 
-  /* Legacy aliases mapped to canonical variants */
+  /* Backward-compatibility aliases mapped to canonical variants */
   accent:
-    "bg-[var(--color-primary)] text-[var(--color-on-primary)] border-transparent hover:bg-[var(--color-primary-hover)]",
+    "bg-[var(--color-primary)] text-[var(--color-on-primary)] border-transparent hover:bg-[var(--color-primary-hover)] active:bg-[var(--color-primary-active)] shadow-[var(--shadow-xs)]",
   outline:
-    "bg-[var(--color-paper-white)] text-[var(--color-ink)] border-[var(--color-border-control)] hover:bg-[var(--color-warm-sand)]",
+    "bg-[var(--color-canvas)] text-[var(--ink-primary)] border-[var(--border-default)] hover:bg-[var(--color-sky-whisper)] hover:border-[var(--border-strong)]",
   ghost:
-    "bg-transparent text-[var(--color-cobalt)] border-transparent hover:bg-[var(--color-info-bg)]",
+    "bg-transparent text-[var(--ink-primary)] border-transparent hover:bg-[var(--color-sky-mist)]",
   danger:
-    "bg-[var(--color-danger)] text-[var(--color-on-danger)] border-transparent hover:opacity-90",
+    "bg-[var(--status-danger)] text-[var(--color-on-danger)] border-transparent hover:opacity-90",
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
-  sm: "min-h-[36px] sm:min-h-[34px] px-3 text-xs",
+  sm: "min-h-[36px] px-3 text-xs",
   md: "min-h-[44px] sm:min-h-[40px] px-4 text-sm",
   lg: "min-h-[44px] px-5 text-base",
 };
@@ -91,7 +95,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         type={type}
         disabled={disabled || loading}
         aria-busy={loading || undefined}
-        className={`btn-tactile relative inline-flex items-center justify-center gap-2 font-semibold rounded-[var(--radius-md)] border select-none whitespace-nowrap focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] focus-visible:outline-offset-2 disabled:opacity-50 disabled:cursor-not-allowed ${VARIANT_CLASSES[variant]} ${sizeCls} ${className}`}
+        className={`btn-tactile relative inline-flex items-center justify-center gap-2 font-semibold rounded-[var(--radius-md)] border select-none whitespace-nowrap focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] focus-visible:outline-offset-2 disabled:opacity-55 disabled:cursor-not-allowed ${VARIANT_CLASSES[variant]} ${sizeCls} ${className}`}
         {...rest}
       >
         {loading && (

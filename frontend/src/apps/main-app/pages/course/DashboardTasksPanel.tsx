@@ -42,26 +42,30 @@ export const DashboardTasksPanel: React.FC = () => {
   }, [refresh]);
 
   const overdueCount = items.filter((item) => item.state === "OVERDUE").length;
+  const upcomingCount = items.filter((item) => item.state === "UPCOMING").length;
 
   return (
     <aside
       aria-label="Việc cần làm"
-      className="h-fit rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-paper-white)] p-5 xl:sticky xl:top-20"
+      className="h-fit rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--color-canvas)] shadow-[var(--shadow-xs)] p-5 xl:sticky xl:top-[80px]"
     >
-      <div className="flex items-start justify-between gap-3 border-b border-[var(--color-border)] pb-4">
+      <div className="flex items-start justify-between gap-3 border-b border-[var(--border-subtle)] pb-4">
         <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--color-coral-text)]">
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-xs font-semibold uppercase tracking-wider text-[var(--ink-solar-text)]">
               Tổng quan
             </p>
             {overdueCount > 0 && (
               <Badge variant="danger">{overdueCount} quá hạn</Badge>
             )}
+            {overdueCount === 0 && upcomingCount > 0 && (
+              <Badge variant="sunshine">{upcomingCount} sắp hạn</Badge>
+            )}
           </div>
-          <h2 className="mt-1 font-display text-lg font-semibold text-[var(--color-ink)]">
+          <h2 className="mt-1 font-display text-lg font-semibold text-[var(--ink-primary)]">
             Việc cần làm
           </h2>
-          <p className="mt-1 text-xs leading-5 text-[var(--color-muted-ink)]">
+          <p className="mt-1 text-xs leading-5 text-[var(--ink-secondary)]">
             Công việc theo môn học và vai trò của bạn.
           </p>
         </div>
@@ -91,12 +95,15 @@ export const DashboardTasksPanel: React.FC = () => {
           />
         </div>
       ) : items.length === 0 ? (
-        <div className="mt-4">
+        <div className="mt-4 space-y-2 text-center">
           <EmptyState
-            icon={<CheckCheck className="h-5 w-5 text-[var(--color-success)]" />}
+            icon={<CheckCheck className="h-5 w-5 text-[var(--status-success)]" />}
             title="Bạn đã theo kịp công việc"
             description="Khi có hạn nộp, Viva hoặc bài cần chấm, nội dung sẽ xuất hiện ở đây."
           />
+          <p className="hand-note text-base -rotate-1" aria-hidden="true">
+            Mọi mốc học tập đều đúng nhịp!
+          </p>
         </div>
       ) : (
         <ul className="mt-4 space-y-2.5">
@@ -104,25 +111,33 @@ export const DashboardTasksPanel: React.FC = () => {
             <li key={item.id}>
               <Link
                 to={item.target_url}
-                className="group block rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-paper)]/60 p-3.5 transition-colors hover:border-[var(--color-cobalt)] hover:bg-[var(--color-paper-white)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] focus-visible:outline-offset-2"
+                className="group block rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--color-sky-whisper)] p-3.5 transition-[border-color,background-color,box-shadow] duration-[var(--duration-hover)] hover:border-[var(--color-cerulean)] hover:bg-[var(--color-canvas)] hover:shadow-[var(--shadow-xs)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] focus-visible:outline-offset-2"
               >
                 <div className="flex items-start justify-between gap-2">
-                  <Badge variant={item.state === "OVERDUE" ? "danger" : "info"}>
+                  <Badge
+                    variant={
+                      item.state === "OVERDUE"
+                        ? "danger"
+                        : item.state === "UPCOMING"
+                        ? "sunshine"
+                        : "info"
+                    }
+                  >
                     {TASK_KIND_LABEL[item.kind]}
                   </Badge>
                   <ArrowUpRight
                     size={15}
-                    className="shrink-0 text-[var(--color-muted-ink)] transition-colors group-hover:text-[var(--color-cobalt)]"
+                    className="shrink-0 text-[var(--ink-muted)] transition-colors group-hover:text-[var(--color-sky-link)]"
                     aria-hidden="true"
                   />
                 </div>
-                <p className="mt-2 line-clamp-2 text-sm font-semibold text-[var(--color-ink)] group-hover:text-[var(--color-cobalt)]">
+                <p className="mt-2 line-clamp-2 text-sm font-semibold text-[var(--ink-primary)] group-hover:text-[var(--color-sky-link)]">
                   {item.title}
                 </p>
-                <p className="mt-1 line-clamp-2 text-xs leading-5 text-[var(--color-muted-ink)]">
+                <p className="mt-1 line-clamp-2 text-xs leading-5 text-[var(--ink-secondary)]">
                   {item.course_name} · {item.body}
                 </p>
-                <div className="mt-2.5 flex items-center gap-1.5 font-mono text-[11px] font-medium text-[var(--color-muted-ink)] tabular-nums">
+                <div className="mt-2.5 flex items-center gap-1.5 font-mono text-xs font-medium text-[var(--ink-secondary)] tabular-nums">
                   <Clock3 size={12} aria-hidden="true" />
                   <span>
                     {item.due_at
@@ -132,8 +147,8 @@ export const DashboardTasksPanel: React.FC = () => {
                   <span
                     className={
                       item.state === "OVERDUE"
-                        ? "ml-auto font-sans font-semibold text-[var(--color-danger)]"
-                        : "ml-auto font-sans font-medium text-[var(--color-muted-ink)]"
+                        ? "ml-auto font-sans font-semibold text-[var(--status-danger)]"
+                        : "ml-auto font-sans font-medium text-[var(--ink-secondary)]"
                     }
                   >
                     {STATE_LABEL[item.state]}

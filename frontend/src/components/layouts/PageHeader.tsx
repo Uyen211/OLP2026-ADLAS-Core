@@ -1,5 +1,5 @@
-// Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
 // SPDX-License-Identifier: MIT
+// Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
 
 import React from "react";
 
@@ -20,17 +20,17 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
 }) => {
   return (
     <header
-      className={`flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-[rgba(15,34,54,0.1)] ${className}`}
+      className={`flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-[var(--border-subtle)] ${className}`}
     >
-      <div className="space-y-1 min-w-0">
+      <div className="space-y-1.5 min-w-0">
         <div className="flex flex-wrap items-center gap-2.5">
-          <h1 className="font-display text-xl sm:text-2xl font-bold text-[#0F2236] truncate">
+          <h1 className="font-display text-2xl sm:text-[28px] font-bold tracking-[-0.02em] leading-[1.2] text-[var(--ink-primary)] truncate">
             {title}
           </h1>
           {badge}
         </div>
         {description && (
-          <p className="text-sm text-[#4A5F75] leading-relaxed max-w-3xl">
+          <p className="text-sm text-[var(--ink-secondary)] leading-relaxed max-w-[68ch]">
             {description}
           </p>
         )}
