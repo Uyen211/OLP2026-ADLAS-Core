@@ -1,0 +1,120 @@
+{
+  "capture_kind": "live-ai-api-acceptance",
+  "credentials_or_student_names_included": false,
+  "submission": {
+    "submission_id": "07b5cc4f-7122-40bd-a060-ec8dbd2ad0ea",
+    "version": 4,
+    "summary_status": "COMPLETED",
+    "summary_text": "Dưới đây là bản tóm tắt học thuật cho tài liệu dựa trên đúng các thông tin được cung cấp:\n\n**1. Bài toán & Mục tiêu chính**\nTài liệu tập trung vào bài toán kiểm thử hồi quy trình phân tích dữ liệu (parser regression test) đối với quá trình chuẩn hóa định dạng CSV theo dòng và báo cáo lỗi. Mục tiêu chính của bộ phân tích là đọc các bản ghi phân tách bằng dấu phẩy có chứa các trường đặt trong dấu ngoặc kép, trả về các giá trị đã được chuẩn hóa, đồng thời phải bảo toàn chính xác số dòng gốc từ nguồn dữ liệu.\n\n**2. Phương pháp, giải pháp hoặc mô hình do CHÍNH TÁC GIẢ đề xuất và thực hiện**\nTác giả đề xuất và triển khai các giải pháp kỹ thuật sau:\n*   **Mô hình máy trạng thái (State machine):** Sử dụng một máy trạng thái để theo dõi liệu con trỏ hiện tại có đang nằm trong một trường được bọc bởi dấu ngoặc kép hay không. Dấu phẩy chỉ được dùng để phân tách các trường khi con trỏ ở bên ngoài dấu ngoặc kép. Nếu xuất hiện các dấu ngoặc kép đôi bên trong một trường được bọc ngoặc kép, hệ thống sẽ giải mã chúng thành một ký tự ngoặc kép đơn (literal quote).\n*   **Xử lý và lưu trữ bản ghi:** Hệ thống lưu trữ bản ghi hiện tại và phát bản ghi này ra khi gặp ký tự xuống dòng ở bên ngoài dấu ngoặc kép.\n*   **Độ phức tạp tính toán:** Thuật toán phân tích có độ phức tạp tuyến tính theo độ dài của dữ liệu đầu vào.\n*   **Cơ chế xác thực lỗi:** Bộ phân tích từ chối trường được bọc ngoặc kép nhưng không có ký tự kết thúc (unterminated quoted field), đồng thời báo cáo chính xác dòng gốc và độ lệch byte (byte offset). Bộ phân tích chấp nhận ký tự xuống dòng ở cuối file và giữ nguyên các trường rỗng nằm giữa các ký tự phân tách liền kề.\n\n**3. Dữ liệu, công cụ, quy trình hoặc thiết lập thực nghiệm**\n*   **Bộ kiểm thử (Tests):** Quy trình kiểm thử bao gồm các trường hợp: dòng thông thường, dấu phẩy nhúng bên trong trường, dấu ngoặc kép được thoát (escaped quote), trường rỗng, ký tự xuống dòng ở cuối file, và dòng cuối cùng bị lỗi/sai định dạng (malformed final row).\n*   **Thử nghiệm hồi quy (Regression test):** Đã thực hiện một bài kiểm thử hồi quy để xác nhận rằng khi xảy ra lỗi ở dòng số 4, hệ thống sẽ báo lỗi đúng ở dòng 4 chứ không báo lỗi sai thành dòng số 3.\n\n**4. Kết quả chính đạt được, đóng góp mới và hạn chế**\n*   **Kết quả & Đóng góp mới:** Hành vi được chấp nhận của hệ thống được xác định bởi các chuyển trạng thái thay vì một bảng đáp án tính toán trước. Bộ kiểm thử đã kiểm tra thành công cả các giá trị sau khi phân tích lẫn vị trí nguồn của chúng.\n*   **Hạn chế:** Trong phạm vi nhiệm vụ này, bộ phân tích xử lý toàn bộ một tệp tin trong bộ nhớ. Tác giả lưu ý rằng trong môi trường sản xuất thực tế, một luồng xử lý (production stream) sẽ cần phải phát các bản ghi theo dạng tăng tiến (incrementally) và áp đặt giới hạn kích thước tối đa cho từng trường.",
+    "summary_provider_model": "gemini-3-flash-preview",
+    "summary_prompt_version": "submission-summary-v1",
+    "summary_input_digest_sha256": "2c39f5cdb4bcdd75c336e3b6b97c75d1c5f72d2efd62edb6d5a332c00be35cc8",
+    "summary_output_sha256": "401f782b6d18a1639e8f84755a29cdb9da5340a0e0cdc04e0e4ada1a829cda6f"
+  },
+  "viva_members": [
+    {
+      "member_index": 1,
+      "status": "COMPLETED",
+      "provider_model": "gemini-3-flash-preview",
+      "prompt_version": "viva-questions-v2",
+      "questions": [
+        {
+          "question_index": 1,
+          "text": "Bạn đã thực hiện bài kiểm thử hồi quy như thế nào để xác nhận hệ thống báo lỗi chính xác tại dòng 4 thay vì dòng 3?"
+        }
+      ],
+      "answer_count": 1,
+      "answer_word_counts": [
+        95
+      ],
+      "answers_sha256": "b0103079d20e501eaca38e6838fdc8eca03231745ad709de4bd56e5955bca53c"
+    },
+    {
+      "member_index": 2,
+      "status": "COMPLETED",
+      "provider_model": "gemini-3-flash-preview",
+      "prompt_version": "viva-questions-v2",
+      "questions": [
+        {
+          "question_index": 1,
+          "text": "Bạn đã tự thực hiện bài kiểm thử hồi quy như thế nào để xác định hệ thống báo lỗi chính xác tại dòng 4 thay vì dòng 3?"
+        }
+      ],
+      "answer_count": 1,
+      "answer_word_counts": [
+        95
+      ],
+      "answers_sha256": "b0103079d20e501eaca38e6838fdc8eca03231745ad709de4bd56e5955bca53c"
+    },
+    {
+      "member_index": 3,
+      "status": "COMPLETED",
+      "provider_model": "gemini-3-flash-preview",
+      "prompt_version": "viva-questions-v2",
+      "questions": [
+        {
+          "question_index": 1,
+          "text": "Mô hình máy trạng thái do bạn tự thiết kế đã xử lý trường hợp dấu ngoặc kép đôi bên trong một trường được bọc ngoặc kép như thế nào?"
+        }
+      ],
+      "answer_count": 1,
+      "answer_word_counts": [
+        95
+      ],
+      "answers_sha256": "6259f1a364f03f92537f3b95457387721e99bcaa5bb9b9d1b04ead27f54f7938"
+    }
+  ],
+  "ai_rubric": {
+    "proposal_id": "91410ea1-99d9-481a-b9d8-670548bebe1c",
+    "status": "COMPLETED",
+    "evidence_status": "SUFFICIENT",
+    "provider_model": "gemini-3-flash-preview",
+    "prompt_version": "rubric-proposal-v1",
+    "input_digest_sha256": "1e1817fd014d09260f786b66f6f395e8c0edc4dfbafb5f4aedb26937bc4e8070",
+    "overall_summary": "Bài nộp thể hiện đầy đủ các khía cạnh từ thiết kế máy trạng thái, triển khai thuật toán tuyến tính đến quy trình kiểm thử hồi quy cụ thể. Sinh viên giải thích rõ ràng cơ chế xử lý các trường hợp đặc biệt trong CSV và cách xác thực vị trí lỗi chính xác.",
+    "criteria": [
+      {
+        "criterion_id": "f6f5ac54-6e16-429d-b8b0-166fa0b1bb8f",
+        "title": "Thiết kế, triển khai và kiểm thử",
+        "max_points": "10.0",
+        "suggested_score": "10.00",
+        "confidence": "LOW",
+        "rationale": "Sinh viên đã thiết kế và triển khai một máy trạng thái để xử lý định dạng CSV phức tạp, bao gồm việc giải mã dấu ngoặc kép lồng nhau và bảo toàn số dòng. Thuật toán đạt độ phức tạp tuyến tính. Phần kiểm thử được thực hiện bài bản với các kịch bản hồi quy cụ thể để xác minh tính chính xác của việc báo lỗi tại dòng số 4 thay vì dòng số 3. Sinh viên cũng nhận thức được các hạn chế về bộ nhớ và đề xuất hướng cải thiện cho môi trường thực tế.",
+        "evidence_basis": [
+          "Tóm tắt AI đã lưu · v4",
+          "adlas-live-api-72364198.docx",
+          "Viva câu 1"
+        ],
+        "action": "ACCEPTED",
+        "final_score": "10.00"
+      }
+    ]
+  },
+  "gradebook_oracle": [
+    {
+      "member_index": 1,
+      "accepted_source_score": "10.00",
+      "expected_contribution": "1.5000",
+      "api_contribution": "1.5000",
+      "is_provisional": true,
+      "missing_columns_count": 4
+    },
+    {
+      "member_index": 2,
+      "accepted_source_score": "10.00",
+      "expected_contribution": "1.5000",
+      "api_contribution": "1.5000",
+      "is_provisional": true,
+      "missing_columns_count": 4
+    },
+    {
+      "member_index": 3,
+      "accepted_source_score": "10.00",
+      "expected_contribution": "1.5000",
+      "api_contribution": "1.5000",
+      "is_provisional": true,
+      "missing_columns_count": 1
+    }
+  ],
+  "capture_limit": "Prompt version and input digest are captured; raw prompts are not persisted or reconstructed by this verifier."
+}

@@ -4,8 +4,13 @@
 """Academic integrity pledge service (T2-P-M3-03): standard terms, append-only signing, AI policy."""
 
 from typing import Any, Dict, List, Optional
+import hashlib
+import json
+import inspect
 import uuid
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from datetime import datetime, timezone
 from app.modules.assessment.authoring_schemas import (
     PledgeSignRequest,
     PledgeSignResponse,
@@ -110,6 +115,32 @@ class PledgeService:
         assignment = await self._load_visible_assignment(assignment_id, user)
         level = (assignment.ai_policy_level or "YELLOW").upper()
         validate_pledge_payload(level, payload)
+        # Lock the per-assignment/user chain head so concurrent clicks cannot fork it.
+        latest_result = self.db.execute(
+            text(
+                "SELECT current_hash FROM assessment.integrity_pledges "
+                "WHERE assignment_id=:a AND user_id=:u ORDER BY signed_at DESC LIMIT 1 FOR UPDATE"
+            ), {"a": assignment_id, "u": user.id}
+        )
+        latest = await latest_result if inspect.isawaitable(latest_result) else latest_result
+        scalar = latest.scalar_one_or_none()
+        previous_hash = await scalar if inspect.isawaitable(scalar) else scalar
+        if not isinstance(previous_hash, str):
+            # Lightweight repository doubles may not provide a scalar result;
+            # production always returns text or NULL here.
+            previous_hash = None
+        signed_at = datetime.now(timezone.utc)
+        snapshot = {
+            "assignment_id": str(assignment_id), "user_id": str(user.id),
+            "pledge_version": PLEDGE_VERSION, "ai_policy_level": level,
+            "self_contribution_pct": payload.self_contribution_pct,
+            "tools_used": [t.strip() for t in payload.tools_used if t and t.strip()],
+            "usage_description": (payload.usage_description or "").strip(),
+            "terms": [term.code for term in PLEDGE_TERMS], "signed_at": signed_at.isoformat(),
+        }
+        current_hash = hashlib.sha256(
+            ((previous_hash or "") + "|" + json.dumps(snapshot, ensure_ascii=False, sort_keys=True, separators=(",", ":"))).encode()
+        ).hexdigest()
         pledge = IntegrityPledge(
             id=uuid.uuid4(),
             assignment_id=assignment_id,
@@ -117,13 +148,12 @@ class PledgeService:
             pledge_version=PLEDGE_VERSION,
             ai_policy_level=level,
             self_contribution_pct=payload.self_contribution_pct,
-            ai_disclosure_snapshot={
-                "tools_used": [t.strip() for t in payload.tools_used if t and t.strip()],
-                "usage_description": (payload.usage_description or "").strip(),
-                "terms": [term.code for term in PLEDGE_TERMS],
-            },
+            ai_disclosure_snapshot=snapshot,
             client_ip=(client_ip or None) and client_ip[:45],
             user_agent=(user_agent or None) and user_agent[:255],
+            previous_hash=previous_hash,
+            current_hash=current_hash,
+            signed_at=signed_at,
         )
         await self.repo.add_pledge(pledge)
         await self.db.commit()

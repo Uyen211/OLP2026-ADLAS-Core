@@ -36,6 +36,7 @@ from app.modules.analytics.reporting.schemas import (
 from app.modules.course.enums import ContextualRole
 from app.modules.course.exceptions import CourseForbiddenException
 from app.modules.course.public_api import CoursePublicService
+from app.modules.system.models import SystemAuditLog
 
 ADMIN_ROLES = {"ADMIN", "SUPER_ADMIN"}
 MEDIA_TYPES = {
@@ -86,6 +87,11 @@ def compute_student_rows(
         group["columns"].append(column)
     cells = {(c.column_id, c.user_id): c for c in matrix.cells}
     lo_by_id = {p.lo.id: p for p in lo_profile}
+    criterion_to_lo = {
+        criterion_id: lo_id
+        for profile in lo_profile
+        for criterion_id, lo_id in profile.criterion_id_to_lo_id.items()
+    }
     total_weight = sum((g["weight"] for g in groups.values()), Decimal("0"))
 
     rows: List[StudentGradeRow] = []
@@ -97,16 +103,18 @@ def compute_student_rows(
         lo_sums: Dict[str, Decimal] = {}
         for group in groups.values():
             normalized: List[Decimal] = []
+            has_missing_column = False
             for column in group["columns"]:
                 cell = cells.get((column.column_id, student.user_id))
                 if cell is not None and cell.rubric_scores:
                     for key, score in _extract_lo_scores(cell.rubric_scores).items():
-                        lo_sums[key] = lo_sums.get(key, Decimal("0")) + score
+                        lo_id = criterion_to_lo.get(key, key)
+                        lo_sums[lo_id] = lo_sums.get(lo_id, Decimal("0")) + score
                 if cell is None or cell.official_score is None or column.max_points <= 0:
-                    normalized = []
-                    break
+                    has_missing_column = True
+                    continue
                 normalized.append(cell.official_score / column.max_points * Decimal("10"))
-            if not normalized:
+            if has_missing_column or not normalized:
                 group_scores[group["name"]] = None
                 missing = True
                 continue
@@ -125,7 +133,7 @@ def compute_student_rows(
             if raw is None or profile.criterion_max_points <= 0:
                 lo_attainment[profile.lo.code] = None
             else:
-                lo_attainment[profile.lo.code] = round_score(raw / profile.criterion_max_points * 100)
+                lo_attainment[profile.lo.code] = round_score(raw / profile.criterion_max_points * Decimal("10"))
         rows.append(
             StudentGradeRow(
                 user_id=student.user_id,
@@ -174,8 +182,6 @@ class ReportingService:
             raise ReportDataUnavailableException("Course not found.")
         lock = await self.provider.get_lock_status(course_id)
         matrix = await self.provider.get_grade_matrix(course_id)
-        if not matrix.columns or not matrix.students:
-            raise ReportDataUnavailableException()
         lo_profile = await self.provider.get_lo_competency_profile(course_id)
         group_names, rows = compute_student_rows(matrix, lo_profile)
         lo_rows = [
@@ -199,6 +205,7 @@ class ReportingService:
             group_names=group_names,
             rows=rows,
             lo_rows=lo_rows,
+            calculation_version=matrix.calculation_version,
         )
 
     @staticmethod
@@ -220,7 +227,7 @@ class ReportingService:
             locked_at=data.locked_at,
             total_students=len(data.rows),
             missing_grade_students_count=data.missing_count,
-            requires_confirmation=(not data.is_locked and data.missing_count > 0),
+            requires_confirmation=not data.is_locked,
             watermark_text=None if data.is_locked else WATERMARK_TEXT,
             group_names=data.group_names,
             grade_rows=[
@@ -247,6 +254,9 @@ class ReportingService:
                 for lo in data.lo_rows
             ],
             filenames=self._filenames(data),
+            unsupported_evidence_notice=(
+                "Chưa hỗ trợ Sheet 3 nhật ký minh chứng/điểm danh; hệ thống không tuyên bố đã xuất dữ liệu này."
+            ),
         )
 
     async def export(
@@ -258,15 +268,36 @@ class ReportingService:
     ) -> ExportResult:
         await self._authorize(course_id, user)
         data = await self.build_report_data(course_id)
-        if not data.is_locked and data.missing_count > 0 and not confirm_draft:
+        if not data.is_locked and not confirm_draft:
             raise MissingGradesConfirmationRequiredException(data.missing_count)
         builders = {
             ExportFormat.EXCEL: build_excel,
             ExportFormat.CSV: build_csv,
             ExportFormat.PDF: build_pdf,
         }
+        content = builders[fmt](data)
+        # Export is an auditable academic action. The report is generated from
+        # one in-memory matrix/lock snapshot; record that exact state and the
+        # draft confirmation decision in the same transaction.
+        self.db.add(SystemAuditLog(
+            actor_id=user.id,
+            action="ACADEMIC_REPORT_EXPORTED",
+            module="analytics.reporting",
+            details={
+                "course_id": str(course_id),
+                "format": fmt.value,
+                "filename": build_filename(data.section_code, data.course_code, data.is_locked, fmt.value),
+                "is_locked": data.is_locked,
+                "confirm_draft": confirm_draft,
+                "student_count": len(data.rows),
+                "missing_grade_count": data.missing_count,
+                "lo_count": len(data.lo_rows),
+                "calculation_version": data.calculation_version,
+            },
+        ))
+        await self.db.commit()
         return ExportResult(
-            content=builders[fmt](data),
+            content=content,
             media_type=MEDIA_TYPES[fmt],
             filename=build_filename(data.section_code, data.course_code, data.is_locked, fmt.value),
         )

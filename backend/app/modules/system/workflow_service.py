@@ -1,21 +1,26 @@
 # Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
 # SPDX-License-Identifier: MIT
 
+import asyncio
+import json
 import math
 import os
 import uuid
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import List, Optional
-from sqlalchemy import desc, func, select
+from urllib.parse import urlsplit, urlunsplit
+import httpx
+from fastapi import HTTPException
+from sqlalchemy import desc, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.modules.system.models import DeadLetterQueue, OutboxEvent, SystemAuditLog, User
 from app.modules.system.workflow_schemas import (
-    ActiveBackgroundTask,
     AuditLogResponse,
     CoreInfrastructureHealth,
     DeadLetterItem,
     DlqRetryResponse,
     OutboxEventItem,
+    TaskQueueSummary,
     PaginatedAuditLogsResponse,
 )
 
@@ -26,37 +31,6 @@ class WorkflowAdminService:
     Dead-Letter Queue (DLQ), infrastructure health checks, and audit logging.
     """
 
-    # In-memory mock active tasks simulating AI processing pipelines
-    _active_tasks: List[ActiveBackgroundTask] = [
-        ActiveBackgroundTask(
-            task_id="task-ai-001",
-            name="Slide PDF Extraction & Chunking",
-            category="AI_EXTRACTION",
-            progress_pct=68,
-            started_at=datetime.utcnow() - timedelta(seconds=45),
-            eta_seconds=22,
-            status="RUNNING",
-        ),
-        ActiveBackgroundTask(
-            task_id="task-rubric-002",
-            name="SpeedGrader Batch Rubric Aggregation",
-            category="RUBRIC_CALCULATION",
-            progress_pct=85,
-            started_at=datetime.utcnow() - timedelta(seconds=110),
-            eta_seconds=15,
-            status="RUNNING",
-        ),
-        ActiveBackgroundTask(
-            task_id="task-plag-003",
-            name="Source Code AST Similarity Fingerprinting",
-            category="PLAGIARISM_SCAN",
-            progress_pct=42,
-            started_at=datetime.utcnow() - timedelta(seconds=30),
-            eta_seconds=40,
-            status="RUNNING",
-        ),
-    ]
-
     def __init__(self, db: AsyncSession):
         self.db = db
 
@@ -66,52 +40,14 @@ class WorkflowAdminService:
         result = await self.db.execute(query)
         rows = result.scalars().all()
 
-        if not rows:
-            # Fallback mock events for demonstration when outbox is freshly initialized
-            now = datetime.utcnow()
-            return [
-                OutboxEventItem(
-                    id=uuid.uuid4(),
-                    event_type="STUDENT_SUBMITTED",
-                    aggregate_type="ASSIGNMENT_SUBMISSION",
-                    aggregate_id=uuid.uuid4(),
-                    payload={"student_id": "SV2026001", "course_id": "CS101", "file_name": "lab01.zip"},
-                    status="PROCESSED",
-                    retry_count=0,
-                    created_at=now - timedelta(minutes=2),
-                    processed_at=now - timedelta(minutes=2) + timedelta(milliseconds=120),
-                ),
-                OutboxEventItem(
-                    id=uuid.uuid4(),
-                    event_type="VIVA_SANDBOX_COMPLETED",
-                    aggregate_type="VIVA_TRANSCRIPT",
-                    aggregate_id=uuid.uuid4(),
-                    payload={"session_id": "viva-sess-882", "score": 9.5, "passed": True},
-                    status="PROCESSED",
-                    retry_count=0,
-                    created_at=now - timedelta(minutes=5),
-                    processed_at=now - timedelta(minutes=5) + timedelta(milliseconds=85),
-                ),
-                OutboxEventItem(
-                    id=uuid.uuid4(),
-                    event_type="GRADEBOOK_LOCKED",
-                    aggregate_type="COURSE_GRADEBOOK",
-                    aggregate_id=uuid.uuid4(),
-                    payload={"course_id": "CS101", "locked_by": "admin@adlas.edu.vn"},
-                    status="PROCESSED",
-                    retry_count=0,
-                    created_at=now - timedelta(minutes=18),
-                    processed_at=now - timedelta(minutes=18) + timedelta(milliseconds=45),
-                ),
-            ]
-
         return [
             OutboxEventItem(
                 id=r.id,
                 event_type=r.event_type,
                 aggregate_type=r.aggregate_type,
                 aggregate_id=r.aggregate_id,
-                payload=r.payload,
+                # Admin monitoring needs event metadata, not learner artifacts or private grading payloads.
+                payload={},
                 status=r.status,  # type: ignore
                 retry_count=r.retry_count,
                 created_at=r.created_at,
@@ -120,9 +56,37 @@ class WorkflowAdminService:
             for r in rows
         ]
 
-    async def get_active_tasks(self) -> List[ActiveBackgroundTask]:
-        """Fetch current background asynchronous workers and progress."""
-        return list(self._active_tasks)
+    async def get_active_tasks(self) -> List[TaskQueueSummary]:
+        """Summarize persisted outbox work by actual event type and database state."""
+        now = datetime.now(timezone.utc)
+        rows = (await self.db.execute(
+            select(
+                OutboxEvent.event_type,
+                OutboxEvent.status,
+                func.count().label("items"),
+                func.coalesce(func.sum(OutboxEvent.retry_count), 0).label("retries"),
+                func.min(OutboxEvent.created_at).label("oldest_pending_at"),
+            )
+            .where(OutboxEvent.status.in_(("PENDING", "PROCESSING", "FAILED")))
+            .group_by(OutboxEvent.event_type, OutboxEvent.status)
+            .order_by(OutboxEvent.event_type, OutboxEvent.status)
+        )).all()
+        grouped: dict[str, dict[str, int | datetime | None]] = {}
+        for event_type, state, count, retries, oldest in rows:
+            item = grouped.setdefault(event_type, {
+                "pending_count": 0, "processing_count": 0, "failed_count": 0,
+                "retry_count": 0, "oldest_pending_at": None,
+            })
+            if state == "PENDING":
+                item["pending_count"] = int(item["pending_count"]) + int(count)
+                current_oldest = item["oldest_pending_at"]
+                item["oldest_pending_at"] = min(current_oldest, oldest) if current_oldest else oldest
+            elif state == "PROCESSING":
+                item["processing_count"] = int(item["processing_count"]) + int(count)
+            elif state == "FAILED":
+                item["failed_count"] = int(item["failed_count"]) + int(count)
+            item["retry_count"] = int(item["retry_count"]) + int(retries)
+        return [TaskQueueSummary(event_type=kind, snapshot_at=now, **values) for kind, values in grouped.items()]
 
     async def get_dlq_events(self) -> List[DeadLetterItem]:
         """Fetch dead-letter queue items that failed 3 retries (Rule BR-SYS-09)."""
@@ -130,30 +94,14 @@ class WorkflowAdminService:
         result = await self.db.execute(query)
         rows = result.scalars().all()
 
-        if not rows:
-            # Seed mock DLQ entry for demonstration
-            return [
-                DeadLetterItem(
-                    id=uuid.UUID("11111111-2222-3333-4444-555555555555"),
-                    outbox_event_id=uuid.uuid4(),
-                    event_type="AI_EMBEDDING_GENERATION",
-                    payload={"chunk_id": "chk-9912", "content_length": 1840, "model": "gemini-1.5-flash"},
-                    error_message="TimeoutError: 504 Gateway Timeout connecting to AI service after 3 attempts",
-                    stack_trace="Traceback (most recent call last):\n  File 'app/services/ai.py', line 84 in generate_embedding\nTimeoutError: Connection timed out after 3 retries",
-                    retry_attempts=3,
-                    status="DEAD_LETTER",
-                    created_at=datetime.utcnow() - timedelta(minutes=45),
-                )
-            ]
-
         return [
             DeadLetterItem(
                 id=r.id,
                 outbox_event_id=r.outbox_event_id,
                 event_type=r.event_type,
-                payload=r.payload,
-                error_message=r.error_message,
-                stack_trace=r.stack_trace,
+                payload={},
+                error_message="Sự kiện đã vượt giới hạn retry; xem mã lỗi đã lưu trong outbox.",
+                stack_trace=None,
                 retry_attempts=r.retry_attempts,
                 status=r.status,  # type: ignore
                 created_at=r.created_at,
@@ -176,13 +124,20 @@ class WorkflowAdminService:
         query = select(DeadLetterQueue).where(DeadLetterQueue.id == dlq_id)
         result = await self.db.execute(query)
         record = result.scalar_one_or_none()
-
-        if record:
-            record.status = "RESOLVED"
-            record.resolved_at = now
-        else:
-            # Handle mock entry
-            pass
+        if record is None:
+            raise HTTPException(status_code=404, detail="Không tìm thấy sự kiện lỗi cần thử lại.")
+        if record.status == "RESOLVED":
+            raise HTTPException(status_code=409, detail="Sự kiện DLQ này đã được xử lý.")
+        event = await self.db.get(OutboxEvent, record.outbox_event_id) if record.outbox_event_id else None
+        if event is None:
+            raise HTTPException(status_code=409, detail="DLQ không còn liên kết tới outbox event để thử lại.")
+        event.status = "PENDING"
+        event.retry_count = 0
+        event.next_retry_at = None
+        event.last_error = None
+        event.processed_at = None
+        record.status = "RESOLVED"
+        record.resolved_at = now
 
         audit = SystemAuditLog(
             actor_id=actor.id,
@@ -190,7 +145,7 @@ class WorkflowAdminService:
             action="RETRY_DLQ_EVENT",
             module="workflow",
             severity="WARNING",
-            details={"dlq_id": str(dlq_id), "status": "RESOLVED"},
+            details={"dlq_id": str(dlq_id), "outbox_event_id": str(event.id), "outbox_status": "PENDING"},
             ip_address=ip_address,
             user_agent=user_agent,
         )
@@ -199,8 +154,8 @@ class WorkflowAdminService:
 
         return DlqRetryResponse(
             dlq_id=dlq_id,
-            status="RESOLVED",
-            message=f"Event '{dlq_id}' re-queued and processed successfully by Event Bus.",
+            status="PENDING",
+            message=f"Event '{event.id}' đã được đưa lại vào hàng đợi; trạng thái sẽ cập nhật sau khi worker xử lý.",
             resolved_at=now,
         )
 
@@ -216,8 +171,12 @@ class WorkflowAdminService:
         result = await self.db.execute(query)
         record = result.scalar_one_or_none()
 
-        if record:
-            await self.db.delete(record)
+        if record is None:
+            raise HTTPException(status_code=404, detail="Không tìm thấy sự kiện DLQ cần đóng.")
+        if record.status == "RESOLVED":
+            raise HTTPException(status_code=409, detail="Sự kiện DLQ này đã được xử lý.")
+        record.status = "RESOLVED"
+        record.resolved_at = datetime.now(timezone.utc)
 
         audit = SystemAuditLog(
             actor_id=actor.id,
@@ -233,66 +192,86 @@ class WorkflowAdminService:
         await self.db.commit()
 
     async def get_core_infrastructure_health(self) -> List[CoreInfrastructureHealth]:
-        """
-        Query health status and latency heartbeats of the 6 core Layer-1 components (Rule BR-SYS-10).
-        """
-        now = datetime.utcnow()
-        return [
-            CoreInfrastructureHealth(
-                component_id="kong-gateway",
-                name="Kong API Gateway",
-                endpoint="http://localhost:8000/status",
-                status="HEALTHY",
-                latency_ms=3.2,
-                details={"active_routes": 14, "upstream_targets": 6, "mode": "declarative"},
-                last_heartbeat=now,
-            ),
-            CoreInfrastructureHealth(
-                component_id="postgres-db",
-                name="PostgreSQL 16 Database",
-                endpoint="postgresql://supabase:5432/postgres",
-                status="HEALTHY",
-                latency_ms=6.8,
-                details={"pool_size": 20, "active_connections": 8, "schemas_count": 8},
-                last_heartbeat=now,
-            ),
-            CoreInfrastructureHealth(
-                component_id="gotrue-auth",
-                name="Supabase GoTrue Auth Service",
-                endpoint=f"{os.getenv('SUPABASE_URL', 'http://localhost:8000')}/auth/v1/health",
-                status="HEALTHY",
-                latency_ms=14.5,
-                details={"jwt_algorithm": "HS256", "rate_limit_per_ip": 60},
-                last_heartbeat=now,
-            ),
-            CoreInfrastructureHealth(
-                component_id="s3-storage",
-                name="MinIO S3 Storage",
-                endpoint="http://localhost:9000/minio/health/live",
-                status="HEALTHY",
-                latency_ms=8.1,
-                details={"buckets_count": 3, "storage_mode": "distributed"},
-                last_heartbeat=now,
-            ),
-            CoreInfrastructureHealth(
-                component_id="gemini-ai-adapter",
-                name="Google Gemini 1.5 Flash API Adapter",
-                endpoint="https://generativelanguage.googleapis.com",
-                status="HEALTHY",
-                latency_ms=420.0,
-                details={"provider": "gemini", "server_ram_usage_mb": 0, "model": "gemini-1.5-flash"},
-                last_heartbeat=now,
-            ),
-            CoreInfrastructureHealth(
-                component_id="inprocess-event-bus",
-                name="In-process Event Bus & Task Queue",
-                endpoint="internal://asyncio.Queue",
-                status="HEALTHY",
-                latency_ms=0.4,
-                details={"active_subscribers": 4, "pending_events": 0, "dlq_count": 1},
-                last_heartbeat=now,
-            ),
+        """Probe configured runtime dependencies and persist each observed result."""
+        now = datetime.now(timezone.utc)
+        timeout_seconds = float(os.getenv("ADMIN_HEALTH_TIMEOUT_SECONDS", "2"))
+        threshold_ms = int(os.getenv("ADMIN_HEALTH_SLOW_THRESHOLD_MS", "1000"))
+        stale_after = int(os.getenv("ADMIN_HEALTH_STALE_AFTER_SECONDS", "120"))
+        auth_url = os.getenv("SUPABASE_AUTH_HEALTH_URL", "http://auth:9999/health")
+        kong_url = os.getenv("KONG_HEALTH_URL", "http://kong:8000/")
+        storage_url = os.getenv("OBJECT_STORAGE_HEALTH_URL", "http://minio:8000/minio/health/live")
+        backend_url = os.getenv("BACKEND_HEALTH_URL", "http://backend:8080/health")
+        ai_url = os.getenv("AI_PROVIDER_HEALTH_URL", "https://generativelanguage.googleapis.com")
+        ai_configured = any(os.getenv(name) for name in ("GEMINI_API_KEY", "GOOGLE_API_KEY", "OPENAI_API_KEY"))
+
+        async def http_probe(component_id: str, name: str, endpoint: str, configured: bool = True):
+            if not configured:
+                return component_id, name, endpoint, "UNKNOWN", 0.0, {"reason": "provider_credentials_not_configured"}
+            started = asyncio.get_running_loop().time()
+            try:
+                async with httpx.AsyncClient(timeout=timeout_seconds, follow_redirects=False) as client:
+                    response = await client.get(endpoint)
+                elapsed = (asyncio.get_running_loop().time() - started) * 1000
+                if response.status_code >= 500:
+                    status = "UNHEALTHY"
+                elif elapsed > threshold_ms:
+                    status = "DEGRADED"
+                else:
+                    status = "HEALTHY"
+                return component_id, name, endpoint, status, elapsed, {"http_status": response.status_code, "timeout_seconds": timeout_seconds}
+            except (httpx.HTTPError, OSError) as exc:
+                elapsed = (asyncio.get_running_loop().time() - started) * 1000
+                error_kind = "timeout" if isinstance(exc, httpx.TimeoutException) else "connection_error"
+                return component_id, name, endpoint, "UNHEALTHY", elapsed, {"error": error_kind, "timeout_seconds": timeout_seconds}
+
+        definitions = [
+            http_probe("application-api", "ADLAS API", backend_url),
+            http_probe("gotrue-auth", "GoTrue Auth", auth_url),
+            http_probe("kong-gateway", "Kong API Gateway", kong_url),
+            http_probe("object-storage", "S3-Compatible Storage", storage_url),
+            http_probe("ai-provider", "Configured AI Provider", ai_url, configured=ai_configured),
         ]
+        observations = await asyncio.gather(*definitions)
+        db_started = asyncio.get_running_loop().time()
+        try:
+            await self.db.execute(select(1))
+            db_elapsed = (asyncio.get_running_loop().time() - db_started) * 1000
+            db_status = "DEGRADED" if db_elapsed > threshold_ms else "HEALTHY"
+            db_details = {"query": "SELECT 1", "timeout_seconds": timeout_seconds}
+        except Exception as exc:
+            db_elapsed = (asyncio.get_running_loop().time() - db_started) * 1000
+            db_status = "UNHEALTHY"
+            db_details = {"error": type(exc).__name__, "timeout_seconds": timeout_seconds}
+        observations.append(("postgres-db", "PostgreSQL", "database://current-connection", db_status, db_elapsed, db_details))
+
+        results: list[CoreInfrastructureHealth] = []
+        for component_id, name, endpoint, status, latency_ms, details in observations:
+            safe_endpoint = urlunsplit((urlsplit(endpoint).scheme, urlsplit(endpoint).hostname or "", urlsplit(endpoint).path, "", ""))
+            prior = (await self.db.execute(text(
+                "SELECT last_success_at FROM system.service_health_probes WHERE component_id=:component_id"
+            ), {"component_id": component_id})).scalar_one_or_none()
+            success_at = now if status in ("HEALTHY", "DEGRADED") else prior
+            await self.db.execute(text("""
+                INSERT INTO system.service_health_probes
+                    (component_id, name, endpoint, status, latency_ms, checked_at, last_success_at, threshold_ms, details)
+                VALUES (:component_id, :name, :endpoint, :status, :latency_ms, :checked_at, :last_success_at, :threshold_ms, CAST(:details AS jsonb))
+                ON CONFLICT (component_id) DO UPDATE SET
+                    name=EXCLUDED.name, endpoint=EXCLUDED.endpoint, status=EXCLUDED.status,
+                    latency_ms=EXCLUDED.latency_ms, checked_at=EXCLUDED.checked_at,
+                    last_success_at=EXCLUDED.last_success_at, threshold_ms=EXCLUDED.threshold_ms, details=EXCLUDED.details
+            """), {
+                "component_id": component_id, "name": name, "endpoint": safe_endpoint,
+                "status": status, "latency_ms": round(latency_ms, 2), "checked_at": now,
+                "last_success_at": success_at, "threshold_ms": threshold_ms,
+                "details": json.dumps(details),
+            })
+            results.append(CoreInfrastructureHealth(
+                component_id=component_id, name=name, endpoint=safe_endpoint, status=status,
+                latency_ms=round(latency_ms, 2), details=details, last_heartbeat=now,
+                last_success_at=success_at, threshold_ms=threshold_ms, stale_after_seconds=stale_after,
+            ))
+        await self.db.flush()
+        return results
 
     async def get_audit_logs(
         self,

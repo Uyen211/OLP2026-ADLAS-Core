@@ -23,7 +23,8 @@ class VectorIndexStatus(BaseModel):
     m_parameter: int = 16
     ef_construction: int = 64
     indexed_vectors_count: int
-    avg_query_time_ms: float
+    avg_query_time_ms: Optional[float] = None
+    index_exists: bool = False
     last_reindexed_at: Optional[datetime] = None
 
 
@@ -32,8 +33,8 @@ class StorageBucketStats(BaseModel):
     description: str
     object_count: int
     size_mb: float
-    max_quota_mb: float
-    usage_pct: float
+    max_quota_mb: Optional[float] = None
+    usage_pct: Optional[float] = None
     status: Literal["NORMAL", "WARNING", "FULL"] = "NORMAL"
 
 
@@ -55,9 +56,17 @@ class OrphanedFilesScanResponse(BaseModel):
 
 class OrphanedCleanupResponse(BaseModel):
     cleaned_count: int
+    quarantined_count: int = 0
     freed_mb: float
     message: str
     completed_at: datetime = Field(default_factory=datetime.utcnow)
+
+
+class QuarantinePurgeResponse(BaseModel):
+    purged_count: int
+    freed_mb: float
+    rechecked_at: datetime = Field(default_factory=datetime.utcnow)
+    message: str
 
 
 class GlobalQuotaConfig(BaseModel):

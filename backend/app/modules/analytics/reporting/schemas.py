@@ -44,6 +44,8 @@ class StudentGradeRow:
             return "Thiếu điểm"
         if self.hurdle_failed:
             return "Điểm liệt"
+        if not self.letter_grade or self.total_score is None:
+            return "Chưa có điểm"
         return "Đạt" if self.letter_grade != "F" else "Không đạt"
 
 
@@ -71,6 +73,7 @@ class ReportData:
     school_name: str = DEFAULT_SCHOOL_NAME
     faculty_name: str = DEFAULT_FACULTY_NAME
     generated_at: datetime = field(default_factory=datetime.now)
+    calculation_version: Optional[int] = None
 
     @property
     def missing_count(self) -> int:
@@ -113,6 +116,9 @@ class ExportPreviewResponse(BaseModel):
     grade_rows: List[GradeRowPreview]
     lo_rows: List[LoRowPreview]
     filenames: Dict[str, str]
+    unsupported_evidence_notice: str = (
+        "Chưa hỗ trợ Sheet 3 nhật ký minh chứng/điểm danh; file chỉ gồm Sheet 1 và Sheet 2."
+    )
 
 
 @dataclass(frozen=True)

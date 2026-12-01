@@ -4,11 +4,13 @@
 """Data access repository for end-user identity operations reusing system.models.User."""
 
 from datetime import datetime, timedelta, timezone
-from typing import Dict, Iterable, List, Optional, Tuple
+from typing import Dict, Iterable, List, Optional
 import uuid
 from sqlalchemy import func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
-from app.modules.system.models import OutboxEvent, User
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from app.core.security import token_digest, token_identifier
+from app.modules.system.models import LoginAttempt, OutboxEvent, RevokedToken, User
 
 
 class IdentityRepository:
@@ -40,51 +42,35 @@ class IdentityRepository:
         result = await self.db.execute(stmt)
         return result.scalar_one_or_none()
 
-    async def increment_failed_login(
+    async def is_token_revoked(self, jti: str, token: Optional[str] = None) -> bool:
+        identifiers = {jti}
+        if token:
+            identifiers.add(token_digest(token))
+        result = await self.db.execute(
+            select(RevokedToken.jti).where(RevokedToken.jti.in_(identifiers)).limit(1)
+        )
+        return result.scalar_one_or_none() is not None
+
+    async def persist_token_revocation(self, token: str, payload: dict, reason: Optional[str] = None) -> None:
+        """Persist consumed/revoked JWT identifiers idempotently across workers."""
+        user_id = uuid.UUID(str(payload["sub"]))
+        expires_at = datetime.fromtimestamp(int(payload["exp"]), tz=timezone.utc)
+        statement = pg_insert(RevokedToken).values(
+            jti=token_identifier(token, payload),
+            user_id=user_id,
+            expires_at=expires_at,
+            reason=reason,
+        ).on_conflict_do_nothing(index_elements=["jti"])
+        await self.db.execute(statement)
+
+    async def record_login_attempt(
         self,
         user_id: uuid.UUID,
-        lock_threshold: int = 5,
-        lock_duration_seconds: int = 900,
-    ) -> Tuple[int, Optional[datetime]]:
-        """
-        Atomically increment failed_login_count to prevent race conditions (BR-02).
-        Locks the account for `lock_duration_seconds` once threshold is reached.
-        """
-        now = datetime.now(timezone.utc)
-        inc_stmt = (
-            update(User)
-            .where(User.id == user_id)
-            .values(
-                failed_login_count=User.failed_login_count + 1,
-                updated_at=now,
-            )
-            .returning(User.failed_login_count)
-        )
-        result = await self.db.execute(inc_stmt)
-        new_count = int(result.scalar_one())
-
-        locked_until: Optional[datetime] = None
-        if new_count >= lock_threshold:
-            locked_until = now + timedelta(seconds=lock_duration_seconds)
-            lock_stmt = (
-                update(User)
-                .where(User.id == user_id)
-                .values(locked_until=locked_until, updated_at=now)
-            )
-            await self.db.execute(lock_stmt)
-
-        await self.db.flush()
-        return new_count, locked_until
-
-    async def reset_failed_login(self, user_id: uuid.UUID) -> None:
-        """Reset failed login counter and clear any temporary lock."""
-        now = datetime.now(timezone.utc)
-        stmt = (
-            update(User)
-            .where(User.id == user_id)
-            .values(failed_login_count=0, locked_until=None, updated_at=now)
-        )
-        await self.db.execute(stmt)
+        success: bool,
+        client_ip: Optional[str] = None,
+    ) -> None:
+        """Append login history without creating an account or IP lockout."""
+        self.db.add(LoginAttempt(user_id=user_id, success=success, ip_address=client_ip))
         await self.db.flush()
 
     async def update_password_hash(self, user_id: uuid.UUID, password_hash: str) -> None:
@@ -110,6 +96,7 @@ class IdentityRepository:
         password_hash: str,
         user_code: Optional[str] = None,
         system_role: str = "USER",
+        force_password_change: bool = False,
     ) -> User:
         """Persist a new end-user account in identity.users."""
         user = User(
@@ -117,6 +104,7 @@ class IdentityRepository:
             user_code=user_code.strip().upper() if user_code else None,
             full_name=full_name.strip(),
             password_hash=password_hash,
+            force_password_change=force_password_change,
             system_role=system_role.strip().upper(),
             is_active=True,
         )

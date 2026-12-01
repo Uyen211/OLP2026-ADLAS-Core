@@ -12,8 +12,6 @@ import {
   Search,
   Shuffle,
   Trash2,
-  Upload,
-  UserPlus,
   Users,
 } from "lucide-react";
 import { courseService } from "../../../../services/courseService";
@@ -28,10 +26,10 @@ import { ConfirmModal } from "../../components/ConfirmModal";
 import { MmButton } from "../../components/MmButton";
 import { MmCard } from "../../components/MmCard";
 import { showToast } from "../../components/Toast";
-import { TeacherLayout } from "../../layouts/TeacherLayout";
+import { CourseWorkspaceLayout } from "../../layouts/CourseWorkspaceLayout";
 import { AddStudentModal } from "./AddStudentModal";
 import { GroupPartitionModal } from "./GroupPartitionModal";
-import { RosterImportModal } from "./RosterImportModal";
+import { RosterExportButton } from "../../../../features/tv3/course/components/RosterExportButton";
 
 export interface StudentRosterPageProps {
   courseIdProp?: string;
@@ -65,9 +63,8 @@ export const StudentRosterPage: React.FC<StudentRosterPageProps> = ({
   const [groupSets, setGroupSets] = useState<GroupSetResponse[]>([]);
   const [loadingGroups, setLoadingGroups] = useState(false);
 
-  const [addStudentOpen, setAddStudentOpen] = useState(false);
-  const [importOpen, setImportOpen] = useState(false);
   const [partitionOpen, setPartitionOpen] = useState(false);
+  const [addStudentOpen, setAddStudentOpen] = useState(false);
 
   const [confirmRegenerate, setConfirmRegenerate] = useState(false);
   const [regenerating, setRegenerating] = useState(false);
@@ -168,6 +165,15 @@ export const StudentRosterPage: React.FC<StudentRosterPageProps> = ({
       const res = await courseService.regenerateJoinCode(courseId);
       setJoinCode(res.join_code ?? null);
       setEnrollmentOpen(res.is_enrollment_open);
+      if (course) {
+        const updatedCourse: CourseDetail = {
+          ...course,
+          join_code: res.join_code ?? null,
+          is_enrollment_open: res.is_enrollment_open,
+        };
+        setCourse(updatedCourse);
+        onCourseUpdated?.(updatedCourse);
+      }
       showToast("success", `Đã cấp mã vào lớp mới: ${res.join_code ?? ""}`);
       setConfirmRegenerate(false);
     } catch (err) {
@@ -244,56 +250,83 @@ export const StudentRosterPage: React.FC<StudentRosterPageProps> = ({
 
   const content = (
     <div className="space-y-6">
+      {/* Top Banner Solar Pop */}
+      <div className="relative overflow-hidden rounded-[24px] bg-gradient-to-r from-[#F58B05] via-[#FFC22F] to-[#F58B05] p-6 text-[#1A1000] shadow-lg">
+        <div className="relative z-10 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+          <div>
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-white/90 px-3 py-0.5 text-xs font-black text-[#0F2236] shadow-sm mb-2">
+              <Users className="h-3.5 w-3.5 text-[#F58B05]" />
+              <span>Ghi Danh &amp; Phân Nhóm Học Tập</span>
+            </div>
+            <h1 className="font-mm-display text-2xl md:text-3xl font-black text-[#1A1000]">
+              Danh Sách Sinh Viên &amp; Mã Vào Lớp
+            </h1>
+            <p className="font-script text-lg md:text-xl font-bold text-[#1A1000] mt-0.5 -rotate-1">
+              Sinh viên tự nhập mã 6 ký tự để ghi danh và đồng bộ kết quả học vụ
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="rounded-2xl bg-white/90 border-2 border-[#1A1000] px-4 py-2 font-mm-data text-sm font-black text-[#0F2236] shadow">
+              Sĩ số: {totalStudents} sinh viên
+            </span>
+          </div>
+        </div>
+      </div>
+
       {isInstructor && (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          <MmCard
-            variant="featured"
-            radius="card-lg"
-            padding="lg"
-            className="lg:col-span-7"
-          >
+          {/* Join Code Card with Solar Amber Accent */}
+          <div className="lg:col-span-7 notebook-sheet-solar relative overflow-hidden bg-white p-6 shadow-md border-2 border-[rgba(127,187,221,0.6)]">
             <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
               <div>
-                <p className="font-mm-ui text-xs font-medium uppercase tracking-wider text-mm-text-muted">
-                  Mã vào lớp (Join Code)
-                </p>
+                <div className="flex items-center gap-2">
+                  <span className="h-2.5 w-2.5 rounded-full bg-[#F58B05]" />
+                  <p className="font-mm-ui text-xs font-bold uppercase tracking-wider text-[#4A5F75]">
+                    Mã Vào Lớp Chính Thức (Join Code)
+                  </p>
+                </div>
                 <div className="mt-2 flex items-center gap-3">
-                  <span className="font-mm-mono text-[40px] font-medium leading-none tracking-[0.2em] text-mm-heading">
+                  <span className="font-mm-data text-4xl font-black leading-none tracking-[0.25em] text-[#0F2236] bg-[#F5FBFD] px-4 py-2 rounded-2xl border-2 border-[#C4E9F2]">
                     {joinCode || "------"}
                   </span>
                   {joinCode && (
-                    <MmButton
-                      variant="secondary"
-                      size="sm"
+                    <button
+                      type="button"
                       onClick={handleCopyCode}
+                      className="btn-tactile btn-amber-solar flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-black shadow"
                     >
                       {copied ? (
-                        <Check className="h-4 w-4 text-mm-success" />
+                        <Check className="h-4 w-4" />
                       ) : (
                         <Copy className="h-4 w-4" />
                       )}
                       <span>{copied ? "Đã chép" : "Sao chép"}</span>
-                    </MmButton>
+                    </button>
                   )}
                 </div>
               </div>
 
               {!isReadOnly && (
-                <MmButton
-                  variant="ghost"
-                  size="sm"
+                <button
+                  type="button"
                   onClick={() => setConfirmRegenerate(true)}
+                  className="btn-tactile flex items-center gap-1.5 rounded-xl border border-[#C4E9F2] bg-[#F5FBFD] px-3 py-2 text-xs font-bold text-[#0F2236] hover:bg-[#EAF6FA]"
                 >
-                  <RefreshCw className="h-4 w-4" />
+                  <RefreshCw className="h-3.5 w-3.5 text-[#F58B05]" />
                   <span>Cấp mã mới</span>
-                </MmButton>
+                </button>
               )}
             </div>
 
-            <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-mm-divider pt-4">
-              <span className="font-mm-ui text-sm text-mm-text-secondary">
-                Cho phép sinh viên tự vào lớp bằng mã
-              </span>
+            <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t-2 border-[rgba(15,34,54,0.06)] pt-4">
+              <div>
+                <span className="font-mm-ui text-sm font-bold text-[#0F2236]">
+                  Cho phép sinh viên tự vào lớp bằng mã
+                </span>
+                <p className="text-xs text-[#4A5F75]">
+                  {enrollmentOpen ? "Đang mở nhận sinh viên" : "Đang khóa ghi danh"}
+                </p>
+              </div>
               <button
                 type="button"
                 role="switch"
@@ -301,63 +334,51 @@ export const StudentRosterPage: React.FC<StudentRosterPageProps> = ({
                 disabled={isReadOnly || togglingEnrollment}
                 onClick={handleToggleEnrollment}
                 className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer items-center rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
-                  enrollmentOpen ? "bg-mm-blue-hover" : "bg-mm-border"
+                  enrollmentOpen ? "bg-[#F58B05]" : "bg-[#CBD5E1]"
                 }`}
               >
                 <span
-                  className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${
+                  className={`inline-block h-5 w-5 transform rounded-full bg-white shadow-md transition-transform ${
                     enrollmentOpen ? "translate-x-6" : "translate-x-1"
                   }`}
                 />
               </button>
             </div>
-          </MmCard>
+          </div>
 
-          <MmCard
-            variant="standard"
-            radius="card-lg"
-            padding="lg"
-            className="flex flex-col justify-between lg:col-span-5"
-          >
+          {/* Quick Operations Card */}
+          <div className="notebook-sheet-solar flex flex-col justify-between lg:col-span-5 bg-white p-6 shadow-md border-2 border-[rgba(127,187,221,0.6)]">
             <div>
-              <h3 className="font-mm-mid text-lg font-medium text-mm-heading">
-                Thao tác danh sách lớp
-              </h3>
+              <div className="flex items-center gap-2">
+                <span className="h-2.5 w-2.5 rounded-full bg-[#FFC22F]" />
+                <h3 className="font-mm-display text-base font-black text-[#0F2236]">
+                  Quản Trị Sĩ Số &amp; Dữ Liệu Lớp
+                </h3>
+              </div>
               <p className="mt-1 font-mm-ui text-sm text-mm-text-secondary">
-                Tổng số:{" "}
-                <span className="font-mm-data font-medium text-mm-heading">
+                Sinh viên tự đăng ký tài khoản và nhập mã Join Code để vào lớp.
+              </p>
+              <p className="mt-2 font-mm-ui text-sm text-mm-text-secondary">
+                Tổng số đã ghi danh:{" "}
+                <span className="font-mm-data font-bold text-mm-heading">
                   {totalStudents} sinh viên
                 </span>
               </p>
             </div>
 
             <div className="mt-5 flex flex-wrap gap-2.5">
-              <MmButton
-                variant="brand"
-                disabled={isReadOnly}
-                onClick={() => setImportOpen(true)}
-              >
-                <Upload className="h-4 w-4" />
-                <span>Nhập Excel / CSV</span>
-              </MmButton>
-              <MmButton
-                variant="secondary"
-                disabled={isReadOnly}
-                onClick={() => setAddStudentOpen(true)}
-              >
-                <UserPlus className="h-4 w-4" />
-                <span>Thêm sinh viên lẻ</span>
-              </MmButton>
+
+              <RosterExportButton courseId={courseId} courseCode={course?.course_code} />
               <MmButton
                 variant="secondary"
                 disabled={isReadOnly || totalStudents === 0}
                 onClick={() => setPartitionOpen(true)}
               >
                 <Shuffle className="h-4 w-4" />
-                <span>Phân nhóm</span>
+                <span>Phân nhóm ngẫu nhiên</span>
               </MmButton>
             </div>
-          </MmCard>
+          </div>
         </div>
       )}
 
@@ -563,14 +584,9 @@ export const StudentRosterPage: React.FC<StudentRosterPageProps> = ({
         open={addStudentOpen}
         courseId={courseId}
         onClose={() => setAddStudentOpen(false)}
-        onAdded={() => void loadRoster()}
-      />
-
-      <RosterImportModal
-        open={importOpen}
-        courseId={courseId}
-        onClose={() => setImportOpen(false)}
-        onImported={() => void loadRoster()}
+        onAdded={() => {
+          void loadRoster();
+        }}
       />
 
       <GroupPartitionModal
@@ -609,5 +625,5 @@ export const StudentRosterPage: React.FC<StudentRosterPageProps> = ({
 
   if (embedded) return content;
 
-  return <TeacherLayout>{content}</TeacherLayout>;
+  return <CourseWorkspaceLayout course={course} activeSegment="roster">{content}</CourseWorkspaceLayout>;
 };

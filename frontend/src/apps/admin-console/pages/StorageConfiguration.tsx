@@ -25,7 +25,6 @@ import { StorageService } from "../../../services/storageService";
 import {
   BackupHistoryItem,
   DatabaseSchemaStats,
-  GlobalQuotaConfig,
   GlobalQuotaUpdatePayload,
   OrphanedFilesScanResponse,
   StorageBucketStats,
@@ -37,7 +36,6 @@ export const StorageConfiguration: React.FC = () => {
   const [schemas, setSchemas] = useState<DatabaseSchemaStats[]>([]);
   const [vectorStatus, setVectorStatus] = useState<VectorIndexStatus | null>(null);
   const [buckets, setBuckets] = useState<StorageBucketStats[]>([]);
-  const [quotas, setQuotas] = useState<GlobalQuotaConfig | null>(null);
   const [backups, setBackups] = useState<BackupHistoryItem[]>([]);
   const [orphanedScan, setOrphanedScan] = useState<OrphanedFilesScanResponse | null>(null);
 
@@ -87,7 +85,6 @@ export const StorageConfiguration: React.FC = () => {
       setSchemas(schemasData);
       setVectorStatus(vectorData);
       setBuckets(bucketsData);
-      setQuotas(quotasData);
       setBackups(backupsData);
       setOrphanedScan(orphanedData);
 
@@ -179,8 +176,7 @@ export const StorageConfiguration: React.FC = () => {
 
     setIsSavingQuotas(true);
     try {
-      const updated = await StorageService.updateGlobalQuotas(payload);
-      setQuotas(updated);
+      await StorageService.updateGlobalQuotas(payload);
       showNotification("success", "Storage upload quotas updated successfully across all student and teacher interfaces.");
     } catch (err: unknown) {
       if (err instanceof Error) {
@@ -212,10 +208,20 @@ export const StorageConfiguration: React.FC = () => {
     }
   };
 
-  // Storage breakdown calculations for 500GB disk
-  const usedGb = 142.5;
-  const totalGb = 500.0;
-  const usagePercentage = Math.round((usedGb / totalGb) * 100);
+  const handleDownloadBackup = async (backupId: string) => {
+    const openedWindow = window.open("about:blank", "_blank", "noopener,noreferrer");
+    try {
+      const url = await StorageService.getBackupDownloadUrl(backupId);
+      if (openedWindow) openedWindow.location.href = url;
+      else window.location.assign(url);
+    } catch (err: unknown) {
+      openedWindow?.close();
+      showNotification("error", err instanceof Error ? err.message : "Không thể tải backup.");
+    }
+  };
+
+  const databaseSizeMb = schemas.reduce((total, schema) => total + schema.size_mb, 0);
+  const objectStorageSizeMb = buckets.reduce((total, bucket) => total + bucket.size_mb, 0);
 
   return (
     <div className="space-y-6">
@@ -229,7 +235,7 @@ export const StorageConfiguration: React.FC = () => {
             </h1>
           </div>
           <p className="text-sm text-slate-500 mt-1">
-            PostgreSQL 7-Schema telemetry, pgvector HNSW maintenance, S3 storage quotas, and snapshot backups (Use Case T1-C-M0-03 & T1-A-M0-03).
+            PostgreSQL telemetry, pgvector HNSW maintenance, S3 storage, and snapshot backups (Use Case T1-C-M0-03 & T1-A-M0-03).
           </p>
         </div>
 
@@ -277,50 +283,28 @@ export const StorageConfiguration: React.FC = () => {
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
           <div>
             <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-              Global Disk Capacity & Partition Breakdown
+              Dung lượng đang theo dõi từ database và object storage
             </span>
             <div className="flex items-baseline gap-2 mt-1">
               <span className="text-2xl font-bold text-slate-900 tracking-tight">
-                {usedGb} GB / {totalGb} GB
+                {schemas.length || buckets.length
+                  ? `${((databaseSizeMb + objectStorageSizeMb) / 1024).toFixed(2)} GB`
+                  : "—"}
               </span>
-              <span className="text-sm font-semibold text-blue-600">({usagePercentage}%)</span>
-              <span className="text-xs text-slate-400 font-mono">| {totalGb - usedGb} GB Available</span>
+              <span className="text-xs text-slate-400 font-mono">Tổng hợp từ nguồn đã kết nối; chưa bao gồm quota ổ đĩa host.</span>
             </div>
           </div>
-          <Badge variant={usagePercentage >= (quotas?.warning_threshold_pct || 85) ? "danger" : "success"}>
-            {usagePercentage >= (quotas?.warning_threshold_pct || 85) ? "CAPACITY WARNING" : "OPTIMAL - HEALTHY"}
+          <Badge variant={schemas.length && buckets.length ? "success" : "neutral"}>
+            {schemas.length && buckets.length ? "LIVE STORAGE READINGS" : "ĐANG TẢI / CHƯA CÓ DỮ LIỆU"}
           </Badge>
         </div>
 
-        {/* 4-Color Progress Bar according to T1-C-M0-03 */}
-        <div className="w-full h-3.5 bg-slate-100 rounded-full overflow-hidden flex shadow-inner">
-          {/* Blue: Slides/PDFs (54.2 GB ~ 10.8%) */}
-          <div style={{ width: "10.8%" }} className="bg-blue-600 h-full" title="Slides/PDFs (54.2 GB)" />
-          {/* Green: Videos (19.9 GB ~ 4.0%) */}
-          <div style={{ width: "4.0%" }} className="bg-emerald-500 h-full" title="Videos (19.9 GB)" />
-          {/* Orange: Student Submissions (68.4 GB ~ 13.7%) */}
-          <div style={{ width: "13.7%" }} className="bg-amber-500 h-full" title="Student Submissions (68.4 GB)" />
-          {/* Purple: Academic Databases (0.25 GB ~ 0.1%) */}
-          <div style={{ width: "0.5%" }} className="bg-purple-600 h-full" title="Academic Database (0.25 GB)" />
-        </div>
-
-        {/* Legend */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 text-xs">
-          <div className="flex items-center gap-2">
-            <span className="w-3 h-3 rounded bg-blue-600 flex-shrink-0" />
-            <span className="text-slate-600">Slides & PDFs (54.2 GB)</span>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 text-xs">
+          <div className="rounded-xl bg-slate-50 border border-slate-100 p-3">
+            PostgreSQL: <strong>{(databaseSizeMb / 1024).toFixed(2)} GB</strong>
           </div>
-          <div className="flex items-center gap-2">
-            <span className="w-3 h-3 rounded bg-emerald-500 flex-shrink-0" />
-            <span className="text-slate-600">Video Modules (19.9 GB)</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="w-3 h-3 rounded bg-amber-500 flex-shrink-0" />
-            <span className="text-slate-600">Student Projects (68.4 GB)</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="w-3 h-3 rounded bg-purple-600 flex-shrink-0" />
-            <span className="text-slate-600">PostgreSQL DB (256 MB)</span>
+          <div className="rounded-xl bg-slate-50 border border-slate-100 p-3">
+            S3 objects: <strong>{(objectStorageSizeMb / 1024).toFixed(2)} GB</strong>
           </div>
         </div>
       </div>
@@ -333,7 +317,7 @@ export const StorageConfiguration: React.FC = () => {
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div className="flex items-center gap-2">
                 <Layers className="w-5 h-5 text-blue-600" />
-                <h3 className="font-bold text-slate-900 text-sm">PostgreSQL 16 Multi-Schema Telemetry</h3>
+                <h3 className="font-bold text-slate-900 text-sm">PostgreSQL Multi-Schema Telemetry</h3>
               </div>
               <span className="text-xs font-mono text-slate-500">ACID Isolation</span>
             </div>
@@ -362,12 +346,14 @@ export const StorageConfiguration: React.FC = () => {
               <div>
                 <p className="text-xs font-bold text-slate-800">pgvector HNSW Vector Tree</p>
                 <p className="text-[11px] text-slate-500">
-                  {vectorStatus?.indexed_vectors_count.toLocaleString()} lecture embeddings | Avg query: {vectorStatus?.avg_query_time_ms} ms (&lt; 15ms target)
+                  {vectorStatus?.index_exists
+                    ? `${vectorStatus.indexed_vectors_count.toLocaleString()} vectors · HNSW m=${vectorStatus.m_parameter}, ef=${vectorStatus.ef_construction}`
+                    : "Không tìm thấy HNSW index trong PostgreSQL."}
                 </p>
               </div>
               <button
                 type="button"
-                disabled={isReindexing}
+                disabled={isReindexing || !vectorStatus?.index_exists}
                 onClick={handleReindex}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-100 rounded-pill shadow-sm transition-colors disabled:opacity-50"
               >
@@ -403,18 +389,18 @@ export const StorageConfiguration: React.FC = () => {
                   <div className="flex justify-between items-center mb-1">
                     <span className="font-mono text-xs font-bold text-slate-900">{b.bucket_name}</span>
                     <span className="font-mono text-xs font-medium text-slate-600">
-                      {(b.size_mb / 1024).toFixed(1)} GB / {(b.max_quota_mb / 1024).toFixed(0)} GB
+                      {(b.size_mb / 1024).toFixed(2)} GB · {b.object_count.toLocaleString()} objects
                     </span>
                   </div>
                   <div className="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
                     <div
-                      style={{ width: `${b.usage_pct}%` }}
-                      className={`h-full rounded-full ${
-                        b.usage_pct > 80 ? "bg-rose-500" : "bg-blue-600"
-                      }`}
+                      style={{ width: b.usage_pct == null ? "0%" : `${b.usage_pct}%` }}
+                      className="h-full rounded-full bg-blue-600"
                     />
                   </div>
-                  <p className="text-[11px] text-slate-400 mt-1">{b.description}</p>
+                  <p className="text-[11px] text-slate-400 mt-1">
+                    {b.description}{b.max_quota_mb == null ? " · Bucket quota chưa được cấu hình." : ""}
+                  </p>
                 </div>
               ))}
             </div>
@@ -534,7 +520,7 @@ export const StorageConfiguration: React.FC = () => {
           <div>
             <h3 className="text-sm font-bold text-slate-900">Academic Database Snapshots & Backup History</h3>
             <p className="text-xs text-slate-500 mt-0.5">
-              Tar/Gzip packaged snapshots of gradebooks, rubrics, and active syllabi with SHA-256 verification (Rule AC-03).
+                PostgreSQL custom-format snapshot stored in the academic S3 backup bucket; completed records link to an expiring download URL.
             </p>
           </div>
         </div>
@@ -574,12 +560,13 @@ export const StorageConfiguration: React.FC = () => {
                       {b.created_by || "System Admin"}
                     </td>
                     <td className="px-6 py-4">
-                      <Badge variant="success">{b.status}</Badge>
+                      <Badge variant={b.status === "COMPLETED" ? "success" : "warning"}>{b.status}</Badge>
                     </td>
                     <td className="px-6 py-4 text-right">
                       <button
                         type="button"
-                        onClick={() => alert(`Download URL generated for ${b.backup_name}`)}
+                        disabled={b.status !== "COMPLETED"}
+                        onClick={() => void handleDownloadBackup(b.id)}
                         className="inline-flex items-center gap-1 px-3 py-1 text-xs font-medium text-blue-700 bg-blue-50 border border-blue-200 hover:bg-blue-100 rounded-pill transition-colors"
                       >
                         <DownloadCloud className="w-3.5 h-3.5" />

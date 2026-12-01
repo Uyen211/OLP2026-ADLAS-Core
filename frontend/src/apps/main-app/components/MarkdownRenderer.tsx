@@ -13,6 +13,28 @@ interface MarkdownRendererProps {
 export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ content, className = "" }) => {
   if (!content) return null;
 
+  const renderInline = (text: string): React.ReactNode[] => {
+    const tokens = /(`[^`]+`|\*\*[^*]+\*\*|\*[^*]+\*)/g;
+    const rendered: React.ReactNode[] = [];
+    let lastIndex = 0;
+    let match: RegExpExecArray | null;
+    let key = 0;
+    while ((match = tokens.exec(text)) !== null) {
+      if (match.index > lastIndex) rendered.push(text.slice(lastIndex, match.index));
+      const token = match[0];
+      if (token.startsWith("`")) {
+        rendered.push(<code key={key++} className="rounded border border-gray-200 bg-gray-100 px-1.5 py-0.5 font-mm-mono text-xs text-mm-dark">{token.slice(1, -1)}</code>);
+      } else if (token.startsWith("**")) {
+        rendered.push(<strong key={key++} className="font-semibold text-mm-dark">{token.slice(2, -2)}</strong>);
+      } else {
+        rendered.push(<em key={key++}>{token.slice(1, -1)}</em>);
+      }
+      lastIndex = match.index + token.length;
+    }
+    if (lastIndex < text.length) rendered.push(text.slice(lastIndex));
+    return rendered;
+  };
+
   const lines = content.split("\n");
   const renderedElements: React.ReactNode[] = [];
   let currentList: { type: "ul" | "ol"; items: string[] } | null = null;
@@ -26,18 +48,12 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ content, cla
         key={`list-${elementKey++}`}
         className={ListTag === "ul" ? "list-disc pl-5 space-y-1 my-3 text-sm text-[#374151]" : "list-decimal pl-5 space-y-1 my-3 text-sm text-[#374151]"}
       >
-        {currentList.items.map((item, idx) => (
-          <li key={idx} dangerouslySetInnerHTML={{ __html: formatInline(item) }} />
+          {currentList.items.map((item, idx) => (
+          <li key={idx}>{renderInline(item)}</li>
         ))}
       </ListTag>
     );
     currentList = null;
-  };
-
-  const formatInline = (text: string): string => {
-    return text
-      .replace(/\*\*(.*?)\*\*/g, '<strong class="font-semibold text-mm-dark">$1</strong>')
-      .replace(/`([^`]+)`/g, '<code class="px-1.5 py-0.5 rounded bg-gray-100 text-xs font-mm-mono text-mm-dark border border-gray-200">$1</code>');
   };
 
   for (let i = 0; i < lines.length; i++) {
@@ -108,11 +124,12 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ content, cla
     // Regular paragraph
     flushList();
     renderedElements.push(
-      <p
+        <p
         key={`p-${elementKey++}`}
         className="my-2.5 text-sm leading-relaxed text-[#374151]"
-        dangerouslySetInnerHTML={{ __html: formatInline(line) }}
-      />
+      >
+        {renderInline(line)}
+      </p>
     );
   }
 

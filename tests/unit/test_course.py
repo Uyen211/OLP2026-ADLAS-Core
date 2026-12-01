@@ -475,7 +475,7 @@ async def test_join_code_format_alphabet_and_uniqueness_retry():
 
 @pytest.mark.asyncio
 async def test_join_rejected_when_enrollment_closed_or_unpublished():
-    """BR-ROSTER-02: Joining a closed or unpublished course returns 403 E-JOIN-01."""
+    """BR-ROSTER-02: Joining a closed or unpublished course returns 403 E-ROSTER-04."""
     mock_db = AsyncMock()
     student = _make_actor()
 
@@ -490,7 +490,7 @@ async def test_join_rejected_when_enrollment_closed_or_unpublished():
         with pytest.raises(JoinCodeInvalidException) as exc_info:
             await service.join_by_code(target_course.join_code or "ABC234", student)
         assert exc_info.value.status_code == 403
-        assert exc_info.value.detail["code"] == "E-JOIN-01"
+        assert exc_info.value.detail["code"] == "E-ROSTER-04"
 
 
 @pytest.mark.asyncio

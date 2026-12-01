@@ -5,12 +5,13 @@
 
 from datetime import datetime
 from decimal import Decimal
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Literal, Optional
 import uuid
 from pydantic import BaseModel, Field, field_validator, model_validator
 from app.modules.course.enums import BloomLevel
 from app.modules.examination.enums import (
     GradeReleasePolicy,
+    LateEntryPolicy,
     QuestionType,
     QuizStatus,
     RegradeScope,
@@ -18,6 +19,15 @@ from app.modules.examination.enums import (
     SecurityMode,
     SubmissionStatus,
 )
+
+
+def _normalize_room_passcode(value: Optional[str]) -> Optional[str]:
+    if value is None or not value.strip():
+        return None
+    cleaned = value.strip().upper()
+    if len(cleaned) != 6 or not cleaned.isascii() or not cleaned.isalnum():
+        raise ValueError("Mật khẩu phòng thi phải gồm đúng 6 chữ cái hoặc chữ số ASCII.")
+    return cleaned
 
 
 # ------------------------------------------------------------------
@@ -44,6 +54,24 @@ class QuestionBankResponse(BaseModel):
     course_id: uuid.UUID
     category_name: str
     question_count: int = 0
+    created_at: datetime
+
+
+class QuestionFolderCreate(BaseModel):
+    """Payload to create a question folder."""
+
+    folder_name: str = Field(..., min_length=1, max_length=100)
+    parent_folder_id: Optional[uuid.UUID] = None
+
+
+class QuestionFolderResponse(BaseModel):
+    """Question folder details."""
+
+    id: uuid.UUID
+    course_id: uuid.UUID
+    folder_name: str
+    parent_folder_id: Optional[uuid.UUID] = None
+    created_by: Optional[uuid.UUID] = None
     created_at: datetime
 
 
@@ -79,6 +107,8 @@ def _validate_question_options(
     question_type: QuestionType,
     options: List[QuestionOptionSchema],
 ) -> None:
+    if question_type == QuestionType.ESSAY:
+        return
     if len(options) < 2:
         raise ValueError("Cau hoi phai co it nhat 2 phuong an tra loi.")
 
@@ -97,12 +127,15 @@ class QuestionCreate(BaseModel):
     """Payload for POST /api/v1/examinations/courses/{course_id}/questions."""
 
     bank_id: uuid.UUID
+    folder_id: Optional[uuid.UUID] = None
     lo_id: Optional[uuid.UUID] = None
     bloom_level: BloomLevel = BloomLevel.UNDERSTAND
+    difficulty: str = "medium"  # easy, medium, hard
+    source_ref: Optional[str] = None
     question_text: str = Field(..., min_length=3)
     question_type: QuestionType = QuestionType.MULTIPLE_CHOICE
     default_points: Decimal = Field(Decimal("1.00"), gt=0, le=Decimal("99.99"))
-    options: List[QuestionOptionSchema] = Field(..., min_length=2)
+    options: List[QuestionOptionSchema] = Field(default_factory=list)
     explanation: Optional[str] = None
 
     @field_validator("question_text")
@@ -123,12 +156,15 @@ class QuestionUpdate(BaseModel):
     """Payload for PUT /api/v1/examinations/questions/{question_id}."""
 
     bank_id: Optional[uuid.UUID] = None
+    folder_id: Optional[uuid.UUID] = None
     lo_id: Optional[uuid.UUID] = None
     bloom_level: Optional[BloomLevel] = None
+    difficulty: Optional[str] = None
+    source_ref: Optional[str] = None
     question_text: Optional[str] = Field(None, min_length=3)
     question_type: Optional[QuestionType] = None
     default_points: Optional[Decimal] = Field(None, gt=0, le=Decimal("99.99"))
-    options: Optional[List[QuestionOptionSchema]] = Field(None, min_length=2)
+    options: Optional[List[QuestionOptionSchema]] = None
     explanation: Optional[str] = None
 
     @field_validator("question_text")
@@ -147,8 +183,11 @@ class QuestionResponse(BaseModel):
 
     id: uuid.UUID
     bank_id: uuid.UUID
+    folder_id: Optional[uuid.UUID] = None
     lo_id: Optional[uuid.UUID] = None
     bloom_level: BloomLevel
+    difficulty: str = "medium"
+    source_ref: Optional[str] = None
     question_text: str
     question_type: QuestionType
     default_points: Decimal
@@ -158,6 +197,51 @@ class QuestionResponse(BaseModel):
     deleted_at: Optional[datetime] = None
     created_at: datetime
     updated_at: datetime
+
+
+# ------------------------------------------------------------------
+# 1-Click Extraction & Draw Rules (TV3 Feature)
+# ------------------------------------------------------------------
+class ExtractedQuestionDraft(BaseModel):
+    """Draft question extracted from DOCX/PDF/text awaiting instructor confirmation."""
+
+    prompt: str = Field(..., min_length=3)
+    question_type: str = "SINGLE_CHOICE"  # SINGLE_CHOICE, MULTI_CHOICE, ESSAY
+    options: List[QuestionOptionSchema] = Field(default_factory=list)
+    correct_key: Optional[str] = None
+    correct_keys: List[str] = Field(default_factory=list)
+    sample_answer: Optional[str] = None
+    explanation: Optional[str] = None
+    difficulty: str = "medium"
+    bloom_level: str = "UNDERSTAND"
+    confidence_score: float = 1.0
+
+
+class ExtractionPreviewResponse(BaseModel):
+    """Preview of extracted questions for instructor review."""
+
+    filename: str
+    total_extracted: int
+    extraction_mode: str = "gemini_ai"
+    questions: List[ExtractedQuestionDraft]
+
+
+class ExtractionBatchSaveRequest(BaseModel):
+    """Instructor confirms extracted questions to insert into a bank/folder."""
+
+    bank_id: uuid.UUID
+    folder_id: Optional[uuid.UUID] = None
+    questions: List[ExtractedQuestionDraft]
+
+
+class DrawRuleSchema(BaseModel):
+    """Rule for dynamic random question draw."""
+
+    folder_id: Optional[uuid.UUID] = None
+    bank_id: Optional[uuid.UUID] = None
+    difficulty: Optional[str] = None  # easy, medium, hard, or None for all
+    count: int = Field(..., ge=1, le=500)
+    points_per_question: Decimal = Field(Decimal("1.00"), gt=0)
 
 
 class QuestionDeleteResponse(BaseModel):
@@ -187,10 +271,10 @@ class QuizCreate(BaseModel):
     time_limit_mins: int = Field(45, ge=1, le=600)
     available_from: datetime
     available_until: datetime
+    late_entry_minutes: int = Field(0, ge=0, le=120)
+    late_entry_policy: LateEntryPolicy = LateEntryPolicy.SHRINK_TO_CLOSE
     passcode: Optional[str] = Field(None, max_length=50)
-    ip_filter_range: Optional[str] = Field(None, max_length=100)
     grade_release_policy: GradeReleasePolicy = GradeReleasePolicy.AFTER_CLOSE
-    is_ai_locked: bool = True
     security_mode: SecurityMode = SecurityMode.CONTROLLED
     max_attempts: int = Field(1, ge=1, le=100)
     shuffle_questions: bool = True
@@ -198,6 +282,20 @@ class QuizCreate(BaseModel):
     snapshot_mode: bool = True
     matrix_config: List[QuizMatrixRuleSchema] = Field(default_factory=list)
     question_ids: List[uuid.UUID] = Field(default_factory=list)
+    grade_group_id: Optional[uuid.UUID] = None
+    grade_category: Optional[str] = Field("assignments", description="assignments, midterm, final, or practice")
+    weight_percent: Optional[Decimal] = Field(None, ge=0, le=100)
+    is_graded: bool = True
+    grade_multiplier: Decimal = Decimal("1.00")
+    selection_mode: str = "manual"  # manual, random_draw
+    draw_rules: List[DrawRuleSchema] = Field(default_factory=list)
+    strict_mode_enabled: bool = True
+    max_strikes: int = 3
+
+    @field_validator("passcode")
+    @classmethod
+    def normalize_passcode(cls, value: Optional[str]) -> Optional[str]:
+        return _normalize_room_passcode(value)
 
     @field_validator("title")
     @classmethod
@@ -215,14 +313,26 @@ class QuizSettingsUpdate(BaseModel):
     time_limit_mins: int = Field(..., ge=1, le=600)
     available_from: datetime
     available_until: datetime
+    late_entry_minutes: int = Field(0, ge=0, le=120)
+    late_entry_policy: LateEntryPolicy = LateEntryPolicy.SHRINK_TO_CLOSE
     passcode: Optional[str] = Field(None, max_length=50)
-    ip_filter_range: Optional[str] = Field(None, max_length=100)
+    remove_passcode: bool = False
     security_mode: SecurityMode = SecurityMode.CONTROLLED
     max_attempts: int = Field(1, ge=1, le=100)
     grade_release_policy: GradeReleasePolicy = GradeReleasePolicy.AFTER_CLOSE
-    is_ai_locked: bool = True
     shuffle_questions: bool = True
     shuffle_options: bool = True
+    grade_group_id: Optional[uuid.UUID] = None
+    grade_multiplier: Optional[Decimal] = None
+    selection_mode: Optional[str] = None
+    draw_rules: Optional[List[DrawRuleSchema]] = None
+    strict_mode_enabled: Optional[bool] = None
+    max_strikes: Optional[int] = None
+
+    @field_validator("passcode")
+    @classmethod
+    def normalize_passcode(cls, value: Optional[str]) -> Optional[str]:
+        return _normalize_room_passcode(value)
 
 
 class QuizQuestionSnapshotResponse(BaseModel):
@@ -249,14 +359,15 @@ class QuizSummaryResponse(BaseModel):
     time_limit_mins: int
     available_from: datetime
     available_until: datetime
+    late_entry_minutes: int = 0
+    late_entry_policy: LateEntryPolicy = LateEntryPolicy.SHRINK_TO_CLOSE
     security_mode: SecurityMode
+    strict_mode_enabled: bool = True
     max_attempts: int
     grade_release_policy: GradeReleasePolicy
     grades_published_at: Optional[datetime] = None
-    is_ai_locked: bool
     has_passcode: bool
     passcode: Optional[str] = None
-    ip_filter_range: Optional[str] = None
     shuffle_questions: bool
     shuffle_options: bool
     snapshot_mode: bool
@@ -321,7 +432,7 @@ class AttemptStartResponse(BaseModel):
     student_answers: Dict[str, Any] = Field(default_factory=dict)
     flagged_questions: List[str] = Field(default_factory=list)
     security_mode: SecurityMode
-    is_ai_locked: bool
+    strict_mode_enabled: bool = True
     questions: List[AttemptQuestionResponse]
 
 
@@ -345,6 +456,18 @@ class AutosaveResponse(BaseModel):
     remaining_seconds: int
     tab_blur_count: int
     fullscreen_exit_count: int
+    strike_count: Optional[int] = 0
+    is_flagged: Optional[bool] = False
+
+    @field_validator("strike_count", mode="before")
+    @classmethod
+    def _default_strikes(cls, v: Any) -> int:
+        return 0 if v is None else v
+
+    @field_validator("is_flagged", mode="before")
+    @classmethod
+    def _default_flagged(cls, v: Any) -> bool:
+        return False if v is None else v
 
 
 class SubmitAttemptRequest(BaseModel):
@@ -352,6 +475,27 @@ class SubmitAttemptRequest(BaseModel):
 
     answers: Optional[Dict[str, Any]] = None
     flagged_questions: Optional[List[str]] = None
+
+
+class ForceStopAttemptRequest(BaseModel):
+    reason: str = Field(..., min_length=10, max_length=2000)
+
+
+class AttemptActivityEventResponse(BaseModel):
+    sequence_no: int
+    event_type: str
+    actor_id: Optional[uuid.UUID] = None
+    occurred_at: datetime
+    reason: Optional[str] = None
+    metadata: Dict[str, Any] = Field(default_factory=dict)
+
+
+class ForceStopAttemptResponse(BaseModel):
+    submission_id: uuid.UUID
+    status: SubmissionStatus
+    submitted_at: datetime
+    auto_score: Decimal
+    final_score: Decimal
 
 
 class SubmitAttemptResponse(BaseModel):
@@ -370,7 +514,6 @@ class ActiveSessionResponse(BaseModel):
     """Lightweight session status for GET /quizzes/{quiz_id}/active-session (E-13)."""
 
     has_active_session: bool
-    is_ai_locked: bool
     quiz_id: uuid.UUID
     submission_id: Optional[uuid.UUID] = None
     expires_at: Optional[datetime] = None
@@ -391,6 +534,7 @@ class ResultQuestionAnalysis(BaseModel):
     is_correct: bool
     selected_keys: List[str] = Field(default_factory=list)
     correct_keys: List[str] = Field(default_factory=list)
+    essay_answer: Optional[str] = None
     options_snapshot: List[Dict[str, Any]] = Field(default_factory=list)
     explanation_snapshot: Optional[str] = None
 
@@ -452,7 +596,7 @@ class RegradeReviewRequest(BaseModel):
     """Payload for POST /api/v1/examinations/regrades/{regrade_id}/review."""
 
     approved: bool
-    regrade_scope: RegradeScope = RegradeScope.SINGLE_STUDENT
+    regrade_scope: Literal["SINGLE_STUDENT"] = "SINGLE_STUDENT"
     new_score: Optional[Decimal] = Field(None, ge=Decimal("0.0"), le=Decimal("10.0"))
     correct_option_ids: Optional[List[str]] = None
     award_full_question_credit: bool = False
@@ -473,3 +617,96 @@ class RegradeReviewResponse(BaseModel):
     regrade: RegradeSummaryResponse
     affected_submissions_count: int = 0
     closed_pending_regrades_count: int = 0
+
+
+class ManualScoreAdjustmentRequest(BaseModel):
+    new_score: Decimal = Field(..., ge=Decimal("0"), le=Decimal("10"))
+    reason: str = Field(..., min_length=30, max_length=4000)
+    feedback: Optional[str] = Field(None, max_length=1000)
+
+    @field_validator("reason")
+    @classmethod
+    def strip_reason(cls, value: str) -> str:
+        cleaned = value.strip()
+        if len(cleaned) < 30:
+            raise ValueError("Lý do chỉnh điểm phải có từ 30 đến 4000 ký tự.")
+        return cleaned
+
+
+class ManualScoreAdjustmentResponse(BaseModel):
+    id: uuid.UUID
+    quiz_submission_id: uuid.UUID
+    actor_id: uuid.UUID
+    old_score: Decimal
+    new_score: Decimal
+    reason: str
+    feedback: Optional[str] = None
+    created_at: datetime
+
+
+# ------------------------------------------------------------------
+# TV3 Extensions: Folder Stats, Violations & Alert Timeline Review
+# ------------------------------------------------------------------
+class QuestionFolderStatsItem(BaseModel):
+    folder_id: Optional[uuid.UUID] = None
+    name: str
+    EASY: int = 0
+    MEDIUM: int = 0
+    HARD: int = 0
+    total: int = 0
+
+
+class QuestionFolderStatsResponse(BaseModel):
+    folders: List[QuestionFolderStatsItem]
+    total_questions: int = 0
+    folders_count: int = 0
+    by_folder: Dict[str, int] = Field(default_factory=dict)
+    by_difficulty: Dict[str, int] = Field(default_factory=dict)
+
+
+class ViolationRecordRequest(BaseModel):
+    violation_type: str = Field(..., description="TAB_SWITCH, EXIT_FULLSCREEN, WINDOW_BLUR, or COPY_PASTE")
+    client_ts: Optional[str] = None
+
+
+class ViolationRecordResponse(BaseModel):
+    strike_count: int
+    max_strikes: int
+    is_flagged: bool
+
+
+class AttemptReviewSummaryResponse(BaseModel):
+    id: uuid.UUID
+    quiz_id: uuid.UUID
+    user_id: uuid.UUID
+    student_name: Optional[str] = None
+    student_email: Optional[str] = None
+    attempt_number: int
+    strike_count: int = 0
+    is_flagged: bool = False
+    auto_score: Optional[Decimal] = None
+    final_score: Optional[Decimal] = None
+    status: str
+    review_decision: Optional[str] = None
+    instructor_note: Optional[str] = None
+    violation_logs: List[Dict[str, Any]] = Field(default_factory=list)
+    started_at: datetime
+    submitted_at: Optional[datetime] = None
+    activity_timeline: List[AttemptActivityEventResponse] = Field(default_factory=list)
+
+
+class ExamMonitorStudentResponse(BaseModel):
+    user_id: uuid.UUID
+    user_code: Optional[str] = None
+    full_name: str
+    status: str
+    attempt: Optional[AttemptReviewSummaryResponse] = None
+    last_ack_at: Optional[datetime] = None
+    last_activity_at: Optional[datetime] = None
+    connection_status: str = "UNKNOWN"
+
+
+class FinalizeReviewRequest(BaseModel):
+    review_decision: str = Field(..., description="ACCEPTED or INVALIDATED")
+    essay_scores: Dict[str, float] = Field(default_factory=dict)
+    instructor_note: Optional[str] = None

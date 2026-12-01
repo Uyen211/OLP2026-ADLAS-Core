@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: MIT
  */
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams, Link } from "react-router-dom";
 import {
   AlertCircle,
@@ -19,32 +19,32 @@ import {
   History,
   Lock,
   ShieldCheck,
-  Sparkles,
   UploadCloud,
+  Users,
 } from "lucide-react";
 import { clsx } from "clsx";
 
 import { assessmentService } from "../../../../services/assessmentService";
 import { courseService } from "../../../../services/courseService";
 import { useCourseContextStore } from "../../../../stores/courseContextStore";
+import { AppShell } from "../../../../components/layouts";
 import type {
   AssignmentDetail,
   PledgeStatusResponse,
   RubricResponse,
   Submission,
+  MilestoneResponse,
 } from "../../../../types/assessment";
 import type { LOResponse } from "../../../../types/course";
 import { MmButton } from "../../components/MmButton";
 import { MmModal } from "../../components/MmModal";
 import { MarkdownRenderer } from "../../components/MarkdownRenderer";
-import { PillTabs } from "../../components/PillTabs";
 import { toast } from "../../components/Toast";
 import { resolveErrorMessage } from "../../constants/errorMessages";
 import {
   AcademicIntegrityModal,
   type SignedPledgeResult,
 } from "./AcademicIntegrityModal";
-import { InstructorReviewPanel } from "./InstructorReviewPanel";
 import { RubricPreviewCard } from "./RubricPreviewCard";
 
 const AI_TOOL_OPTIONS = [
@@ -66,10 +66,12 @@ export const AssignmentDetailPage: React.FC = () => {
 
   // Form State
   const [projectTitle, setProjectTitle] = useState<string>("");
-  const [submissionTab, setSubmissionTab] = useState<string>("file"); // "file" | "git"
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [gitRepoUrl, setGitRepoUrl] = useState<string>("");
+  const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
+  const [linkUrls, setLinkUrls] = useState<string[]>([""]);
   const [studentComments, setStudentComments] = useState<string>("");
+  const [milestones, setMilestones] = useState<MilestoneResponse[]>([]);
+  const [selectedMilestoneId, setSelectedMilestoneId] = useState("");
+  const submissionIdempotencyKey = useRef<string | null>(null);
 
   // AI Disclosure Form State
   const [selfContributionPct, setSelfContributionPct] = useState<number>(80);
@@ -77,7 +79,7 @@ export const AssignmentDetailPage: React.FC = () => {
   const [aiUsageDescription, setAiUsageDescription] = useState<string>("");
   const [isPledgeSigned, setIsPledgeSigned] = useState<boolean>(false);
   const [showResubmitConfirm, setShowResubmitConfirm] = useState<boolean>(false);
-  const [instructorViewMode, setInstructorViewMode] = useState<"review" | "preview">("review");
+  const [selectedHistorySubmission, setSelectedHistorySubmission] = useState<Submission | null>(null);
   const activeCourseRole = useCourseContextStore((s) => s.activeRole);
 
   // Rubric & Academic Integrity Pledge state (T2-P-M3-02, T2-P-M3-03)
@@ -97,6 +99,14 @@ export const AssignmentDetailPage: React.FC = () => {
       setRubricLoading(true);
       const data = await assessmentService.getAssignmentDetail(assignmentId);
       setAssignment(data);
+      if (data.submission_schedule_mode === "MILESTONES") {
+        const milestoneRows = await assessmentService.listMilestones(assignmentId);
+        setMilestones(milestoneRows);
+        setSelectedMilestoneId((current) => current || milestoneRows[0]?.id || "");
+      } else {
+        setMilestones([]);
+        setSelectedMilestoneId("");
+      }
 
       const resolvedCourseId = courseId || data.course_id;
       const [rubricData, pledgeData, losData] = await Promise.all([
@@ -133,12 +143,31 @@ export const AssignmentDetailPage: React.FC = () => {
     );
   };
 
+  const addSelectedFiles = (files: File[]) => {
+    if (files.length === 0) return;
+    setSelectedFiles((current) => {
+      const known = new Set(current.map((file) => `${file.name}:${file.size}:${file.lastModified}`));
+      const additions = files.filter((file) => {
+        const key = `${file.name}:${file.size}:${file.lastModified}`;
+        if (known.has(key)) return false;
+        known.add(key);
+        return true;
+      });
+      return [...current, ...additions];
+    });
+    setFormErrors((previous) => ({ ...previous, file: "" }));
+  };
+
   // Due Date & Late Calculation
   const deadlineStatus = useMemo(() => {
     if (!assignment) return null;
     const now = new Date();
-    const dueDate = new Date(assignment.due_date);
-    const untilDate = assignment.until_date ? new Date(assignment.until_date) : null;
+    const currentMilestone = assignment.submission_schedule_mode === "MILESTONES"
+      ? milestones.find((item) => item.id === selectedMilestoneId)
+      : undefined;
+    const dueDate = new Date(currentMilestone?.due_date || assignment.due_date);
+    const activeUntilDate = currentMilestone?.until_date ?? assignment.until_date;
+    const untilDate = activeUntilDate ? new Date(activeUntilDate) : null;
 
     const isPastDue = now > dueDate;
     const isPastCutoff = untilDate ? now > untilDate : false;
@@ -149,8 +178,9 @@ export const AssignmentDetailPage: React.FC = () => {
       text = "Đã quá hạn chót cho phép nộp bài";
     } else if (isPastDue) {
       const lateDays = Math.ceil((now.getTime() - dueDate.getTime()) / (1000 * 60 * 60 * 24));
-      const penaltyEst = Math.min(100, lateDays * (assignment.late_penalty_percent || 0));
-      text = `Trễ hạn ${lateDays} ngày (Trừ ước tính ${penaltyEst}%)`;
+      const maxPoints = assignment.max_points || 10;
+      const penaltyEst = Math.min(maxPoints, lateDays * ((assignment.late_penalty_percent || 0) / 100) * maxPoints);
+      text = `Trễ hạn ${lateDays} ngày (Trừ ước tính ${penaltyEst.toFixed(2)} điểm)`;
     } else {
       const days = Math.floor(diffMs / (1000 * 60 * 60 * 24));
       const hours = Math.floor((diffMs % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
@@ -164,7 +194,7 @@ export const AssignmentDetailPage: React.FC = () => {
       dueDate,
       untilDate,
     };
-  }, [assignment]);
+  }, [assignment, milestones, selectedMilestoneId]);
 
   // Validation
   const validateForm = (): boolean => {
@@ -174,33 +204,44 @@ export const AssignmentDetailPage: React.FC = () => {
       errors.projectTitle = "Vui lòng nhập tên đề tài / đề án cụ thể của bạn (tối thiểu 5 ký tự).";
     }
 
-    if (submissionTab === "file") {
-      if (!selectedFile) {
-        errors.file = "Vui lòng chọn tệp bài làm cần nộp.";
-      } else if (assignment) {
+    const normalizedLinks = linkUrls.map((value) => value.trim()).filter(Boolean);
+    if (selectedFiles.length === 0 && normalizedLinks.length === 0) {
+      errors.file = "Vui lòng thêm ít nhất một tệp hoặc liên kết.";
+    }
+    if (assignment) {
+      const totalBytes = selectedFiles.reduce((sum, file) => sum + file.size, 0);
+      if (totalBytes > assignment.max_file_size_mb * 1024 * 1024) {
+        errors.file = `Tổng dung lượng vượt quá giới hạn ${assignment.max_file_size_mb} MB.`;
+      }
+      for (const selectedFile of selectedFiles) {
         const ext = `.${selectedFile.name.split(".").pop()?.toLowerCase()}`;
         const allowed = assignment.allowed_extensions.split(",").map((e) => e.trim().toLowerCase());
         if (!allowed.includes(ext) && !allowed.includes("*")) {
           errors.file = `Định dạng tệp không hợp lệ. Chỉ chấp nhận: ${assignment.allowed_extensions}`;
-        }
-        if (selectedFile.size > assignment.max_file_size_mb * 1024 * 1024) {
-          errors.file = `Dung lượng tệp vượt quá giới hạn ${assignment.max_file_size_mb} MB.`;
+          break;
         }
       }
-    } else {
-      if (!gitRepoUrl.trim()) {
-        errors.git = "Vui lòng nhập đường dẫn kho mã nguồn Git.";
-      } else if (!/^https?:\/\//i.test(gitRepoUrl.trim()) && !/^git@/i.test(gitRepoUrl.trim())) {
-        errors.git = "Đường dẫn Git không hợp lệ (Phải bắt đầu bằng https:// hoặc git@).";
+    }
+    for (const link of normalizedLinks) {
+      if (!/^https:\/\//i.test(link)) {
+        errors.git = "Liên kết phải bắt đầu bằng https://.";
+        break;
       }
     }
 
-    if (aiUsageDescription.trim().length < 20) {
+    if (
+      normalizedAiPolicy !== "RED" &&
+      (selectedAiTools.length > 0 || selfContributionPct < 100) &&
+      aiUsageDescription.trim().length < 20
+    ) {
       errors.aiDescription = "Mô tả giải trình sử dụng AI phải đạt tối thiểu 20 ký tự.";
     }
 
     if (!isPledgeSigned) {
       errors.pledge = "Bạn phải xác nhận cam kết trung thực học thuật trước khi nộp.";
+    }
+    if (assignment?.submission_schedule_mode === "MILESTONES" && !selectedMilestoneId) {
+      errors.milestone = "Vui lòng chọn mốc nộp bài.";
     }
 
     setFormErrors(errors);
@@ -213,20 +254,30 @@ export const AssignmentDetailPage: React.FC = () => {
       setSubmitting(true);
       setShowResubmitConfirm(false);
 
-      let fileUrl = "";
-      let fileName = "";
-
-      if (submissionTab === "file" && selectedFile) {
-        const uploadRes = await assessmentService.uploadFile(selectedFile);
-        fileUrl = uploadRes.file_url;
-        fileName = uploadRes.file_name || selectedFile.name;
+      const uploadedArtifacts = await Promise.all(selectedFiles.map(async (file) => {
+        const uploaded = await assessmentService.uploadFile(file);
+        if (!uploaded.file_url) {
+          throw new Error(`Máy chủ chưa lưu được tệp ${file.name}. Vui lòng thử tải lại tệp.`);
+        }
+        return { artifact_type: "FILE" as const, url: uploaded.file_url, file_name: uploaded.file_name || file.name };
+      }));
+      const submittedLinks = linkUrls.map((value) => value.trim()).filter(Boolean);
+      if (uploadedArtifacts.length === 0 && submittedLinks.length === 0) {
+        setFormErrors((previous) => ({
+          ...previous,
+          file: "Chưa có tệp hoặc liên kết hợp lệ. Hãy chọn tệp hoặc thêm liên kết trước khi nộp.",
+        }));
+        return;
       }
 
       const payload = {
+        milestone_id: assignment.submission_schedule_mode === "MILESTONES" ? selectedMilestoneId : undefined,
+        idempotency_key: submissionIdempotencyKey.current || (submissionIdempotencyKey.current = crypto.randomUUID()),
         project_title: projectTitle.trim(),
-        file_url: submissionTab === "file" ? fileUrl : undefined,
-        file_name: submissionTab === "file" ? fileName : undefined,
-        git_repo_url: submissionTab === "git" ? gitRepoUrl.trim() : undefined,
+        file_url: uploadedArtifacts[0]?.url,
+        file_name: uploadedArtifacts[0]?.file_name,
+        git_repo_url: submittedLinks.find((url) => /github\.com\//i.test(url)),
+        artifacts: [...uploadedArtifacts, ...submittedLinks.map((url) => ({ artifact_type: "LINK" as const, url }))],
         comments: studentComments.trim() || undefined,
         ai_disclosure: {
           self_contribution_pct: selfContributionPct,
@@ -237,13 +288,13 @@ export const AssignmentDetailPage: React.FC = () => {
       };
 
       const result = await assessmentService.createSubmission(assignmentId, payload);
+      submissionIdempotencyKey.current = null;
       toast.success(`Nộp bài thành công (Phiên bản v${result.version})!`);
 
-      // Reset form fields
-      setSelectedFile(null);
-      setGitRepoUrl("");
+      // Reset form fields (keep pledge status synced with DB)
+        setSelectedFiles([]);
+        setLinkUrls([""]);
       setStudentComments("");
-      setIsPledgeSigned(false);
       setFormErrors({});
 
       // Refresh list
@@ -265,7 +316,7 @@ export const AssignmentDetailPage: React.FC = () => {
     }
 
     if (deadlineStatus?.isPastCutoff) {
-      toast.error(resolveErrorMessage("E-SUB-01"));
+      toast.error(resolveErrorMessage("E-8"));
       return;
     }
 
@@ -305,6 +356,10 @@ export const AssignmentDetailPage: React.FC = () => {
     assignment.submissions && assignment.submissions.length > 0
       ? assignment.submissions[0]
       : undefined;
+  const latestSubmissionMilestone = milestones.find((item) => item.id === latestSubmission?.milestone_id);
+  const vivaCardVisible = latestSubmission
+    ? Boolean(assignment.is_viva_required || latestSubmissionMilestone?.is_viva_required)
+    : Boolean(assignment.is_viva_required || milestones.find((item) => item.id === selectedMilestoneId)?.is_viva_required);
 
   const isInstructor =
     assignment.my_role === "INSTRUCTOR" || activeCourseRole === "INSTRUCTOR";
@@ -313,8 +368,7 @@ export const AssignmentDetailPage: React.FC = () => {
     ? `/courses/${resolvedCourseId}/assignments/${assignment.id}/rubric`
     : undefined;
   const normalizedAiPolicy = (assignment.ai_policy_level || "YELLOW").toUpperCase();
-  const requiresIntegrityModal =
-    normalizedAiPolicy === "YELLOW" || normalizedAiPolicy === "RED";
+  const requiresIntegrityModal = true;
   const isUploadLocked =
     !isInstructor && requiresIntegrityModal && !pledgeStatus?.signed;
 
@@ -335,24 +389,32 @@ export const AssignmentDetailPage: React.FC = () => {
   };
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+    <AppShell
+      breadcrumbs={[
+        { label: "Khóa học", to: "/courses" },
+        { label: "Bài tập & Đồ án", to: resolvedCourseId ? `/courses/${resolvedCourseId}?tab=assignments` : "/courses" },
+        { label: assignment.title },
+      ]}
+      isInstructorOverride={isInstructor}
+    >
+      <div className="space-y-6">
       {/* Top Breadcrumb & Title */}
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-[#e5e7eb] pb-5">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-[rgba(15,34,54,0.1)] pb-5">
         <div className="flex items-center gap-3">
           <Link
-            to={courseId ? `/courses/${courseId}` : "/courses"}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#e5e7eb] bg-white text-[#4b5563] transition-colors hover:bg-gray-50 hover:text-mm-dark"
+            to={courseId ? `/courses/${courseId}/assignments` : "/courses"}
+            className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[rgba(15,34,54,0.15)] bg-white text-[#4A5F75] transition-colors hover:bg-[#F5FBFD] hover:text-[#0F2236] shadow-xs"
             title="Quay lại danh sách bài tập môn học"
           >
             <ArrowLeft className="h-4 w-4" />
           </Link>
           <div>
-            <div className="flex items-center gap-2 text-xs font-medium text-[#6b7280]">
+            <div className="flex items-center gap-2 text-xs font-medium text-[#4A5F75]">
               <span>Môn học</span>
               <span>/</span>
-              <span className="text-mm-blue-primary">Đánh giá năng lực</span>
+              <span className="text-[#0284C7] font-semibold">Đánh giá năng lực</span>
             </div>
-            <h1 className="mt-1 font-mm-display text-2xl font-bold text-mm-dark tracking-tight sm:text-3xl">
+            <h1 className="mt-1 font-display text-2xl font-bold text-[#0F2236] tracking-tight sm:text-3xl">
               {assignment.title}
             </h1>
           </div>
@@ -360,62 +422,108 @@ export const AssignmentDetailPage: React.FC = () => {
 
         {/* Minimalist Academic Badges */}
         <div className="flex flex-wrap items-center gap-2">
-          {assignment.is_viva_required && (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#dbeafe] bg-[#eff6ff] px-3 py-1 text-xs font-medium text-[#1e40af]">
-              <Sparkles className="h-3.5 w-3.5 text-mm-blue-primary" />
-              <span>Vấn đáp Viva ({assignment.viva_question_count || 3} câu)</span>
+          {assignment.is_group_assignment && (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#7FBBDD] bg-[#EAF6FA] px-3 py-1 text-xs font-semibold text-[#0F2236]">
+              <Users className="h-3.5 w-3.5" />
+              <span>Đồ án / Bài tập nhóm</span>
             </span>
           )}
-          <span
-            className={clsx(
-              "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium",
-              assignment.ai_policy_level === "GREEN"
-                ? "border-[#a7f3d0] bg-[#ecfdf5] text-[#047857]"
-                : assignment.ai_policy_level === "RED"
-                ? "border-rose-200 bg-rose-50 text-rose-700"
-                : "border-amber-200 bg-amber-50 text-amber-800"
-            )}
-          >
-            <Bot className="h-3.5 w-3.5" />
-            <span>
-              {assignment.ai_policy_level === "GREEN"
-                ? "Chính sách AI: Xanh (Tự do kèm khai báo)"
-                : assignment.ai_policy_level === "RED"
-                ? "Chính sách AI: Đỏ (Cấm sử dụng AI)"
-                : "Chính sách AI: Vàng (Có điều kiện & khai báo)"}
-            </span>
-          </span>
         </div>
       </div>
 
       {isInstructor && (
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#dbeafe] bg-[#eff6ff]/50 px-4 py-3">
-          <p className="text-xs font-medium text-[#1e3a8a]">
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[rgba(15,34,54,0.12)] bg-[#EAF6FA]/60 px-5 py-3.5">
+          <p className="text-xs font-medium text-[#0F2236]">
             Chế độ Giảng viên: Bạn có thể kiểm tra toàn bộ bản tóm tắt AI, câu hỏi Viva và câu trả lời của sinh viên.
           </p>
           <div className="flex flex-wrap items-center gap-2.5">
             {rubricEditHref && (
               <Link to={rubricEditHref}>
-                <MmButton variant="secondary" size="sm">
-                  <ClipboardList className="h-4 w-4" />
+                <button type="button" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] font-semibold text-xs border border-[rgba(15,34,54,0.2)] bg-white text-[#0F2236] hover:bg-[#F5FBFD] hover:border-[#7FBBDD] transition-colors shadow-xs">
+                  <ClipboardList className="h-4 w-4 text-[#4A5F75]" />
                   <span>Thiết kế Rubric</span>
-                </MmButton>
+                </button>
               </Link>
             )}
-            <PillTabs
-              items={[
-                { value: "review", label: "Kiểm tra bài nộp & Viva (Giảng viên)" },
-                { value: "preview", label: "Xem trước giao diện nộp bài (SV)" },
-              ]}
-              value={instructorViewMode}
-              onChange={(val) => setInstructorViewMode(val as "review" | "preview")}
-            />
+            <Link
+              to={
+                resolvedCourseId
+                  ? `/courses/${resolvedCourseId}/assignments/${assignment.id}/groups`
+                  : `/assignments/${assignment.id}/groups`
+              }
+            >
+              <button type="button" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] font-semibold text-xs border border-[#F58B05]/40 bg-[#FFFBEB] text-[#B45309] hover:bg-[#FDE68A]/40 transition-colors shadow-xs">
+                <Users className="h-4 w-4" />
+                <span>Nhóm đồ án & Giai đoạn</span>
+              </button>
+            </Link>
+            <Link
+              to={
+                resolvedCourseId
+                  ? `/courses/${resolvedCourseId}/assignments/${assignment.id}/peer-review`
+                  : `/assignments/${assignment.id}/peer-review`
+              }
+            >
+              <button type="button" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] font-semibold text-xs border border-[rgba(15,34,54,0.2)] bg-white text-[#0F2236] hover:bg-[#F5FBFD] hover:border-[#7FBBDD] transition-colors shadow-xs">
+                <CheckCircle2 className="h-4 w-4 text-[#15803D]" />
+                <span>Đánh giá chéo Fi</span>
+              </button>
+            </Link>
           </div>
         </div>
       )}
 
-      {isInstructor && instructorViewMode === "review" && assignmentId ? (
-        <InstructorReviewPanel assignmentId={assignmentId} />
+      {!isInstructor && assignment.is_group_assignment && (
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#7FBBDD]/60 bg-[#EAF6FA] px-5 py-3.5">
+          <span className="text-sm font-semibold text-[#0F2236]">
+            Bài tập thực hiện theo nhóm — Quản lý nhóm &amp; đánh giá chéo thành viên
+          </span>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Link
+              to={
+                resolvedCourseId
+                  ? `/courses/${resolvedCourseId}/assignments/${assignment.id}/groups`
+                  : `/assignments/${assignment.id}/groups`
+              }
+            >
+              <button type="button" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] font-semibold text-xs border border-[#F58B05]/40 bg-[#FFFBEB] text-[#B45309] hover:bg-[#FDE68A]/40 transition-colors shadow-xs">
+                <Users className="h-4 w-4" />
+                <span>Không gian Nhóm &amp; Đề tài</span>
+              </button>
+            </Link>
+            <Link
+              to={
+                resolvedCourseId
+                  ? `/courses/${resolvedCourseId}/assignments/${assignment.id}/peer-review`
+                  : `/assignments/${assignment.id}/peer-review`
+              }
+            >
+              <button type="button" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] font-semibold text-xs bg-[#0F2236] text-white hover:bg-[#173452] transition-colors shadow-xs">
+                <CheckCircle2 className="h-4 w-4 text-[#F58B05]" />
+                <span>Đánh giá chéo thành viên</span>
+              </button>
+            </Link>
+          </div>
+        </div>
+      )}
+
+      {isInstructor && assignmentId ? (
+        <section className="rounded-2xl border border-[#F58B05]/30 bg-[#FFFBEB]/70 p-6 sm:p-8">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 className="font-display text-lg font-bold text-[#0F2236]">Chấm bài trong SpeedGrader</h2>
+              <p className="mt-1 max-w-2xl text-sm leading-relaxed text-[#4A5F75]">
+                Mở hồ sơ từng sinh viên để xem artifact đã lưu, bản tóm tắt, Viva và đề xuất AI trong đúng tab chấm điểm.
+              </p>
+            </div>
+            {resolvedCourseId && <Link to={`/courses/${resolvedCourseId}/assignments/${assignment.id}/speedgrader`}>
+              <button type="button" className="inline-flex items-center gap-2 px-4 py-2 rounded-[10px] font-semibold text-sm bg-[#0F2236] text-white hover:bg-[#173452] transition-colors shadow-sm">
+                <CheckCircle2 className="h-4 w-4 text-[#F58B05]"/>
+                <span>Mở SpeedGrader</span>
+              </button>
+            </Link>}
+          </div>
+        </section>
       ) : (
         <>
       {/* Main Grid: Left 8 cols (Instructions & Submission Form), Right 4 cols (Schedule & Viva & History) */}
@@ -423,31 +531,31 @@ export const AssignmentDetailPage: React.FC = () => {
         {/* Left Column */}
         <div className="lg:col-span-8 space-y-8">
           {/* Instructions Card with Rendered Markdown */}
-          <div className="rounded-2xl border border-[#e5e7eb] bg-white p-6 sm:p-7 shadow-xs">
-            <div className="mb-4 border-b border-[#f3f4f6] pb-3">
-              <h2 className="font-mm-display text-lg font-bold text-mm-dark">
+          <div className="rounded-2xl border border-[rgba(15,34,54,0.12)] bg-white p-6 sm:p-7 shadow-xs">
+            <div className="mb-4 border-b border-[rgba(15,34,54,0.08)] pb-3">
+              <h2 className="font-display text-lg font-bold text-[#0F2236]">
                 Nội dung đề bài & Hướng dẫn thực hiện
               </h2>
-              <p className="text-xs text-[#6b7280]">
+              <p className="text-xs text-[#4A5F75]">
                 Quy cách thực hiện bài làm do giảng viên công bố
               </p>
             </div>
 
-            <div className="prose prose-sm max-w-none text-[#374151] leading-relaxed">
+            <div className="prose prose-sm max-w-none text-[#2B4257] leading-relaxed">
               <MarkdownRenderer content={assignment.instructions} />
             </div>
 
             {assignment.attachment_url && (
-              <div className="mt-6 flex items-center justify-between rounded-xl border border-[#e5e7eb] bg-[#f9fafb] px-4 py-3">
-                <div className="flex items-center gap-2 text-xs font-medium text-mm-dark">
-                  <FileText className="h-4 w-4 text-mm-blue-primary" />
+              <div className="mt-6 flex items-center justify-between rounded-xl border border-[rgba(15,34,54,0.12)] bg-[#F5FBFD] px-4 py-3">
+                <div className="flex items-center gap-2 text-xs font-medium text-[#0F2236]">
+                  <FileText className="h-4 w-4 text-[#0284C7]" />
                   <span>Tài liệu đính kèm đề bài</span>
                 </div>
                 <a
                   href={assignment.attachment_url}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-mm-blue-primary hover:underline"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#0284C7] hover:underline"
                 >
                   <Download className="h-3.5 w-3.5" />
                   <span>Tải tệp</span>
@@ -490,6 +598,17 @@ export const AssignmentDetailPage: React.FC = () => {
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-6">
+              {assignment.submission_schedule_mode === "MILESTONES" && (
+                <div className="rounded-xl border border-sky-200 bg-sky-50 p-4">
+                  <label htmlFor="submission-milestone" className="block text-xs font-semibold text-slate-800">Mốc nộp bài</label>
+                  <select id="submission-milestone" value={selectedMilestoneId} onChange={(event) => setSelectedMilestoneId(event.target.value)} className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+                    <option value="">Chọn mốc nộp</option>
+                    {milestones.map((milestone) => <option key={milestone.id} value={milestone.id}>{milestone.title} · {milestone.weight_percent}%</option>)}
+                  </select>
+                  {selectedMilestoneId && milestones.find((item) => item.id === selectedMilestoneId)?.is_viva_required && <p className="mt-2 text-xs text-sky-900">Mốc này yêu cầu Viva: {milestones.find((item) => item.id === selectedMilestoneId)?.viva_question_count || 3} câu mỗi thành viên, độ khó {milestones.find((item) => item.id === selectedMilestoneId)?.viva_difficulty || "MEDIUM"}.</p>}
+                  {formErrors.milestone && <p className="mt-1 text-xs text-rose-600">{formErrors.milestone}</p>}
+                </div>
+              )}
               {/* Field 1: Specific Student Project / Topic Title */}
               <div>
                 <label className="block text-xs font-semibold text-mm-dark uppercase tracking-wider mb-1.5">
@@ -519,23 +638,7 @@ export const AssignmentDetailPage: React.FC = () => {
                 )}
               </div>
 
-              {/* Submission Mode Selector */}
-              <div>
-                <label className="mb-2 block text-xs font-semibold uppercase tracking-wider text-[#6b7280]">
-                  Phương thức gửi bài
-                </label>
-                <PillTabs
-                  items={[
-                    { value: "file", label: "Tải lên tệp dự án" },
-                    { value: "git", label: "Kho lưu trữ Git" },
-                  ]}
-                  value={submissionTab}
-                  onChange={setSubmissionTab}
-                />
-              </div>
-
               {/* File Upload Zone (Khóa bởi AcademicIntegrityModal nếu chính sách Vàng/Đỏ chưa ký) */}
-              {submissionTab === "file" && (
                 <div>
                   {isUploadLocked ? (
                     <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-mm-border bg-mm-divider/45 p-8 text-center">
@@ -562,6 +665,7 @@ export const AssignmentDetailPage: React.FC = () => {
                       </MmButton>
                     </div>
                   ) : (
+                  <>
                   <div
                     className={clsx(
                       "relative flex flex-col items-center justify-center rounded-2xl border-2 border-dashed p-8 text-center transition-all",
@@ -569,86 +673,89 @@ export const AssignmentDetailPage: React.FC = () => {
                         ? "border-rose-400 bg-rose-50/20"
                         : "border-[#e5e7eb] hover:border-mm-blue-primary/60 bg-[#fafafa]"
                     )}
+                    onDragOver={(event) => event.preventDefault()}
+                    onDrop={(event) => {
+                      event.preventDefault();
+                      addSelectedFiles(Array.from(event.dataTransfer.files));
+                    }}
                   >
                     <input
                       type="file"
                       id="assignment-file-input"
+                      multiple
+                      accept={assignment.allowed_extensions.split(",").map((extension) => extension.trim()).join(",")}
                       className="hidden"
                       onChange={(e) => {
-                        if (e.target.files && e.target.files[0]) {
-                          setSelectedFile(e.target.files[0]);
-                          setFormErrors((prev) => ({ ...prev, file: "" }));
-                        }
+                        addSelectedFiles(Array.from(e.target.files || []));
+                        e.currentTarget.value = "";
                       }}
                     />
                     <div className="rounded-xl bg-white p-3 shadow-xs border border-[#e5e7eb] text-mm-blue-primary">
                       <UploadCloud className="h-6 w-6" />
                     </div>
-                    {selectedFile ? (
-                      <div className="mt-3">
-                        <p className="font-mm-ui text-sm font-semibold text-mm-dark">{selectedFile.name}</p>
-                        <p className="text-xs text-[#6b7280]">
-                          {(selectedFile.size / (1024 * 1024)).toFixed(2)} MB
-                        </p>
-                        <button
-                          type="button"
-                          onClick={() => setSelectedFile(null)}
-                          className="mt-2 inline-flex items-center gap-1 text-xs text-rose-600 hover:underline"
-                        >
-                          Xóa tệp đã chọn
-                        </button>
-                      </div>
-                    ) : (
-                      <div className="mt-3">
+                    <div className="mt-3">
                         <label
                           htmlFor="assignment-file-input"
                           className="cursor-pointer font-mm-ui text-sm font-medium text-mm-blue-primary hover:underline"
                         >
-                          Nhấp để duyệt tệp
+                          Chọn hoặc kéo thả một hay nhiều tệp
                         </label>
-                        <span className="text-xs text-[#6b7280]"> hoặc kéo thả vào đây</span>
                         <p className="mt-1 text-xs text-[#9ca3af]">
-                          Định dạng: {assignment.allowed_extensions} (Tối đa {assignment.max_file_size_mb} MB)
+                          Định dạng: {assignment.allowed_extensions} · Tổng dung lượng tối đa {assignment.max_file_size_mb} MB
                         </p>
-                      </div>
-                    )}
+                    </div>
                   </div>
+                  {selectedFiles.length > 0 && (
+                    <ul className="mt-3 divide-y divide-mm-border rounded-xl border border-mm-border bg-white text-left">
+                      {selectedFiles.map((file, index) => (
+                        <li key={`${file.name}-${file.lastModified}-${index}`} className="flex items-center justify-between gap-4 px-4 py-3">
+                          <div className="min-w-0">
+                            <p className="truncate font-mm-ui text-sm font-medium text-mm-heading">{file.name}</p>
+                            <p className="text-xs text-mm-text-secondary">{(file.size / (1024 * 1024)).toFixed(2)} MB</p>
+                          </div>
+                          <button type="button" onClick={() => setSelectedFiles((items) => items.filter((_, i) => i !== index))} className="shrink-0 text-xs font-semibold text-rose-700 hover:underline">
+                            Xóa
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  </>
                   )}
                   {formErrors.file && (
                     <p className="mt-1.5 text-xs text-rose-600">{formErrors.file}</p>
                   )}
                 </div>
-              )}
 
-              {/* Git Repository Zone */}
-              {submissionTab === "git" && (
-                <div className="space-y-1.5">
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-[#6b7280]">
-                    Địa chỉ Git Repository (GitHub, GitLab)
+              <div className="space-y-3 rounded-2xl border border-mm-border bg-white p-4">
+                <div className="flex items-center justify-between gap-3">
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-mm-text-secondary">
+                    Liên kết bài nộp
                   </label>
-                  <div className="relative">
-                    <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-[#9ca3af]">
-                      <GitBranch className="h-4 w-4" />
-                    </div>
-                    <input
-                      type="url"
-                      value={gitRepoUrl}
-                      onChange={(e) => {
-                        setGitRepoUrl(e.target.value);
-                        setFormErrors((prev) => ({ ...prev, git: "" }));
-                      }}
-                      placeholder="https://github.com/organization/repo-name.git"
-                      className={clsx(
-                        "w-full rounded-xl border bg-white py-2.5 pl-10 pr-4 text-sm font-mm-ui text-mm-dark transition-colors focus:outline-none focus:ring-2 focus:ring-mm-blue-primary/20",
-                        formErrors.git ? "border-rose-400" : "border-[#e5e7eb]"
-                      )}
-                    />
-                  </div>
-                  {formErrors.git && (
-                    <p className="text-xs text-rose-600">{formErrors.git}</p>
-                  )}
+                  <button type="button" onClick={() => setLinkUrls((items) => [...items, ""])} className="text-xs font-semibold text-mm-blue-primary hover:underline">
+                    + Thêm liên kết
+                  </button>
                 </div>
-              )}
+                {linkUrls.map((link, index) => (
+                  <div key={`submission-link-${index}`} className="flex items-center gap-2">
+                    <div className="relative min-w-0 flex-1">
+                      <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-mm-text-muted">
+                        <GitBranch className="h-4 w-4" />
+                      </div>
+                      <input
+                        type="url"
+                        value={link}
+                        onChange={(e) => setLinkUrls((items) => items.map((value, i) => i === index ? e.target.value : value))}
+                        placeholder="https://github.com/organization/repository hoặc https://..."
+                        className={clsx("w-full rounded-xl border bg-white py-2.5 pl-10 pr-4 text-sm font-mm-ui text-mm-dark focus:outline-none focus:ring-2 focus:ring-mm-blue-primary/20", formErrors.git ? "border-rose-400" : "border-mm-border")}
+                      />
+                    </div>
+                    {linkUrls.length > 1 && <button type="button" onClick={() => setLinkUrls((items) => items.filter((_, i) => i !== index))} className="shrink-0 px-2 text-xs font-semibold text-rose-700 hover:underline">Xóa</button>}
+                  </div>
+                ))}
+                <p className="text-xs text-mm-text-secondary">Liên kết GitHub công khai sẽ được chụp snapshot theo commit khi nộp bài.</p>
+                {formErrors.git && <p className="text-xs text-rose-600">{formErrors.git}</p>}
+              </div>
 
               {/* Student Comments */}
               <div className="space-y-1.5">
@@ -821,7 +928,7 @@ export const AssignmentDetailPage: React.FC = () => {
         {/* Right Column: Schedule & Viva CTA & History */}
         <div className="lg:col-span-4 space-y-6">
           {/* Viva Defense Room Card (Sober, Academic, Non-Plastic) */}
-          {assignment.is_viva_required && (
+          {vivaCardVisible && (
             <div className="rounded-2xl border border-[#dbeafe] bg-white p-6 shadow-xs">
               <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-mm-blue-primary">
                 <ShieldCheck className="h-4 w-4" />
@@ -831,7 +938,7 @@ export const AssignmentDetailPage: React.FC = () => {
                 Bảo Vệ Đồ Án Viva Sandbox
               </h3>
               <p className="mt-1 text-xs text-[#6b7280] leading-relaxed">
-                Hệ thống AI sẽ đặt {assignment.viva_question_count || 3} câu hỏi phản biện trực tiếp dựa trên đề tài và bài nộp cụ thể của bạn để xác thực năng lực thực chất.
+                Hệ thống AI sẽ đặt {latestSubmissionMilestone?.viva_question_count || assignment.viva_question_count || 3} câu hỏi phản biện riêng cho mỗi thành viên, độ khó {latestSubmissionMilestone?.viva_difficulty || assignment.viva_difficulty || "MEDIUM"}.
               </p>
 
               {latestSubmission ? (
@@ -846,7 +953,7 @@ export const AssignmentDetailPage: React.FC = () => {
                     </p>
                   </div>
 
-                  {latestSubmission.status === "VIVA_COMPLETED" || latestSubmission.status === "GRADED" ? (
+                  {latestSubmission.my_viva_status === "COMPLETED" || latestSubmission.my_viva_status === "EXPIRED" || latestSubmission.status === "VIVA_COMPLETED" || latestSubmission.status === "GRADED" ? (
                     <div className="flex items-center justify-center gap-2 rounded-full border border-[#a7f3d0] bg-[#ecfdf5] px-4 py-2.5 text-xs font-semibold text-[#047857]">
                       <CheckCircle2 className="h-4 w-4" />
                       <span>Đã hoàn tất vấn đáp Viva (v{latestSubmission.version})</span>
@@ -907,7 +1014,7 @@ export const AssignmentDetailPage: React.FC = () => {
               <div className="border-t border-[#f3f4f6] pt-3">
                 <span className="text-[#6b7280]">Quy định nộp trễ (BR-11):</span>
                 <p className="font-medium text-mm-dark mt-0.5">
-                  Trừ {assignment.late_penalty_percent}% / mỗi ngày nộp muộn
+                  Trừ {assignment.late_penalty_percent}% điểm tối đa / mỗi ngày nộp muộn
                 </p>
               </div>
             </div>
@@ -943,7 +1050,7 @@ export const AssignmentDetailPage: React.FC = () => {
                             : "bg-[#ecfdf5] text-[#047857] border border-[#a7f3d0]"
                         )}
                       >
-                        {sub.is_late ? `Trễ (-${sub.late_penalty_applied}%)` : "Đúng hạn"}
+                        {sub.is_late ? `Trễ (-${sub.late_penalty_applied} điểm)` : "Đúng hạn"}
                       </span>
                     </div>
 
@@ -975,6 +1082,9 @@ export const AssignmentDetailPage: React.FC = () => {
                       <span>Tự làm: {sub.self_contribution_pct}%</span>
                       <span className="font-medium text-mm-dark">{sub.status}</span>
                     </div>
+                    <button type="button" onClick={() => setSelectedHistorySubmission(sub)} className="mt-3 min-h-10 w-full rounded-lg border border-[#cfe4ee] bg-[#f5fbfd] px-3 text-xs font-semibold text-[#0f4c6e] hover:bg-[#e8f6fc] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7FBBDD]">
+                      Xem hồ sơ phiên bản v{sub.version}
+                    </button>
                   </div>
                 ))}
               </div>
@@ -986,6 +1096,39 @@ export const AssignmentDetailPage: React.FC = () => {
           </div>
         </div>
       </div>
+
+      <MmModal
+        open={Boolean(selectedHistorySubmission)}
+        onClose={() => setSelectedHistorySubmission(null)}
+        title={selectedHistorySubmission ? `Hồ sơ bài nộp phiên bản v${selectedHistorySubmission.version}` : "Hồ sơ bài nộp"}
+        maxWidthClass="max-w-3xl"
+      >
+        {selectedHistorySubmission && <div className="max-h-[70vh] space-y-5 overflow-y-auto pr-1 text-sm">
+          <section className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+            <h3 className="font-semibold text-mm-dark">Thông tin phiên bản</h3>
+            <dl className="mt-2 grid gap-2 text-xs sm:grid-cols-2">
+              <div><dt className="text-slate-500">Đã nộp lúc</dt><dd className="font-medium">{new Date(selectedHistorySubmission.submitted_at).toLocaleString("vi-VN")}</dd></div>
+              <div><dt className="text-slate-500">Trạng thái</dt><dd className="font-medium">{selectedHistorySubmission.status}</dd></div>
+              <div><dt className="text-slate-500">Hạn nộp</dt><dd className="font-medium">{selectedHistorySubmission.is_late ? `Nộp trễ · trừ ${selectedHistorySubmission.late_penalty_applied} điểm` : "Đúng hạn"}</dd></div>
+              <div><dt className="text-slate-500">Đóng góp tự thực hiện</dt><dd className="font-medium">{selectedHistorySubmission.self_contribution_pct}%</dd></div>
+            </dl>
+            {selectedHistorySubmission.comments && <p className="mt-3 whitespace-pre-wrap border-t border-slate-200 pt-3 text-xs leading-5">Ghi chú: {selectedHistorySubmission.comments}</p>}
+          </section>
+          <section>
+            <h3 className="font-semibold text-mm-dark">Tệp và liên kết đã nộp</h3>
+            {selectedHistorySubmission.git_repo_url && <a className="mt-2 block break-all text-sm font-medium text-blue-700 underline" href={selectedHistorySubmission.git_repo_url} target="_blank" rel="noreferrer">Mở kho mã nguồn GitHub</a>}
+            {(selectedHistorySubmission.artifacts ?? []).length > 0 ? <ul className="mt-2 space-y-2">{selectedHistorySubmission.artifacts?.map((artifact) => <li key={artifact.id} className="rounded-lg border border-slate-200 p-3 text-xs"><span className="font-medium">{artifact.original_name || artifact.artifact_type}</span><span className="ml-2 text-slate-500">{artifact.media_type || artifact.artifact_type}{artifact.byte_size ? ` · ${(artifact.byte_size / 1024).toFixed(0)} KB` : ""}</span>{artifact.artifact_type === "LINK" && artifact.source_url && <a className="mt-1 block break-all text-blue-700 underline" href={artifact.source_url} target="_blank" rel="noreferrer">{artifact.source_url}</a>}</li>)}</ul> : !selectedHistorySubmission.git_repo_url && <p className="mt-2 text-xs text-slate-500">Phiên bản này chưa lưu thông tin tệp đính kèm.</p>}
+          </section>
+          <section>
+            <h3 className="font-semibold text-mm-dark">Bản tóm tắt đã lưu</h3>
+            {selectedHistorySubmission.history_evidence?.summary_text ? <div className="mt-2 rounded-lg bg-slate-50 p-3"><MarkdownRenderer content={selectedHistorySubmission.history_evidence.summary_text}/></div> : <p className="mt-2 text-xs text-slate-500">Phiên bản này không có bản tóm tắt AI đã lưu.</p>}
+          </section>
+          <section>
+            <h3 className="font-semibold text-mm-dark">Câu hỏi và câu trả lời Viva của bạn</h3>
+            {(selectedHistorySubmission.history_evidence?.questions ?? []).length > 0 ? <div className="mt-2 space-y-3">{selectedHistorySubmission.history_evidence?.questions.map((question, index) => <article key={question.id || index} className="rounded-lg border border-slate-200 p-3"><p className="text-xs font-semibold">Câu {question.question_index || index + 1}{question.category ? ` · ${question.category}` : ""}: {question.question_text}</p><p className="mt-2 whitespace-pre-wrap rounded-md bg-slate-50 p-3 text-xs leading-5">{selectedHistorySubmission.history_evidence?.answers[question.id || ""]?.answer_text || "Chưa có câu trả lời được lưu."}</p></article>)}</div> : <p className="mt-2 text-xs text-slate-500">Phiên bản này chưa có câu hỏi Viva.</p>}
+          </section>
+        </div>}
+      </MmModal>
 
       {/* Confirmation Modal for Resubmission (Subflow A-1) */}
       <MmModal
@@ -1023,6 +1166,7 @@ export const AssignmentDetailPage: React.FC = () => {
       />
         </>
       )}
-    </div>
+      </div>
+    </AppShell>
   );
 };

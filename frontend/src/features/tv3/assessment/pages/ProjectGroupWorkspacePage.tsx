@@ -1,0 +1,250 @@
+// Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
+// SPDX-License-Identifier: MIT
+
+import React, { useCallback, useEffect, useState } from "react";
+import { useParams } from "react-router-dom";
+import { CourseWorkspaceLayout } from "../../../../apps/main-app/layouts/CourseWorkspaceLayout";
+import { GroupFormationPanel } from "../components/GroupFormationPanel";
+import { TopicSlotList } from "../components/TopicSlotList";
+import { MilestoneManager } from "../components/MilestoneManager";
+import { RegistrationConfig } from "../components/RegistrationConfig";
+import { GroupSupervisionTable } from "../components/GroupSupervisionTable";
+import { assessmentService } from "../../../../services/assessmentService";
+import { courseService } from "../../../../services/courseService";
+import { useAuthStore } from "../../../../stores/authStore";
+import { useCourseContextStore } from "../../../../stores/courseContextStore";
+import type {
+  StudentGroupResponse,
+  TopicResponse,
+  MilestoneResponse,
+  MilestoneCreateRequest,
+  AssignmentGroupRosterStudent,
+} from "../../../../types/assessment";
+import type { CourseDetail } from "../../../../types/course";
+
+export const ProjectGroupWorkspacePage: React.FC = () => {
+  const { courseId, assignmentId } = useParams<{ courseId?: string; assignmentId: string }>();
+  const me = useAuthStore((s) => s.me);
+  const setActiveCourse = useCourseContextStore((s) => s.setActiveCourse);
+
+  const [course, setCourse] = useState<CourseDetail | null>(null);
+  const courseRoleFromMe = me?.course_roles?.find((r) => String(r.course_id) === String(courseId))?.role;
+  const isInstructor =
+    me?.system_role === "ADMIN" ||
+    course?.my_role === "INSTRUCTOR" ||
+    courseRoleFromMe === "INSTRUCTOR";
+
+  const [activeTab, setActiveTab] = useState<"workspace" | "topics" | "student_view">(
+    isInstructor ? "workspace" : "student_view"
+  );
+  const [topics, setTopics] = useState<TopicResponse[]>([]);
+  const [myGroup, setMyGroup] = useState<StudentGroupResponse | null>(null);
+  const [allGroups, setAllGroups] = useState<StudentGroupResponse[]>([]);
+  const [milestones, setMilestones] = useState<MilestoneResponse[]>([]);
+  const [roster, setRoster] = useState<AssignmentGroupRosterStudent[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  const loadData = useCallback(async () => {
+    if (!assignmentId) return;
+    setIsLoading(true);
+    try {
+      const coursePromise = courseId
+        ? courseService.getCourseDetail(courseId).catch(() => null)
+        : Promise.resolve(null);
+
+      const [courseDetail, tList, gList, currentGroup, mList, rList] = await Promise.all([
+        coursePromise,
+        assessmentService.listTopics(assignmentId).catch(() => []),
+        assessmentService.listGroups(assignmentId).catch(() => []),
+        assessmentService.getMyGroup(assignmentId).catch(() => null),
+        assessmentService.listMilestones(assignmentId).catch(() => []),
+        assessmentService.listAssignmentGroupRoster(assignmentId).catch(() => []),
+      ]);
+
+      if (courseDetail) {
+        setCourse(courseDetail);
+        setActiveCourse({
+          courseId: courseDetail.id,
+          role: courseDetail.my_role ?? null,
+          courseName: courseDetail.name,
+        });
+      }
+      setTopics(tList);
+      setAllGroups(gList);
+      setMyGroup(currentGroup);
+      setMilestones(mList);
+      setRoster(rList);
+    } catch {
+      // Non-blocking
+    } finally {
+      setIsLoading(false);
+    }
+  }, [assignmentId, courseId, setActiveCourse]);
+
+  useEffect(() => {
+    void loadData();
+  }, [loadData]);
+
+  const handleAddMilestone = async (data: MilestoneCreateRequest) => {
+    if (!assignmentId) return;
+    const payload: MilestoneCreateRequest[] = [
+      ...milestones.map((m) => ({
+        id: m.id,
+        title: m.title,
+        note: m.note,
+        due_date: m.due_date,
+        until_date: m.until_date,
+        weight_percent: m.weight_percent,
+        sort_order: m.sort_order,
+      })),
+      data,
+    ];
+    await assessmentService.saveMilestones(assignmentId, payload);
+    await loadData();
+  };
+
+  const handleDeleteMilestone = async (milestoneId: string) => {
+    if (!assignmentId) return;
+    await assessmentService.deleteMilestone(assignmentId, milestoneId);
+    await loadData();
+  };
+
+  return (
+    <CourseWorkspaceLayout
+      course={course}
+      activeSegment="assignments"
+      breadcrumbLabel="Nhóm & Đề tài đồ án"
+    >
+      <div className="space-y-6">
+            {/* Header */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[rgba(15,34,54,0.1)] pb-4">
+              <div>
+                <h1 className="font-display text-xl sm:text-2xl font-bold text-[#0f2236]">
+                  {isInstructor
+                    ? "Quản Trị Đồ Án Nhóm, Mốc Tiến Độ &amp; Phân Bổ Đề Tài"
+                    : "Không Gian Nhóm Đồ Án &amp; Tiến Độ Thực Hiện"}
+                </h1>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Theo dõi mốc nộp bài, phân nhóm sinh viên, gắn link repository GitHub và đánh giá chéo.
+                </p>
+              </div>
+
+              {/* View Switcher for Instructor */}
+              {isInstructor && (
+                <div className="flex items-center gap-1.5 p-1 rounded-xl bg-[#F1F5F9] border border-[rgba(15,34,54,0.12)]">
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("workspace")}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                      activeTab === "workspace"
+                        ? "bg-[#0F2236] text-white shadow-sm font-bold"
+                        : "text-[#4A5F75] hover:text-[#0F2236]"
+                    }`}
+                  >
+                    Quản trị đồ án
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("topics")}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                      activeTab === "topics"
+                        ? "bg-[#0F2236] text-white shadow-sm font-bold"
+                        : "text-[#4A5F75] hover:text-[#0F2236]"
+                    }`}
+                  >
+                    Danh mục đề tài ({topics.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("student_view")}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                      activeTab === "student_view"
+                        ? "bg-[#0F2236] text-white shadow-sm font-bold"
+                        : "text-[#4A5F75] hover:text-[#0F2236]"
+                    }`}
+                  >
+                    Góc nhìn sinh viên
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {isLoading ? (
+              <div className="p-12 text-center rounded-2xl bg-white border border-[rgba(15,34,54,0.12)] text-[#4A5F75] font-medium">
+                Đang tải dữ liệu đồ án nhóm và mốc tiến độ...
+              </div>
+            ) : (
+              <>
+                {/* INSTRUCTOR WORKSPACE VIEW (Matching Images 3 & 4) */}
+                {isInstructor && activeTab === "workspace" && (
+                  <div className="space-y-6">
+                    {/* Section 1: Milestone Manager */}
+                    <MilestoneManager
+                      assignmentId={assignmentId || ""}
+                      milestones={milestones}
+                      canEdit={isInstructor}
+                      onRefresh={() => void loadData()}
+                      onAddMilestone={handleAddMilestone}
+                      onDeleteMilestone={handleDeleteMilestone}
+                    />
+
+                    {/* Section 2: Registration Config */}
+                    <RegistrationConfig
+                      canEdit={isInstructor}
+                      onSave={async () => {
+                        await loadData();
+                      }}
+                    />
+
+                    {/* Section 3: Group Supervision Table */}
+                    <GroupSupervisionTable
+                      assignmentId={assignmentId || ""}
+                      groups={allGroups}
+                      topics={topics}
+                      roster={roster}
+                      canEdit={isInstructor}
+                      onRefresh={() => void loadData()}
+                    />
+                  </div>
+                )}
+
+                {/* TOPICS VIEW */}
+                {activeTab === "topics" && (
+                  <TopicSlotList
+                    assignmentId={assignmentId || ""}
+                    topics={topics}
+                    currentTopicId={myGroup?.topic_id}
+                    groupId={myGroup?.id}
+                    isLeader={myGroup?.leader_student_id === me?.id}
+                    isInstructor={isInstructor}
+                    onTopicSelected={() => void loadData()}
+                    onTopicCreated={() => void loadData()}
+                  />
+                )}
+
+                {/* STUDENT GROUP VIEW */}
+                {activeTab === "student_view" && (
+                  <div className="space-y-6">
+                    <MilestoneManager
+                      assignmentId={assignmentId || ""}
+                      milestones={milestones}
+                      canEdit={false}
+                      onRefresh={() => void loadData()}
+                      onAddMilestone={async () => {}}
+                      onDeleteMilestone={async () => {}}
+                    />
+                    <GroupFormationPanel
+                      assignmentId={assignmentId || ""}
+                      currentGroup={myGroup}
+                      allGroups={allGroups}
+                      userId={me?.id}
+                      onGroupUpdated={() => void loadData()}
+                    />
+                  </div>
+                )}
+              </>
+            )}
+      </div>
+    </CourseWorkspaceLayout>
+  );
+};

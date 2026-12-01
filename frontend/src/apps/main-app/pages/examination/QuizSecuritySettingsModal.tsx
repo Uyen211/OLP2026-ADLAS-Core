@@ -9,6 +9,7 @@ import { examinationService } from "../../../../services/examinationService";
 import { ApiError } from "../../../../services/httpClient";
 import type {
   GradeReleasePolicy,
+  LateEntryPolicy,
   QuizDetailResponse,
   QuizSummaryResponse,
   SecurityMode,
@@ -38,13 +39,15 @@ export const QuizSecuritySettingsModal: React.FC<
   const [timeLimitMins, setTimeLimitMins] = useState(45);
   const [availableFrom, setAvailableFrom] = useState("");
   const [availableUntil, setAvailableUntil] = useState("");
+  const [lateEntryMinutes, setLateEntryMinutes] = useState(0);
+  const [lateEntryPolicy, setLateEntryPolicy] = useState<LateEntryPolicy>("SHRINK_TO_CLOSE");
   const [passcode, setPasscode] = useState("");
-  const [ipFilterRange, setIpFilterRange] = useState("");
+  const [removePasscode, setRemovePasscode] = useState(false);
   const [securityMode, setSecurityMode] = useState<SecurityMode>("CONTROLLED");
   const [maxAttempts, setMaxAttempts] = useState(1);
   const [gradeReleasePolicy, setGradeReleasePolicy] =
     useState<GradeReleasePolicy>("AFTER_CLOSE");
-  const [isAiLocked, setIsAiLocked] = useState(true);
+  const [strictModeEnabled, setStrictModeEnabled] = useState(true);
   const [shuffleQuestions, setShuffleQuestions] = useState(true);
   const [shuffleOptions, setShuffleOptions] = useState(true);
   const [loading, setLoading] = useState(false);
@@ -57,12 +60,14 @@ export const QuizSecuritySettingsModal: React.FC<
     setTimeLimitMins(quiz.time_limit_mins);
     setAvailableFrom(toLocalDateTimeInput(quiz.available_from));
     setAvailableUntil(toLocalDateTimeInput(quiz.available_until));
-    setPasscode(quiz.passcode ?? "");
-    setIpFilterRange(quiz.ip_filter_range ?? "");
+    setLateEntryMinutes(quiz.late_entry_minutes);
+    setLateEntryPolicy(quiz.late_entry_policy);
+    setPasscode("");
+    setRemovePasscode(false);
     setSecurityMode(quiz.security_mode);
     setMaxAttempts(quiz.max_attempts);
     setGradeReleasePolicy(quiz.grade_release_policy);
-    setIsAiLocked(quiz.is_ai_locked);
+    setStrictModeEnabled(quiz.strict_mode_enabled);
     setShuffleQuestions(quiz.shuffle_questions);
     setShuffleOptions(quiz.shuffle_options);
     setBannerError(null);
@@ -122,12 +127,14 @@ export const QuizSecuritySettingsModal: React.FC<
         time_limit_mins: timeLimitMins,
         available_from: fromLocalDateTimeInput(availableFrom),
         available_until: fromLocalDateTimeInput(availableUntil),
+        late_entry_minutes: lateEntryMinutes,
+        late_entry_policy: lateEntryPolicy,
         passcode: passcode.trim() || null,
-        ip_filter_range: ipFilterRange.trim() || null,
+        remove_passcode: removePasscode,
         security_mode: securityMode,
         max_attempts: securityMode === "PRACTICE" ? maxAttempts : 1,
         grade_release_policy: gradeReleasePolicy,
-        is_ai_locked: isAiLocked,
+        strict_mode_enabled: strictModeEnabled,
         shuffle_questions: shuffleQuestions,
         shuffle_options: shuffleOptions,
       });
@@ -229,6 +236,18 @@ export const QuizSecuritySettingsModal: React.FC<
           </FormField>
         </div>
 
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <FormField label="Thời gian cho phép vào muộn (phút)" htmlFor="set-late-entry" helper="Số phút bổ sung sau giờ đóng để bắt đầu lượt thi; tối đa 120 phút.">
+            <input id="set-late-entry" type="number" min={0} max={120} value={lateEntryMinutes} onChange={(e)=>setLateEntryMinutes(Number(e.target.value))} className={mmInputClass(false)} />
+          </FormField>
+          <FormField label="Thời điểm kết thúc lượt vào muộn" htmlFor="set-late-policy" required>
+            <select id="set-late-policy" value={lateEntryPolicy} onChange={(e)=>setLateEntryPolicy(e.target.value as LateEntryPolicy)} className={mmInputClass(false)}>
+              <option value="SHRINK_TO_CLOSE">Co tới giờ đóng + phút cho phép</option>
+              <option value="FULL_DURATION">Cấp đủ thời lượng làm bài</option>
+            </select>
+          </FormField>
+        </div>
+
         <div className="rounded-mm-panel border border-mm-border bg-mm-divider/30 p-4">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <span className="font-mm-ui text-sm font-medium text-mm-heading">
@@ -259,31 +278,31 @@ export const QuizSecuritySettingsModal: React.FC<
           <input
             type="text"
             value={passcode}
+            disabled={removePasscode}
             onChange={(e) => setPasscode(e.target.value)}
-            placeholder="Để trống nếu không yêu cầu mật khẩu"
+            placeholder={quiz?.has_passcode ? "Để trống để giữ nguyên mã hiện có" : "Để trống nếu không yêu cầu mật khẩu"}
             className={`${mmInputClass(false)} font-mm-mono`}
           />
+          {quiz?.has_passcode && (
+            <label className="mt-3 inline-flex items-center gap-2 font-mm-ui text-xs text-mm-text-secondary">
+              <input
+                type="checkbox"
+                checked={removePasscode}
+                onChange={(event) => {
+                  setRemovePasscode(event.target.checked);
+                  if (event.target.checked) setPasscode("");
+                }}
+                className="h-4 w-4 rounded border-mm-border text-mm-blue-primary focus:ring-mm-blue-primary/30"
+              />
+              Gỡ yêu cầu mật khẩu khỏi phòng thi
+            </label>
+          )}
           <p className="mt-1.5 font-mm-ui text-xs text-mm-text-helper">
             Khi bấm Đổi Passcode khẩn cấp, mã mới 6 ký tự sẽ có hiệu lực ngay với các thí sinh chưa vào phòng thi.
           </p>
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <FormField
-            label="Dải IP phòng Lab (CIDR)"
-            htmlFor="set-cidr"
-            helper="Ví dụ: 10.20.0.0/16 hoặc để trống"
-          >
-            <input
-              id="set-cidr"
-              type="text"
-              value={ipFilterRange}
-              onChange={(e) => setIpFilterRange(e.target.value)}
-              placeholder="Không giới hạn IP"
-              className={`${mmInputClass(false)} font-mm-mono`}
-            />
-          </FormField>
-
           <FormField label="Số lượt làm bài tối đa" htmlFor="set-attempts">
             <input
               id="set-attempts"
@@ -360,11 +379,11 @@ export const QuizSecuritySettingsModal: React.FC<
           <label className="inline-flex cursor-pointer items-center gap-2 font-mm-ui text-sm text-mm-heading">
             <input
               type="checkbox"
-              checked={isAiLocked}
-              onChange={(e) => setIsAiLocked(e.target.checked)}
+              checked={strictModeEnabled}
+              onChange={(e) => setStrictModeEnabled(e.target.checked)}
               className="h-4 w-4 accent-mm-blue-hover"
             />
-            <span>Khóa Gia sư AI (E-13)</span>
+            <span>Bật giám sát nghiêm ngặt 3 cảnh báo</span>
           </label>
         </div>
       </form>

@@ -10,6 +10,7 @@ import { ApiError } from "../../../../services/httpClient";
 import type { BloomLevel, LOResponse } from "../../../../types/course";
 import type {
   GradeReleasePolicy,
+  LateEntryPolicy,
   QuestionBankResponse,
   QuestionResponse,
   QuizDetailResponse,
@@ -58,15 +59,18 @@ export const CreateQuizMatrixModal: React.FC<CreateQuizMatrixModalProps> = ({
   const [timeLimitMins, setTimeLimitMins] = useState(45);
   const [availableFrom, setAvailableFrom] = useState("");
   const [availableUntil, setAvailableUntil] = useState("");
+  const [lateEntryMinutes, setLateEntryMinutes] = useState(0);
+  const [lateEntryPolicy, setLateEntryPolicy] = useState<LateEntryPolicy>("SHRINK_TO_CLOSE");
   const [securityMode, setSecurityMode] = useState<SecurityMode>("CONTROLLED");
   const [maxAttempts, setMaxAttempts] = useState(1);
   const [gradeReleasePolicy, setGradeReleasePolicy] =
     useState<GradeReleasePolicy>("AFTER_CLOSE");
   const [passcode, setPasscode] = useState("");
-  const [ipFilterRange, setIpFilterRange] = useState("");
-  const [isAiLocked, setIsAiLocked] = useState(true);
+  const [strictModeEnabled, setStrictModeEnabled] = useState(true);
   const [shuffleQuestions, setShuffleQuestions] = useState(true);
   const [shuffleOptions, setShuffleOptions] = useState(true);
+  const [gradeCategory, setGradeCategory] = useState<"assignments" | "midterm" | "final" | "NONE">("midterm");
+  const [weightPercent, setWeightPercent] = useState(100);
   const [rows, setRows] = useState<MatrixRowDraft[]>([]);
   const [loading, setLoading] = useState(false);
   const [bannerError, setBannerError] = useState<string | null>(null);
@@ -83,8 +87,9 @@ export const CreateQuizMatrixModal: React.FC<CreateQuizMatrixModalProps> = ({
     setMaxAttempts(1);
     setGradeReleasePolicy("AFTER_CLOSE");
     setPasscode("");
-    setIpFilterRange("");
-    setIsAiLocked(true);
+    setLateEntryMinutes(0);
+    setLateEntryPolicy("SHRINK_TO_CLOSE");
+    setStrictModeEnabled(true);
     setShuffleQuestions(true);
     setShuffleOptions(true);
     setRows([
@@ -164,15 +169,19 @@ export const CreateQuizMatrixModal: React.FC<CreateQuizMatrixModalProps> = ({
         time_limit_mins: timeLimitMins,
         available_from: fromLocalDateTimeInput(availableFrom),
         available_until: fromLocalDateTimeInput(availableUntil),
+        late_entry_minutes: lateEntryMinutes,
+        late_entry_policy: lateEntryPolicy,
         passcode: passcode.trim() || null,
-        ip_filter_range: ipFilterRange.trim() || null,
         grade_release_policy: gradeReleasePolicy,
-        is_ai_locked: isAiLocked,
         security_mode: securityMode,
+        strict_mode_enabled: strictModeEnabled,
         max_attempts: securityMode === "PRACTICE" ? maxAttempts : 1,
         shuffle_questions: shuffleQuestions,
         shuffle_options: shuffleOptions,
         snapshot_mode: true,
+        grade_category: gradeCategory === "NONE" ? "practice" : gradeCategory,
+        weight_percent: gradeCategory === "NONE" ? 0 : weightPercent,
+        is_graded: gradeCategory !== "NONE",
         matrix_config: rows.map((r) => ({
           bank_id: r.bank_id,
           bloom_level: r.bloom_level || null,
@@ -239,6 +248,34 @@ export const CreateQuizMatrixModal: React.FC<CreateQuizMatrixModalProps> = ({
           />
         </FormField>
 
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 rounded-xl border border-[#7FBBDD]/60 bg-[#F5FBFD] p-3.5">
+          <FormField label="Tính vào loại điểm" htmlFor="quiz-grade-category">
+            <select
+              id="quiz-grade-category"
+              value={gradeCategory}
+              onChange={(e) => setGradeCategory(e.target.value as any)}
+              className={mmInputClass(false)}
+            >
+              <option value="assignments">Điểm bài tập</option>
+              <option value="midterm">Điểm giữa kỳ</option>
+              <option value="final">Điểm cuối kỳ</option>
+              <option value="NONE">Không tính điểm (Luyện tập)</option>
+            </select>
+          </FormField>
+          <FormField label="Trọng số (%) trong nhóm điểm" htmlFor="quiz-weight-percent">
+            <input
+              id="quiz-weight-percent"
+              type="number"
+              min={0}
+              max={100}
+              disabled={gradeCategory === "NONE"}
+              value={gradeCategory === "NONE" ? 0 : weightPercent}
+              onChange={(e) => setWeightPercent(Number(e.target.value))}
+              className={mmInputClass(false)}
+            />
+          </FormField>
+        </div>
+
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <FormField label="Thời lượng làm bài (phút)" htmlFor="quiz-duration" required>
             <input
@@ -270,6 +307,18 @@ export const CreateQuizMatrixModal: React.FC<CreateQuizMatrixModalProps> = ({
               onChange={(e) => setAvailableUntil(e.target.value)}
               className={mmInputClass(false)}
             />
+          </FormField>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <FormField label="Thời gian cho phép vào muộn (phút)" htmlFor="quiz-late-entry" helper="Số phút bổ sung sau giờ đóng để bắt đầu lượt thi; tối đa 120 phút.">
+            <input id="quiz-late-entry" type="number" min={0} max={120} value={lateEntryMinutes} onChange={(e)=>setLateEntryMinutes(Number(e.target.value))} className={mmInputClass(false)} />
+          </FormField>
+          <FormField label="Thời điểm kết thúc lượt vào muộn" htmlFor="quiz-late-policy" required>
+            <select id="quiz-late-policy" value={lateEntryPolicy} onChange={(e)=>setLateEntryPolicy(e.target.value as LateEntryPolicy)} className={mmInputClass(false)}>
+              <option value="SHRINK_TO_CLOSE">Co tới giờ đóng + phút cho phép</option>
+              <option value="FULL_DURATION">Cấp đủ thời lượng làm bài</option>
+            </select>
           </FormField>
         </div>
 
@@ -324,22 +373,7 @@ export const CreateQuizMatrixModal: React.FC<CreateQuizMatrixModalProps> = ({
               type="text"
               value={passcode}
               onChange={(e) => setPasscode(e.target.value)}
-              placeholder="vd: LAB2026"
-              className={`${mmInputClass(false)} font-mm-mono`}
-            />
-          </FormField>
-
-          <FormField
-            label="Dải IP phòng Lab (CIDR)"
-            htmlFor="quiz-cidr"
-            helper="Ví dụ: 192.168.10.0/24"
-          >
-            <input
-              id="quiz-cidr"
-              type="text"
-              value={ipFilterRange}
-              onChange={(e) => setIpFilterRange(e.target.value)}
-              placeholder="Không giới hạn IP"
+              placeholder="vd: LAB026"
               className={`${mmInputClass(false)} font-mm-mono`}
             />
           </FormField>
@@ -384,11 +418,11 @@ export const CreateQuizMatrixModal: React.FC<CreateQuizMatrixModalProps> = ({
           <label className="inline-flex cursor-pointer items-center gap-2 font-mm-ui text-sm text-mm-heading">
             <input
               type="checkbox"
-              checked={isAiLocked}
-              onChange={(e) => setIsAiLocked(e.target.checked)}
+              checked={strictModeEnabled}
+              onChange={(e) => setStrictModeEnabled(e.target.checked)}
               className="h-4 w-4 accent-mm-blue-hover"
             />
-            <span>Khóa Gia sư AI trong giờ thi (E-13)</span>
+            <span>Bật giám sát nghiêm ngặt (mặc định bật, tối đa 3 cảnh báo)</span>
           </label>
         </div>
 

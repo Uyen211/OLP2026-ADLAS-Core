@@ -96,12 +96,13 @@ def _build_lo_sheet(ws: Worksheet, data: ReportData) -> None:
             if isinstance(value, float):
                 cell.number_format = SCORE_FORMAT
     row += 2
-    matrix_headers = ["MSSV", "Họ và tên"] + [f"{lo.code} (%)" for lo in data.lo_rows]
+    matrix_headers = ["MSSV", "Họ và tên"] + [f"{lo.code} (thang 10)" for lo in data.lo_rows]
     _write_header(ws, row, matrix_headers)
     for student in data.rows:
         row += 1
         values = [student.user_code, student.full_name] + [
-            _num(student.lo_attainment.get(lo.code)) for lo in data.lo_rows
+            _num(student.lo_attainment.get(lo.code)) if student.lo_attainment.get(lo.code) is not None
+            else "Chưa đánh giá (N/A)" for lo in data.lo_rows
         ]
         for col, value in enumerate(values, start=1):
             cell = ws.cell(row=row, column=col, value=sanitize_cell(value) if value is not None else None)

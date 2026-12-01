@@ -49,11 +49,19 @@ class InvalidCourseStateException(ADLASException):
 
 
 class JoinCodeInvalidException(ADLASException):
-    """E-JOIN-01: Join code does not exist (404) or course enrollment is closed (403)."""
+    """E-ROSTER-03 / E-ROSTER-04: Join code does not exist (404) or enrollment is closed (403)."""
 
-    def __init__(self, detail: str, status_code: int = status.HTTP_404_NOT_FOUND):
+    def __init__(
+        self,
+        detail: str,
+        status_code: int = status.HTTP_404_NOT_FOUND,
+        code: Optional[str] = None,
+    ):
+        resolved_code = code or (
+            "E-ROSTER-04" if status_code == status.HTTP_403_FORBIDDEN else "E-ROSTER-03"
+        )
         super().__init__(
-            code="E-JOIN-01",
+            code=resolved_code,
             detail=detail,
             status_code=status_code,
         )

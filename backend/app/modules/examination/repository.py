@@ -14,6 +14,7 @@ from app.modules.examination.enums import RegradeStatus, SecurityMode, Submissio
 from app.modules.examination.models import (
     Question,
     QuestionBank,
+    QuestionFolder,
     Quiz,
     QuizAttemptQuestion,
     QuizQuestion,
@@ -29,6 +30,102 @@ class ExaminationRepository:
 
     def __init__(self, db: AsyncSession):
         self.db = db
+
+    async def append_attempt_activity(
+        self,
+        submission_id: uuid.UUID,
+        event_type: str,
+        actor_id: Optional[uuid.UUID] = None,
+        reason: Optional[str] = None,
+        metadata: Optional[Dict[str, Any]] = None,
+    ) -> None:
+        """Append a serialized, per-attempt event to the database timeline."""
+        await self.db.execute(
+            text("SELECT pg_advisory_xact_lock(hashtextextended(:attempt_key, 0))"),
+            {"attempt_key": str(submission_id)},
+        )
+        result = await self.db.execute(
+            text("""
+                INSERT INTO examination.attempt_activity_events
+                    (quiz_submission_id, sequence_no, event_type, actor_id, reason, metadata)
+                SELECT :submission_id, COALESCE(MAX(sequence_no), 0) + 1,
+                       :event_type, :actor_id, :reason, CAST(:metadata AS jsonb)
+                FROM examination.attempt_activity_events
+                WHERE quiz_submission_id = :submission_id
+                RETURNING sequence_no
+            """),
+            {
+                "submission_id": submission_id,
+                "event_type": event_type,
+                "actor_id": actor_id,
+                "reason": reason,
+                "metadata": __import__("json").dumps(metadata or {}),
+            },
+        )
+        result.scalar_one()
+
+    async def list_attempt_activity(self, submission_id: uuid.UUID) -> List[Dict[str, Any]]:
+        result = await self.db.execute(
+            text("""
+                SELECT sequence_no, event_type, actor_id, occurred_at, reason, metadata
+                FROM examination.attempt_activity_events
+                WHERE quiz_submission_id = :submission_id
+                ORDER BY sequence_no
+            """),
+            {"submission_id": submission_id},
+        )
+        return [dict(row) for row in result.mappings().all()]
+
+    # ------------------------------------------------------------------
+    # Question Folders (TV3 Feature)
+    # ------------------------------------------------------------------
+    async def create_question_folder(self, folder: QuestionFolder) -> QuestionFolder:
+        self.db.add(folder)
+        await self.db.flush()
+        return folder
+
+    async def get_question_folder_by_id(self, folder_id: uuid.UUID) -> Optional[QuestionFolder]:
+        stmt = select(QuestionFolder).where(QuestionFolder.id == folder_id)
+        res = await self.db.execute(stmt)
+        return res.scalar_one_or_none()
+
+    async def list_question_folders_by_course(self, course_id: uuid.UUID) -> List[QuestionFolder]:
+        stmt = (
+            select(QuestionFolder)
+            .where(QuestionFolder.course_id == course_id)
+            .order_by(QuestionFolder.created_at.asc())
+        )
+        res = await self.db.execute(stmt)
+        return list(res.scalars().all())
+
+    async def delete_question_folder(self, folder: QuestionFolder) -> None:
+        await self.db.delete(folder)
+        await self.db.flush()
+
+    async def list_questions_for_draw_rule(
+        self,
+        course_id: uuid.UUID,
+        folder_id: Optional[uuid.UUID] = None,
+        bank_id: Optional[uuid.UUID] = None,
+        difficulty: Optional[str] = None,
+    ) -> List[Question]:
+        stmt = (
+            select(Question)
+            .join(QuestionBank, QuestionBank.id == Question.bank_id)
+            .where(
+                QuestionBank.course_id == course_id,
+                Question.is_active.is_(True),
+            )
+        )
+        if folder_id is not None:
+            stmt = stmt.where(Question.folder_id == folder_id)
+        if bank_id is not None:
+            stmt = stmt.where(Question.bank_id == bank_id)
+        if difficulty is not None:
+            stmt = stmt.where(Question.difficulty == difficulty)
+
+        res = await self.db.execute(stmt)
+        return list(res.scalars().all())
 
     # ------------------------------------------------------------------
     # Question Banks
@@ -384,6 +481,25 @@ class ExaminationRepository:
         result = await self.db.execute(stmt)
         return result.scalar_one_or_none()
 
+    async def get_submission_by_id_for_update(
+        self,
+        submission_id: uuid.UUID,
+    ) -> Optional[QuizSubmission]:
+        """Serialize finalization/review transitions on one attempt row."""
+        result = await self.db.execute(
+            select(QuizSubmission)
+            .where(QuizSubmission.id == submission_id)
+            .with_for_update()
+        )
+        return result.scalar_one_or_none()
+
+    async def lock_quiz_attempt_slot(self, quiz_id: uuid.UUID, user_id: uuid.UUID) -> None:
+        """Serialize attempt number allocation for one student and one quiz."""
+        lock_key = f"{quiz_id}:{user_id}"
+        await self.db.execute(
+            select(func.pg_advisory_xact_lock(func.hashtextextended(lock_key, 0)))
+        )
+
     async def list_submissions_for_user(
         self,
         quiz_id: uuid.UUID,
@@ -456,6 +572,10 @@ class ExaminationRepository:
         Atomically persist autosave payload only when `incoming_seq_num > seq_num`.
         Returns True if the row was updated, False if the packet was stale.
         """
+        strikes_delta = max(0, tab_blur_delta) + max(0, fullscreen_exit_delta)
+        if violation_event and strikes_delta == 0:
+            strikes_delta = 1
+
         values: Dict[str, Any] = {
             "seq_num": incoming_seq_num,
             "student_answers": student_answers,
@@ -463,11 +583,13 @@ class ExaminationRepository:
             "fullscreen_exit_count": (
                 QuizSubmission.fullscreen_exit_count + max(0, fullscreen_exit_delta)
             ),
+            "strike_count": QuizSubmission.strike_count + strikes_delta,
         }
         if flagged_questions is not None:
             values["flagged_questions"] = flagged_questions
         if violation_event is not None:
             values["violation_logs"] = QuizSubmission.violation_logs.concat([violation_event])
+            values["violation_logs_json"] = QuizSubmission.violation_logs_json.concat([violation_event])
 
         stmt = (
             update(QuizSubmission)
@@ -475,6 +597,10 @@ class ExaminationRepository:
                 QuizSubmission.id == submission_id,
                 QuizSubmission.status == SubmissionStatus.IN_PROGRESS.value,
                 QuizSubmission.seq_num < incoming_seq_num,
+                or_(
+                    QuizSubmission.expires_at.is_(None),
+                    QuizSubmission.expires_at >= func.now() - timedelta(minutes=5),
+                ),
             )
             .values(**values)
             .returning(QuizSubmission.id)
@@ -626,6 +752,83 @@ class ExaminationRepository:
     # ------------------------------------------------------------------
     # Transactional Outbox Events
     # ------------------------------------------------------------------
+    async def get_question_folder_stats(self, course_id: uuid.UUID) -> List[Dict[str, Any]]:
+        """Return breakdown of questions count grouped by folder and difficulty (T2-P-M4-02)."""
+        folders_stmt = (
+            select(QuestionFolder)
+            .where(QuestionFolder.course_id == course_id)
+            .order_by(QuestionFolder.created_at.asc(), QuestionFolder.folder_name.asc())
+        )
+        folders_res = await self.db.execute(folders_stmt)
+        folders = list(folders_res.scalars().all())
+
+        counts_stmt = (
+            select(
+                Question.folder_id,
+                Question.difficulty,
+                func.count(Question.id),
+            )
+            .join(QuestionBank, QuestionBank.id == Question.bank_id)
+            .where(
+                QuestionBank.course_id == course_id,
+                Question.is_active.is_(True),
+            )
+            .group_by(Question.folder_id, Question.difficulty)
+        )
+        counts_res = await self.db.execute(counts_stmt)
+
+        data_by_folder: Dict[Any, Dict[str, int]] = {}
+        for f_id, diff, count in counts_res.all():
+            if f_id not in data_by_folder:
+                data_by_folder[f_id] = {"EASY": 0, "MEDIUM": 0, "HARD": 0, "total": 0}
+            diff_key = (diff or "MEDIUM").upper()
+            if diff_key not in data_by_folder[f_id]:
+                data_by_folder[f_id][diff_key] = 0
+            data_by_folder[f_id][diff_key] += int(count)
+            data_by_folder[f_id]["total"] += int(count)
+
+        results: List[Dict[str, Any]] = []
+        for f in folders:
+            counts = data_by_folder.get(f.id, {"EASY": 0, "MEDIUM": 0, "HARD": 0, "total": 0})
+            results.append({
+                "folder_id": f.id,
+                "name": f.folder_name,
+                "EASY": counts.get("EASY", 0),
+                "MEDIUM": counts.get("MEDIUM", 0),
+                "HARD": counts.get("HARD", 0),
+                "total": counts.get("total", 0),
+            })
+
+        if None in data_by_folder:
+            counts = data_by_folder[None]
+            results.append({
+                "folder_id": None,
+                "name": "Chua phan loai",
+                "EASY": counts.get("EASY", 0),
+                "MEDIUM": counts.get("MEDIUM", 0),
+                "HARD": counts.get("HARD", 0),
+                "total": counts.get("total", 0),
+            })
+
+        return results
+
+    async def list_quiz_submissions_with_users(
+        self,
+        quiz_id: uuid.UUID,
+        flagged_only: bool = False,
+    ) -> List[Any]:
+        """Query quiz submissions joined with User for instructor Alert Timeline review (T2-P-M4-04)."""
+        stmt = (
+            select(QuizSubmission, User)
+            .join(User, User.id == QuizSubmission.user_id)
+            .where(QuizSubmission.quiz_id == quiz_id)
+        )
+        if flagged_only:
+            stmt = stmt.where(QuizSubmission.is_flagged.is_(True))
+        stmt = stmt.order_by(QuizSubmission.started_at.desc())
+        res = await self.db.execute(stmt)
+        return list(res.all())
+
     async def enqueue_outbox_event(
         self,
         event_type: str,

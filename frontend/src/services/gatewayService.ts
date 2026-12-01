@@ -11,24 +11,17 @@ import {
   RateLimitUpdatePayload,
   ServiceModuleHealth,
 } from "../types/gateway";
+import { getAdminAuthHeaders } from "./adminAuthHeaders";
 
 const BASE_URL = import.meta.env.VITE_BACKEND_API_URL || "/api/v1";
 
 export class GatewayService {
-  private static getHeaders(): HeadersInit {
-    const token = localStorage.getItem("adlas_token");
-    return {
-      "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    };
-  }
-
   /**
    * Fetch real-time gateway metrics.
    */
   static async getMetrics(): Promise<GatewayMetrics> {
     const response = await fetch(`${BASE_URL}/system/gateway/metrics`, {
-      headers: this.getHeaders(),
+      headers: getAdminAuthHeaders(),
     });
 
     if (!response.ok) {
@@ -42,7 +35,7 @@ export class GatewayService {
    */
   static async getModulesHealth(): Promise<ServiceModuleHealth[]> {
     const response = await fetch(`${BASE_URL}/system/gateway/health`, {
-      headers: this.getHeaders(),
+      headers: getAdminAuthHeaders(),
     });
 
     if (!response.ok) {
@@ -61,7 +54,7 @@ export class GatewayService {
   }> {
     const response = await fetch(`${BASE_URL}/system/gateway/modules/${moduleId}/restart`, {
       method: "POST",
-      headers: this.getHeaders(),
+      headers: getAdminAuthHeaders(),
     });
 
     if (!response.ok) {
@@ -76,7 +69,7 @@ export class GatewayService {
    */
   static async getRateLimits(): Promise<RateLimitConfig> {
     const response = await fetch(`${BASE_URL}/system/gateway/rate-limits`, {
-      headers: this.getHeaders(),
+      headers: getAdminAuthHeaders(),
     });
 
     if (!response.ok) {
@@ -91,7 +84,7 @@ export class GatewayService {
   static async updateRateLimits(payload: RateLimitUpdatePayload): Promise<RateLimitConfig> {
     const response = await fetch(`${BASE_URL}/system/gateway/rate-limits`, {
       method: "PUT",
-      headers: this.getHeaders(),
+      headers: getAdminAuthHeaders(),
       body: JSON.stringify(payload),
     });
 
@@ -107,7 +100,7 @@ export class GatewayService {
    */
   static async listIpWhitelist(): Promise<IpWhitelistEntry[]> {
     const response = await fetch(`${BASE_URL}/system/gateway/ip-whitelist`, {
-      headers: this.getHeaders(),
+      headers: getAdminAuthHeaders(),
     });
 
     if (!response.ok) {
@@ -122,7 +115,7 @@ export class GatewayService {
   static async addIpWhitelist(payload: AddIpWhitelistPayload): Promise<IpWhitelistEntry> {
     const response = await fetch(`${BASE_URL}/system/gateway/ip-whitelist`, {
       method: "POST",
-      headers: this.getHeaders(),
+      headers: getAdminAuthHeaders(),
       body: JSON.stringify(payload),
     });
 
@@ -139,7 +132,7 @@ export class GatewayService {
   static async deleteIpWhitelist(entryId: string): Promise<void> {
     const response = await fetch(`${BASE_URL}/system/gateway/ip-whitelist/${entryId}`, {
       method: "DELETE",
-      headers: this.getHeaders(),
+      headers: getAdminAuthHeaders(),
     });
 
     if (!response.ok) {

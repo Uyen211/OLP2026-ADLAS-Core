@@ -6,6 +6,44 @@
 import asyncio
 import os
 import sys
+import uuid
+
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+BACKEND_DIR = os.path.join(REPO_ROOT, "backend")
+SCRIPTS_DIR = os.path.dirname(os.path.abspath(__file__))
+for path in (BACKEND_DIR, SCRIPTS_DIR):
+    if path not in sys.path:
+        sys.path.insert(0, path)
+
+from sqlalchemy import func, select  # noqa: E402
+
+from app.core.database import AsyncSessionLocal  # noqa: E402
+from app.core.security import hash_password  # noqa: E402
+from app.modules.assessment.models import (  # noqa: E402
+    Assignment,
+    AssignmentSubmission,
+    GroupMember,
+    IntegrityPledge,
+    StudentGroup,
+    SubmissionArtifact,
+)
+from app.modules.assessment.pledge_service import PLEDGE_TERMS, PLEDGE_VERSION  # noqa: E402
+from app.modules.course.enums import ContextualRole, EnrollmentStatus  # noqa: E402
+from app.modules.course.models import Course, CourseEnrollment  # noqa: E402
+from app.modules.examination.models import Question, QuizSubmission  # noqa: E402
+from app.modules.identity.repository import IdentityRepository  # noqa: E402
+from app.modules.system.models import User  # noqa: E402
+from app.modules.gradebook.models import (  # noqa: E402
+    Grade,
+    GradebookColumn,
+    GradebookGroup,
+    GradeCalculationRun,
+)
+from seed_assessment_demo import seed_assessment_demo  # noqa: E402
+from seed_comprehensive_demo import seed_comprehensive  # noqa: E402
+from seed_course_demo import seed_course_demo  # noqa: E402
+from seed_gradebook_golden import seed_gradebook_golden, verify_gradebook_golden  # noqa: E402
+from seed_tv3_demo import seed_tv3_demo  # noqa: E402
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if REPO_ROOT not in sys.path:
@@ -112,4 +150,11 @@ def seed_database() -> None:
 
 
 if __name__ == "__main__":
-    seed_database()
+    logging.disable(logging.INFO)
+    logging.getLogger("sqlalchemy.engine").setLevel(logging.WARNING)
+    logging.getLogger("sqlalchemy.engine.Engine").setLevel(logging.WARNING)
+    args = parse_args()
+    if args.profile == "verify":
+        print(json.dumps(asyncio.run(verify_seed()), indent=2, sort_keys=True))
+    else:
+        asyncio.run(seed_database(args.profile, args.students, not args.no_verify))

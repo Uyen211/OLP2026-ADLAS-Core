@@ -7,14 +7,17 @@ from copy import deepcopy
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
-import secrets
+import hmac
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 import uuid
+import inspect
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.modules.course.enums import BloomLevel, ContextualRole
 from app.modules.course.public_api import CoursePublicService
 from app.modules.examination.enums import (
     GradeReleasePolicy,
+    LateEntryPolicy,
     QuestionType,
     QuizStatus,
     RegradeScope,
@@ -35,27 +38,42 @@ from app.modules.examination.exceptions import (
 from app.modules.examination.models import (
     Question,
     QuestionBank,
+    QuestionFolder,
     Quiz,
     QuizAttemptQuestion,
     QuizQuestion,
     QuizRegrade,
     QuizSubmission,
+    ManualScoreAdjustment,
 )
 from app.modules.examination.repository import ExaminationRepository
+from app.modules.system.models import UserNotification
 from app.modules.examination.schemas import (
     ActiveSessionResponse,
     AttemptQuestionResponse,
     AttemptResultResponse,
+    AttemptReviewSummaryResponse,
+    ExamMonitorStudentResponse,
     AttemptStartRequest,
     AttemptStartResponse,
     AutosaveRequest,
     AutosaveResponse,
+    DrawRuleSchema,
+    ExtractionBatchSaveRequest,
+    ExtractionPreviewResponse,
+    FinalizeReviewRequest,
+    ForceStopAttemptRequest,
+    ForceStopAttemptResponse,
     PasscodeRegenerateResponse,
     PublishGradesResponse,
     QuestionBankCreate,
     QuestionBankResponse,
     QuestionCreate,
     QuestionDeleteResponse,
+    QuestionFolderCreate,
+    QuestionFolderResponse,
+    QuestionFolderStatsItem,
+    QuestionFolderStatsResponse,
     QuestionOptionSchema,
     QuestionResponse,
     QuestionUpdate,
@@ -68,10 +86,14 @@ from app.modules.examination.schemas import (
     RegradeCreateRequest,
     RegradeReviewRequest,
     RegradeReviewResponse,
+    ManualScoreAdjustmentRequest,
+    ManualScoreAdjustmentResponse,
     RegradeSummaryResponse,
     ResultQuestionAnalysis,
     SubmitAttemptRequest,
     SubmitAttemptResponse,
+    ViolationRecordRequest,
+    ViolationRecordResponse,
     _validate_question_options,
 )
 from app.modules.examination.scoring import (
@@ -79,20 +101,23 @@ from app.modules.examination.scoring import (
     score_question_from_snapshot,
 )
 from app.modules.examination.security_rules import (
-    assert_ip_allowed,
     assert_within_grace_period,
     is_within_grace_period,
     compute_effective_deadline,
     generate_passcode,
-    validate_cidr_expression,
+    hash_exam_passcode,
+    verify_exam_passcode,
     validate_exam_window,
 )
+from app.modules.examination.extractor_service import QuestionExtractorService
 from app.modules.examination.snapshot import (
+    DrawRule,
     MatrixRule,
     build_attempt_question_snapshots,
     build_quiz_question_snapshots,
     normalize_options_snapshot,
     sanitize_options_for_student,
+    select_questions_by_draw_rules,
     select_questions_by_matrix,
 )
 from app.modules.system.models import User
@@ -261,8 +286,11 @@ def _to_question_response(q: Question) -> QuestionResponse:
     return QuestionResponse(
         id=q.id,
         bank_id=q.bank_id,
+        folder_id=q.folder_id,
         lo_id=q.lo_id,
         bloom_level=BloomLevel(q.bloom_level),
+        difficulty=q.difficulty or "medium",
+        source_ref=q.source_ref,
         question_text=q.question_text,
         question_type=QuestionType(q.question_type),
         default_points=q.default_points,
@@ -288,7 +316,10 @@ def _to_quiz_summary(
         time_limit_mins=quiz.time_limit_mins,
         available_from=quiz.available_from,
         available_until=quiz.available_until,
+        late_entry_minutes=getattr(quiz, "late_entry_minutes", None) or 0,
+        late_entry_policy=getattr(quiz, "late_entry_policy", None) or LateEntryPolicy.SHRINK_TO_CLOSE.value,
         security_mode=SecurityMode(quiz.security_mode),
+        strict_mode_enabled=bool(getattr(quiz, "strict_mode_enabled", True)),
         max_attempts=quiz.max_attempts,
         grade_release_policy=GradeReleasePolicy(quiz.grade_release_policy),
         grades_published_at=quiz.grades_published_at,
@@ -384,6 +415,146 @@ class ExaminationService:
             )
 
     # ------------------------------------------------------------------
+    # Question Folders (TV3 Feature)
+    # ------------------------------------------------------------------
+    async def create_question_folder(
+        self,
+        course_id: uuid.UUID,
+        payload: QuestionFolderCreate,
+        actor: User,
+    ) -> QuestionFolderResponse:
+        await self._assert_instructor(course_id, actor)
+        folder = QuestionFolder(
+            course_id=course_id,
+            folder_name=payload.folder_name,
+            parent_folder_id=payload.parent_folder_id,
+            created_by=actor.id,
+        )
+        await self.repo.create_question_folder(folder)
+        return QuestionFolderResponse(
+            id=folder.id,
+            course_id=folder.course_id,
+            folder_name=folder.folder_name,
+            parent_folder_id=folder.parent_folder_id,
+            created_by=folder.created_by,
+            created_at=folder.created_at,
+        )
+
+    async def list_question_folders(
+        self,
+        course_id: uuid.UUID,
+        actor: User,
+    ) -> List[QuestionFolderResponse]:
+        await self._assert_instructor(course_id, actor)
+        folders = await self.repo.list_question_folders_by_course(course_id)
+        return [
+            QuestionFolderResponse(
+                id=f.id,
+                course_id=f.course_id,
+                folder_name=f.folder_name,
+                parent_folder_id=f.parent_folder_id,
+                created_by=f.created_by,
+                created_at=f.created_at,
+            )
+            for f in folders
+        ]
+
+    async def delete_question_folder(
+        self,
+        folder_id: uuid.UUID,
+        actor: User,
+    ) -> None:
+        folder = await self.repo.get_question_folder_by_id(folder_id)
+        if folder is None:
+            raise ExaminationNotFoundException("Khong tim thay thu muc cau hoi.")
+        await self._assert_instructor(folder.course_id, actor)
+        await self.repo.delete_question_folder(folder)
+
+    # ------------------------------------------------------------------
+    # 1-Click Extraction & Batch Save (TV3 Feature)
+    # ------------------------------------------------------------------
+    async def preview_extract_from_text(
+        self,
+        text: str,
+        filename: str = "document.txt",
+        course_id: Optional[uuid.UUID] = None,
+        actor: Optional[User] = None,
+    ) -> ExtractionPreviewResponse:
+        if course_id is not None and actor is not None:
+            await self._assert_instructor(course_id, actor)
+        return await QuestionExtractorService().extract_from_text_ai(text, filename=filename)
+
+    async def preview_extract_from_bytes(
+        self,
+        content_bytes: bytes,
+        filename: str,
+        course_id: Optional[uuid.UUID] = None,
+        actor: Optional[User] = None,
+    ) -> ExtractionPreviewResponse:
+        if course_id is not None and actor is not None:
+            await self._assert_instructor(course_id, actor)
+        max_bytes = 25 * 1024 * 1024
+        if len(content_bytes) > max_bytes:
+            raise ExaminationValidationException(
+                detail="Tep tai len vuot qua gioi han toi da 25 MB (E-7).",
+                field="file",
+            )
+        lower_name = filename.lower()
+        if lower_name.endswith(".doc"):
+            raise ExaminationValidationException(
+                detail="Khong ho tro dinh dang .doc cu. Vui long chuyen sang .docx, .pdf hoac .txt.",
+                field="file",
+            )
+        service = QuestionExtractorService()
+        if lower_name.endswith(".docx"):
+            return await service.extract_from_docx_bytes_ai(content_bytes, filename=filename)
+        elif lower_name.endswith(".pdf"):
+            return await service.extract_from_pdf_bytes_ai(content_bytes, filename=filename)
+        else:
+            return await service.extract_from_text_ai(content_bytes.decode("utf-8", errors="ignore"), filename=filename)
+
+    async def batch_save_extracted_questions(
+        self,
+        course_id: uuid.UUID,
+        payload: ExtractionBatchSaveRequest,
+        actor: User,
+    ) -> List[QuestionResponse]:
+        await self._assert_instructor(course_id, actor)
+        bank = await self.repo.get_question_bank_by_id(payload.bank_id)
+        if bank is None or bank.course_id != course_id:
+            raise ExaminationNotFoundException("Danh muc ngan hang cau hoi khong thuoc mon hoc nay.")
+
+        now = datetime.now(timezone.utc)
+        created_questions: List[Question] = []
+        for draft in payload.questions:
+            raw_type = (draft.question_type or "SINGLE_CHOICE").upper()
+            db_type = "ESSAY" if raw_type == "ESSAY" else ("MULTI_SELECT" if raw_type == "MULTI_CHOICE" else "MULTIPLE_CHOICE")
+            serialized_options = _serialize_options(draft.options) if db_type != "ESSAY" else []
+            bloom = (draft.bloom_level or "UNDERSTAND").upper()
+            if bloom not in ("REMEMBER", "UNDERSTAND", "APPLY", "ANALYZE", "EVALUATE", "CREATE"):
+                bloom = "UNDERSTAND"
+
+            q = Question(
+                bank_id=payload.bank_id,
+                folder_id=payload.folder_id,
+                bloom_level=bloom,
+                difficulty=draft.difficulty,
+                source_ref="1-Click Extract AI",
+                question_text=draft.prompt,
+                question_type=db_type,
+                default_points=Decimal("1.00"),
+                options=serialized_options,
+                explanation=draft.explanation or draft.sample_answer,
+                is_active=True,
+                created_at=now,
+                updated_at=now,
+            )
+            await self.repo.create_question(q)
+            created_questions.append(q)
+
+        return [_to_question_response(q) for q in created_questions]
+
+    # ------------------------------------------------------------------
     # Question Banks (T2-P-M4-01)
     # ------------------------------------------------------------------
     async def list_question_banks(
@@ -477,8 +648,11 @@ class ExaminationService:
         now = datetime.now(timezone.utc)
         question = Question(
             bank_id=payload.bank_id,
+            folder_id=payload.folder_id,
             lo_id=payload.lo_id,
             bloom_level=payload.bloom_level.value,
+            difficulty=payload.difficulty,
+            source_ref=payload.source_ref,
             question_text=payload.question_text,
             question_type=payload.question_type.value,
             default_points=payload.default_points,
@@ -540,6 +714,12 @@ class ExaminationService:
             except ValueError as exc:
                 raise ExaminationValidationException(str(exc), field="question_type") from exc
 
+        if payload.folder_id is not None:
+            question.folder_id = payload.folder_id
+        if payload.difficulty is not None:
+            question.difficulty = payload.difficulty.strip().upper()
+        if payload.source_ref is not None:
+            question.source_ref = payload.source_ref
         if payload.bloom_level is not None:
             question.bloom_level = payload.bloom_level.value
         if payload.question_text is not None:
@@ -589,6 +769,31 @@ class ExaminationService:
     # ------------------------------------------------------------------
     # Quizzes, Tier-1 Snapshots & Security Room Settings (T2-P-M4-01..02)
     # ------------------------------------------------------------------
+    async def _draw_questions_from_draw_rules(
+        self,
+        course_id: uuid.UUID,
+        draw_rules_schema: List[DrawRuleSchema],
+    ) -> List[Question]:
+        rules: List[DrawRule] = []
+        pools: List[List[Question]] = []
+        for item in draw_rules_schema:
+            pool = await self.repo.list_questions_for_draw_rule(
+                course_id=course_id,
+                folder_id=item.folder_id,
+                bank_id=item.bank_id,
+                difficulty=item.difficulty,
+            )
+            rules.append(
+                DrawRule(
+                    count=item.count,
+                    folder_id=item.folder_id,
+                    bank_id=item.bank_id,
+                    difficulty=item.difficulty,
+                )
+            )
+            pools.append(pool)
+        return select_questions_by_draw_rules(rules, pools)
+
     async def _draw_questions_from_matrix(
         self,
         course_id: uuid.UUID,
@@ -683,10 +888,14 @@ class ExaminationService:
             payload.time_limit_mins,
         )
         _validate_security_and_attempts(payload.security_mode, payload.max_attempts)
-        normalized_cidr = validate_cidr_expression(payload.ip_filter_range)
 
         selected_questions: List[Question] = []
-        if payload.matrix_config:
+        if payload.selection_mode == "random_draw" and payload.draw_rules:
+            selected_questions = await self._draw_questions_from_draw_rules(
+                course_id,
+                payload.draw_rules,
+            )
+        elif payload.matrix_config:
             selected_questions = await self._draw_questions_from_matrix(
                 course_id,
                 payload.matrix_config,
@@ -706,22 +915,39 @@ class ExaminationService:
             }
             for rule in payload.matrix_config
         ]
+        draw_rules_json = [
+            {
+                "folder_id": str(r.folder_id) if r.folder_id else None,
+                "bank_id": str(r.bank_id) if r.bank_id else None,
+                "difficulty": r.difficulty,
+                "count": r.count,
+                "points_per_question": float(r.points_per_question),
+            }
+            for r in payload.draw_rules
+        ]
 
         now = datetime.now(timezone.utc)
-        passcode_clean = payload.passcode.strip() if payload.passcode else None
+        passcode_clean = payload.passcode
         quiz = Quiz(
             course_id=course_id,
             title=payload.title,
             time_limit_mins=payload.time_limit_mins,
             available_from=payload.available_from,
             available_until=payload.available_until,
-            passcode=passcode_clean or None,
-            ip_filter_range=normalized_cidr,
+            late_entry_minutes=payload.late_entry_minutes,
+            late_entry_policy=payload.late_entry_policy.value,
+            passcode=None,
+            passcode_hash=await hash_exam_passcode(passcode_clean),
             grade_release_policy=payload.grade_release_policy.value,
-            is_ai_locked=payload.is_ai_locked,
             status=QuizStatus.DRAFT.value,
             security_mode=payload.security_mode.value,
             max_attempts=payload.max_attempts,
+            grade_group_id=payload.grade_group_id,
+            grade_multiplier=payload.grade_multiplier,
+            selection_mode=payload.selection_mode,
+            draw_rules_json=draw_rules_json,
+            strict_mode_enabled=payload.strict_mode_enabled,
+            max_strikes=payload.max_strikes,
             shuffle_questions=payload.shuffle_questions,
             shuffle_options=payload.shuffle_options,
             snapshot_mode=payload.snapshot_mode,
@@ -791,21 +1017,37 @@ class ExaminationService:
             payload.time_limit_mins,
         )
         _validate_security_and_attempts(payload.security_mode, payload.max_attempts)
-        normalized_cidr = validate_cidr_expression(payload.ip_filter_range)
 
         if payload.title is not None:
             quiz.title = payload.title.strip()
         quiz.time_limit_mins = payload.time_limit_mins
         quiz.available_from = payload.available_from
         quiz.available_until = payload.available_until
-        quiz.passcode = payload.passcode.strip() if payload.passcode and payload.passcode.strip() else None
-        quiz.ip_filter_range = normalized_cidr
+        quiz.late_entry_minutes = payload.late_entry_minutes
+        quiz.late_entry_policy = payload.late_entry_policy.value
+        if payload.remove_passcode:
+            quiz.passcode = None
+            quiz.passcode_hash = None
+        elif payload.passcode is not None:
+            quiz.passcode = None
+            quiz.passcode_hash = await hash_exam_passcode(payload.passcode)
         quiz.security_mode = payload.security_mode.value
         quiz.max_attempts = payload.max_attempts
         quiz.grade_release_policy = payload.grade_release_policy.value
-        quiz.is_ai_locked = payload.is_ai_locked
         quiz.shuffle_questions = payload.shuffle_questions
         quiz.shuffle_options = payload.shuffle_options
+        if payload.grade_group_id is not None:
+            quiz.grade_group_id = payload.grade_group_id
+        if payload.grade_multiplier is not None:
+            quiz.grade_multiplier = payload.grade_multiplier
+        if payload.selection_mode is not None:
+            quiz.selection_mode = payload.selection_mode
+        if payload.draw_rules is not None:
+            quiz.draw_rules_json = [r.model_dump(mode="json") for r in payload.draw_rules]
+        if payload.strict_mode_enabled is not None:
+            quiz.strict_mode_enabled = payload.strict_mode_enabled
+        if payload.max_strikes is not None:
+            quiz.max_strikes = payload.max_strikes
         quiz.updated_at = datetime.now(timezone.utc)
 
         await self.db.flush()
@@ -889,7 +1131,8 @@ class ExaminationService:
         await self._assert_instructor(quiz.course_id, actor)
 
         new_code = generate_passcode()
-        quiz.passcode = new_code
+        quiz.passcode = None
+        quiz.passcode_hash = await hash_exam_passcode(new_code)
         quiz.updated_at = datetime.now(timezone.utc)
         await self.db.flush()
 
@@ -912,7 +1155,109 @@ class ExaminationService:
         quiz.updated_at = now
         await self.db.flush()
 
+        submissions = await self.repo.list_submitted_submissions_by_quiz(quiz.id)
+        best_by_user: Dict[uuid.UUID, Tuple[Decimal, QuizSubmission]] = {}
+        for item in submissions:
+            if item.is_flagged and not item.review_decision:
+                continue
+            score = item.final_score if item.final_score is not None else item.auto_score
+            if score is None:
+                continue
+            current = best_by_user.get(item.user_id)
+            if current is None or score > current[0]:
+                best_by_user[item.user_id] = (score, item)
+        for user_id, (score, item) in best_by_user.items():
+            if quiz.grade_group_id:
+                from app.modules.gradebook.public_api import GradebookPublicService
+                gradebook = GradebookPublicService(self.db)
+                column = await gradebook.register_source_column(
+                    course_id=quiz.course_id, group_id=quiz.grade_group_id,
+                    item_type="EXAMINATION", item_id=quiz.id, title=quiz.title,
+                    max_points=Decimal("10"), multiplier=Decimal(str(quiz.grade_multiplier)),
+                )
+                await gradebook.upsert_published_score(
+                    course_id=quiz.course_id, column_id=column.id, user_id=user_id,
+                    score=score, actor_id=actor.id, source_ref=item.id,
+                )
+            await self.repo.enqueue_outbox_event(
+                event_type="examination.grade_published",
+                aggregate_type="QuizGrade",
+                aggregate_id=item.id,
+                payload={
+                    "schema_version": 1,
+                    "course_id": str(quiz.course_id),
+                    "quiz_id": str(quiz.id),
+                    "submission_id": str(item.id),
+                    "user_id": str(user_id),
+                    "attempt_number": item.attempt_number,
+                    "score": float(score),
+                    "best_score": float(score),
+                    "score_scale": 10,
+                    "published_at": now.isoformat(),
+                },
+            )
+
         return PublishGradesResponse(quiz_id=quiz.id, grades_published_at=now)
+
+    async def _emit_grade_revision(
+        self,
+        quiz: Quiz,
+        submission: QuizSubmission,
+        *,
+        source_type: str = "SYSTEM",
+        source_ref: Optional[uuid.UUID] = None,
+    ) -> None:
+        """Publish a revised official score to the Gradebook integration contract."""
+        if quiz.grades_published_at is None:
+            return
+        all_user_submissions = await self.repo.list_submitted_submissions_by_quiz(quiz.id)
+        eligible_submissions = [
+            item
+            for item in all_user_submissions
+            if item.user_id == submission.user_id
+            and not (item.is_flagged and not item.review_decision)
+            and (item.final_score is not None or item.auto_score is not None)
+        ]
+        best_submission = max(
+            eligible_submissions,
+            key=lambda item: item.final_score if item.final_score is not None else item.auto_score,
+            default=None,
+        )
+        best_score = (
+            (best_submission.final_score if best_submission.final_score is not None else best_submission.auto_score)
+            if best_submission is not None else Decimal("0.00")
+        )
+        if quiz.grade_group_id:
+            from app.modules.gradebook.public_api import GradebookPublicService
+            gradebook = GradebookPublicService(self.db)
+            column = await gradebook.register_source_column(
+                course_id=quiz.course_id, group_id=quiz.grade_group_id,
+                item_type="EXAMINATION", item_id=quiz.id, title=quiz.title,
+                max_points=Decimal("10"), multiplier=Decimal(str(quiz.grade_multiplier)),
+            )
+            await gradebook.upsert_published_score(
+                course_id=quiz.course_id, column_id=column.id, user_id=submission.user_id,
+                score=best_score,
+                source_type=source_type,
+                source_ref=source_ref or (best_submission.id if best_submission else submission.id),
+            )
+        await self.repo.enqueue_outbox_event(
+            event_type="examination.grade_revised",
+            aggregate_type="QuizGrade",
+            aggregate_id=submission.id,
+            payload={
+                "schema_version": 1,
+                "course_id": str(quiz.course_id),
+                "quiz_id": str(quiz.id),
+                "submission_id": str(submission.id),
+                "user_id": str(submission.user_id),
+                "attempt_number": submission.attempt_number,
+                "score": float(submission.final_score or Decimal("0.00")),
+                "best_score": float(best_score),
+                "score_scale": 10,
+                "changed_at": datetime.now(timezone.utc).isoformat(),
+            },
+        )
 
     # ------------------------------------------------------------------
     # Exam Taking, Resume Exam, Autosave & Scoring (T2-P-M4-03)
@@ -921,6 +1266,7 @@ class ExaminationService:
         self,
         attempt_questions: Sequence[QuizAttemptQuestion],
         student_answers: Dict[str, Any],
+        manual_scores: Optional[Dict[str, Any]] = None,
     ) -> Tuple[Decimal, List[ResultQuestionAnalysis], List[Dict[str, Any]]]:
         earned_list: List[Decimal] = []
         max_list: List[Decimal] = []
@@ -929,8 +1275,50 @@ class ExaminationService:
 
         for aq in attempt_questions:
             raw_ans = student_answers.get(str(aq.id))
-            selected_keys = _normalize_selected_keys(raw_ans)
             options_snapshot = list(aq.options_snapshot or [])
+
+            if aq.question_type == QuestionType.ESSAY.value:
+                score_value = (manual_scores or {}).get(str(aq.id))
+                earned = Decimal(str(score_value)) if score_value is not None else Decimal("0")
+                if isinstance(raw_ans, str):
+                    essay_text = raw_ans.strip() or None
+                elif isinstance(raw_ans, list) and raw_ans:
+                    essay_text = str(raw_ans[0]).strip() or None
+                else:
+                    essay_text = None
+
+                analyses.append(
+                    ResultQuestionAnalysis(
+                        attempt_question_id=aq.id,
+                        question_order=aq.question_order,
+                        question_type=QuestionType(aq.question_type),
+                        question_text=aq.question_text,
+                        default_points=aq.default_points,
+                        earned_points=earned,
+                        is_correct=earned >= aq.default_points and aq.default_points > Decimal("0"),
+                        selected_keys=[],
+                        correct_keys=[],
+                        essay_answer=essay_text,
+                        options_snapshot=options_snapshot,
+                        explanation_snapshot=aq.explanation_snapshot,
+                    )
+                )
+                outcomes.append(
+                    {
+                        "attempt_question_id": str(aq.id),
+                        "question_id": str(aq.question_id) if aq.question_id else None,
+                        "lo_id": str(aq.lo_id) if aq.lo_id else None,
+                        "earned_points": float(earned),
+                        "max_points": float(aq.default_points),
+                        "is_correct": False,
+                        "pending_manual_grading": score_value is None,
+                    }
+                )
+                earned_list.append(earned)
+                max_list.append(aq.default_points)
+                continue
+
+            selected_keys = _normalize_selected_keys(raw_ans)
             correct_keys = [
                 str(o.get("key") or o.get("id") or "").strip().upper()
                 for o in options_snapshot
@@ -957,6 +1345,7 @@ class ExaminationService:
                     is_correct=is_full,
                     selected_keys=selected_keys,
                     correct_keys=correct_keys,
+                    essay_answer=None,
                     options_snapshot=options_snapshot,
                     explanation_snapshot=aq.explanation_snapshot,
                 )
@@ -985,8 +1374,8 @@ class ExaminationService:
     ) -> AttemptStartResponse:
         """
         Idempotent exam entry (T2-P-M4-03):
-        - Enforces course membership, PUBLISHED status, exam window, IP CIDR (E-SEC-03),
-          and room passcode (E-SEC-02).
+        - Enforces course membership, PUBLISHED status, exam window, and room passcode.
+          IP range filtering is intentionally outside the current product contract.
         - Resumes an active IN_PROGRESS attempt if not yet expired (`resumed = True`).
         - Otherwise enforces `max_attempts`, freezes Tier-2 shuffled snapshot (`BR-EXAM-02`),
           and computes server-locked `expires_at` (`BR-08`).
@@ -997,13 +1386,47 @@ class ExaminationService:
 
         await self._assert_course_member(quiz.course_id, actor)
 
+        # Attendance eligibility is an explicit, course-configured policy.  The
+        # default is advisory; denial only occurs when the instructor enabled
+        # enforcement in attendance.course_policies (BR-ATT-06).
+        policy = None
+        policy_result = self.db.execute(text("""
+            SELECT exam_ban_enabled, absence_threshold_percent, count_excused_as_present
+            FROM attendance.course_policies WHERE course_id=:course
+        """), {"course": quiz.course_id})
+        if inspect.isawaitable(policy_result):
+            policy_result = await policy_result
+            mapped = policy_result.mappings()
+            policy = mapped.first() if hasattr(mapped, "first") else None
+        if policy and policy["exam_ban_enabled"]:
+            stats = (await self.db.execute(text("""
+                SELECT COUNT(*) FILTER (WHERE s.status='CLOSED') AS total,
+                       COUNT(*) FILTER (WHERE s.status='CLOSED' AND
+                         (r.status IN ('PRESENT','LATE') OR
+                          (r.status='ABSENT_EXCUSED' AND :count_excused))) AS attended
+                FROM attendance.sessions s
+                LEFT JOIN attendance.records r ON r.session_id=s.id AND r.student_id=:student
+                WHERE s.course_id=:course
+            """), {"course": quiz.course_id, "student": actor.id,
+                   "count_excused": policy["count_excused_as_present"]})).mappings().one()
+            total, attended = int(stats["total"] or 0), int(stats["attended"] or 0)
+            absence_pct = 0 if total == 0 else ((total - attended) * 100 / total)
+            if absence_pct > float(policy["absence_threshold_percent"]):
+                raise ExaminationStateException(
+                    "Bạn chưa đủ điều kiện dự thi theo chính sách chuyên cần của học phần.")
+
+        slot_lock = getattr(type(self.repo), "lock_quiz_attempt_slot", None)
+        if slot_lock is not None:
+            await self.repo.lock_quiz_attempt_slot(quiz.id, actor.id)
+
         if quiz.status != QuizStatus.PUBLISHED.value:
             raise ExamClosedException("Ky thi hien khong mo cho phep lam bai.")
 
         current_time = _ensure_utc(now or datetime.now(timezone.utc))
         avail_from = _ensure_utc(quiz.available_from)
         avail_until = _ensure_utc(quiz.available_until)
-        if current_time < avail_from or current_time >= avail_until:
+        entry_deadline = avail_until + timedelta(minutes=getattr(quiz, "late_entry_minutes", None) or 0)
+        if current_time < avail_from or current_time >= entry_deadline:
             raise ExamClosedException("Ngoai khung gio mo de thi cho phep.")
 
         assert_ip_allowed(client_ip, quiz.ip_filter_range)
@@ -1057,6 +1480,18 @@ class ExaminationService:
             existing.status = SubmissionStatus.TIMED_OUT.value
             await self.db.flush()
 
+        # Verify passcode only when starting a new attempt (resuming active IN_PROGRESS skips passcode)
+        if quiz.passcode_hash or quiz.passcode:
+            provided = (payload.passcode or "").strip()
+            valid = await verify_exam_passcode(quiz.passcode_hash, provided)
+            if not quiz.passcode_hash and quiz.passcode:
+                valid = bool(provided) and hmac.compare_digest(provided.upper(), quiz.passcode.upper())
+                if valid:
+                    quiz.passcode_hash = await hash_exam_passcode(quiz.passcode)
+                    quiz.passcode = None
+            if not provided or not valid:
+                raise InvalidPasscodeException()
+
         # Check attempt quota against max_attempts
         used_attempts = await self.repo.count_user_attempts(quiz.id, actor.id)
         if used_attempts >= quiz.max_attempts:
@@ -1076,6 +1511,8 @@ class ExaminationService:
             started_at=current_time,
             time_limit_mins=quiz.time_limit_mins,
             available_until=avail_until,
+            late_entry_minutes=getattr(quiz, "late_entry_minutes", None) or 0,
+            late_entry_policy=getattr(quiz, "late_entry_policy", None) or LateEntryPolicy.SHRINK_TO_CLOSE.value,
         )
 
         submission = QuizSubmission(
@@ -1159,6 +1596,22 @@ class ExaminationService:
         assert refreshed is not None
         if accepted:
             await self.db.refresh(refreshed)
+            await self.repo.append_attempt_activity(
+                submission.id, "AUTOSAVED", actor_id=actor.id,
+                metadata={"seq_num": refreshed.seq_num},
+            )
+
+        quiz = None
+        if hasattr(self.repo, "get_quiz_by_id"):
+            res = self.repo.get_quiz_by_id(submission.quiz_id)
+            if hasattr(res, "__await__"):
+                quiz = await res
+            elif isinstance(res, Quiz):
+                quiz = res
+        if quiz and quiz.strict_mode_enabled:
+            if refreshed.strike_count >= quiz.max_strikes and not refreshed.is_flagged:
+                refreshed.is_flagged = True
+                await self.db.flush()
 
         exp_utc = (
             _ensure_utc(refreshed.expires_at)
@@ -1173,6 +1626,8 @@ class ExaminationService:
             remaining_seconds=remaining,
             tab_blur_count=refreshed.tab_blur_count,
             fullscreen_exit_count=refreshed.fullscreen_exit_count,
+            strike_count=getattr(refreshed, "strike_count", 0) or 0,
+            is_flagged=bool(getattr(refreshed, "is_flagged", False)),
         )
 
     async def submit_attempt(
@@ -1189,10 +1644,13 @@ class ExaminationService:
             raise ExaminationNotFoundException("Khong tim thay phien lam bai.")
         if submission.user_id != actor.id:
             raise ExaminationForbiddenException("Ban khong phai chu so huu phien lam bai nay.")
-        if submission.status != SubmissionStatus.IN_PROGRESS.value:
-            raise ExaminationStateException("Bai thi nay da duoc nop truoc do.")
-
-        quiz = await self.repo.get_quiz_by_id(submission.quiz_id)
+        quiz = None
+        if hasattr(self.repo, "get_quiz_by_id"):
+            res = self.repo.get_quiz_by_id(submission.quiz_id)
+            if hasattr(res, "__await__"):
+                quiz = await res
+            elif isinstance(res, Quiz):
+                quiz = res
         if quiz is None:
             raise ExaminationNotFoundException("Khong tim thay ky thi.")
 
@@ -1215,6 +1673,10 @@ class ExaminationService:
         submission.final_score = score
         submission.status = SubmissionStatus.AUTO_GRADED.value
         await self.db.flush()
+        await self.repo.append_attempt_activity(
+            submission.id, "SUBMITTED", actor_id=actor.id,
+            metadata={"seq_num": submission.seq_num},
+        )
 
         best_score = await self.repo.get_best_score_for_user(quiz.id, actor.id)
         await self.repo.enqueue_outbox_event(
@@ -1242,14 +1704,69 @@ class ExaminationService:
             grades_published_at=quiz.grades_published_at,
             now=current_time,
         )
+        grades_visible = release_info.grades_visible and not (
+            submission.is_flagged and not submission.review_decision
+        )
         return SubmitAttemptResponse(
             submission_id=submission.id,
             quiz_id=quiz.id,
             status=SubmissionStatus(submission.status),
             submitted_at=current_time,
-            grades_visible=release_info.grades_visible,
-            auto_score=submission.auto_score if release_info.grades_visible else None,
-            final_score=submission.final_score if release_info.grades_visible else None,
+            grades_visible=grades_visible,
+            auto_score=submission.auto_score if grades_visible else None,
+            final_score=submission.final_score if grades_visible else None,
+        )
+
+    async def force_stop_attempt(
+        self,
+        submission_id: uuid.UUID,
+        payload: ForceStopAttemptRequest,
+        actor: User,
+        now: Optional[datetime] = None,
+    ) -> ForceStopAttemptResponse:
+        """Close one active attempt from the server using its last persisted autosave."""
+        submission = await self.repo.get_submission_by_id_for_update(submission_id)
+        if submission is None:
+            raise ExaminationNotFoundException("Khong tim thay phien lam bai.")
+        quiz = await self.repo.get_quiz_by_id(submission.quiz_id)
+        if quiz is None:
+            raise ExaminationNotFoundException("Khong tim thay ky thi.")
+        await self._assert_instructor(quiz.course_id, actor)
+        if submission.status != SubmissionStatus.IN_PROGRESS.value:
+            raise ExaminationStateException("Chi co the dung phien thi dang lam.")
+        attempt_qs = await self.repo.list_attempt_questions(submission.id)
+        score, _, outcomes = self._evaluate_submission(
+            attempt_qs, dict(submission.student_answers or {}),
+            dict(getattr(submission, "manual_scores", None) or {}),
+        )
+        stopped_at = _ensure_utc(now or datetime.now(timezone.utc))
+        submission.submitted_at = stopped_at
+        submission.auto_score = score
+        submission.final_score = score
+        submission.status = SubmissionStatus.FORCE_STOPPED.value
+        await self.db.flush()
+        await self.repo.append_attempt_activity(
+            submission.id, "FORCE_STOPPED", actor_id=actor.id,
+            reason=payload.reason.strip(),
+            metadata={"seq_num": submission.seq_num, "question_outcomes": outcomes},
+        )
+        await self.repo.enqueue_outbox_event(
+            event_type="examination.attempt.stopped",
+            aggregate_type="QuizSubmission",
+            aggregate_id=submission.id,
+            payload={"course_id": str(quiz.course_id), "quiz_id": str(quiz.id),
+                     "submission_id": str(submission.id), "user_id": str(submission.user_id),
+                     "actor_id": str(actor.id), "stopped_at": stopped_at.isoformat(),
+                     "recipient_ids": [str(submission.user_id)],
+                     "target_id": str(submission.id),
+                     "target_url": f"/courses/{quiz.course_id}/exams/{quiz.id}/result?submissionId={submission.id}"},
+        )
+        return ForceStopAttemptResponse(
+            submission_id=submission.id,
+            status=SubmissionStatus.FORCE_STOPPED,
+            submitted_at=stopped_at,
+            auto_score=score,
+            final_score=score,
         )
 
     async def get_active_session(
@@ -1270,7 +1787,6 @@ class ExaminationService:
         if sub is None:
             return ActiveSessionResponse(
                 has_active_session=False,
-                is_ai_locked=False,
                 quiz_id=quiz.id,
             )
 
@@ -1284,13 +1800,11 @@ class ExaminationService:
         if not active:
             return ActiveSessionResponse(
                 has_active_session=False,
-                is_ai_locked=False,
                 quiz_id=quiz.id,
             )
 
         return ActiveSessionResponse(
             has_active_session=True,
-            is_ai_locked=locked,
             quiz_id=quiz.id,
             submission_id=sub.id,
             expires_at=exp_utc,
@@ -1310,7 +1824,13 @@ class ExaminationService:
         if submission is None:
             raise ExaminationNotFoundException("Khong tim thay bai lam.")
 
-        quiz = await self.repo.get_quiz_by_id(submission.quiz_id)
+        quiz = None
+        if hasattr(self.repo, "get_quiz_by_id"):
+            res = self.repo.get_quiz_by_id(submission.quiz_id)
+            if hasattr(res, "__await__"):
+                quiz = await res
+            elif isinstance(res, Quiz):
+                quiz = res
         if quiz is None:
             raise ExaminationNotFoundException("Khong tim thay ky thi.")
 
@@ -1333,13 +1853,17 @@ class ExaminationService:
             grades_published_at=quiz.grades_published_at,
             now=current_time,
         )
-        show_details = is_instructor or release_info.grades_visible
+        grades_visible = release_info.grades_visible and not (
+            submission.is_flagged and not submission.review_decision
+        )
+        show_details = is_instructor or grades_visible
 
         questions_analysis: List[ResultQuestionAnalysis] = []
         if show_details:
             attempt_qs = await self.repo.list_attempt_questions(submission.id)
             _, questions_analysis, _ = self._evaluate_submission(
-                attempt_qs, dict(submission.student_answers or {})
+                attempt_qs, dict(submission.student_answers or {}),
+                dict(getattr(submission, "manual_scores", None) or {}),
             )
 
         regrades = await self.repo.list_regrades_by_submission(submission.id)
@@ -1350,7 +1874,7 @@ class ExaminationService:
             status=SubmissionStatus(submission.status),
             submitted_at=submission.submitted_at,
             grade_release_policy=GradeReleasePolicy(quiz.grade_release_policy),
-            grades_visible=show_details,
+            grades_visible=is_instructor or grades_visible,
             release_timestamp=release_info.release_timestamp,
             regrade_deadline=release_info.regrade_deadline,
             can_request_regrade=release_info.can_request_regrade,
@@ -1376,9 +1900,17 @@ class ExaminationService:
         if submission.status == SubmissionStatus.IN_PROGRESS.value:
             raise ExaminationStateException("Bai thi chua duoc nop, khong the phuc khao.")
 
-        quiz = await self.repo.get_quiz_by_id(submission.quiz_id)
+        quiz = None
+        if hasattr(self.repo, "get_quiz_by_id"):
+            res = self.repo.get_quiz_by_id(submission.quiz_id)
+            if hasattr(res, "__await__"):
+                quiz = await res
+            elif isinstance(res, Quiz):
+                quiz = res
         if quiz is None:
             raise ExaminationNotFoundException("Khong tim thay ky thi.")
+        if quiz.security_mode == SecurityMode.PRACTICE.value:
+            raise ExaminationStateException("Khong ho tro phuc khao doi voi bai luyen tap (Practice).")
 
         current_time = _ensure_utc(now or datetime.now(timezone.utc))
         release_info = resolve_grade_release_window(
@@ -1444,6 +1976,90 @@ class ExaminationService:
         regrades = await self.repo.list_regrades_by_quiz(quiz.id, status_filter=status_filter)
         return [_to_regrade_summary(r) for r in regrades]
 
+    async def manually_adjust_submission_score(
+        self,
+        submission_id: uuid.UUID,
+        payload: ManualScoreAdjustmentRequest,
+        actor: User,
+    ) -> ManualScoreAdjustmentResponse:
+        """Correct exactly one submitted attempt without creating an appeal request."""
+        submission = await self.repo.get_submission_by_id(submission_id)
+        if submission is None:
+            raise ExaminationNotFoundException("Khong tim thay bai thi.")
+        if submission.status in {SubmissionStatus.IN_PROGRESS.value, SubmissionStatus.REGRADE_PENDING.value}:
+            raise ExaminationStateException("Bai thi dang lam hoac co phuc khao cho; chua the chinh diem truc tiep.")
+        quiz = await self.repo.get_quiz_by_id(submission.quiz_id)
+        if quiz is None:
+            raise ExaminationNotFoundException("Khong tim thay ky thi.")
+        await self._assert_instructor(quiz.course_id, actor)
+        previous_score = submission.final_score
+        if previous_score is None:
+            previous_score = submission.auto_score if submission.auto_score is not None else Decimal("0.00")
+        previous_score = Decimal(str(previous_score))
+        new_score = Decimal(str(payload.new_score)).quantize(Decimal("0.01"))
+        if previous_score == new_score:
+            raise ExaminationValidationException(
+                detail="Diem moi trung voi diem hien tai; khong co thay doi de ghi nhan.",
+                field="new_score",
+            )
+
+        adjustment = ManualScoreAdjustment(
+            quiz_submission_id=submission.id,
+            actor_id=actor.id,
+            old_score=previous_score,
+            new_score=new_score,
+            reason=payload.reason,
+            feedback=payload.feedback,
+        )
+        self.db.add(adjustment)
+        submission.final_score = new_score
+        await self.db.flush()
+        await self.repo.enqueue_outbox_event(
+            event_type="examination.quiz_score_manually_adjusted",
+            aggregate_type="QuizSubmission",
+            aggregate_id=submission.id,
+            payload={
+                "course_id": str(quiz.course_id),
+                "quiz_id": str(quiz.id),
+                "submission_id": str(submission.id),
+                "user_id": str(submission.user_id),
+                "adjustment_id": str(adjustment.id),
+                "old_score": str(previous_score),
+                "new_score": str(new_score),
+                "actor_id": str(actor.id),
+                "reason": payload.reason,
+            },
+        )
+        self.db.add(UserNotification(
+            recipient_id=submission.user_id,
+            course_id=quiz.course_id,
+            event_type="EXAM_SCORE_ADJUSTED",
+            title="Điểm bài thi đã được điều chỉnh",
+            body=f"Điểm được cập nhật từ {previous_score} lên {new_score}.",
+            target_type="EXAM_SUBMISSION",
+            target_id=submission.id,
+            target_url=f"/courses/{quiz.course_id}/exams/{quiz.id}/result?submissionId={submission.id}",
+            dedupe_key=f"exam-score-adjusted:{adjustment.id}",
+            payload={"adjustment_id": str(adjustment.id), "reason": payload.reason,
+                     "feedback": payload.feedback, "old_score": str(previous_score),
+                     "new_score": str(new_score)},
+        ))
+        if quiz.grades_published_at is not None:
+            await self._emit_grade_revision(
+                quiz, submission, source_type="MANUAL", source_ref=adjustment.id,
+            )
+        await self.db.flush()
+        return ManualScoreAdjustmentResponse(
+            id=adjustment.id,
+            quiz_submission_id=adjustment.quiz_submission_id,
+            actor_id=adjustment.actor_id,
+            old_score=adjustment.old_score,
+            new_score=adjustment.new_score,
+            reason=adjustment.reason,
+            feedback=adjustment.feedback,
+            created_at=adjustment.created_at or datetime.now(timezone.utc),
+        )
+
     async def review_regrade_request(
         self,
         regrade_id: uuid.UUID,
@@ -1455,12 +2071,7 @@ class ExaminationService:
         Review a regrade request (T2-P-M4-04):
         - Rejects cleanly without altering scores.
         - Approves `SINGLE_STUDENT` by adjusting the target student's score and emitting Outbox.
-        - Approves `ENTIRE_CLASS` atomically in 1 transaction:
-          1. Updates answer key on `examination.quiz_questions`.
-          2. Updates answer key on ALL `examination.quiz_attempt_questions` of that quiz question.
-          3. Re-scores ALL submitted `examination.quiz_submissions` of the quiz.
-          4. Auto-closes sibling PENDING regrades on the same question.
-          5. Emits Outbox Event `examination.quiz_regraded`.
+        - Appeals can only change the requesting student's score.
         """
         regrade = await self.repo.get_regrade_by_id(regrade_id)
         if regrade is None:
@@ -1471,12 +2082,24 @@ class ExaminationService:
         submission = await self.repo.get_submission_by_id(regrade.submission_id)
         if submission is None:
             raise ExaminationNotFoundException("Khong tim thay bai lam lien ket.")
-        quiz = await self.repo.get_quiz_by_id(submission.quiz_id)
+        quiz = None
+        if hasattr(self.repo, "get_quiz_by_id"):
+            res = self.repo.get_quiz_by_id(submission.quiz_id)
+            if hasattr(res, "__await__"):
+                quiz = await res
+            elif isinstance(res, Quiz):
+                quiz = res
         if quiz is None:
             raise ExaminationNotFoundException("Khong tim thay ky thi.")
 
         await self._assert_instructor(quiz.course_id, actor)
         current_time = _ensure_utc(now or datetime.now(timezone.utc))
+
+        if payload.regrade_scope != RegradeScope.SINGLE_STUDENT:
+            raise ExaminationValidationException(
+                detail="Phuc khao chi duoc xu ly cho mot sinh vien; khong ho tro cham lai ca lop.",
+                field="regrade_scope",
+            )
 
         # Case 1: Rejected
         if not payload.approved:
@@ -1504,7 +2127,11 @@ class ExaminationService:
                     detail="Vui long cung cap diem so moi (new_score) khi duyet phuc khao ca nhan.",
                     field="new_score",
                 )
-            old_score = submission.final_score or submission.auto_score or Decimal("0.0")
+            old_score = (
+                submission.final_score
+                if submission.final_score is not None
+                else (submission.auto_score if submission.auto_score is not None else Decimal("0.0"))
+            )
             regrade.regrade_scope = RegradeScope.SINGLE_STUDENT.value
             regrade.status = RegradeStatus.APPROVED.value
             regrade.new_score = payload.new_score
@@ -1521,7 +2148,8 @@ class ExaminationService:
 
             sub_qs = await self.repo.list_attempt_questions(submission.id)
             _, _, sub_outcomes = self._evaluate_submission(
-                sub_qs, dict(submission.student_answers or {})
+                sub_qs, dict(submission.student_answers or {}),
+                dict(getattr(submission, "manual_scores", None) or {}),
             )
             await self.repo.enqueue_outbox_event(
                 event_type="examination.quiz_regraded",
@@ -1543,139 +2171,282 @@ class ExaminationService:
                     ],
                 },
             )
+            await self._emit_grade_revision(
+                quiz, submission, source_type="MANUAL", source_ref=regrade.id,
+            )
+            self.db.add(UserNotification(
+                recipient_id=submission.user_id,
+                course_id=quiz.course_id,
+                event_type="EXAM_APPEAL_DECIDED",
+                title="Yêu cầu phúc khảo đã được chấp thuận",
+                body=f"Điểm bài thi được cập nhật từ {old_score} lên {payload.new_score}.",
+                target_type="EXAM_SUBMISSION",
+                target_id=submission.id,
+                target_url=f"/courses/{quiz.course_id}/exams/{quiz.id}/result?submissionId={submission.id}",
+                dedupe_key=f"exam-appeal-approved:{regrade.id}",
+                payload={"regrade_id": str(regrade.id), "feedback": payload.reviewer_feedback,
+                         "old_score": str(old_score), "new_score": str(payload.new_score)},
+            ))
             return RegradeReviewResponse(
                 regrade=_to_regrade_summary(regrade),
                 affected_submissions_count=1,
                 closed_pending_regrades_count=0,
             )
 
-        # Case 3: Approved — ENTIRE_CLASS (atomic re-scoring across all class submissions)
-        if not payload.award_full_question_credit and not payload.correct_option_ids:
-            raise ExaminationValidationException(
-                detail=(
-                    "Khi duyet cham lai toan lop (ENTIRE_CLASS), can cung cap "
-                    "correct_option_ids hoac bat award_full_question_credit."
-                ),
-                field="correct_option_ids",
-            )
-
-        if regrade.attempt_question_id is None:
-            raise ExaminationValidationException(
-                detail="Don phuc khao khong gan voi cau hoi cu the de cham lai toan lop.",
-                field="attempt_question_id",
-            )
-
-        target_aq = await self.repo.get_attempt_question_by_id(regrade.attempt_question_id)
-        if target_aq is None:
-            raise ExaminationNotFoundException("Khong tim thay ban chup cau hoi de cham lai.")
-
-        # Step 3.1: Update Tier-1 examination.quiz_questions answer key
-        tier1_qq: Optional[QuizQuestion] = None
-        if target_aq.quiz_question_id is not None:
-            tier1_qq = await self.repo.get_quiz_question_by_id(target_aq.quiz_question_id)
-        elif target_aq.question_id is not None:
-            tier1_qq = await self.repo.get_quiz_question_by_quiz_and_question_id(
-                quiz.id,
-                target_aq.question_id,
-            )
-        if tier1_qq is not None:
-            tier1_qq.options_snapshot = _apply_regrade_key_update(
-                tier1_qq.options_snapshot or [],
-                payload.correct_option_ids,
-                payload.award_full_question_credit,
-            )
-
-        # Step 3.2: Update ALL Tier-2 examination.quiz_attempt_questions of that quiz question
-        class_attempt_qs = await self.repo.list_attempt_questions_for_quiz_question(
-            quiz_id=quiz.id,
-            quiz_question_id=target_aq.quiz_question_id,
-            question_id=target_aq.question_id,
+        raise ExaminationValidationException(
+            detail="Phuc khao chi duoc xu ly cho mot sinh vien.",
+            field="regrade_scope",
         )
-        for aq in class_attempt_qs:
-            aq.options_snapshot = _apply_regrade_key_update(
-                aq.options_snapshot or [],
-                payload.correct_option_ids,
-                payload.award_full_question_credit,
-            )
-        await self.db.flush()
 
-        # Step 3.3: Re-score ALL submitted quiz_submissions of this quiz
-        class_submissions = await self.repo.list_submitted_submissions_by_quiz(quiz.id)
-        affected_payload: List[Dict[str, Any]] = []
-        new_score_by_sub: Dict[uuid.UUID, Decimal] = {}
-
-        for sub in class_submissions:
-            prev_score = sub.final_score if sub.final_score is not None else (sub.auto_score or Decimal("0.0"))
-            sub_qs = await self.repo.list_attempt_questions(sub.id)
-            recomputed, _, sub_outcomes = self._evaluate_submission(
-                sub_qs, dict(sub.student_answers or {})
-            )
-            sub.final_score = recomputed
-            new_score_by_sub[sub.id] = recomputed
-            affected_payload.append(
-                {
-                    "submission_id": str(sub.id),
-                    "user_id": str(sub.user_id),
-                    "old_score": float(prev_score),
-                    "new_score": float(recomputed),
-                    "question_outcomes": sub_outcomes,
-                }
-            )
-
-        # Step 3.4: Close primary regrade + all sibling PENDING regrades on the same question
-        sibling_pending = await self.repo.list_pending_regrades_for_quiz_question(
-            quiz_id=quiz.id,
-            quiz_question_id=target_aq.quiz_question_id,
-            question_id=target_aq.question_id,
+    # ------------------------------------------------------------------
+    # TV3 Extensions: Folder Stats, Violations & Alert Timeline Review
+    # ------------------------------------------------------------------
+    async def get_question_folder_stats(
+        self,
+        course_id: uuid.UUID,
+        actor: User,
+    ) -> QuestionFolderStatsResponse:
+        """Return question breakdown per folder and difficulty for exam builder (T2-P-M4-02)."""
+        await self._assert_course_member(course_id, actor)
+        stats = await self.repo.get_question_folder_stats(course_id)
+        folder_items = [QuestionFolderStatsItem(**item) for item in stats]
+        by_folder: Dict[str, int] = {}
+        by_diff: Dict[str, int] = {"EASY": 0, "MEDIUM": 0, "HARD": 0}
+        total_q = 0
+        for item in folder_items:
+            total_q += item.total
+            by_diff["EASY"] += item.EASY
+            by_diff["MEDIUM"] += item.MEDIUM
+            by_diff["HARD"] += item.HARD
+            if item.folder_id is not None:
+                by_folder[str(item.folder_id)] = item.total
+        return QuestionFolderStatsResponse(
+            folders=folder_items,
+            total_questions=total_q,
+            folders_count=len(by_folder),
+            by_folder=by_folder,
+            by_difficulty=by_diff,
         )
-        regrade.regrade_scope = RegradeScope.ENTIRE_CLASS.value
-        regrade.status = RegradeStatus.APPROVED.value
-        regrade.new_score = new_score_by_sub.get(submission.id, submission.final_score)
-        regrade.reviewer_feedback = payload.reviewer_feedback
-        regrade.reviewed_by = actor.id
-        regrade.reviewed_at = current_time
 
-        closed_siblings = 0
-        affected_sub_ids = {submission.id}
-        for other in sibling_pending:
-            if other.id == regrade.id:
-                continue
-            other.regrade_scope = RegradeScope.ENTIRE_CLASS.value
-            other.status = RegradeStatus.APPROVED.value
-            other.new_score = new_score_by_sub.get(other.submission_id)
-            other.reviewer_feedback = payload.reviewer_feedback
-            other.reviewed_by = actor.id
-            other.reviewed_at = current_time
-            affected_sub_ids.add(other.submission_id)
-            closed_siblings += 1
+    async def record_attempt_violation(
+        self,
+        submission_id: uuid.UUID,
+        payload: ViolationRecordRequest,
+        actor: User,
+    ) -> ViolationRecordResponse:
+        """Record strict mode proctoring violation and trigger 3-strikes flag (T2-P-M4-03)."""
+        submission = await self.repo.get_submission_by_id(submission_id)
+        if submission is None:
+            raise ExaminationNotFoundException("Khong tim thay phien lam bai.")
+        if submission.user_id != actor.id and not _is_system_admin(actor):
+            raise ExaminationForbiddenException("Ban khong phai chu so huu phien lam bai nay.")
+        if submission.status != SubmissionStatus.IN_PROGRESS.value:
+            raise ExamClosedException("Phien lam bai da ket thuc.")
+
+        quiz = None
+        if hasattr(self.repo, "get_quiz_by_id"):
+            res = self.repo.get_quiz_by_id(submission.quiz_id)
+            if hasattr(res, "__await__"):
+                quiz = await res
+            elif isinstance(res, Quiz):
+                quiz = res
+
+        max_strikes = getattr(quiz, "max_strikes", 3) if quiz else 3
+        if max_strikes is None or max_strikes < 1:
+            max_strikes = 3
+
+        current_strikes = (getattr(submission, "strike_count", 0) or 0) + 1
+        submission.strike_count = current_strikes
+        if current_strikes >= max_strikes:
+            submission.is_flagged = True
+
+        log_event = {
+            "type": payload.violation_type,
+            "client_ts": payload.client_ts or datetime.now(timezone.utc).isoformat(),
+            "strike": current_strikes,
+        }
+        logs = list(submission.violation_logs_json or [])
+        logs.append(log_event)
+        submission.violation_logs_json = logs
+        submission.violation_logs = logs
+        await self.repo.append_attempt_activity(
+            submission.id, "VIOLATION", actor_id=actor.id,
+            metadata={"violation_type": payload.violation_type, "strike": current_strikes},
+        )
 
         await self.db.flush()
+        return ViolationRecordResponse(
+            strike_count=submission.strike_count,
+            max_strikes=max_strikes,
+            is_flagged=submission.is_flagged,
+        )
 
-        for sub in class_submissions:
-            if sub.id in affected_sub_ids:
-                sub_regrades = await self.repo.list_regrades_by_submission(sub.id)
-                if not any(r.status == RegradeStatus.PENDING.value for r in sub_regrades):
-                    sub.status = SubmissionStatus.REGRADE_RESOLVED.value
+    async def list_quiz_attempts(
+        self,
+        quiz_id: uuid.UUID,
+        flagged_only: bool,
+        actor: User,
+    ) -> List[AttemptReviewSummaryResponse]:
+        """List attempts for a quiz (Alert Timeline review) (T2-P-M4-04)."""
+        quiz = await self.repo.get_quiz_by_id(quiz_id)
+        if quiz is None:
+            raise ExaminationNotFoundException("Khong tim thay ky thi.")
+        await self._assert_instructor(quiz.course_id, actor)
+
+        records = await self.repo.list_quiz_submissions_with_users(quiz_id, flagged_only=flagged_only)
+        results: List[AttemptReviewSummaryResponse] = []
+        for sub, u in records:
+            full_name = u.full_name.strip() if u and u.full_name else None
+            results.append(
+                AttemptReviewSummaryResponse(
+                    id=sub.id,
+                    quiz_id=sub.quiz_id,
+                    user_id=sub.user_id,
+                    student_name=full_name or "Sinh vien",
+                    student_email=u.email if u else None,
+                    attempt_number=sub.attempt_number,
+                    strike_count=getattr(sub, "strike_count", 0) or 0,
+                    is_flagged=getattr(sub, "is_flagged", False) or False,
+                    auto_score=sub.auto_score,
+                    final_score=sub.final_score,
+                    status=sub.status,
+                    review_decision=getattr(sub, "review_decision", None),
+                    instructor_note=getattr(sub, "instructor_note", None),
+                    violation_logs=list(getattr(sub, "violation_logs_json", None) or getattr(sub, "violation_logs", None) or []),
+                    activity_timeline=await self.repo.list_attempt_activity(sub.id),
+                    started_at=sub.started_at,
+                    submitted_at=sub.submitted_at,
+                )
+            )
+        return results
+
+    async def get_quiz_monitor(self, quiz_id: uuid.UUID, actor: User) -> List[ExamMonitorStudentResponse]:
+        """Merge the course roster with each student's most recent attempt."""
+        attempts = await self.list_quiz_attempts(quiz_id, flagged_only=False, actor=actor)
+        quiz = await self.repo.get_quiz_by_id(quiz_id)
+        if quiz is None:
+            raise ExaminationNotFoundException("Không tìm thấy kỳ thi.")
+        roster = await self.course_public.list_active_students(quiz.course_id)
+        latest: dict[uuid.UUID, AttemptReviewSummaryResponse] = {}
+        for attempt in attempts:
+            previous = latest.get(attempt.user_id)
+            if previous is None or attempt.attempt_number > previous.attempt_number:
+                latest[attempt.user_id] = attempt
+        results = []
+        for student in roster:
+            attempt = latest.get(student.user_id)
+            timeline = attempt.activity_timeline if attempt else []
+            last_ack = max((event.occurred_at for event in timeline
+                            if event.event_type == "AUTOSAVED"), default=None)
+            last_activity = max((event.occurred_at for event in timeline), default=None)
+            results.append(ExamMonitorStudentResponse(
+                user_id=student.user_id, user_code=student.user_code, full_name=student.full_name,
+                status=attempt.status if attempt else "NOT_STARTED", attempt=attempt,
+                last_ack_at=last_ack, last_activity_at=last_activity,
+            ))
+        return results
+
+    async def finalize_attempt_review(
+        self,
+        submission_id: uuid.UUID,
+        payload: FinalizeReviewRequest,
+        actor: User,
+    ) -> AttemptReviewSummaryResponse:
+        """Instructor reviews flagged attempt or grades essay questions (T2-P-M4-04)."""
+        get_locked_submission = getattr(type(self.repo), "get_submission_by_id_for_update", None)
+        if get_locked_submission is not None:
+            submission = await self.repo.get_submission_by_id_for_update(submission_id)
+        else:
+            submission = await self.repo.get_submission_by_id(submission_id)
+        if submission is None:
+            raise ExaminationNotFoundException("Khong tim thay phien lam bai.")
+
+        quiz = await self.repo.get_quiz_by_id(submission.quiz_id)
+        if quiz is None:
+            raise ExaminationNotFoundException("Khong tim thay ky thi.")
+        await self._assert_instructor(quiz.course_id, actor)
+
+        if submission.status == SubmissionStatus.FINALIZED.value:
+            raise ExaminationStateException("Bai thi da duoc chot diem; khong the chot lai lan nua.")
+
+        decision = payload.review_decision.upper()
+        if decision not in ("ACCEPTED", "INVALIDATED"):
+            raise ExaminationValidationException("review_decision phai la ACCEPTED hoac INVALIDATED.")
+
+        attempt_questions = await self.repo.list_attempt_questions(submission.id)
+        essay_questions = [aq for aq in attempt_questions if aq.question_type == QuestionType.ESSAY.value]
+        if decision == "INVALIDATED":
+            if not submission.is_flagged:
+                raise ExaminationStateException("Chi bai thi co canh bao vi pham moi can phan quyet huy.")
+            submission.final_score = Decimal("0.00")
+            submission.manual_scores = {}
+            submission.review_decision = "INVALIDATED"
+        else:
+            essay_ids = {str(aq.id) for aq in essay_questions}
+            supplied_ids = set(payload.essay_scores)
+            if supplied_ids - essay_ids:
+                raise ExaminationValidationException("essay_scores chua cau tu luan khong thuoc bai thi.")
+            if essay_ids - supplied_ids:
+                raise ExaminationValidationException("Can cham diem day du cac cau tu luan truoc khi chot bai.")
+            normalized_scores: Dict[str, str] = {}
+            for aq in essay_questions:
+                score = Decimal(str(payload.essay_scores[str(aq.id)]))
+                if not score.is_finite() or score < 0 or score > aq.default_points:
+                    raise ExaminationValidationException("Diem tu luan phai nam trong khoang 0 den diem toi da cua cau.")
+                normalized_scores[str(aq.id)] = str(score)
+            submission.manual_scores = normalized_scores
+            if essay_questions:
+                final_score, _, _ = self._evaluate_submission(
+                    attempt_questions, dict(submission.student_answers or {}), normalized_scores
+                )
+                submission.final_score = final_score
+            else:
+                submission.final_score = submission.auto_score or Decimal("0.00")
+            submission.review_decision = "ACCEPTED"
+
+        submission.instructor_note = payload.instructor_note
+        submission.status = SubmissionStatus.FINALIZED.value
         await self.db.flush()
 
-        # Step 3.5: Emit Outbox Event examination.quiz_regraded
+        best_score = await self.repo.get_best_score_for_user(quiz.id, submission.user_id)
         await self.repo.enqueue_outbox_event(
-            event_type="examination.quiz_regraded",
-            aggregate_type="QuizRegrade",
-            aggregate_id=regrade.id,
+            event_type="examination.quiz_review_finalized",
+            aggregate_type="QuizSubmission",
+            aggregate_id=submission.id,
             payload={
                 "course_id": str(quiz.course_id),
                 "quiz_id": str(quiz.id),
-                "regrade_id": str(regrade.id),
-                "regrade_scope": RegradeScope.ENTIRE_CLASS.value,
-                "affected_submissions": affected_payload,
+                "submission_id": str(submission.id),
+                "user_id": str(submission.user_id),
+                "review_decision": submission.review_decision,
+                "final_score": float(submission.final_score),
+                "best_score": float(best_score if best_score is not None else submission.final_score),
             },
         )
+        await self._emit_grade_revision(quiz, submission)
 
-        return RegradeReviewResponse(
-            regrade=_to_regrade_summary(regrade),
-            affected_submissions_count=len(class_submissions),
-            closed_pending_regrades_count=closed_siblings,
+        u_stmt = select(User).where(User.id == submission.user_id)
+        u_res = await self.db.execute(u_stmt)
+        u = u_res.scalar_one_or_none()
+        full_name = u.full_name.strip() if u and u.full_name else None
+
+        return AttemptReviewSummaryResponse(
+            id=submission.id,
+            quiz_id=submission.quiz_id,
+            user_id=submission.user_id,
+            student_name=full_name or "Sinh vien",
+            student_email=u.email if u else None,
+            attempt_number=getattr(submission, "attempt_number", 1) or 1,
+            strike_count=getattr(submission, "strike_count", 0) or 0,
+            is_flagged=getattr(submission, "is_flagged", False) or False,
+            auto_score=submission.auto_score,
+            final_score=submission.final_score,
+            status=submission.status,
+            review_decision=submission.review_decision,
+            instructor_note=submission.instructor_note,
+            violation_logs=list(submission.violation_logs_json or submission.violation_logs or []),
+            started_at=getattr(submission, "started_at", None) or datetime.now(timezone.utc),
+            submitted_at=submission.submitted_at,
         )
 
     # Helper exposed for unit testing / Lượt 3B reuse

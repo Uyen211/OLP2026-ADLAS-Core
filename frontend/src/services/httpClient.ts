@@ -202,6 +202,15 @@ export async function httpRawRequest(
     }
 
     try {
+      let bodyPayload: BodyInit | undefined;
+      if (options.formData) {
+        bodyPayload = options.formData;
+      } else if (typeof options.body === "string") {
+        bodyPayload = options.body;
+      } else if (options.body !== undefined) {
+        bodyPayload = JSON.stringify(options.body);
+      }
+
       return await fetch(url, {
         method: options.method ?? "GET",
         headers,

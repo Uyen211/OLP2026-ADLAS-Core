@@ -4,7 +4,7 @@
 """Pydantic DTO schemas for Assignment, Submission and Viva Sandbox."""
 
 from datetime import datetime
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Literal, Optional
 import uuid
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -14,7 +14,7 @@ class AIDisclosureSchema(BaseModel):
 
     self_contribution_pct: int = Field(..., ge=0, le=100, description="Percentage of student own contribution (0-100)")
     tools_used: List[str] = Field(default_factory=list, description="List of AI tools used (e.g. ChatGPT, Claude, Copilot)")
-    usage_description: str = Field(..., min_length=20, max_length=1000, description="Detailed explanation of AI assistance and prompts")
+    usage_description: str = Field(..., min_length=20, max_length=500, description="Detailed explanation of AI assistance and prompts")
 
     @field_validator("usage_description")
     @classmethod
@@ -25,6 +25,29 @@ class AIDisclosureSchema(BaseModel):
         return trimmed
 
 
+class SubmissionArtifactInput(BaseModel):
+    """One file reference or external link included in an immutable version."""
+
+    artifact_type: Literal["FILE", "LINK"]
+    url: str = Field(..., min_length=1, max_length=1000)
+    file_name: Optional[str] = Field(None, max_length=255)
+
+
+class SubmissionArtifactResponse(BaseModel):
+    id: uuid.UUID
+    artifact_type: str
+    storage_key: Optional[str] = None
+    original_name: Optional[str] = None
+    source_url: Optional[str] = None
+    media_type: Optional[str] = None
+    byte_size: Optional[int] = None
+    sha256_checksum: Optional[str] = None
+    github_commit_sha: Optional[str] = None
+    scan_status: str
+
+    model_config = ConfigDict(from_attributes=True)
+
+
 class SubmissionCreateRequest(BaseModel):
     """Payload for submitting an assignment (v1 or subsequent version)."""
 
@@ -33,6 +56,9 @@ class SubmissionCreateRequest(BaseModel):
     file_name: Optional[str] = Field(None, max_length=255)
     git_repo_url: Optional[str] = Field(None, max_length=500)
     comments: Optional[str] = None
+    artifacts: List[SubmissionArtifactInput] = Field(default_factory=list, max_length=20)
+    milestone_id: Optional[uuid.UUID] = None
+    idempotency_key: Optional[uuid.UUID] = None
     ai_disclosure: AIDisclosureSchema
     is_pledge_signed: bool = Field(True, description="Student academic integrity pledge")
 
@@ -47,12 +73,26 @@ class SubmissionCreateRequest(BaseModel):
         return v
 
 
+class SubmissionHistoryEvidenceResponse(BaseModel):
+    """Per-learner snapshot used to reopen their own immutable submission version."""
+
+    summary_text: Optional[str] = None
+    summary_status: Optional[str] = None
+    viva_status: Optional[str] = None
+    questions: List[Dict[str, Any]] = Field(default_factory=list)
+    answers: Dict[str, Any] = Field(default_factory=dict)
+
+
 class SubmissionResponse(BaseModel):
     """Response model for a submission."""
 
     id: uuid.UUID
     assignment_id: uuid.UUID
     user_id: uuid.UUID
+    milestone_id: Optional[uuid.UUID] = None
+    group_id: Optional[uuid.UUID] = None
+    group_beneficiary_snapshot: List[Dict[str, Any]] = Field(default_factory=list)
+    my_viva_status: Optional[str] = None
     version: int
     project_title: Optional[str] = None
     file_url: Optional[str] = None
@@ -65,6 +105,8 @@ class SubmissionResponse(BaseModel):
     is_late: bool
     late_penalty_applied: float
     status: str
+    artifacts: List[SubmissionArtifactResponse] = Field(default_factory=list)
+    history_evidence: Optional[SubmissionHistoryEvidenceResponse] = None
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -78,6 +120,7 @@ class AssignmentDetailResponse(BaseModel):
     instructions: str
     attachment_url: Optional[str] = None
     submission_type: str
+    submission_schedule_mode: str = "SINGLE"
     allowed_extensions: str
     max_file_size_mb: int
     due_date: datetime
@@ -85,6 +128,7 @@ class AssignmentDetailResponse(BaseModel):
     late_penalty_percent: float
     is_viva_required: bool
     viva_question_count: int
+    viva_difficulty: str = "MEDIUM"
     ai_policy_level: str = "YELLOW"
     my_role: Optional[str] = None
     is_published: bool = True
@@ -175,16 +219,8 @@ class VivaAnswerSubmitResponse(BaseModel):
 class VivaSecurityViolationRequest(BaseModel):
     """Payload to record security violation during Viva exam."""
 
-    violation_type: str = Field(..., description="'PASTE_ATTEMPT' or 'WINDOW_BLUR'")
+    violation_type: Literal["PASTE_ATTEMPT", "WINDOW_BLUR"]
     details: Optional[Dict[str, Any]] = None
-
-
-class PresignedUploadUrlRequest(BaseModel):
-    """Request presigned URL for direct S3 / MinIO upload."""
-
-    file_name: str
-    content_type: str
-    file_size_bytes: int
 
 
 class SubmissionReviewSummaryItem(BaseModel):
@@ -204,9 +240,13 @@ class SubmissionReviewSummaryItem(BaseModel):
     is_late: bool
     late_penalty_applied: float
     status: str
+    is_viva_required: bool = False
     viva_status: Optional[str] = None
     has_ai_digest: bool = False
     violation_count: int = 0
+    teacher_score: Optional[float] = None
+    teacher_feedback: Optional[str] = None
+    graded_at: Optional[str] = None
 
 
 class VivaAnswerEntrySchema(BaseModel):
@@ -224,10 +264,13 @@ class SubmissionReviewDetailResponse(BaseModel):
     submission_id: uuid.UUID
     assignment_id: uuid.UUID
     assignment_title: str
+    max_points: float = 10.0
     course_id: uuid.UUID
     student_id: uuid.UUID
     student_name: str
     student_email: str
+    group_id: Optional[uuid.UUID] = None
+    group_beneficiary_snapshot: List[Dict[str, Any]] = Field(default_factory=list)
     version: int
     project_title: Optional[str] = None
     file_url: Optional[str] = None
@@ -240,10 +283,15 @@ class SubmissionReviewDetailResponse(BaseModel):
     is_late: bool
     late_penalty_applied: float
     status: str
+    is_viva_required: bool = False
     viva_status: Optional[str] = None
     viva_started_at: Optional[datetime] = None
     viva_completed_at: Optional[datetime] = None
     ai_digest_summary: Optional[str] = None
+    summary_status: Optional[str] = None
+    summary_provider_model: Optional[str] = None
+    summary_prompt_version: Optional[str] = None
+    summary_input_digest_sha256: Optional[str] = None
     digest_type: Optional[str] = None
     digest_metadata: Dict[str, Any] = Field(default_factory=dict)
     summarizer_mode: Optional[str] = None
@@ -251,4 +299,52 @@ class SubmissionReviewDetailResponse(BaseModel):
     total_questions: int = 0
     questions: List[VivaQuestionSchema] = Field(default_factory=list)
     answers: Dict[str, VivaAnswerEntrySchema] = Field(default_factory=dict)
+    group_viva_members: List[Dict[str, Any]] = Field(default_factory=list)
     violation_logs: List[Dict[str, Any]] = Field(default_factory=list)
+    teacher_score: Optional[float] = None
+    teacher_feedback: Optional[str] = None
+    rubric_scores: Dict[str, float] = Field(default_factory=dict)
+    graded_at: Optional[str] = None
+
+
+class SubmissionGradeRequest(BaseModel):
+    """Instructor manual/rubric grading payload for a student submission."""
+
+    score: float = Field(..., ge=0.0, le=1000.0)
+    feedback: Optional[str] = Field(None, max_length=4000)
+    rubric_scores: Dict[str, float] = Field(default_factory=dict)
+    expected_graded_at: Optional[str] = Field(None, description="Current grading timestamp for optimistic concurrency control")
+
+
+class SubmissionGradeResponse(BaseModel):
+    """Response returned after grading a student submission."""
+
+    submission_id: uuid.UUID
+    status: str
+    score: float
+    feedback: Optional[str] = None
+    rubric_scores: Dict[str, float] = Field(default_factory=dict)
+    graded_at: str
+
+
+class SubmissionArtifactItem(BaseModel):
+    id: uuid.UUID
+    artifact_type: str
+    original_name: Optional[str] = None
+    media_type: Optional[str] = None
+    size_bytes: Optional[int] = None
+    source_url: Optional[str] = None
+    sha256_checksum: Optional[str] = None
+    github_commit_sha: Optional[str] = None
+    scan_status: str = "PENDING"
+    paths: List[Dict[str, Any]] = Field(default_factory=list)
+    can_preview: bool = False
+
+
+class SubmissionArtifactFileResponse(BaseModel):
+    artifact_id: uuid.UUID
+    path: str
+    content: Optional[str] = None
+    content_base64: Optional[str] = None
+    size_bytes: int
+    media_type: str

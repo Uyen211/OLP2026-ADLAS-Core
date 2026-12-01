@@ -22,6 +22,7 @@ import {
   Send,
   Settings,
   ShieldCheck,
+  Sparkles,
   Trash2,
 } from "lucide-react";
 import { courseService } from "../../../../services/courseService";
@@ -42,6 +43,7 @@ import { mmInputClass } from "../../components/FormField";
 import { MathCodeContent } from "../../components/MathCodeContent";
 import { MmButton } from "../../components/MmButton";
 import { MmCard } from "../../components/MmCard";
+import { QuizAttemptReviewModal } from "./QuizAttemptReviewModal";
 import { PillTabs, type PillTabItem } from "../../components/PillTabs";
 import { showToast } from "../../components/Toast";
 import { StudentLayout } from "../../layouts/StudentLayout";
@@ -97,6 +99,7 @@ export const ExamManagementPage: React.FC = () => {
   const [quizzes, setQuizzes] = useState<QuizSummaryResponse[]>([]);
   const [createQuizOpen, setCreateQuizOpen] = useState(false);
   const [settingsQuiz, setSettingsQuiz] = useState<QuizSummaryResponse | null>(null);
+  const [reviewingAttemptsQuiz, setReviewingAttemptsQuiz] = useState<QuizSummaryResponse | null>(null);
   const [publishingQuizId, setPublishingQuizId] = useState<string | null>(null);
   const [publishingGradesId, setPublishingGradesId] = useState<string | null>(null);
 
@@ -359,14 +362,6 @@ export const ExamManagementPage: React.FC = () => {
       ) : (
         <div className="space-y-6">
           <div>
-            <Link
-              to={`/courses/${course.id}`}
-              className="mb-3 inline-flex items-center gap-1.5 font-mm-ui text-sm font-medium text-mm-text-secondary hover:text-mm-heading"
-            >
-              <ArrowLeft className="h-4 w-4" />
-              <span>Quay lại môn học: {course.name}</span>
-            </Link>
-
             <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
               <div>
                 <p className="font-mm-data text-xs text-mm-text-muted">
@@ -419,10 +414,17 @@ export const ExamManagementPage: React.FC = () => {
                           Tổ chức câu hỏi theo chương để bốc đề ngẫu nhiên theo ma trận Snapshot
                         </p>
                       </div>
-                      <form
-                        onSubmit={handleCreateBank}
-                        className="flex w-full max-w-md items-center gap-2"
-                      >
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Link to={`/courses/${courseId}/question-bank`}>
+                          <MmButton variant="primary" size="sm">
+                            <Sparkles className="h-4 w-4" />
+                            <span>Thư mục đa cấp & Trích xuất AI</span>
+                          </MmButton>
+                        </Link>
+                        <form
+                          onSubmit={handleCreateBank}
+                          className="flex w-full max-w-md items-center gap-2"
+                        >
                         <input
                           type="text"
                           value={newBankName}
@@ -442,6 +444,7 @@ export const ExamManagementPage: React.FC = () => {
                         </MmButton>
                       </form>
                     </div>
+                  </div>
 
                     {banks.length === 0 ? (
                       <p className="mt-4 font-mm-ui text-sm text-mm-text-muted">
@@ -719,9 +722,9 @@ export const ExamManagementPage: React.FC = () => {
                                   Công bố điểm:{" "}
                                   {GRADE_RELEASE_LABELS[quiz.grade_release_policy]}
                                 </span>
-                                {quiz.ip_filter_range && (
-                                  <span className="font-mm-mono">
-                                    IP Lab: {quiz.ip_filter_range}
+                                {quiz.late_entry_minutes > 0 && (
+                                  <span>
+                                    Cho vào muộn: {quiz.late_entry_minutes} phút ({quiz.late_entry_policy === "FULL_DURATION" ? "đủ thời lượng" : "co tới hạn vào muộn"})
                                   </span>
                                 )}
                                 {quiz.grades_published_at && (
@@ -742,6 +745,17 @@ export const ExamManagementPage: React.FC = () => {
                                 <Settings className="h-4 w-4" />
                                 <span>Cấu hình phòng thi</span>
                               </MmButton>
+
+                              {quiz.status !== "DRAFT" && (
+                                <MmButton
+                                  variant="secondary"
+                                  size="sm"
+                                  onClick={() => setReviewingAttemptsQuiz(quiz)}
+                                >
+                                  <ShieldCheck className="h-4 w-4" />
+                                  <span>Giám sát &amp; Phán quyết</span>
+                                </MmButton>
+                              )}
 
                               {quiz.status === "DRAFT" && (
                                 <MmButton
@@ -1008,6 +1022,12 @@ export const ExamManagementPage: React.FC = () => {
             quiz={settingsQuiz}
             onClose={() => setSettingsQuiz(null)}
             onUpdated={() => void loadInstructorData()}
+          />
+
+          <QuizAttemptReviewModal
+            open={Boolean(reviewingAttemptsQuiz)}
+            quiz={reviewingAttemptsQuiz}
+            onClose={() => setReviewingAttemptsQuiz(null)}
           />
 
           <RegradeReviewModal

@@ -8,6 +8,7 @@ import json
 import logging
 import os
 import re
+import time
 from typing import Any, Dict, List, Optional, Tuple
 import httpx
 from app.core.config import settings
@@ -57,6 +58,11 @@ _SOCRATIC_RESPONSE_SCHEMA = {
 
 class AIGatewayService:
     """Gateway coordinating Gemini 2-Call pipeline (Summarize -> Viva Questions) with deterministic fallback."""
+
+    _rubric_failures = 0
+    _rubric_open_until = 0.0
+    _RUBRIC_BREAKER_THRESHOLD = 3
+    _RUBRIC_BREAKER_COOLDOWN_SECONDS = 60.0
 
     def __init__(self):
         self.provider = settings.AI_PROVIDER
@@ -360,6 +366,8 @@ class AIGatewayService:
         question_count: int = 3,
         course_name: str = "",
         project_title: str = "",
+        difficulty: str = "MEDIUM",
+        member_variant: str = "",
     ) -> List[Dict[str, Any]]:
         """
         Gemini Call 2: Generate N adaptive Viva defense questions from the Call-1 summary.
@@ -373,29 +381,34 @@ class AIGatewayService:
             digest_content=digest_content,
             ai_disclosure=ai_disclosure,
             question_count=question_count,
+            difficulty=difficulty,
+            member_variant=member_variant,
         )
 
-        raw_text = await self._call_gemini_raw(
-            prompt,
-            response_mime_type="application/json",
-            temperature=0.3,
-        )
-        if raw_text:
-            cleaned = raw_text.strip()
-            if cleaned.startswith("```json"):
-                cleaned = cleaned[7:]
-            if cleaned.startswith("```"):
-                cleaned = cleaned[3:]
-            if cleaned.endswith("```"):
-                cleaned = cleaned[:-3]
-            try:
-                parsed = json.loads(cleaned.strip())
-                normalized = self._normalize_questions(parsed, question_count)
-                if normalized:
-                    self.last_generation_source = "gemini_live"
-                    return normalized
-            except Exception as exc:
-                logger.warning("Failed to parse Gemini Viva JSON (%s)", exc)
+        for attempt in range(2):
+            raw_text = await self._call_gemini_raw(
+                prompt,
+                response_mime_type="application/json",
+                temperature=0.3 if attempt == 0 else 0.15,
+            )
+            if raw_text:
+                cleaned = raw_text.strip()
+                if cleaned.startswith("```json"):
+                    cleaned = cleaned[7:]
+                if cleaned.startswith("```"):
+                    cleaned = cleaned[3:]
+                if cleaned.endswith("```"):
+                    cleaned = cleaned[:-3]
+                try:
+                    parsed = json.loads(cleaned.strip())
+                    normalized = self._normalize_questions(parsed, question_count, difficulty)
+                    if normalized:
+                        self.last_generation_source = "gemini_live"
+                        return normalized
+                except Exception as exc:
+                    logger.warning("Failed to parse Gemini Viva JSON (%s)", type(exc).__name__)
+            if attempt == 0:
+                prompt += "\n\nREPAIR THE OUTPUT: Your previous JSON did not satisfy the output contract. Return the same number of evidence-grounded questions in valid JSON. Keep every EASY question at most 25 whitespace-separated words (MEDIUM 45, HARD 70), and ask exactly one thing per question."
 
         self.last_generation_source = "deterministic_fallback"
         return self._generate_deterministic_questions(
@@ -417,6 +430,8 @@ class AIGatewayService:
         digest_content: str,
         ai_disclosure: Dict[str, Any],
         question_count: int,
+        difficulty: str = "MEDIUM",
+        member_variant: str = "",
     ) -> str:
         self_pct = ai_disclosure.get("self_contribution_pct", 100)
         tools = ", ".join(ai_disclosure.get("tools_used", [])) or "None reported"
@@ -435,7 +450,8 @@ class AIGatewayService:
 </submission_summary>
 
 === INSTRUCTIONS ===
-You are a strict university oral defense examiner. Based ONLY on <submission_summary> above, formulate {question_count} probing oral defense questions in natural, academic Vietnamese:
+You are a strict university oral defense examiner. Based ONLY on <submission_summary> above, formulate {question_count} probing oral defense questions in natural, academic Vietnamese. Difficulty: {difficulty}. {member_variant}
+Difficulty rules are strict: EASY asks one short, concrete, single-step explanation (maximum 35 whitespace-separated words); MEDIUM asks one reasoning/trade-off question (maximum 60 words); HARD asks one edge-case/limit/alternative-validation question (maximum 90 words). Do not combine multiple tasks with "and then", numbered clauses or several question marks. The question must still be answerable from this saved summary; never invent implementation details.
 1. Every question MUST reference specific file names, classes/functions, methodologies, datasets, or experimental metrics from <submission_summary>. Generic questions that could apply to any project are STRICTLY FORBIDDEN.
 2. Focus on the student's own design decisions, implementation trade-offs, edge cases, and result validation (do NOT ask generic literature-review recall questions).
 3. Include at least 1 question verifying how the student tested or validated the parts where AI ({tools}) assisted.
@@ -451,7 +467,7 @@ You are a strict university oral defense examiner. Based ONLY on <submission_sum
 ]"""
 
     @staticmethod
-    def _normalize_questions(raw: Any, expected_count: int) -> Optional[List[Dict[str, Any]]]:
+    def _normalize_questions(raw: Any, expected_count: int, difficulty: str = "MEDIUM") -> Optional[List[Dict[str, Any]]]:
         """Validate and normalize LLM JSON output to guarantee VivaQuestionSchema compliance."""
         if not isinstance(raw, list) or len(raw) < expected_count:
             return None
@@ -461,6 +477,9 @@ You are a strict university oral defense examiner. Based ONLY on <submission_sum
                 return None
             text = str(item.get("question_text") or item.get("question") or "").strip()
             if not text:
+                return None
+            word_limit = {"EASY": 35, "MEDIUM": 60, "HARD": 90}.get(str(difficulty).upper(), 60)
+            if len(text.split()) > word_limit:
                 return None
             normalized.append({
                 "id": str(item.get("id") or f"q{idx + 1}"),

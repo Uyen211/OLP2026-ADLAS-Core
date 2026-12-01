@@ -1,7 +1,5 @@
-/*
- * Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
- * SPDX-License-Identifier: MIT
- */
+// Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
+// SPDX-License-Identifier: MIT
 
 import React, { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -9,11 +7,11 @@ import { AlertCircle, ArrowLeft, ShieldCheck } from "lucide-react";
 import { authService } from "../../../../services/authService";
 import { ApiError } from "../../../../services/httpClient";
 import { useAuthStore } from "../../../../stores/authStore";
+import { AuthShell } from "../../../../components/layouts";
+import { Button } from "../../../../components/ui";
 import { CountdownTimer } from "../../components/CountdownTimer";
-import { MmButton } from "../../components/MmButton";
 import { OtpInput } from "../../components/OtpInput";
 import { showToast } from "../../components/Toast";
-import { AuthLayout } from "../../layouts/AuthLayout";
 import { resolveLandingPath } from "./LoginPage";
 
 export const MfaVerifyPage: React.FC = () => {
@@ -57,10 +55,8 @@ export const MfaVerifyPage: React.FC = () => {
       if (err instanceof ApiError) {
         if (err.code === "E-6") {
           setLockSeconds(err.retryAfterSeconds ?? 900);
-          setErrorMessage(err.message);
-        } else {
-          setErrorMessage(err.message);
         }
+        setErrorMessage(err.message);
       } else {
         setErrorMessage("Không thể xác thực mã OTP. Vui lòng thử lại.");
       }
@@ -71,19 +67,18 @@ export const MfaVerifyPage: React.FC = () => {
   };
 
   return (
-    <AuthLayout
-      title="Xác thực hai lớp"
-      subtitle="Nhập mã 6 chữ số từ ứng dụng xác thực của bạn"
+    <AuthShell
+      title="Xác thực hai lớp (MFA)"
+      subtitle="Nhập mã 6 chữ số từ ứng dụng Authenticator của bạn"
     >
       <form onSubmit={handleVerify} className="space-y-5">
-        <div className="flex flex-col items-center">
-          <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-mm-blue-light/50 text-mm-blue-deep">
-            <ShieldCheck className="h-6 w-6" />
+        <div className="flex flex-col items-center space-y-4">
+          <div className="w-12 h-12 rounded-full bg-[#EAF6FA] border border-[#7FBBDD] flex items-center justify-center text-[#0F2236]">
+            <ShieldCheck className="w-6 h-6" aria-hidden="true" />
           </div>
-          <p className="mb-5 text-center font-mm-ui text-base text-mm-text-secondary">
-            Bạn có thể dán trực tiếp chuỗi 6 chữ số từ ứng dụng Authenticator.
+          <p className="text-center text-sm text-[#4A5F75]">
+            Bạn có thể dán trực tiếp chuỗi 6 chữ số từ ứng dụng xác thực.
           </p>
-
           <OtpInput
             value={code}
             onChange={(val) => {
@@ -98,11 +93,11 @@ export const MfaVerifyPage: React.FC = () => {
         {errorMessage && (
           <div
             role="alert"
-            className="flex items-start gap-2 rounded-mm-panel border border-mm-danger/30 bg-mm-danger-bg px-3.5 py-2.5 text-mm-danger"
+            className="flex items-start gap-2 rounded-[10px] border border-[rgba(185,28,28,0.3)] bg-[#FEF2F2] px-4 py-3 text-sm text-[#B91C1C]"
           >
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-            <div className="font-mm-ui text-sm">
-              <p>{errorMessage}</p>
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <div>
+              <p className="font-medium">{errorMessage}</p>
               {isLocked && (
                 <p className="mt-1 text-xs">
                   Mở khóa sau:{" "}
@@ -112,6 +107,7 @@ export const MfaVerifyPage: React.FC = () => {
                       setLockSeconds(0);
                       setErrorMessage(null);
                     }}
+                    className="font-mono font-semibold tabular-nums"
                   />
                 </p>
               )}
@@ -119,27 +115,28 @@ export const MfaVerifyPage: React.FC = () => {
           </div>
         )}
 
-        <MmButton
+        <Button
           type="submit"
-          variant="brand"
-          fullWidth
+          variant="primary"
+          size="lg"
           loading={loading}
           disabled={isLocked || code.length !== 6}
+          className="w-full"
         >
           Xác nhận mã OTP
-        </MmButton>
+        </Button>
 
         <div className="text-center">
           <Link
             to="/login"
             onClick={() => setPendingMfaToken(null)}
-            className="inline-flex items-center gap-1.5 font-mm-ui text-sm font-medium text-mm-text-secondary hover:text-mm-heading"
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-[#4A5F75] hover:text-[#0F2236]"
           >
-            <ArrowLeft className="h-4 w-4" />
-            <span>Quay lại trang đăng nhập</span>
+            <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+            <span>Quay lại đăng nhập</span>
           </Link>
         </div>
       </form>
-    </AuthLayout>
+    </AuthShell>
   );
 };

@@ -120,7 +120,7 @@ export const QuestionFormModal: React.FC<QuestionFormModalProps> = ({
   };
 
   const handleAddOption = () => {
-    if (options.length >= 6) return;
+    if (options.length >= 10) return;
     const nextKey = DEFAULT_KEYS[options.length] || `P${options.length + 1}`;
     setOptions((prev) => [...prev, { key: nextKey, text: "", is_correct: false }]);
   };
@@ -155,28 +155,33 @@ export const QuestionFormModal: React.FC<QuestionFormModalProps> = ({
       return;
     }
 
-    const cleanedOptions = options.map((o) => ({
-      key: o.key.trim().toUpperCase(),
-      text: o.text.trim(),
-      is_correct: o.is_correct,
-    }));
+    const cleanedOptions =
+      questionType === "ESSAY"
+        ? []
+        : options.map((o) => ({
+            key: o.key.trim().toUpperCase(),
+            text: o.text.trim(),
+            is_correct: o.is_correct,
+          }));
 
-    if (cleanedOptions.length < 2) {
-      setBannerError("Câu hỏi phải có ít nhất 2 phương án trả lời.");
-      return;
-    }
-    if (cleanedOptions.some((o) => !o.text)) {
-      setBannerError("Vui lòng nhập đầy đủ nội dung cho tất cả phương án trả lời.");
-      return;
-    }
-    const correctCount = cleanedOptions.filter((o) => o.is_correct).length;
-    if (questionType === "MULTIPLE_CHOICE" && correctCount !== 1) {
-      setBannerError("Câu hỏi trắc nghiệm 1 đáp án phải có đúng 1 phương án đúng.");
-      return;
-    }
-    if (questionType === "MULTI_SELECT" && correctCount < 1) {
-      setBannerError("Câu hỏi chọn nhiều đáp án phải có ít nhất 1 phương án đúng.");
-      return;
+    if (questionType !== "ESSAY") {
+      if (cleanedOptions.length < 2) {
+        setBannerError("Câu hỏi phải có ít nhất 2 phương án trả lời.");
+        return;
+      }
+      if (cleanedOptions.some((o) => !o.text)) {
+        setBannerError("Vui lòng nhập đầy đủ nội dung cho tất cả phương án trả lời.");
+        return;
+      }
+      const correctCount = cleanedOptions.filter((o) => o.is_correct).length;
+      if (questionType === "MULTIPLE_CHOICE" && correctCount !== 1) {
+        setBannerError("Câu hỏi trắc nghiệm 1 đáp án phải có đúng 1 phương án đúng.");
+        return;
+      }
+      if (questionType === "MULTI_SELECT" && correctCount < 1) {
+        setBannerError("Câu hỏi chọn nhiều đáp án phải có ít nhất 1 phương án đúng.");
+        return;
+      }
     }
 
     setLoading(true);
@@ -303,6 +308,7 @@ export const QuestionFormModal: React.FC<QuestionFormModalProps> = ({
             >
               <option value="MULTIPLE_CHOICE">Trắc nghiệm 1 đáp án</option>
               <option value="MULTI_SELECT">Chọn nhiều đáp án</option>
+              <option value="ESSAY">Tự luận (Essay)</option>
             </select>
           </FormField>
 
@@ -364,6 +370,7 @@ export const QuestionFormModal: React.FC<QuestionFormModalProps> = ({
           )}
         </div>
 
+        {questionType !== "ESSAY" && (
         <div className="space-y-2.5">
           <div className="flex items-center justify-between">
             <span className="font-mm-ui text-sm font-medium text-mm-heading">
@@ -376,7 +383,7 @@ export const QuestionFormModal: React.FC<QuestionFormModalProps> = ({
                 )
               </span>
             </span>
-            {options.length < 6 && (
+            {options.length < 10 && (
               <MmButton variant="secondary" size="sm" onClick={handleAddOption}>
                 <Plus className="h-3.5 w-3.5" />
                 <span>Thêm phương án</span>
@@ -427,6 +434,7 @@ export const QuestionFormModal: React.FC<QuestionFormModalProps> = ({
             ))}
           </div>
         </div>
+        )}
 
         <FormField
           label="Lời giải thích đáp án (tùy chọn)"

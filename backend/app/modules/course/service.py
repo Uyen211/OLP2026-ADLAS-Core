@@ -9,6 +9,10 @@ from html import escape
 from html.parser import HTMLParser
 from typing import Deque, Dict, List, Optional, Tuple
 import uuid
+import hashlib
+import hmac
+from datetime import timedelta
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.modules.course.enums import (
@@ -53,7 +57,8 @@ from app.modules.course.models import (
     LearningObjective,
 )
 from app.modules.course.repository import CourseRepository
-from app.modules.course.roster_ingestion import parse_roster_bytes
+from app.modules.course.roster_ingestion import build_roster_export_xlsx, parse_roster_bytes
+from app.core.config import settings
 from app.modules.course.schemas import (
     CourseCloneRequest,
     CourseCreate,
@@ -249,6 +254,15 @@ class CourseService:
         self.db = db
         self.repo = repo or CourseRepository(db)
 
+    async def _assert_roster_unlocked(self, course_id: uuid.UUID) -> None:
+        """Final Gradebook seal makes course enrollment membership read-only."""
+        await self.db.execute(select(func.pg_advisory_xact_lock(
+            func.hashtextextended(f"gradebook-final-lock:{course_id}", 0)
+        )))
+        from app.modules.gradebook.public_api import GradebookPublicService
+        if (await GradebookPublicService(self.db).get_lock_status(course_id)).is_locked:
+            raise InvalidCourseStateException("Sổ điểm đã niêm phong; không thể thay đổi danh sách sinh viên.")
+
     async def _generate_unique_join_code(self, max_retries: int = 10) -> str:
         for _ in range(max_retries):
             candidate = generate_join_code()
@@ -257,13 +271,14 @@ class CourseService:
         raise InvalidCourseStateException("Khong the sinh ma vao lop duy nhat, vui long thu lai.")
 
     async def _assert_can_create_course(self, actor: User) -> None:
-        """Plan Q3: System ADMIN or user who is an active INSTRUCTOR in at least one course."""
-        if actor.system_role.upper() == "ADMIN":
+        """System ADMIN, registered TEACHER, or active INSTRUCTOR in at least one course."""
+        if actor.system_role.upper() in ("ADMIN", "TEACHER"):
             return
-        if not await self.repo.is_user_instructor_anywhere(actor.id):
-            raise CourseForbiddenException(
-                "Chi giang vien hoac quan tri vien moi co quyen tao mon hoc moi."
-            )
+        if await self.repo.is_user_instructor_anywhere(actor.id):
+            return
+        raise CourseForbiddenException(
+            "Chi giang vien hoac quan tri vien moi co quyen tao mon hoc moi."
+        )
 
     async def _assert_instructor(self, course_id: uuid.UUID, actor: User) -> Course:
         course = await self.repo.get_course_by_id(course_id)
@@ -692,6 +707,10 @@ class RosterService:
 
     async def get_join_code(self, course_id: uuid.UUID, actor: User) -> JoinCodeResponse:
         course = await self.course_svc._assert_instructor(course_id, actor)
+        if course.join_code and not course.join_code_hash:
+            course.join_code_hash = self._join_digest(course.join_code)
+            course.join_code_expires_at = datetime.now(timezone.utc) + timedelta(days=90)
+            await self.db.flush()
         return JoinCodeResponse(
             join_code=course.join_code,
             is_enrollment_open=course.is_enrollment_open,
@@ -699,11 +718,14 @@ class RosterService:
 
     async def regenerate_join_code(self, course_id: uuid.UUID, actor: User) -> JoinCodeResponse:
         course = await self.course_svc._assert_instructor(course_id, actor)
+        await self.course_svc._assert_roster_unlocked(course_id)
         assert_mutable(CourseStatus(course.status))
         if course.is_template:
             raise InvalidCourseStateException("Mon hoc mau khong ho tro cap ma vao lop.")
 
         course.join_code = await self.course_svc._generate_unique_join_code()
+        course.join_code_hash = self._join_digest(course.join_code)
+        course.join_code_expires_at = datetime.now(timezone.utc) + timedelta(days=90)
         course.updated_at = datetime.now(timezone.utc)
         await self.db.flush()
         return JoinCodeResponse(
@@ -718,6 +740,7 @@ class RosterService:
         actor: User,
     ) -> CourseDetail:
         course = await self.course_svc._assert_instructor(course_id, actor)
+        await self.course_svc._assert_roster_unlocked(course_id)
         current_status = CourseStatus(course.status)
         assert_mutable(current_status)
         if course.is_template:
@@ -751,30 +774,40 @@ class RosterService:
                 status_code=404,
             )
 
-        course = await self.repo.get_course_by_join_code(code)
+        digest = self._join_digest(code)
+        course = await self.repo.get_course_by_join_code(code, join_code_hash=digest)
+        if course is not None and getattr(course, "join_code_hash", None) is None:
+            course.join_code_hash = digest
+            course.join_code_expires_at = datetime.now(timezone.utc) + timedelta(days=90)
         if course is None:
             raise JoinCodeInvalidException(
                 detail="Ma tham gia lop khong ton tai trong he thong.",
                 status_code=404,
             )
 
-        if (
-            course.is_template
-            or course.status != CourseStatus.PUBLISHED.value
-            or not course.is_enrollment_open
-        ):
+        if course.is_template or not course.is_enrollment_open:
             raise JoinCodeInvalidException(
                 detail="Lop hoc hien da dong cong tu ghi danh bang ma.",
                 status_code=403,
             )
+        if course.status != CourseStatus.PUBLISHED.value:
+            raise JoinCodeInvalidException(
+                detail="Mon hoc dang o che do Nhap (chua xuat ban). Vui long bao Giang vien xuat ban mon hoc truoc khi tham gia.",
+                status_code=403,
+            )
+
+        if course.join_code_expires_at and course.join_code_expires_at <= datetime.now(timezone.utc):
+            raise JoinCodeInvalidException(detail="Ma vao lop da het han.", status_code=403)
 
         existing = await self.repo.get_enrollment(course.id, actor.id)
         if existing is not None:
             if existing.enrollment_status == EnrollmentStatus.DROPPED.value:
+                await self.course_svc._assert_roster_unlocked(course.id)
                 existing.enrollment_status = EnrollmentStatus.ACTIVE.value
                 await self.db.flush()
             my_role = existing.contextual_role
         else:
+            await self.course_svc._assert_roster_unlocked(course.id)
             await self.repo.create_enrollment(
                 CourseEnrollment(
                     course_id=course.id,
@@ -792,6 +825,10 @@ class RosterService:
             student_count=student_counts.get(course.id, 0),
             lo_count=lo_counts.get(course.id, 0),
         )
+
+    @staticmethod
+    def _join_digest(code: str) -> str:
+        return hmac.new(settings.SECRET_KEY.encode(), code.encode(), hashlib.sha256).hexdigest()
 
     async def list_roster(
         self,
@@ -824,6 +861,29 @@ class RosterService:
             for enrollment, user in rows
         ]
         return RosterPageResponse(total=total, page=page, page_size=page_size, items=items)
+
+    async def export_roster_xlsx(self, course_id: uuid.UUID, actor: User) -> Tuple[bytes, str]:
+        """Export full course roster to .xlsx with formula injection protection (T2-P-M1-03)."""
+        course = await self.course_svc._assert_instructor(course_id, actor)
+        rows, _ = await self.repo.list_active_students_with_users(
+            course_id=course_id,
+            page=1,
+            page_size=10000,
+        )
+        data = [
+            {
+                "user_code": user.user_code or "",
+                "full_name": user.full_name or "",
+                "email": user.email,
+                "role": enrollment.contextual_role,
+                "status": enrollment.enrollment_status,
+                "enrolled_at": enrollment.enrolled_at.strftime("%Y-%m-%d %H:%M:%S") if enrollment.enrolled_at else "",
+            }
+            for enrollment, user in rows
+        ]
+        content = build_roster_export_xlsx(course.course_code, course.name, data)
+        filename = f"danh-sach-lop-{course.course_code}.xlsx"
+        return content, filename
 
     async def add_single_student(
         self,
@@ -882,6 +942,7 @@ class RosterService:
         actor: User,
     ) -> None:
         course = await self.course_svc._assert_instructor(course_id, actor)
+        await self.course_svc._assert_roster_unlocked(course_id)
         assert_mutable(CourseStatus(course.status))
 
         enrollment = await self.repo.get_enrollment(course_id, student_user_id)
@@ -939,6 +1000,7 @@ class RosterService:
         actor: User,
     ) -> RosterImportResult:
         course = await self.course_svc._assert_instructor(course_id, actor)
+        await self.course_svc._assert_roster_unlocked(course_id)
         assert_mutable(CourseStatus(course.status))
         if course.is_template:
             raise InvalidCourseStateException("Khong the nhap danh sach sinh vien vao mon hoc mau.")
@@ -1087,6 +1149,7 @@ class GroupService:
         if not clean_set_name:
             raise CourseValidationException("Ten bo nhom khong duoc de trong.", field="group_set_name")
 
+        await self.course_svc._assert_roster_unlocked(course_id)
         await self.repo.replace_group_set(course_id, clean_set_name, pairs)
         all_sets = await self.list_group_sets(course_id, actor)
         for item in all_sets:
@@ -1101,6 +1164,7 @@ class GroupService:
         actor: User,
     ) -> None:
         course, role = await self.course_svc._assert_member(course_id, actor)
+        await self.course_svc._assert_roster_unlocked(course_id)
         assert_mutable(CourseStatus(course.status))
         if role != ContextualRole.STUDENT.value:
             raise CourseForbiddenException("Chi sinh vien trong lop moi co the tu tham gia nhom.")

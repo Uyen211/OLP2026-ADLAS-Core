@@ -1,0 +1,20 @@
+-- Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
+-- SPDX-License-Identifier: MIT
+
+-- TV3: immutable, tamper-evident pledge chain (additive and replay-safe).
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+ALTER TABLE assessment.integrity_pledges
+    ADD COLUMN IF NOT EXISTS previous_hash VARCHAR(64),
+    ADD COLUMN IF NOT EXISTS current_hash VARCHAR(64);
+
+UPDATE assessment.integrity_pledges
+SET current_hash = encode(digest(
+    COALESCE(previous_hash, '') || '|' || id::text || '|' || assignment_id::text || '|' || user_id::text || '|' || signed_at::text,
+    'sha256'), 'hex')
+WHERE current_hash IS NULL OR current_hash = '';
+
+ALTER TABLE assessment.integrity_pledges
+    ALTER COLUMN current_hash SET NOT NULL;
+
+CREATE INDEX IF NOT EXISTS idx_integrity_pledges_chain
+    ON assessment.integrity_pledges (assignment_id, user_id, signed_at DESC, current_hash);

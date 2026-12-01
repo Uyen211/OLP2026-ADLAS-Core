@@ -11,8 +11,12 @@ export const ERROR_MESSAGES: Record<string, string> = {
   "E-5": "Tên đăng nhập hoặc mật khẩu không chính xác.",
   "E-6": "Tài khoản tạm thời bị khóa do nhập sai quá 5 lần liên tiếp. Vui lòng thử lại sau 15 phút.",
   "E-7": "Tệp tải lên vượt quá dung lượng tối đa cho phép (5MB).",
-  "E-AUTH-03": "Mã xác thực 2 lớp không hợp lệ hoặc đã hết hạn.",
-  "E-MFA-UNAVAILABLE": "Tính năng xác thực 2 lớp chưa được kích hoạt trên máy chủ.",
+  "E-AUTH-02": "Email hoặc mã định danh (MSSV / Mã giảng viên) đã được sử dụng.",
+  "E-AUTH-04": "Tài khoản của bạn đã bị quản trị viên khóa. Vui lòng liên hệ bộ phận hỗ trợ.",
+  "E-8": "Bài nộp đã quá hạn chót đóng cổng (Until Date).",
+  "E-14": "Sổ điểm đã khóa vĩnh viễn, không thể thay đổi danh sách lớp hoặc điểm số.",
+  "E-ROSTER-03": "Mã tham gia lớp không tồn tại hoặc không đúng định dạng 6 ký tự.",
+  "E-ROSTER-04": "Lớp học phần hiện đã đóng cổng tự ghi danh bằng mã.",
   "E-RESET-INVALID": "Liên kết đặt lại mật khẩu không hợp lệ hoặc đã hết hạn.",
   "E-LO-IN-USE": "Chuẩn đầu ra đang được sử dụng trong học liệu hoặc bài kiểm tra, không thể xóa.",
   "E-COURSE-STATE": "Không thể thực hiện thao tác này ở trạng thái hiện tại của môn học.",
@@ -28,6 +32,7 @@ export const ERROR_MESSAGES: Record<string, string> = {
   "E-LEARN-FORMAT": "Định dạng tệp không được hỗ trợ. Vui lòng tải lên tệp PDF, PPTX, MP4, DOCX, TXT hoặc Markdown.",
   "E-LEARN-LOCKED": "Bài học đang tạm khóa do chưa hoàn thành bài tiên quyết hoặc chưa đến thời gian mở.",
   "E-9": "Hành vi dán nội dung (Paste) bị vô hiệu hóa trong phòng thi Viva nhằm đảm bảo tính trung thực học thuật.",
+  "E-AIGRADE-VIVA-UNSEALED": "Cần hoàn tất và niêm phong phiên Viva trước khi tạo đề xuất chấm điểm AI.",
   "E-GIT-01": "Không thể kết nối tới kho lưu trữ Git công khai. Vui lòng kiểm tra lại đường dẫn hoặc quyền truy cập.",
   "E-VIVA-01": "Cảnh báo chuyển cửa sổ/tab! Hệ thống đã ghi nhận vi phạm rời phòng thi vào nhật ký giám sát.",
   "E-VIVA-02": "Không tìm thấy phiên vấn đáp Viva cho bài nộp này.",
@@ -53,18 +58,21 @@ export const ERROR_MESSAGES: Record<string, string> = {
   "E-SEC-01": "Khung giờ mở đề thi phải lớn hơn hoặc bằng thời lượng làm bài quy định.",
   "E-SEC-02": "Mật khẩu phòng thi không chính xác. Vui lòng kiểm tra lại với Giảng viên.",
   "E-SEC-03": "Địa chỉ IP máy trạm không thuộc dải IP phòng máy được phép dự thi.",
-  "E-EXAM-CLOSED": "Kỳ thi chưa mở, đã đóng hoặc đã quá thời hạn nộp bài cho phép.",
+  "E-EXAM-CLOSED": "Kỳ thi chưa mở hoặc đã đóng cổng nộp bài. Hãy kiểm tra thời gian mở đề và hạn nộp hiển thị trên trang kỳ thi.",
   "E-REG-01": "Đã quá thời hạn 48 giờ gửi đơn phúc khảo kể từ thời điểm công bố điểm.",
   "E-10": "Mất kết nối mạng! Bài làm vẫn đang được lưu an toàn trên máy của bạn và sẽ tự động đồng bộ khi có mạng.",
   "E-13": "Tài liệu học tập và Gia sư AI đang tạm khóa trong thời gian làm bài thi.",
   "E-EXAM-NOT-FOUND": "Không tìm thấy dữ liệu khảo thí yêu cầu.",
   "E-EXAM-FORBIDDEN": "Bạn không có quyền thực hiện thao tác này trong phân hệ khảo thí.",
-  "E-EXAM-STATE": "Không thể thực hiện thao tác này ở trạng thái hiện tại của kỳ thi hoặc bài làm.",
+  "E-EXAM-STATE": "Kỳ thi đã kết thúc hoặc bài làm không còn ở trạng thái cho phép thao tác này. Nếu bạn đang gửi phúc khảo, hãy kiểm tra hạn 48 giờ kể từ lúc công bố điểm.",
   NETWORK_ERROR: "Không thể kết nối đến máy chủ. Vui lòng kiểm tra kết nối mạng và thử lại.",
   UNKNOWN_ERROR: "Đã xảy ra lỗi không xác định. Vui lòng thử lại sau.",
 };
 
 export function resolveErrorMessage(code?: string, fallback?: string): string {
+  if (code === "E-EXAM-03" && fallback && fallback.trim().length > 0) {
+    return fallback;
+  }
   if (code && ERROR_MESSAGES[code]) {
     return ERROR_MESSAGES[code];
   }

@@ -9,12 +9,12 @@ from app.core.database import get_db
 from app.modules.system.models import User
 from app.modules.system.router import get_current_admin
 from app.modules.system.workflow_schemas import (
-    ActiveBackgroundTask,
     CoreInfrastructureHealth,
     DeadLetterItem,
     DlqRetryResponse,
     OutboxEventItem,
     PaginatedAuditLogsResponse,
+    TaskQueueSummary,
 )
 from app.modules.system.workflow_service import WorkflowAdminService
 
@@ -32,7 +32,7 @@ async def get_outbox_events(
     return await service.get_outbox_events(limit=limit)
 
 
-@router.get("/tasks/active", response_model=List[ActiveBackgroundTask])
+@router.get("/tasks/active", response_model=List[TaskQueueSummary])
 async def get_active_tasks(
     db: AsyncSession = Depends(get_db),
     admin: User = Depends(get_current_admin),

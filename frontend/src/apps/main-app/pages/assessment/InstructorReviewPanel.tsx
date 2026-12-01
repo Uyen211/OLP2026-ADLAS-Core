@@ -27,6 +27,7 @@ import { MmButton } from "../../components/MmButton";
 import { MarkdownRenderer } from "../../components/MarkdownRenderer";
 import { toast } from "../../components/Toast";
 import { resolveErrorMessage } from "../../constants/errorMessages";
+import { AIRubricProposalPanel } from "./AIRubricProposalPanel";
 
 interface InstructorReviewPanelProps {
   assignmentId: string;
@@ -46,12 +47,17 @@ export const InstructorReviewPanel: React.FC<InstructorReviewPanelProps> = ({
   const [reviewDetail, setReviewDetail] =
     useState<SubmissionReviewDetailResponse | null>(null);
   const [loadingDetail, setLoadingDetail] = useState<boolean>(false);
+  const [gradeScore, setGradeScore] = useState<string>("");
+  const [gradeFeedback, setGradeFeedback] = useState<string>("");
+  const [savingGrade, setSavingGrade] = useState<boolean>(false);
 
   const loadDetail = useCallback(async (submissionId: string) => {
     try {
       setLoadingDetail(true);
       const detail = await assessmentService.getSubmissionReview(submissionId);
       setReviewDetail(detail);
+      setGradeScore(detail.teacher_score !== null && detail.teacher_score !== undefined ? String(detail.teacher_score) : "");
+      setGradeFeedback(detail.teacher_feedback ?? "");
     } catch (err: any) {
       toast.error(
         resolveErrorMessage(err?.code, "Không thể tải chi tiết đối soát bài nộp.")
@@ -94,6 +100,30 @@ export const InstructorReviewPanel: React.FC<InstructorReviewPanelProps> = ({
   const handleSelect = (id: string) => {
     setSelectedId(id);
     void loadDetail(id);
+  };
+
+  const handleSaveGrade = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!reviewDetail) return;
+    const numericScore = Number(gradeScore);
+    if (gradeScore.trim() === "" || Number.isNaN(numericScore) || numericScore < 0) {
+      toast.error("Vui lòng nhập điểm số hợp lệ (>= 0).");
+      return;
+    }
+    try {
+      setSavingGrade(true);
+      await assessmentService.gradeSubmission(reviewDetail.submission_id, {
+        score: numericScore,
+        feedback: gradeFeedback.trim() || null,
+      });
+      toast.success("Đã lưu điểm và nhận xét cho sinh viên!");
+      await loadDetail(reviewDetail.submission_id);
+      await loadSubmissions();
+    } catch (err: any) {
+      toast.error(resolveErrorMessage(err?.code, err?.message || "Không thể lưu điểm."));
+    } finally {
+      setSavingGrade(false);
+    }
   };
 
   if (loadingList) {
@@ -247,7 +277,7 @@ export const InstructorReviewPanel: React.FC<InstructorReviewPanelProps> = ({
                     )}
                   >
                     {reviewDetail.is_late
-                      ? `Trễ hạn (-${reviewDetail.late_penalty_applied}%)`
+                      ? `Trễ hạn (-${reviewDetail.late_penalty_applied} điểm)`
                       : "Đúng hạn"}
                   </span>
                 </div>
@@ -449,9 +479,62 @@ export const InstructorReviewPanel: React.FC<InstructorReviewPanelProps> = ({
                 </p>
               )}
 
-              <div className="rounded-xl border border-[#dbeafe] bg-[#eff6ff]/70 p-3.5 text-xs text-[#1e3a8a] leading-relaxed">
-                <strong>Quy tắc chấm điểm (Human-in-the-Loop BR-07):</strong> Bản tóm tắt AI, biên bản hỏi-đáp Viva, khai báo AI và nhật ký vi phạm ở trên là bộ hồ sơ bằng chứng đầu vào cho <strong>Rubric & SpeedGrader (Module Gradebook)</strong>. AI chỉ đề xuất điểm tham khảo ở trạng thái <code>AI_PROPOSED</code> kèm trích dẫn và cảnh báo mâu thuẫn (<code>CONFLICTING</code>); <strong>Giảng viên là người đọc lại đối chiếu và chốt điểm chính thức</strong>.
-              </div>
+              <AIRubricProposalPanel
+                submissionId={reviewDetail.submission_id}
+                vivaRequired={reviewDetail.is_viva_required}
+                vivaStatus={reviewDetail.viva_status}
+                onOfficialGradeUpdated={(score, rubricScores) => {
+                  if (score === null) return;
+                  setGradeScore(String(score + Number(reviewDetail.late_penalty_applied || 0)));
+                  setReviewDetail((current) => current ? {
+                    ...current,
+                    teacher_score: score,
+                    rubric_scores: { ...current.rubric_scores, ...rubricScores },
+                  } : current);
+                }}
+              />
+
+              <form onSubmit={(e) => void handleSaveGrade(e)} className="rounded-xl border border-[#dbeafe] bg-[#eff6ff]/70 p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <strong className="text-sm text-[#1e3a8a]">Chấm điểm &amp; Nhận xét bài làm</strong>
+                  {reviewDetail.teacher_score !== null && reviewDetail.teacher_score !== undefined && (
+                    <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-bold text-emerald-700">
+                      Đã chấm: {reviewDetail.teacher_score} điểm
+                    </span>
+                  )}
+                </div>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-[#1e3a8a]">Điểm số</label>
+                    <input
+                      type="number"
+                      step="0.1"
+                      min="0"
+                      max="100"
+                      value={gradeScore}
+                      onChange={(e) => setGradeScore(e.target.value)}
+                      placeholder="VD: 8.5"
+                      className="w-full rounded-lg border border-[#bfdbfe] bg-white px-3 py-2 text-sm text-[#0f172a] focus:border-mm-blue-primary focus:outline-none"
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="mb-1 block text-xs font-semibold text-[#1e3a8a]">Nhận xét cho sinh viên</label>
+                    <input
+                      type="text"
+                      value={gradeFeedback}
+                      onChange={(e) => setGradeFeedback(e.target.value)}
+                      placeholder="Nhận xét về nội dung, mã nguồn hoặc phần trả lời vấn đáp..."
+                      className="w-full rounded-lg border border-[#bfdbfe] bg-white px-3 py-2 text-sm text-[#0f172a] focus:border-mm-blue-primary focus:outline-none"
+                    />
+                  </div>
+                </div>
+                <div className="flex justify-end">
+                  <MmButton type="submit" variant="primary" size="sm" loading={savingGrade}>
+                    <CheckCircle2 className="h-4 w-4" />
+                    <span>Lưu điểm &amp; Nhận xét</span>
+                  </MmButton>
+                </div>
+              </form>
             </div>
           </>
         )}

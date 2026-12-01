@@ -9,20 +9,20 @@ export interface OutboxEventItem {
   aggregate_type: string;
   aggregate_id: string;
   payload: Record<string, unknown>;
-  status: "PENDING" | "PROCESSING" | "PROCESSED" | "FAILED";
+  status: "PENDING" | "PROCESSING" | "COMPLETED" | "FAILED";
   retry_count: number;
   created_at: string;
   processed_at?: string | null;
 }
 
-export interface ActiveBackgroundTask {
-  task_id: string;
-  name: string;
-  category: "AI_EXTRACTION" | "RUBRIC_CALCULATION" | "PLAGIARISM_SCAN" | "REPORT_GEN";
-  progress_pct: number;
-  started_at: string;
-  eta_seconds: number;
-  status: "RUNNING" | "COMPLETED" | "FAILED";
+export interface TaskQueueSummary {
+  event_type: string;
+  pending_count: number;
+  processing_count: number;
+  failed_count: number;
+  retry_count: number;
+  oldest_pending_at?: string | null;
+  snapshot_at: string;
 }
 
 export interface DeadLetterItem {
@@ -42,10 +42,13 @@ export interface CoreInfrastructureHealth {
   component_id: string;
   name: string;
   endpoint: string;
-  status: "HEALTHY" | "DEGRADED" | "UNHEALTHY";
+  status: "HEALTHY" | "DEGRADED" | "UNHEALTHY" | "UNKNOWN" | "STALE";
   latency_ms: number;
   details: Record<string, unknown>;
   last_heartbeat: string;
+  last_success_at?: string | null;
+  threshold_ms: number;
+  stale_after_seconds: number;
 }
 
 export interface AuditLogItem {

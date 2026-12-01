@@ -7,10 +7,11 @@ from enum import Enum
 
 
 class QuestionType(str, Enum):
-    """Supported objective question formats in examination.questions."""
+    """Supported objective and subjective question formats in examination.questions."""
 
     MULTIPLE_CHOICE = "MULTIPLE_CHOICE"
     MULTI_SELECT = "MULTI_SELECT"
+    ESSAY = "ESSAY"
 
 
 class QuizStatus(str, Enum):
@@ -37,6 +38,13 @@ class GradeReleasePolicy(str, Enum):
     MANUAL = "MANUAL"
 
 
+class LateEntryPolicy(str, Enum):
+    """Deadline behavior when a candidate starts inside the late-entry grace window."""
+
+    SHRINK_TO_CLOSE = "SHRINK_TO_CLOSE"
+    FULL_DURATION = "FULL_DURATION"
+
+
 class SubmissionStatus(str, Enum):
     """State machine states for a student's quiz attempt."""
 
@@ -47,6 +55,7 @@ class SubmissionStatus(str, Enum):
     REGRADE_PENDING = "REGRADE_PENDING"
     REGRADE_RESOLVED = "REGRADE_RESOLVED"
     FINALIZED = "FINALIZED"
+    FORCE_STOPPED = "FORCE_STOPPED"
 
 
 class RegradeStatus(str, Enum):

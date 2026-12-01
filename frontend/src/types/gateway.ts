@@ -16,13 +16,13 @@ export interface KongLiveTelemetry {
 
 export interface GatewayMetrics {
   status: "ONLINE" | "DEGRADED" | "OFFLINE";
-  telemetry_source?: "KONG_LIVE" | "FALLBACK_RESILIENT";
-  total_rps: number;
-  average_latency_ms: number;
-  success_rate_pct: number;
-  p95_latency_ms: number;
-  p99_latency_ms: number;
-  active_connections: number;
+  telemetry_source?: "KONG_LIVE" | "UNAVAILABLE";
+  total_rps: number | null;
+  average_latency_ms: number | null;
+  success_rate_pct: number | null;
+  p95_latency_ms: number | null;
+  p99_latency_ms: number | null;
+  active_connections: number | null;
   timestamp: string;
   kong_telemetry?: KongLiveTelemetry | null;
 }
@@ -31,10 +31,10 @@ export interface ServiceModuleHealth {
   module_id: string;
   name: string;
   route_prefix: string;
-  status: "HEALTHY" | "HIGH_LOAD" | "UNREACHABLE";
-  req_per_min: number;
-  error_rate_pct: number;
-  latency_ms: number;
+  status: "HEALTHY" | "HIGH_LOAD" | "UNREACHABLE" | "UNKNOWN";
+  req_per_min?: number | null;
+  error_rate_pct?: number | null;
+  latency_ms?: number | null;
   last_restart?: string | null;
 }
 

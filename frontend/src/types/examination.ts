@@ -7,7 +7,7 @@ import type { BloomLevel } from "./course";
 
 export type DecimalValue = number | string;
 
-export type QuestionType = "MULTIPLE_CHOICE" | "MULTI_SELECT";
+export type QuestionType = "MULTIPLE_CHOICE" | "MULTI_SELECT" | "ESSAY";
 
 export type QuizStatus = "DRAFT" | "PUBLISHED" | "CLOSED";
 
@@ -22,11 +22,14 @@ export type SubmissionStatus =
   | "AUTO_GRADED"
   | "REGRADE_PENDING"
   | "REGRADE_RESOLVED"
-  | "FINALIZED";
+  | "FINALIZED"
+  | "FORCE_STOPPED";
 
 export type RegradeStatus = "PENDING" | "APPROVED" | "REJECTED";
 
+// Keep ENTIRE_CLASS readable for legacy regrade records and the existing review flow.
 export type RegradeScope = "SINGLE_STUDENT" | "ENTIRE_CLASS";
+export type LateEntryPolicy = "SHRINK_TO_CLOSE" | "FULL_DURATION";
 
 export type ExaminationErrorCode =
   | "E-EXAM-03"
@@ -100,8 +103,11 @@ export interface QuestionUpdate {
 export interface QuestionResponse {
   id: string;
   bank_id: string;
+  folder_id?: string | null;
   lo_id?: string | null;
   bloom_level: BloomLevel;
+  difficulty?: string;
+  source_ref?: string | null;
   question_text: string;
   question_type: QuestionType;
   default_points: DecimalValue;
@@ -134,15 +140,19 @@ export interface QuizCreate {
   time_limit_mins: number;
   available_from: string;
   available_until: string;
+  late_entry_minutes: number;
+  late_entry_policy: LateEntryPolicy;
   passcode?: string | null;
-  ip_filter_range?: string | null;
   grade_release_policy: GradeReleasePolicy;
-  is_ai_locked: boolean;
   security_mode: SecurityMode;
+  strict_mode_enabled: boolean;
   max_attempts: number;
   shuffle_questions: boolean;
   shuffle_options: boolean;
   snapshot_mode: boolean;
+  grade_category?: string;
+  weight_percent?: number;
+  is_graded?: boolean;
   matrix_config: QuizMatrixRule[];
   question_ids: string[];
 }
@@ -152,12 +162,14 @@ export interface QuizSettingsUpdate {
   time_limit_mins: number;
   available_from: string;
   available_until: string;
+  late_entry_minutes: number;
+  late_entry_policy: LateEntryPolicy;
   passcode?: string | null;
-  ip_filter_range?: string | null;
+  remove_passcode?: boolean;
   security_mode: SecurityMode;
+  strict_mode_enabled: boolean;
   max_attempts: number;
   grade_release_policy: GradeReleasePolicy;
-  is_ai_locked: boolean;
   shuffle_questions: boolean;
   shuffle_options: boolean;
 }
@@ -182,14 +194,15 @@ export interface QuizSummaryResponse {
   time_limit_mins: number;
   available_from: string;
   available_until: string;
+  late_entry_minutes: number;
+  late_entry_policy: LateEntryPolicy;
   security_mode: SecurityMode;
+  strict_mode_enabled: boolean;
   max_attempts: number;
   grade_release_policy: GradeReleasePolicy;
   grades_published_at?: string | null;
-  is_ai_locked: boolean;
   has_passcode: boolean;
   passcode?: string | null;
-  ip_filter_range?: string | null;
   shuffle_questions: boolean;
   shuffle_options: boolean;
   snapshot_mode: boolean;
@@ -245,7 +258,7 @@ export interface AttemptStartResponse {
   student_answers: StudentAnswersMap;
   flagged_questions: string[];
   security_mode: SecurityMode;
-  is_ai_locked: boolean;
+  strict_mode_enabled: boolean;
   questions: AttemptQuestionResponse[];
 }
 
@@ -290,7 +303,6 @@ export interface SubmitAttemptResponse {
 
 export interface ActiveSessionResponse {
   has_active_session: boolean;
-  is_ai_locked: boolean;
   quiz_id: string;
   submission_id?: string | null;
   expires_at?: string | null;
@@ -309,6 +321,7 @@ export interface ResultQuestionAnalysis {
   is_correct: boolean;
   selected_keys: string[];
   correct_keys: string[];
+  essay_answer?: string | null;
   options_snapshot: QuestionOption[];
   explanation_snapshot?: string | null;
 }
@@ -354,7 +367,7 @@ export interface RegradeCreateRequest {
 
 export interface RegradeReviewRequest {
   approved: boolean;
-  regrade_scope: RegradeScope;
+  regrade_scope: "SINGLE_STUDENT";
   new_score?: number | null;
   correct_option_ids?: string[] | null;
   award_full_question_credit: boolean;
@@ -367,6 +380,23 @@ export interface RegradeReviewResponse {
   closed_pending_regrades_count: number;
 }
 
+export interface ManualScoreAdjustmentRequest {
+  new_score: number;
+  reason: string;
+  feedback?: string | null;
+}
+
+export interface ManualScoreAdjustmentResponse {
+  id: string;
+  quiz_submission_id: string;
+  actor_id: string;
+  old_score: number;
+  new_score: number;
+  reason: string;
+  feedback?: string | null;
+  created_at: string;
+}
+
 export interface LocalExamDraft {
   submission_id: string;
   quiz_id: string;
@@ -374,4 +404,117 @@ export interface LocalExamDraft {
   answers: StudentAnswersMap;
   flagged_questions: string[];
   updated_at: string;
+}
+
+// ------------------------------------------------------------------
+// Folders & 1-Click Extraction (TV3 Feature)
+// ------------------------------------------------------------------
+export interface QuestionFolderCreate {
+  folder_name: string;
+  parent_folder_id?: string | null;
+}
+
+export interface QuestionFolderResponse {
+  id: string;
+  course_id: string;
+  folder_name: string;
+  parent_folder_id?: string | null;
+  created_by?: string | null;
+  created_at: string;
+}
+
+export interface QuestionFolderStatsResponse {
+  total_questions: number;
+  folders_count: number;
+  by_folder: Record<string, number>;
+  by_difficulty: Record<string, number>;
+}
+
+export interface ExtractedQuestionDraft {
+  prompt: string;
+  question_type?: "SINGLE_CHOICE" | "MULTI_CHOICE" | "ESSAY" | string;
+  options: QuestionOption[];
+  correct_key?: string | null;
+  correct_keys?: string[];
+  sample_answer?: string | null;
+  explanation?: string | null;
+  difficulty: string;
+  bloom_level?: string;
+  confidence_score: number;
+}
+
+export interface ExtractionPreviewResponse {
+  filename: string;
+  total_extracted: number;
+  extraction_mode?: string;
+  questions: ExtractedQuestionDraft[];
+}
+
+export interface ExtractionBatchSaveRequest {
+  bank_id: string;
+  folder_id?: string | null;
+  questions: ExtractedQuestionDraft[];
+}
+
+export interface DrawRuleItem {
+  id?: string;
+  folder_id?: string | null;
+  bank_id?: string | null;
+  difficulty?: string | null;
+  count: number;
+  points_per_question: number;
+}
+
+export interface ViolationRecordRequest {
+  violation_type: string;
+  client_ts?: string | null;
+}
+
+export interface ViolationRecordResponse {
+  strike_count: number;
+  max_strikes: number;
+  is_flagged: boolean;
+}
+
+export interface AttemptReviewSummaryResponse {
+  id: string;
+  quiz_id: string;
+  user_id: string;
+  student_name?: string | null;
+  student_email?: string | null;
+  attempt_number: number;
+  strike_count: number;
+  is_flagged: boolean;
+  auto_score?: number | null;
+  final_score?: number | null;
+  status?: string;
+  started_at?: string | null;
+  violation_logs?: Array<Record<string, unknown>> | null;
+  review_decision?: string | null;
+  instructor_note?: string | null;
+  submitted_at?: string | null;
+  activity_timeline?: AttemptActivityEvent[];
+}
+
+export interface AttemptActivityEvent {
+  sequence_no: number;
+  event_type: "STARTED" | "AUTOSAVED" | "VIOLATION" | "FORCE_STOPPED" | "SUBMITTED";
+  actor_id?: string | null;
+  occurred_at: string;
+  reason?: string | null;
+  metadata: Record<string, unknown>;
+}
+
+export interface ForceStopAttemptResponse {
+  submission_id: string;
+  status: "FORCE_STOPPED";
+  submitted_at: string;
+  auto_score: number;
+  final_score: number;
+}
+
+export interface FinalizeReviewRequest {
+  review_decision: "ACCEPTED" | "INVALIDATED" | string;
+  essay_scores?: Record<string, number>;
+  instructor_note?: string | null;
 }

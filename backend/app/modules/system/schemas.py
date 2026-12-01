@@ -90,6 +90,20 @@ class RevokeSessionRequest(BaseModel):
     reason: Optional[str] = Field(None, max_length=255, description="Revocation justification")
 
 
+class ActiveSessionResponse(BaseModel):
+    session_id: str
+    user_id: uuid.UUID
+    email: str
+    user_code: Optional[str] = None
+    full_name: str
+    system_role: str
+    ip_address: Optional[str] = None
+    user_agent: Optional[str] = None
+    issued_at: datetime
+    expires_at: datetime
+    status: str = "ACTIVE"
+
+
 class PaginatedUsersResponse(BaseModel):
     """Paginated list of users."""
     items: List[UserResponse]

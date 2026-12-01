@@ -52,6 +52,8 @@ export const VivaSandboxPage: React.FC = () => {
   const [windowBlurWarning, setWindowBlurWarning] = useState<boolean>(false);
   const [lastBlurTimestamp, setLastBlurTimestamp] = useState<string>("");
   const [preparingSession, setPreparingSession] = useState<boolean>(false);
+  const [sessionError, setSessionError] = useState<string | null>(null);
+  const preparingStartedAt = useRef<number | null>(null);
   const [showViolationsModal, setShowViolationsModal] = useState<boolean>(false);
   const [violationLogs, setViolationLogs] = useState<VivaViolationLog[]>([]);
 
@@ -74,7 +76,9 @@ export const VivaSandboxPage: React.FC = () => {
     try {
       setLoading(true);
       setPreparingSession(false);
+      setSessionError(null);
       const data = await assessmentService.startVivaSession(submissionId);
+      preparingStartedAt.current = null;
       setSessionData(data);
       setCurrentQuestion(data.question);
       setRemainingSeconds(
@@ -97,10 +101,17 @@ export const VivaSandboxPage: React.FC = () => {
         return;
       }
       if (err?.code === "E-VIVA-PREPARING") {
+        preparingStartedAt.current ??= Date.now();
+        if (Date.now() - preparingStartedAt.current >= 120_000) {
+          setSessionError("Hệ thống chưa chuẩn bị xong bộ câu hỏi sau 2 phút. Bạn có thể thử tải lại hoặc quay về bài nộp.");
+          setPreparingSession(false);
+          return;
+        }
         setPreparingSession(true);
         return;
       }
-      toast.error(resolveErrorMessage(err?.code, "Không thể khởi tạo phiên vấn đáp Viva."));
+      setPreparingSession(false);
+      setSessionError(resolveErrorMessage(err?.code, "Không thể khởi tạo phiên vấn đáp Viva."));
     } finally {
       setLoading(false);
     }
@@ -124,17 +135,21 @@ export const VivaSandboxPage: React.FC = () => {
     toast.error("Hết giờ làm bài vấn đáp! Hệ thống đang tự động niêm phong phiên thi...");
     try {
       const timeSpent = Math.max(0, Math.floor((Date.now() - questionStartTime) / 1000));
-      await assessmentService.timeoutVivaSession(submissionId, {
+      const result = await assessmentService.timeoutVivaSession(submissionId, {
         question_id: currentQuestion?.id,
         answer_text: answerText.trim() || undefined,
         time_spent_seconds: timeSpent,
       });
+      if (result.is_completed) {
+        setIsCompleted(true);
+      } else {
+        await initSession();
+      }
     } catch {
-      // Even if network fails, seal UI state
-    } finally {
-      setIsCompleted(true);
+      toast.error("Chưa nhận được xác nhận kết thúc từ máy chủ. Hãy kết nối lại hoặc tải lại phòng thi để đồng bộ trạng thái.");
+      await initSession();
     }
-  }, [submissionId, currentQuestion, answerText, questionStartTime]);
+  }, [submissionId, currentQuestion, answerText, questionStartTime, initSession]);
 
   useEffect(() => {
     handleTimeExpireRef.current = () => {
@@ -275,17 +290,29 @@ export const VivaSandboxPage: React.FC = () => {
 
   if (loading || preparingSession) {
     return (
-      <div className="flex min-h-[70vh] items-center justify-center">
-        <div className="flex flex-col items-center gap-3">
-          <div className="h-8 w-8 animate-spin rounded-full border-3 border-mm-blue-primary border-t-transparent" />
-          <span className="font-mm-ui text-sm text-[#6b7280]">
+      <main className="edu-dot-grid flex min-h-[70vh] items-center justify-center bg-gradient-to-br from-[#e5f5ff] via-[#f5fbfd] to-[#fff3d7] px-4 py-12" role="status" aria-live="polite">
+        <section className="w-full max-w-xl overflow-hidden rounded-3xl border border-[#b8dcee] bg-white/95 p-7 text-center shadow-xl sm:p-10">
+          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-[#d9f1ff] to-[#fff0c5] text-[#d87900] shadow-inner">
+            <Sparkles className="h-8 w-8" aria-hidden="true" />
+          </div>
+          <p className="mt-5 text-xs font-bold uppercase tracking-[0.18em] text-[#9b5b00]">Phòng vấn đáp Viva</p>
+          <h1 className="mt-2 font-mm-display text-2xl font-bold text-[#0F2236]">Chuẩn bị cho phần thể hiện của bạn</h1>
+          <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-[#4A5F75]">
             {preparingSession
-              ? "AI đang hoàn tất phân tích bài nộp để sinh câu hỏi vấn đáp..."
-              : "Đang khởi tạo phòng thi Viva Sandbox an toàn..."}
-          </span>
-        </div>
-      </div>
+              ? "Đang phân tích bản tóm tắt đã lưu và chuẩn bị câu hỏi theo đề tài của bạn. Câu hỏi sẽ xuất hiện khi sẵn sàng."
+              : "Đang mở biên bản đã lưu và kiểm tra trạng thái phiên trước khi bắt đầu."}
+          </p>
+          <div className="mx-auto mt-7 h-2 max-w-sm overflow-hidden rounded-full bg-[#e5f0f5]" aria-label="Đang xử lý; không có phần trăm tiến độ">
+            <div className="h-full w-1/3 rounded-full bg-gradient-to-r from-[#7FBBDD] via-[#FFC22F] to-[#F58B05] motion-safe:animate-[viva-progress_1.8s_ease-in-out_infinite] motion-reduce:animate-none" />
+          </div>
+          <p className="mt-3 text-xs text-[#64748b]">Vui lòng giữ trang này mở. Nếu chuẩn bị quá lâu, hệ thống sẽ cho phép bạn thử lại.</p>
+        </section>
+      </main>
     );
+  }
+
+  if (sessionError && !currentQuestion) {
+    return <main className="grid min-h-[70vh] place-items-center bg-[#f7fafc] px-4 py-12"><section role="alert" className="w-full max-w-lg rounded-2xl border border-amber-300 bg-white p-7 text-center shadow-lg"><AlertTriangle className="mx-auto h-9 w-9 text-amber-600"/><h1 className="mt-3 font-mm-display text-xl font-bold text-[#0F2236]">Chưa thể mở phiên Viva</h1><p className="mt-2 text-sm leading-6 text-slate-600">{sessionError}</p><div className="mt-5 flex justify-center gap-3"><MmButton variant="ghost" onClick={() => navigate(-1)}>Quay về bài nộp</MmButton><MmButton variant="brand" onClick={() => void initSession()}>Thử lại</MmButton></div></section></main>;
   }
 
   // Pre-exam Security Briefing Modal
@@ -441,7 +468,7 @@ export const VivaSandboxPage: React.FC = () => {
   const progressPercent = Math.round((currentIdx / totalQuestions) * 100);
 
   return (
-    <div className="min-h-screen bg-[#fafbfc]">
+    <div className="min-h-screen bg-[#F5FBFD] text-[#0F2236]">
       {/* Top Professional Security Bar */}
       <header className="sticky top-0 z-30 border-b border-[#e5e7eb] bg-white/95 backdrop-blur shadow-xs">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
@@ -470,7 +497,7 @@ export const VivaSandboxPage: React.FC = () => {
           <div className="flex items-center gap-3">
             <div
               className={clsx(
-                "flex items-center gap-1.5 rounded-full px-4 py-1.5 font-mm-mono text-sm font-bold transition-all border",
+                "flex items-center gap-1.5 rounded-full px-4 py-1.5 font-mm-mono text-sm font-bold transition-all border motion-reduce:animate-none motion-reduce:transition-none",
                 remainingSeconds < 120
                   ? "bg-rose-50 text-rose-600 border-rose-300 animate-pulse"
                   : remainingSeconds < 300
@@ -479,7 +506,7 @@ export const VivaSandboxPage: React.FC = () => {
               )}
             >
               <Clock className="h-4 w-4 text-mm-blue-primary" />
-              <span>{formattedTime}</span>
+              <span role="timer" aria-label={`Thời gian còn lại ${formattedTime}`} aria-live="off">{formattedTime}</span>
             </div>
           </div>
 
@@ -507,7 +534,15 @@ export const VivaSandboxPage: React.FC = () => {
         </div>
 
         {/* Progress Bar */}
-        <div className="h-1 w-full bg-[#f3f4f6]">
+        <div
+          className="h-1 w-full bg-[#f3f4f6]"
+          role="progressbar"
+          aria-label="Tiến độ câu hỏi vấn đáp"
+          aria-valuemin={0}
+          aria-valuemax={totalQuestions}
+          aria-valuenow={currentIdx}
+          aria-valuetext={`Câu ${currentIdx} trên ${totalQuestions}`}
+        >
           <div
             className="h-1 bg-mm-blue-primary transition-all duration-300"
             style={{ width: `${progressPercent}%` }}
@@ -519,7 +554,7 @@ export const VivaSandboxPage: React.FC = () => {
       <main className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
         {/* Window Blur Alert Banner (if user navigated away) */}
         {windowBlurWarning && (
-          <div className="mb-6 flex items-start justify-between rounded-xl border border-amber-300 bg-amber-50/90 p-4 text-amber-900 shadow-xs">
+          <div role="alert" aria-live="assertive" className="mb-6 flex items-start justify-between rounded-xl border border-amber-300 bg-amber-50/90 p-4 text-amber-900 shadow-xs motion-reduce:animate-none">
             <div className="flex items-start gap-3">
               <AlertTriangle className="h-5 w-5 text-amber-600 flex-shrink-0 mt-0.5" />
               <div>

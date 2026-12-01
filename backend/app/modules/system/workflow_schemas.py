@@ -13,20 +13,20 @@ class OutboxEventItem(BaseModel):
     aggregate_type: str
     aggregate_id: uuid.UUID
     payload: Dict[str, Any]
-    status: Literal["PENDING", "PROCESSING", "PROCESSED", "FAILED"]
+    status: Literal["PENDING", "PROCESSING", "COMPLETED", "FAILED"]
     retry_count: int
     created_at: datetime
     processed_at: Optional[datetime] = None
 
 
-class ActiveBackgroundTask(BaseModel):
-    task_id: str
-    name: str
-    category: Literal["AI_EXTRACTION", "RUBRIC_CALCULATION", "PLAGIARISM_SCAN", "REPORT_GEN"]
-    progress_pct: int = Field(..., ge=0, le=100)
-    started_at: datetime
-    eta_seconds: int
-    status: Literal["RUNNING", "COMPLETED", "FAILED"] = "RUNNING"
+class TaskQueueSummary(BaseModel):
+    event_type: str
+    pending_count: int = Field(ge=0)
+    processing_count: int = Field(ge=0)
+    failed_count: int = Field(ge=0)
+    retry_count: int = Field(ge=0)
+    oldest_pending_at: Optional[datetime] = None
+    snapshot_at: datetime
 
 
 class DeadLetterItem(BaseModel):
@@ -53,10 +53,13 @@ class CoreInfrastructureHealth(BaseModel):
     component_id: str
     name: str
     endpoint: str
-    status: Literal["HEALTHY", "DEGRADED", "UNHEALTHY"]
+    status: Literal["HEALTHY", "DEGRADED", "UNHEALTHY", "UNKNOWN"]
     latency_ms: float
     details: Dict[str, Any]
     last_heartbeat: datetime
+    last_success_at: Optional[datetime] = None
+    threshold_ms: int = Field(gt=0)
+    stale_after_seconds: int = Field(gt=0)
 
 
 class AuditLogResponse(BaseModel):

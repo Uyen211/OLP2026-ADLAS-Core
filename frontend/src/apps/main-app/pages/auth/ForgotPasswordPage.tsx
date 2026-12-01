@@ -1,16 +1,13 @@
-/*
- * Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
- * SPDX-License-Identifier: MIT
- */
+// Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
+// SPDX-License-Identifier: MIT
 
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft, CheckCircle2, Mail } from "lucide-react";
 import { authService } from "../../../../services/authService";
 import { ApiError } from "../../../../services/httpClient";
-import { FormField, mmInputClass } from "../../components/FormField";
-import { MmButton } from "../../components/MmButton";
-import { AuthLayout } from "../../layouts/AuthLayout";
+import { AuthShell } from "../../../../components/layouts";
+import { Button, Input } from "../../../../components/ui";
 
 export const ForgotPasswordPage: React.FC = () => {
   const [email, setEmail] = useState("");
@@ -44,60 +41,67 @@ export const ForgotPasswordPage: React.FC = () => {
   };
 
   return (
-    <AuthLayout
+    <AuthShell
       title="Quên mật khẩu"
       subtitle="Nhập email đã đăng ký để nhận hướng dẫn đặt lại mật khẩu"
     >
       {submitted ? (
         <div className="space-y-5 text-center">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-mm-success-bg text-mm-success">
-            <CheckCircle2 className="h-6 w-6" />
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#ECFDF5] border border-[rgba(21,128,61,0.3)] text-[#15803D]">
+            <CheckCircle2 className="h-6 w-6" aria-hidden="true" />
           </div>
-          <p className="font-mm-ui text-sm leading-relaxed text-mm-text-secondary">
-            Nếu địa chỉ email <span className="font-medium text-mm-heading">{email}</span>{" "}
+          <p className="text-sm leading-relaxed text-[#2B4257]">
+            Nếu địa chỉ email <span className="font-semibold text-[#0F2236]">{email}</span>{" "}
             tồn tại trong hệ thống, liên kết đặt lại mật khẩu (hiệu lực 15 phút) đã được
             gửi đến hộp thư của bạn.
           </p>
+          <p className="text-xs text-[#4A5F75]">
+            Trường hợp môi trường chạy ngoại tuyến không có máy chủ thư, vui lòng liên hệ Quản trị viên để cấp lại mật khẩu.
+          </p>
           <Link to="/login" className="block">
-            <MmButton variant="secondary" fullWidth>
-              <ArrowLeft className="h-4 w-4" />
-              <span>Quay lại đăng nhập</span>
-            </MmButton>
+            <Button variant="secondary" className="w-full" leftIcon={<ArrowLeft className="w-4 h-4" />}>
+              Quay lại đăng nhập
+            </Button>
           </Link>
         </div>
       ) : (
         <form onSubmit={handleSubmit} noValidate className="space-y-4">
-          <FormField label="Email đã đăng ký" htmlFor="forgot-email" required error={error}>
-            <input
-              id="forgot-email"
-              type="email"
-              autoComplete="email"
-              value={email}
-              onChange={(e) => {
-                setEmail(e.target.value);
-                if (error) setError(null);
-              }}
-              placeholder="vd: sinhvien@adlas.edu.vn"
-              className={mmInputClass(Boolean(error))}
-            />
-          </FormField>
+          <Input
+            label="Email đã đăng ký"
+            required
+            type="email"
+            autoComplete="email"
+            value={email}
+            onChange={(e) => {
+              setEmail(e.target.value);
+              if (error) setError(null);
+            }}
+            placeholder="vd: sinhvien@adlas.edu.vn"
+            error={error ?? undefined}
+          />
 
-          <MmButton type="submit" variant="primary" fullWidth loading={loading}>
-            <Mail className="h-4 w-4" />
-            <span>Gửi yêu cầu đặt lại mật khẩu</span>
-          </MmButton>
+          <Button
+            type="submit"
+            variant="primary"
+            size="lg"
+            loading={loading}
+            leftIcon={<Mail className="w-4 h-4" />}
+            className="w-full"
+          >
+            Gửi liên kết đặt lại mật khẩu
+          </Button>
 
           <div className="pt-1 text-center">
             <Link
               to="/login"
-              className="inline-flex items-center gap-1.5 font-mm-ui text-sm font-medium text-mm-text-secondary hover:text-mm-heading"
+              className="inline-flex items-center gap-1.5 text-sm font-medium text-[#4A5F75] hover:text-[#0F2236]"
             >
-              <ArrowLeft className="h-4 w-4" />
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
               <span>Quay lại đăng nhập</span>
             </Link>
           </div>
         </form>
       )}
-    </AuthLayout>
+    </AuthShell>
   );
 };

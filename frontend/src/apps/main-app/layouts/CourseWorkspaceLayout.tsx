@@ -1,0 +1,72 @@
+// Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
+// SPDX-License-Identifier: MIT
+
+import React, { useMemo } from "react";
+import { useParams } from "react-router-dom";
+import type { CourseDetail } from "../../../types/course";
+import { AppShell, type BreadcrumbItem } from "../../../components/layouts";
+import type { CourseNavSegment } from "./CourseSubNav";
+
+export interface CourseWorkspaceLayoutProps {
+  children: React.ReactNode;
+  course?: CourseDetail | null;
+  activeSegment?: CourseNavSegment;
+  breadcrumbLabel?: string;
+}
+
+const SEGMENT_LABELS: Record<CourseNavSegment, string> = {
+  overview: "Tổng quan & Đề cương",
+  assignments: "Bài tập & Đồ án",
+  exams: "Kiểm tra & Khảo thí",
+  "question-bank": "Ngân hàng câu hỏi",
+  roster: "Thành viên & Nhóm",
+  attendance: "Điểm danh QR/PIN",
+  gradebook: "Sổ điểm & Báo cáo",
+};
+
+export const CourseWorkspaceLayout: React.FC<CourseWorkspaceLayoutProps> = ({
+  children,
+  course,
+  activeSegment,
+  breadcrumbLabel,
+}) => {
+  const { courseId } = useParams<{ courseId?: string }>();
+
+  const breadcrumbs: BreadcrumbItem[] = useMemo(() => {
+    const list: BreadcrumbItem[] = [{ label: "Khóa học", to: "/courses" }];
+    if (courseId) {
+      const courseLabel = course?.name || "Không gian môn học";
+      if (activeSegment || breadcrumbLabel) {
+        list.push({ label: courseLabel, to: `/courses/${courseId}` });
+        list.push({
+          label:
+            breadcrumbLabel ||
+            (activeSegment ? SEGMENT_LABELS[activeSegment] : ""),
+        });
+      } else {
+        list.push({ label: courseLabel });
+      }
+    }
+    return list;
+  }, [courseId, course?.name, activeSegment, breadcrumbLabel]);
+
+  const isInstructorOverride =
+    course?.my_role === "INSTRUCTOR" || course?.my_role === "TA"
+      ? true
+      : course?.my_role === "STUDENT"
+      ? false
+      : undefined;
+
+  return (
+    <AppShell
+      breadcrumbs={breadcrumbs}
+      courseTitle={course?.name}
+      courseCode={
+        course ? `${course.course_code} · ${course.section_code}` : undefined
+      }
+      isInstructorOverride={isInstructorOverride}
+    >
+      {children}
+    </AppShell>
+  );
+};

@@ -80,6 +80,8 @@ def _make_assignment(**overrides) -> Assignment:
         viva_question_count=3,
         ai_policy_level="YELLOW",
         is_published=False,
+        is_graded=True,
+        grade_category=None,
         max_points=Decimal("10.0"),
         max_attempts=None,
     )
@@ -163,6 +165,41 @@ async def test_create_draft_and_publish_emits_outbox_event():
 
 
 @pytest.mark.asyncio
+async def test_assignment_until_defaults_to_five_days_and_tracks_due_only_while_defaulted():
+    db = AsyncMock()
+    repo = AsyncMock()
+    course_svc = AsyncMock(spec=CoursePublicService)
+    course_svc.assert_course_role.return_value = ContextualRole.INSTRUCTOR
+    user = _make_user()
+    course_id = uuid.uuid4()
+    due = datetime(2027, 1, 10, 12, tzinfo=timezone.utc)
+    service = AssignmentAuthoringService(db=db, repo=repo, course_service=course_svc)
+
+    created = await service.create_assignment(
+        course_id,
+        user,
+        AssignmentCreateRequest(title="Bài tập cấu trúc dữ liệu", instructions="Mô tả", due_date=due),
+    )
+    created_assignment = repo.create_assignment.await_args.args[0]
+    assert created_assignment.until_date_source == 'AUTO'
+    assert created_assignment.until_date == due + timedelta(days=5)
+    assert created.until_date == due + timedelta(days=5)
+
+    existing = _make_assignment(due_date=due, until_date=due + timedelta(days=5))
+    existing.until_date_source = 'AUTO'
+    repo.get_assignment.return_value = existing
+    moved_due = due + timedelta(days=2)
+    await service.update_assignment(existing.id, user, AssignmentUpdateRequest(due_date=moved_due))
+    fields = repo.update_assignment.await_args.kwargs
+    assert fields["until_date"] == moved_due + timedelta(days=5)
+
+    repo.update_assignment.reset_mock()
+    existing.until_date_source = 'MANUAL'
+    existing.until_date = due + timedelta(days=5)
+    await service.update_assignment(existing.id, user, AssignmentUpdateRequest(due_date=moved_due))
+    assert "until_date" not in repo.update_assignment.await_args.kwargs
+
+@pytest.mark.asyncio
 async def test_update_and_delete_assignment_guards():
     db = AsyncMock()
     repo = AsyncMock()
@@ -222,9 +259,10 @@ async def test_student_hidden_draft_and_submission_window_and_max_attempts():
         until_date=now + timedelta(days=3),
     )
     db_open = AsyncMock()
-    res_open = MagicMock()
-    res_open.scalar_one_or_none.return_value = future_assignment
-    db_open.execute.return_value = res_open
+    ro1, ro2 = MagicMock(), MagicMock()
+    ro1.scalar_one_or_none.return_value = future_assignment
+    ro2.scalar_one_or_none.return_value = "STUDENT"
+    db_open.execute.side_effect = [ro1, ro2]
     payload = SubmissionCreateRequest(
         file_url="http://storage/sub.zip",
         ai_disclosure=AIDisclosureSchema(
@@ -242,10 +280,12 @@ async def test_student_hidden_draft_and_submission_window_and_max_attempts():
     # 3. E-ASN-03: max_attempts exceeded
     limited = _make_assignment(is_published=True, max_attempts=2)
     db_att = AsyncMock()
-    ra1, ra2 = MagicMock(), MagicMock()
+    ra1, ra2, ra3, ra4 = MagicMock(), MagicMock(), MagicMock(), MagicMock()
     ra1.scalar_one_or_none.return_value = limited
-    ra2.scalar_one_or_none.return_value = 2  # already submitted v2
-    db_att.execute.side_effect = [ra1, ra2]
+    ra2.scalar_one_or_none.return_value = "STUDENT"
+    ra3.scalar_one_or_none.return_value = uuid.uuid4()  # has_pledge
+    ra4.scalar_one_or_none.return_value = 2  # already submitted v2
+    db_att.execute.side_effect = [ra1, ra2, ra3, ra4]
     with pytest.raises(MaxAttemptsExceededException) as exc_att:
         await service.create_submission(
             db=db_att, assignment_id=limited.id, user_id=uuid.uuid4(), payload=payload

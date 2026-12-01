@@ -317,7 +317,7 @@ async def test_3_import_50_students_xlsx_and_reimport_skips_duplicates(integrati
 
 @pytest.mark.asyncio
 async def test_4_student_join_by_code_and_rejected_when_closed(integration_client):
-    """Scenario 4: Student joins via join code; closing enrollment causes 403 E-JOIN-01."""
+    """Scenario 4: Student joins via join code; closing enrollment causes 403 E-ROSTER-04."""
     client, session = integration_client
     suffix = uuid.uuid4().hex[:6].upper()
     gv_email = f"gv_join_{suffix}@adlas.edu.vn"
@@ -411,12 +411,12 @@ async def test_4_student_join_by_code_and_rejected_when_closed(integration_clien
         json={"join_code": join_code},
     )
     assert join_closed.status_code == 403, join_closed.text
-    assert join_closed.json()["detail"]["code"] == "E-JOIN-01"
+    assert join_closed.json()["detail"]["code"] == "E-ROSTER-04"
 
 
 @pytest.mark.asyncio
-async def test_5_five_failed_logins_sets_locked_until_and_returns_e6(integration_client):
-    """Scenario 5 (BR-02): 5 wrong password attempts set locked_until in DB and return 429 E-6."""
+async def test_5_five_failed_logins_are_counted_without_account_lock(integration_client):
+    """Scenario 5 (BR-02): failed attempts are counted without locking the account."""
     client, session = integration_client
     suffix = uuid.uuid4().hex[:6].upper()
     email = f"lock_{suffix}@adlas.edu.vn"
@@ -441,8 +441,8 @@ async def test_5_five_failed_logins_sets_locked_until_and_returns_e6(integration
         "/api/v1/auth/login",
         json={"identifier": email, "password": "WrongPassword!1"},
     )
-    assert fifth_res.status_code == 429, fifth_res.text
-    assert fifth_res.json()["detail"]["code"] == "E-6"
+    assert fifth_res.status_code == 401, fifth_res.text
+    assert fifth_res.json()["detail"]["code"] == "E-5"
 
     row = await session.execute(
         text("SELECT failed_login_count, locked_until FROM identity.users WHERE id = :uid"),
@@ -450,7 +450,7 @@ async def test_5_five_failed_logins_sets_locked_until_and_returns_e6(integration
     )
     count, locked_until = row.one()
     assert count >= 5
-    assert locked_until is not None
+    assert locked_until is None
 
 
 @pytest.mark.asyncio

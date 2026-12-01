@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: MIT
 
 from typing import List
+import uuid
 from fastapi import APIRouter, Depends, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db
@@ -14,6 +15,7 @@ from app.modules.system.storage_schemas import (
     GlobalQuotaConfig,
     GlobalQuotaUpdateRequest,
     OrphanedCleanupResponse,
+    QuarantinePurgeResponse,
     OrphanedFilesScanResponse,
     StorageBucketStats,
     VectorIndexStatus,
@@ -99,6 +101,22 @@ async def cleanup_orphaned_files(
     )
 
 
+@router.post("/storage/quarantine/purge", response_model=QuarantinePurgeResponse)
+async def purge_quarantined_files(
+    request: Request,
+    retention_hours: int = 24,
+    db: AsyncSession = Depends(get_db),
+    admin: User = Depends(get_current_admin),
+):
+    """Destructive phase after quarantine and an independent reference recheck."""
+    service = StorageAdminService(db)
+    return await service.purge_quarantined_files(
+        actor=admin, retention_hours=retention_hours,
+        ip_address=request.client.host if request.client else None,
+        user_agent=request.headers.get("user-agent"),
+    )
+
+
 @router.get("/storage/quotas", response_model=GlobalQuotaConfig)
 async def get_global_quotas(
     db: AsyncSession = Depends(get_db),
@@ -155,3 +173,14 @@ async def get_backup_history(
     """Retrieve chronological list of academic database snapshots."""
     service = StorageAdminService(db)
     return await service.get_backup_history()
+
+
+@router.get("/database/backups/{backup_id}/download")
+async def get_backup_download_url(
+    backup_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    admin: User = Depends(get_current_admin),
+):
+    """Create a short-lived download URL for a completed backup object."""
+    service = StorageAdminService(db)
+    return {"url": await service.get_backup_download_url(backup_id)}

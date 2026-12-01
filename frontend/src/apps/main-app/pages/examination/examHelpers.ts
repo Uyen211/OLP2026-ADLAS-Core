@@ -26,6 +26,7 @@ export const BLOOM_OPTIONS: Array<{ value: BloomLevel; label: string }> = [
 export const QUESTION_TYPE_LABELS: Record<QuestionType, string> = {
   MULTIPLE_CHOICE: "Trắc nghiệm 1 đáp án",
   MULTI_SELECT: "Chọn nhiều đáp án",
+  ESSAY: "Tự luận",
 };
 
 export const QUIZ_STATUS_META: Record<

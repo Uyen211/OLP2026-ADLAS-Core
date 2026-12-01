@@ -3,24 +3,36 @@
 
 """REST API router for Examination Context (T2-P-M4-01 & T2-P-M4-02)."""
 
-from typing import List, Optional
+from typing import Dict, List, Optional
 import uuid
-from fastapi import APIRouter, Depends, Query, Request, Response, status
+from fastapi import APIRouter, Depends, File, Query, Request, Response, UploadFile, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db
 from app.modules.examination.schemas import (
     ActiveSessionResponse,
     AttemptResultResponse,
+    AttemptReviewSummaryResponse,
+    ExamMonitorStudentResponse,
     AttemptStartRequest,
     AttemptStartResponse,
     AutosaveRequest,
     AutosaveResponse,
+    ExtractionBatchSaveRequest,
+    ExtractionPreviewResponse,
+    FinalizeReviewRequest,
+    ForceStopAttemptRequest,
+    ForceStopAttemptResponse,
+    ManualScoreAdjustmentRequest,
+    ManualScoreAdjustmentResponse,
     PasscodeRegenerateResponse,
     PublishGradesResponse,
     QuestionBankCreate,
     QuestionBankResponse,
     QuestionCreate,
     QuestionDeleteResponse,
+    QuestionFolderCreate,
+    QuestionFolderResponse,
+    QuestionFolderStatsResponse,
     QuestionResponse,
     QuestionUpdate,
     QuizCreate,
@@ -33,6 +45,8 @@ from app.modules.examination.schemas import (
     RegradeSummaryResponse,
     SubmitAttemptRequest,
     SubmitAttemptResponse,
+    ViolationRecordRequest,
+    ViolationRecordResponse,
 )
 from app.modules.examination.public_api import ExaminationPublicService
 from app.modules.examination.service import ExaminationService
@@ -58,6 +72,127 @@ def _extract_client_ip(request: Request) -> Optional[str]:
     if request.client:
         return request.client.host
     return None
+
+
+# ------------------------------------------------------------------
+# Question Folders (TV3 Feature)
+# ------------------------------------------------------------------
+@router.get(
+    "/courses/{course_id}/folders",
+    response_model=List[QuestionFolderResponse],
+)
+async def list_question_folders(
+    course_id: uuid.UUID,
+    current: CurrentUser = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> List[QuestionFolderResponse]:
+    return await ExaminationService(db).list_question_folders(course_id, current.user)
+
+
+@router.post(
+    "/courses/{course_id}/folders",
+    response_model=QuestionFolderResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def create_question_folder(
+    course_id: uuid.UUID,
+    payload: QuestionFolderCreate,
+    current: CurrentUser = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> QuestionFolderResponse:
+    return await ExaminationService(db).create_question_folder(course_id, payload, current.user)
+
+
+@router.delete(
+    "/folders/{folder_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+async def delete_question_folder(
+    folder_id: uuid.UUID,
+    current: CurrentUser = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> Response:
+    await ExaminationService(db).delete_question_folder(folder_id, current.user)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get(
+    "/courses/{course_id}/questions/folder-stats",
+    response_model=QuestionFolderStatsResponse,
+)
+async def get_question_folder_stats(
+    course_id: uuid.UUID,
+    current: CurrentUser = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> QuestionFolderStatsResponse:
+    return await ExaminationService(db).get_question_folder_stats(course_id, current.user)
+
+
+# ------------------------------------------------------------------
+# 1-Click Extraction (TV3 Feature)
+# ------------------------------------------------------------------
+@router.post(
+    "/courses/{course_id}/extract-text",
+    response_model=ExtractionPreviewResponse,
+)
+async def extract_questions_from_text(
+    course_id: uuid.UUID,
+    body: Dict[str, str],
+    current: CurrentUser = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> ExtractionPreviewResponse:
+    text = body.get("text", "")
+    return await ExaminationService(db).preview_extract_from_text(
+        text,
+        course_id=course_id,
+        actor=current.user,
+    )
+
+
+@router.post(
+    "/courses/{course_id}/extract-upload",
+    response_model=ExtractionPreviewResponse,
+)
+async def extract_questions_from_upload(
+    course_id: uuid.UUID,
+    file: UploadFile = File(...),
+    current: CurrentUser = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> ExtractionPreviewResponse:
+    content = await file.read()
+    return await ExaminationService(db).preview_extract_from_bytes(
+        content,
+        filename=file.filename or "file.txt",
+        course_id=course_id,
+        actor=current.user,
+    )
+
+
+@router.post(
+    "/courses/{course_id}/batch-save-questions",
+    response_model=List[QuestionResponse],
+    status_code=status.HTTP_201_CREATED,
+)
+async def batch_save_questions(
+    course_id: uuid.UUID,
+    payload: ExtractionBatchSaveRequest,
+    current: CurrentUser = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> List[QuestionResponse]:
+    return await ExaminationService(db).batch_save_extracted_questions(course_id, payload, current.user)
+
+
+@router.post("/courses/{course_id}/questions/extract-1click", response_model=ExtractionPreviewResponse)
+async def extract_questions_1click(course_id: uuid.UUID, body: Dict[str, str],
+                                   current: CurrentUser = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    """Design-system alias for the one-click extraction contract."""
+    return await ExaminationService(db).preview_extract_from_text(body.get("text", ""), course_id=course_id, actor=current.user)
+
+
+@router.post("/courses/{course_id}/questions/bulk-save", response_model=List[QuestionResponse], status_code=status.HTTP_201_CREATED)
+async def bulk_save_questions(course_id: uuid.UUID, payload: ExtractionBatchSaveRequest,
+                              current: CurrentUser = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    return await ExaminationService(db).batch_save_extracted_questions(course_id, payload, current.user)
 
 
 # ------------------------------------------------------------------
@@ -196,6 +331,12 @@ async def create_quiz(
     return await ExaminationService(db).create_quiz(course_id, payload, current.user)
 
 
+@router.post("/courses/{course_id}/exams", response_model=QuizDetailResponse, status_code=status.HTTP_201_CREATED)
+async def create_exam_alias(course_id: uuid.UUID, payload: QuizCreate,
+                            current: CurrentUser = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    return await ExaminationService(db).create_quiz(course_id, payload, current.user)
+
+
 @router.get(
     "/quizzes/{quiz_id}",
     response_model=QuizDetailResponse,
@@ -298,6 +439,66 @@ async def autosave_attempt(
 
 
 @router.post(
+    "/attempts/{submission_id}/violations",
+    response_model=ViolationRecordResponse,
+)
+async def record_attempt_violation(
+    submission_id: uuid.UUID,
+    payload: ViolationRecordRequest,
+    current: CurrentUser = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> ViolationRecordResponse:
+    return await ExaminationService(db).record_attempt_violation(
+        submission_id=submission_id,
+        payload=payload,
+        actor=current.user,
+    )
+
+
+@router.get(
+    "/quizzes/{quiz_id}/attempts",
+    response_model=List[AttemptReviewSummaryResponse],
+)
+async def list_quiz_attempts(
+    quiz_id: uuid.UUID,
+    flagged_only: bool = Query(False),
+    current: CurrentUser = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> List[AttemptReviewSummaryResponse]:
+    return await ExaminationService(db).list_quiz_attempts(
+        quiz_id=quiz_id,
+        flagged_only=flagged_only,
+        actor=current.user,
+    )
+
+
+@router.get("/quizzes/{quiz_id}/monitor", response_model=List[ExamMonitorStudentResponse])
+async def get_quiz_monitor(
+    quiz_id: uuid.UUID,
+    current: CurrentUser = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> List[ExamMonitorStudentResponse]:
+    return await ExaminationService(db).get_quiz_monitor(quiz_id, current.user)
+
+
+@router.post(
+    "/attempts/{submission_id}/finalize-review",
+    response_model=AttemptReviewSummaryResponse,
+)
+async def finalize_attempt_review(
+    submission_id: uuid.UUID,
+    payload: FinalizeReviewRequest,
+    current: CurrentUser = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> AttemptReviewSummaryResponse:
+    return await ExaminationService(db).finalize_attempt_review(
+        submission_id=submission_id,
+        payload=payload,
+        actor=current.user,
+    )
+
+
+@router.post(
     "/attempts/{submission_id}/submit",
     response_model=SubmitAttemptResponse,
 )
@@ -311,6 +512,21 @@ async def submit_attempt(
         submission_id=submission_id,
         payload=payload,
         actor=current.user,
+    )
+
+
+@router.post(
+    "/attempts/{submission_id}/force-stop",
+    response_model=ForceStopAttemptResponse,
+)
+async def force_stop_attempt(
+    submission_id: uuid.UUID,
+    payload: ForceStopAttemptRequest,
+    current: CurrentUser = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> ForceStopAttemptResponse:
+    return await ExaminationService(db).force_stop_attempt(
+        submission_id=submission_id, payload=payload, actor=current.user,
     )
 
 
@@ -388,6 +604,24 @@ async def review_regrade_request(
 ) -> RegradeReviewResponse:
     return await ExaminationService(db).review_regrade_request(
         regrade_id=regrade_id,
+        payload=payload,
+        actor=current.user,
+    )
+
+
+@router.post(
+    "/attempts/{submission_id}/manual-score-adjustments",
+    response_model=ManualScoreAdjustmentResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def manually_adjust_submission_score(
+    submission_id: uuid.UUID,
+    payload: ManualScoreAdjustmentRequest,
+    current: CurrentUser = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> ManualScoreAdjustmentResponse:
+    return await ExaminationService(db).manually_adjust_submission_score(
+        submission_id=submission_id,
         payload=payload,
         actor=current.user,
     )

@@ -1,0 +1,202 @@
+/*
+ * Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
+ * SPDX-License-Identifier: MIT
+ */
+
+:root {
+  /* Retro Daylight & Quiet Sea Theme (光憩の宿 Palette) */
+  --edu-surface: #ffffff;
+  --edu-surface-tint: #fffdf5;
+  --edu-surface-subtle: #fdfbf7;
+  --edu-surface-container: #ffffff;
+
+  /* 5 Authentic Brand Colors from Palette */
+  --edu-amber-deep: #a15809;
+  --edu-amber-honey: #dda547;
+  --edu-teal-sea: #539189;
+  --edu-sky-blue: #72bdc0;
+  --edu-butter-soft: #fdefb1;
+
+  /* Structure & Calm (Quiet Sea & Sky Blue) */
+  --edu-sky-ice: #72bdc0;
+  --edu-sky-cerulean: #539189;
+  --edu-border: rgba(83, 145, 137, 0.18);
+  --edu-border-sky: rgba(114, 189, 192, 0.45);
+
+  /* Energy & Mastery (Amber Deep & Amber Honey) */
+  --edu-amber-vivid: #a15809;
+  --edu-gold-sun: #dda547;
+  --edu-accent-ink: #7a4100;
+  --edu-gold-ink: #1a1400;
+
+  /* Primary Ink Roles */
+  --edu-primary: #0f2236;
+  --edu-on-primary: #ffffff;
+  --edu-muted: #4a5f75;
+
+  /* Pedagogical States */
+  --edu-correct: #15803d;
+  --edu-correct-bg: #ecfdf5;
+  --edu-incorrect: #b91c1c;
+  --edu-incorrect-bg: #fef2f2;
+  --edu-hint-bg: #fffdf5;
+  --edu-hint-border: #dda547;
+
+  /* Radii Scale */
+  --edu-radius-sm: 4px;
+  --edu-radius-md: 8px;
+  --edu-radius-lg: 12px;
+  --edu-radius-xl: 18px;
+  --edu-radius-pill: 9999px;
+
+  /* Shadows */
+  --edu-shadow-ambient: 0 4px 20px -2px rgba(15, 34, 54, 0.08);
+  --edu-shadow-card: 0 1px 3px 0 rgba(15, 34, 54, 0.06), 0 1px 2px -1px rgba(15, 34, 54, 0.06);
+  --edu-shadow-elevated: 0 10px 25px -5px rgba(15, 34, 54, 0.12);
+
+  /* Typography metrics */
+  --edu-font-display: "Space Grotesk", "Outfit", -apple-system, sans-serif;
+  --edu-font-body: "Be Vietnam Pro", "DM Sans", -apple-system, sans-serif;
+  --edu-font-script: "Patrick Hand", cursive;
+  --edu-font-mono: "JetBrains Mono", monospace;
+}
+
+/* Harmonized Tinted Surfaces (Crisp Sky & Solar Academy) */
+.card-sky-tint {
+  background: linear-gradient(145deg, #ffffff 0%, #eaf6fa 100%);
+  border: 1.5px solid rgba(127, 187, 221, 0.65);
+}
+
+.card-solar-tint {
+  background: linear-gradient(145deg, #ffffff 0%, #fffbeb 100%);
+  border: 1.5px solid rgba(245, 139, 5, 0.35);
+}
+
+.sidebar-active-solar {
+  background: linear-gradient(90deg, rgba(255, 194, 47, 0.25) 0%, rgba(196, 233, 242, 0.35) 100%);
+  border-left: 4px solid #f58b05;
+  color: #0f2236;
+  font-weight: 700;
+}
+
+/* =========================================================
+   SOLAR POP & SKETCHBOOK UTILITIES (FROM DEMO & DESIGN CORE)
+   ========================================================= */
+
+/* Handwritten Script Callouts */
+.font-script {
+  font-family: var(--edu-font-script);
+}
+
+.hand-note {
+  font-family: var(--edu-font-script);
+  font-size: 1.45rem;
+  font-weight: 700;
+  color: var(--edu-amber-vivid);
+  display: inline-block;
+  transform: rotate(-2deg);
+}
+
+/* Tactile Press Buttons */
+.btn-tactile {
+  transition: transform 160ms cubic-bezier(0.2, 0, 0, 1), background-color 140ms ease, box-shadow 140ms ease;
+}
+.btn-tactile:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.btn-amber-solar {
+  background-color: var(--edu-amber-vivid);
+  color: #1a1000;
+  font-weight: 700;
+  box-shadow: 0 4px 14px rgba(245, 139, 5, 0.28);
+}
+.btn-amber-solar:hover:not(:disabled) {
+  background-color: var(--edu-gold-sun);
+}
+
+.btn-gold-solar {
+  background-color: var(--edu-gold-sun);
+  color: #1a1400;
+  font-weight: 700;
+  box-shadow: 0 4px 14px rgba(255, 194, 47, 0.35);
+}
+
+.btn-sky-solar {
+  background-color: var(--edu-sky-ice);
+  color: #0f2236;
+  border: 1.5px solid var(--edu-sky-cerulean);
+  font-weight: 700;
+}
+.btn-sky-solar:hover:not(:disabled) {
+  background-color: #b0e0ec;
+}
+
+/* Solar Badges & Pills */
+.streak-pill-solar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background-color: var(--edu-gold-sun);
+  color: #1a1400;
+  font-weight: 700;
+  font-size: 0.8rem;
+  padding: 5px 12px;
+  border-radius: 9999px;
+  box-shadow: 0 2px 8px rgba(255, 194, 47, 0.35);
+}
+
+/* Solar Pop Color Band */
+.color-band-solar {
+  background-color: var(--edu-amber-vivid);
+  border-radius: 28px;
+  padding: 34px 28px;
+  position: relative;
+  box-shadow: 0 8px 30px rgba(245, 139, 5, 0.25);
+}
+
+/* Notebook Sheet Card */
+.notebook-sheet-solar {
+  background: var(--edu-surface-container);
+  border: 1.5px solid var(--edu-border-sky);
+  border-radius: 18px;
+  padding: 28px;
+  box-shadow: 0 2px 6px rgba(15, 34, 54, 0.04), 0 8px 24px rgba(127, 187, 221, 0.16);
+}
+
+/* Solar Stickers */
+.sticker-sun-solar {
+  width: 58px;
+  height: 58px;
+  background: var(--edu-amber-vivid);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  transform: rotate(12deg);
+  box-shadow: 0 6px 16px rgba(245, 139, 5, 0.3);
+}
+
+.sticker-stamp-solar {
+  width: 86px;
+  height: 86px;
+  border-radius: 50%;
+  background: var(--edu-gold-sun);
+  color: #1a1400;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  font-weight: 700;
+  font-size: 0.7rem;
+  line-height: 1.15;
+  padding: 8px;
+  transform: rotate(-8deg);
+  box-shadow: 0 8px 20px rgba(15, 34, 54, 0.14);
+}
+
+/* Interactive Dot Grid Background */
+.edu-dot-grid {
+  background-color: #cfeaf7;
+  background-image: radial-gradient(rgba(15, 34, 54, 0.085) 1.25px, transparent 1.25px);
+  background-size: 22px 22px;
+}
+

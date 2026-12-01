@@ -4,6 +4,9 @@
 """Unit tests for Assessment submission lifecycle, late penalty BR-11, and cutoff rules."""
 
 from datetime import datetime, timedelta, timezone
+import base64
+from types import SimpleNamespace
+import zipfile
 from unittest.mock import AsyncMock, MagicMock
 import uuid
 import pytest
@@ -19,6 +22,77 @@ from app.modules.assessment.schemas import (
     SubmissionCreateRequest,
 )
 from app.modules.assessment.service import AssessmentSubmissionService
+
+
+@pytest.mark.asyncio
+async def test_artifact_pdf_preview_returns_authorized_binary_payload(tmp_path, monkeypatch):
+    artifact_id = uuid.uuid4()
+    file_path = tmp_path / "report.pdf"
+    file_path.write_bytes(b"%PDF-1.4\x00fixture")
+    artifact = SimpleNamespace(
+        id=artifact_id, storage_key=str(file_path), original_name="report.pdf",
+        artifacts=None, media_type="application/pdf",
+    )
+    submission = SimpleNamespace(artifacts=[artifact])
+    service = AssessmentSubmissionService()
+    monkeypatch.setattr(service, "_instructor_submission_artifacts", AsyncMock(return_value=submission))
+    monkeypatch.setattr(service, "_artifact_path", lambda _key: str(file_path))
+
+    preview = await service.get_submission_artifact_file(
+        AsyncMock(), uuid.uuid4(), artifact_id, None, SimpleNamespace(id=uuid.uuid4())
+    )
+
+    assert preview.media_type == "application/pdf"
+    assert preview.content is None
+    assert base64.b64decode(preview.content_base64) == file_path.read_bytes()
+
+
+@pytest.mark.asyncio
+async def test_artifact_docx_preview_extracts_readable_text(tmp_path, monkeypatch):
+    from docx import Document
+
+    file_path = tmp_path / "report.docx"
+    document = Document()
+    document.add_paragraph("Milestone evidence")
+    table = document.add_table(rows=1, cols=2)
+    table.rows[0].cells[0].text = "Criterion"
+    table.rows[0].cells[1].text = "Score 8"
+    document.save(file_path)
+    artifact_id = uuid.uuid4()
+    artifact = SimpleNamespace(id=artifact_id, storage_key=str(file_path), original_name="report.docx")
+    service = AssessmentSubmissionService()
+    monkeypatch.setattr(service, "_instructor_submission_artifacts", AsyncMock(return_value=SimpleNamespace(artifacts=[artifact])))
+    monkeypatch.setattr(service, "_artifact_path", lambda _key: str(file_path))
+
+    preview = await service.get_submission_artifact_file(
+        AsyncMock(), uuid.uuid4(), artifact_id, None, SimpleNamespace(id=uuid.uuid4())
+    )
+
+    assert "Milestone evidence" in preview.content
+    assert "Criterion | Score 8" in preview.content
+    assert preview.content_base64 is None
+
+
+@pytest.mark.asyncio
+async def test_github_snapshot_artifact_does_not_expose_archive_file_tree(tmp_path, monkeypatch):
+    archive_path = tmp_path / "snapshot.zip"
+    with zipfile.ZipFile(archive_path, "w") as archive:
+        archive.writestr("src/main.py", "print('hi')")
+    artifact = SimpleNamespace(
+        id=uuid.uuid4(), storage_key=str(archive_path), artifact_type="GIT_SNAPSHOT",
+        original_name="snapshot.zip", media_type="application/zip", byte_size=archive_path.stat().st_size,
+        source_url="https://github.com/example/repo", sha256_checksum=None,
+        github_commit_sha="abcdef", scan_status="NOT_APPLICABLE",
+    )
+    service = AssessmentSubmissionService()
+    monkeypatch.setattr(service, "_instructor_submission_artifacts", AsyncMock(return_value=SimpleNamespace(artifacts=[artifact])))
+    monkeypatch.setattr(service, "_artifact_path", lambda _key: str(archive_path))
+
+    items = await service.list_submission_artifacts(AsyncMock(), uuid.uuid4(), SimpleNamespace(id=uuid.uuid4()))
+
+    assert items[0].paths == []
+    assert items[0].source_url == "https://github.com/example/repo"
+    assert items[0].github_commit_sha == "abcdef"
 
 
 def test_ai_disclosure_validation_length():
@@ -112,11 +186,12 @@ async def test_submission_late_penalty_br11_calculation():
         due_date=now - timedelta(hours=36),  # 1.5 days late -> rounded up to 2 days
         until_date=now + timedelta(days=3),   # Still open
         late_penalty_percent=5.0,
-        is_viva_required=False
+        is_viva_required=False,
+        is_published=True,
     )
 
     db = AsyncMock()
-    # Mock sequence of db.execute calls: 1. Assignment, 2. Version check, 3. Rubric check
+    # Mock sequence of db.execute calls: 1. Assignment, 2. Role, 3. Pledge, 4. Version check, 5. Rubric check
     call_count = 0
     def mock_execute_side_effect(*args, **kwargs):
         nonlocal call_count
@@ -125,8 +200,12 @@ async def test_submission_late_penalty_br11_calculation():
         if call_count == 1:
             res.scalar_one_or_none.return_value = mock_assignment
         elif call_count == 2:
-            res.scalar_one_or_none.return_value = None  # No prior version -> v1
+            res.scalar_one_or_none.return_value = "STUDENT"
         elif call_count == 3:
+            res.scalar_one_or_none.return_value = uuid.uuid4()
+        elif call_count == 4:
+            res.scalar_one_or_none.return_value = None  # No prior version -> v1
+        elif call_count == 5:
             res.scalar_one_or_none.return_value = None  # No rubric
         return res
 
@@ -150,8 +229,8 @@ async def test_submission_late_penalty_br11_calculation():
 
     assert res.version == 1
     assert res.is_late is True
-    # 2 days * 5.0% = 10.0%
-    assert res.late_penalty_applied == 10.0
+    # 2 days * 5.0% * 10.0 max points = 1.0 point deduction.
+    assert res.late_penalty_applied == 1.0
 
 
 @pytest.mark.asyncio
@@ -166,7 +245,8 @@ async def test_submission_freezes_rubric_on_first_submission():
         due_date=now + timedelta(days=2),
         until_date=now + timedelta(days=5),
         late_penalty_percent=5.0,
-        is_viva_required=False
+        is_viva_required=False,
+        is_published=True,
     )
     mock_rubric = Rubric(
         id=uuid.uuid4(),
@@ -184,8 +264,12 @@ async def test_submission_freezes_rubric_on_first_submission():
         if call_count == 1:
             res.scalar_one_or_none.return_value = mock_assignment
         elif call_count == 2:
-            res.scalar_one_or_none.return_value = None  # First submission -> version 1
+            res.scalar_one_or_none.return_value = "STUDENT"
         elif call_count == 3:
+            res.scalar_one_or_none.return_value = uuid.uuid4()
+        elif call_count == 4:
+            res.scalar_one_or_none.return_value = None  # First submission -> version 1
+        elif call_count == 5:
             res.scalar_one_or_none.return_value = mock_rubric
         return res
 
@@ -382,6 +466,7 @@ async def test_instructor_review_requires_instructor_and_returns_digest_and_qa()
 
     # 1. Student denied
     db_student = AsyncMock()
+    db_student.scalar = AsyncMock(return_value=None)
     r1 = MagicMock()
     r1.scalar_one_or_none.return_value = sub
     r2 = MagicMock()
@@ -394,6 +479,7 @@ async def test_instructor_review_requires_instructor_and_returns_digest_and_qa()
 
     # 2. Instructor allowed and gets digest + Q&A
     db_inst = AsyncMock()
+    db_inst.scalar = AsyncMock(return_value=None)
     i1 = MagicMock()
     i1.scalar_one_or_none.return_value = sub
     i2 = MagicMock()

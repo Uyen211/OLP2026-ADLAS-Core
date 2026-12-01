@@ -6,10 +6,20 @@
 import type {
   ActiveSessionResponse,
   AttemptResultResponse,
+  AttemptReviewSummaryResponse,
   AttemptStartRequest,
   AttemptStartResponse,
   AutosaveRequest,
   AutosaveResponse,
+  ExtractionBatchSaveRequest,
+  ExtractionPreviewResponse,
+  FinalizeReviewRequest,
+  ForceStopAttemptResponse,
+  ManualScoreAdjustmentRequest,
+  ManualScoreAdjustmentResponse,
+  QuestionFolderCreate,
+  QuestionFolderResponse,
+  QuestionFolderStatsResponse,
   PasscodeRegenerateResponse,
   PublishGradesResponse,
   QuestionBankCreate,
@@ -29,6 +39,8 @@ import type {
   RegradeSummaryResponse,
   SubmitAttemptRequest,
   SubmitAttemptResponse,
+  ViolationRecordRequest,
+  ViolationRecordResponse,
 } from "../types/examination";
 import { httpRequest } from "./httpClient";
 
@@ -272,6 +284,133 @@ export const examinationService = {
   ): Promise<RegradeReviewResponse> {
     return httpRequest<RegradeReviewResponse>(
       `${BASE}/regrades/${regradeId}/review`,
+      {
+        method: "POST",
+        body: payload,
+      }
+    );
+  },
+
+  manuallyAdjustScore(submissionId: string, payload: ManualScoreAdjustmentRequest): Promise<ManualScoreAdjustmentResponse> {
+    return httpRequest<ManualScoreAdjustmentResponse>(`${BASE}/attempts/${submissionId}/manual-score-adjustments`, {
+      method: "POST",
+      body: payload,
+    });
+  },
+
+  // ------------------------------------------------------------------
+  // Folders & 1-Click Extraction (TV3 Feature)
+  // ------------------------------------------------------------------
+  listQuestionFolders(courseId: string): Promise<QuestionFolderResponse[]> {
+    return httpRequest<QuestionFolderResponse[]>(
+      `${BASE}/courses/${courseId}/folders`
+    );
+  },
+
+  createQuestionFolder(
+    courseId: string,
+    payload: QuestionFolderCreate
+  ): Promise<QuestionFolderResponse> {
+    return httpRequest<QuestionFolderResponse>(
+      `${BASE}/courses/${courseId}/folders`,
+      {
+        method: "POST",
+        body: payload,
+      }
+    );
+  },
+
+  deleteQuestionFolder(folderId: string): Promise<void> {
+    return httpRequest<void>(`${BASE}/folders/${folderId}`, {
+      method: "DELETE",
+    });
+  },
+
+  getQuestionFolderStats(courseId: string): Promise<QuestionFolderStatsResponse> {
+    return httpRequest<QuestionFolderStatsResponse>(
+      `${BASE}/courses/${courseId}/questions/folder-stats`
+    );
+  },
+
+  extractQuestionsFromText(
+    courseId: string,
+    text: string
+  ): Promise<ExtractionPreviewResponse> {
+    return httpRequest<ExtractionPreviewResponse>(
+      `${BASE}/courses/${courseId}/extract-text`,
+      {
+        method: "POST",
+        body: { text },
+      }
+    );
+  },
+
+  extractQuestionsFromUpload(
+    courseId: string,
+    file: File
+  ): Promise<ExtractionPreviewResponse> {
+    const formData = new FormData();
+    formData.append("file", file);
+    return httpRequest<ExtractionPreviewResponse>(
+      `${BASE}/courses/${courseId}/extract-upload`,
+      {
+        method: "POST",
+        formData,
+      }
+    );
+  },
+
+  batchSaveQuestions(
+    courseId: string,
+    payload: ExtractionBatchSaveRequest
+  ): Promise<QuestionResponse[]> {
+    return httpRequest<QuestionResponse[]>(
+      `${BASE}/courses/${courseId}/batch-save-questions`,
+      {
+        method: "POST",
+        body: payload,
+      }
+    );
+  },
+
+  // ------------------------------------------------------------------
+  // Strict Mode Proctoring & Review (TV3 Feature)
+  // ------------------------------------------------------------------
+  recordViolation(
+    submissionId: string,
+    payload: ViolationRecordRequest
+  ): Promise<ViolationRecordResponse> {
+    return httpRequest<ViolationRecordResponse>(
+      `${BASE}/attempts/${submissionId}/violations`,
+      {
+        method: "POST",
+        body: payload,
+      }
+    );
+  },
+
+  listQuizAttempts(
+    quizId: string,
+    flaggedOnly = false
+  ): Promise<AttemptReviewSummaryResponse[]> {
+    return httpRequest<AttemptReviewSummaryResponse[]>(
+      `${BASE}/quizzes/${quizId}/attempts${flaggedOnly ? "?flagged_only=true" : ""}`
+    );
+  },
+
+  forceStopAttempt(submissionId: string, reason: string): Promise<ForceStopAttemptResponse> {
+    return httpRequest<ForceStopAttemptResponse>(`${BASE}/attempts/${submissionId}/force-stop`, {
+      method: "POST",
+      body: { reason },
+    });
+  },
+
+  finalizeAttemptReview(
+    submissionId: string,
+    payload: FinalizeReviewRequest
+  ): Promise<AttemptReviewSummaryResponse> {
+    return httpRequest<AttemptReviewSummaryResponse>(
+      `${BASE}/attempts/${submissionId}/finalize-review`,
       {
         method: "POST",
         body: payload,

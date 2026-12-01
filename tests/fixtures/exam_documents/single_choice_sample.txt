@@ -1,0 +1,27 @@
+# Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
+# SPDX-License-Identifier: MIT
+
+ĐỀ THI KIỂM TRA ĐỊNH KỲ: KIẾN TRÚC MÁY TÍNH & HỆ ĐIỀU HÀNH
+Dạng bài: Trắc nghiệm 1 đáp án đúng (Single Choice)
+Mã đề: SC-101
+
+Câu 1: Trong kiến trúc máy tính Von Neumann, thành phần nào chịu trách nhiệm thực hiện các phép tính số học và logic?
+A. Control Unit (CU)
+*B. Arithmetic Logic Unit (ALU)
+C. Memory Unit (MU)
+D. Input/Output Interfaces
+Giải thích: ALU (Arithmetic Logic Unit) là đơn vị xử lý các phép toán số học (cộng, trừ, nhân, chia) và các phép toán logic (AND, OR, NOT, XOR) trong CPU.
+
+Câu 2: Giao thức mạng nào sau đây hoạt động tại tầng Giao vận (Transport Layer) của mô hình OSI và cung cấp dịch vụ truyền dữ liệu tin cậy có kết nối?
+A. UDP
+B. IP
+*C. TCP
+D. ICMP
+Giải thích: TCP (Transmission Control Protocol) là giao thức hướng kết nối (connection-oriented), đảm bảo truyền dữ liệu tin cậy, có kiểm soát luồng và kiểm soát tắc nghẽn.
+
+Câu 3: Độ phức tạp thời gian trung bình (Average-case Time Complexity) của thuật toán sắp xếp nhanh (Quicksort) là bao nhiêu?
+*A. O(n log n)
+B. O(n^2)
+C. O(n)
+D. O(log n)
+Giải thích: Trong trường hợp trung bình, QuickSort phân hoạch mảng thành hai nửa tương đối đều nhau tại mỗi bước đệ quy, dẫn tới độ phức tạp thời gian O(n log n).
