@@ -641,25 +641,32 @@ export const CourseDetailPage: React.FC = () => {
                           </Button>
                         )}
 
-                        {/* Adjustable Reading Width (60 / 70 / 80ch) */}
+                        {/* Adjustable Reading Width (Hẹp / Vừa / Rộng) */}
                         <div
                           className="inline-flex items-center rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--color-sky-whisper)] p-0.5"
                           role="group"
                           aria-label="Độ rộng khung đọc"
                         >
-                          {(["60ch", "70ch", "80ch"] as const).map((measure) => (
+                          {(
+                            [
+                              { value: "60ch", label: "Hẹp" },
+                              { value: "70ch", label: "Vừa" },
+                              { value: "80ch", label: "Rộng" },
+                            ] as const
+                          ).map(({ value, label }) => (
                             <button
-                              key={measure}
+                              key={value}
                               type="button"
-                              onClick={() => setReadingMeasure(measure)}
-                              aria-pressed={readingMeasure === measure}
-                              className={`rounded-[var(--radius-sm)] px-2.5 py-1 font-mono text-xs font-medium transition-colors ${
-                                readingMeasure === measure
+                              onClick={() => setReadingMeasure(value)}
+                              aria-pressed={readingMeasure === value}
+                              title={`Độ rộng dòng đọc ${value}`}
+                              className={`rounded-[var(--radius-sm)] px-2.5 py-1 text-xs font-medium transition-colors ${
+                                readingMeasure === value
                                   ? "bg-[var(--color-canvas)] text-[var(--ink-primary)] shadow-[var(--shadow-xs)]"
                                   : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
                               }`}
                             >
-                              {measure}
+                              {label}
                             </button>
                           ))}
                         </div>
