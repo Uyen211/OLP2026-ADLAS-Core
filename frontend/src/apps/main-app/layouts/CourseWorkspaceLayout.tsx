@@ -1,10 +1,13 @@
-// Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
 // SPDX-License-Identifier: MIT
+// Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
 
 import React, { useMemo } from "react";
 import { useParams } from "react-router-dom";
 import type { CourseDetail } from "../../../types/course";
-import { AppShell, type BreadcrumbItem } from "../../../components/layouts";
+import {
+  AppShell,
+  type BreadcrumbItem,
+} from "../../../design-system/shells/AppShell";
 import type { CourseNavSegment } from "./CourseSubNav";
 
 export interface CourseWorkspaceLayoutProps {

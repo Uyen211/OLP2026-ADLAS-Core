@@ -1,5 +1,5 @@
-// Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
 // SPDX-License-Identifier: MIT
+// Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
 
 import React, { useEffect } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
@@ -113,11 +113,11 @@ export const MainApp: React.FC = () => {
   }, [accessToken, setMe, clearSession]);
 
   return (
-    <div className="min-h-screen bg-[#F5FBFD] text-[#0F2236]">
+    <div className="min-h-screen bg-[var(--color-paper)] text-[var(--color-ink)]">
       <ToastContainer />
       <React.Suspense
         fallback={
-          <div role="status" className="min-h-screen grid place-items-center text-sm text-[#4A5F75]">
+          <div role="status" className="min-h-screen grid place-items-center text-sm text-[var(--color-muted-ink)]">
             Đang tải trang…
           </div>
         }

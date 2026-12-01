@@ -1,7 +1,5 @@
-/*
- * Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
- * SPDX-License-Identifier: MIT
- */
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
 
 import React from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
@@ -11,7 +9,6 @@ import {
   ClipboardList,
   FolderTree,
   LayoutDashboard,
-  Sparkles,
   User,
   Users,
 } from "lucide-react";
@@ -25,7 +22,9 @@ export const AppSidebar: React.FC = () => {
   const { activeCourseId, activeCourseName, activeRole } = useCourseContextStore();
 
   const currentCourseId = routeCourseId || activeCourseId;
-  const courseRoleObj = me?.course_roles?.find((r) => String(r.course_id) === String(currentCourseId));
+  const courseRoleObj = me?.course_roles?.find(
+    (r) => String(r.course_id) === String(currentCourseId)
+  );
   const effectiveCourseRole = courseRoleObj?.role || activeRole;
   const isInstructorInCourse =
     me?.system_role === "ADMIN" || effectiveCourseRole === "INSTRUCTOR";
@@ -77,23 +76,23 @@ export const AppSidebar: React.FC = () => {
     : [];
 
   return (
-    <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:shrink-0 border-r-2 border-[#7FBBDD] bg-gradient-to-b from-[#E6F5FC] via-[#D6EEFA] to-[#C4E6F6]">
+    <aside className="hidden lg:flex lg:w-[var(--sidebar-width)] lg:flex-col lg:shrink-0 border-r border-[var(--color-border)] bg-[var(--color-paper-white)]">
       <div className="flex-1 overflow-y-auto px-3.5 py-5 space-y-6">
-        {/* User Summary Pill */}
+        {/* User Summary */}
         {me && (
           <Link
             to="/profile"
-            className="block rounded-2xl p-3.5 card-solar-tint shadow-sm transition-transform hover:-translate-y-0.5"
+            className="block rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-paper)] p-3.5 transition-colors duration-[var(--duration-hover)] hover:border-[var(--color-border-control)]"
           >
             <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-tr from-[#F58B05] to-[#FFC22F] font-mm-display text-sm font-black text-[#1A1000] shadow">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-full)] bg-[var(--color-primary)] font-display text-sm font-semibold text-[var(--color-on-primary)]">
                 {me.full_name ? me.full_name.charAt(0).toUpperCase() : "U"}
               </div>
               <div className="min-w-0 flex-1">
-                <p className="truncate font-mm-ui text-sm font-bold text-[#0F2236]">
+                <p className="truncate text-sm font-semibold text-[var(--color-ink)]">
                   {me.full_name}
                 </p>
-                <p className="truncate font-mm-data text-[11px] font-semibold text-[#7A4100]">
+                <p className="truncate font-mono text-[11px] font-medium text-[var(--color-muted-ink)]">
                   {me.user_code
                     ? `Mã số: ${me.user_code}`
                     : me.system_role === "TEACHER"
@@ -107,34 +106,58 @@ export const AppSidebar: React.FC = () => {
 
         {/* General Navigation */}
         <div>
-          <p className="px-3 mb-2 font-mm-ui text-[11px] font-bold uppercase tracking-wider text-[#4A5F75]">
+          <p className="px-3 mb-2 text-[11px] font-medium uppercase tracking-wider text-[var(--color-muted-ink)]">
             Điều hướng chính
           </p>
-          <nav className="space-y-1">
+          <nav className="space-y-1" aria-label="Điều hướng chính">
             <Link
               to="/courses"
-              className={`flex items-center gap-3 rounded-xl px-3 py-2.5 font-mm-ui text-sm transition-all ${
+              aria-current={isGlobalCourses ? "page" : undefined}
+              className={`relative flex items-center gap-3 rounded-[var(--radius-md)] px-3 py-2.5 text-sm transition-colors duration-[var(--duration-hover)] ${
                 isGlobalCourses
-                  ? "sidebar-active-solar shadow-sm"
-                  : "font-medium text-[#4A5F75] hover:bg-[#EAF6FA] hover:text-[#0F2236]"
+                  ? "bg-[var(--color-info-bg)] text-[var(--color-cobalt)] font-semibold"
+                  : "font-medium text-[var(--color-ink)] hover:bg-[var(--color-warm-sand)]/60"
               }`}
             >
+              {isGlobalCourses && (
+                <span
+                  className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-[var(--color-cobalt)]"
+                  aria-hidden="true"
+                />
+              )}
               <LayoutDashboard
-                className={`h-4 w-4 ${isGlobalCourses ? "text-[#F58B05]" : "text-[#7FBBDD]"}`}
+                className={`h-4 w-4 ${
+                  isGlobalCourses
+                    ? "text-[var(--color-cobalt)]"
+                    : "text-[var(--color-muted-ink)]"
+                }`}
+                aria-hidden="true"
               />
               <span>Môn học của tôi</span>
             </Link>
 
             <Link
               to="/profile"
-              className={`flex items-center gap-3 rounded-xl px-3 py-2.5 font-mm-ui text-sm transition-all ${
+              aria-current={isProfile ? "page" : undefined}
+              className={`relative flex items-center gap-3 rounded-[var(--radius-md)] px-3 py-2.5 text-sm transition-colors duration-[var(--duration-hover)] ${
                 isProfile
-                  ? "sidebar-active-solar shadow-sm"
-                  : "font-medium text-[#4A5F75] hover:bg-[#EAF6FA] hover:text-[#0F2236]"
+                  ? "bg-[var(--color-info-bg)] text-[var(--color-cobalt)] font-semibold"
+                  : "font-medium text-[var(--color-ink)] hover:bg-[var(--color-warm-sand)]/60"
               }`}
             >
+              {isProfile && (
+                <span
+                  className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-[var(--color-cobalt)]"
+                  aria-hidden="true"
+                />
+              )}
               <User
-                className={`h-4 w-4 ${isProfile ? "text-[#F58B05]" : "text-[#7FBBDD]"}`}
+                className={`h-4 w-4 ${
+                  isProfile
+                    ? "text-[var(--color-cobalt)]"
+                    : "text-[var(--color-muted-ink)]"
+                }`}
+                aria-hidden="true"
               />
               <span>Hồ sơ cá nhân</span>
             </Link>
@@ -145,35 +168,45 @@ export const AppSidebar: React.FC = () => {
         {currentCourseId && (
           <div>
             <div className="px-3 mb-2 flex items-center justify-between">
-              <p className="font-mm-ui text-[11px] font-bold uppercase tracking-wider text-[#4A5F75]">
+              <p className="text-[11px] font-medium uppercase tracking-wider text-[var(--color-muted-ink)]">
                 Không gian môn học
               </p>
-              <span className="rounded-full bg-[#C4E9F2] px-2 py-0.5 text-[10px] font-bold text-[#0F2236]">
+              <span className="rounded-[var(--radius-full)] bg-[var(--color-warm-sand)] px-2 py-0.5 text-[10px] font-semibold text-[var(--color-ink)]">
                 {isInstructorInCourse ? "Giảng viên" : "Sinh viên"}
               </span>
             </div>
             {activeCourseName && (
-              <p className="px-3 mb-2.5 truncate font-mm-display text-xs font-bold text-[#0F2236]">
+              <p className="px-3 mb-2.5 truncate font-display text-xs font-semibold text-[var(--color-ink)]">
                 {activeCourseName}
               </p>
             )}
-            <nav className="space-y-1">
+            <nav className="space-y-1" aria-label="Điều hướng môn học">
               {courseNavItems.map((item) => {
                 const Icon = item.icon;
                 return (
                   <Link
                     key={item.to}
                     to={item.to}
-                    className={`flex items-center gap-3 rounded-xl px-3 py-2.5 font-mm-ui text-sm transition-all ${
+                    aria-current={item.active ? "page" : undefined}
+                    className={`relative flex items-center gap-3 rounded-[var(--radius-md)] px-3 py-2.5 text-sm transition-colors duration-[var(--duration-hover)] ${
                       item.active
-                        ? "sidebar-active-solar shadow-sm"
-                        : "font-medium text-[#4A5F75] hover:bg-[#EAF6FA] hover:text-[#0F2236]"
+                        ? "bg-[var(--color-info-bg)] text-[var(--color-cobalt)] font-semibold"
+                        : "font-medium text-[var(--color-ink)] hover:bg-[var(--color-warm-sand)]/60"
                     }`}
                   >
+                    {item.active && (
+                      <span
+                        className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-[var(--color-cobalt)]"
+                        aria-hidden="true"
+                      />
+                    )}
                     <Icon
                       className={`h-4 w-4 shrink-0 ${
-                        item.active ? "text-[#F58B05]" : "text-[#7FBBDD]"
+                        item.active
+                          ? "text-[var(--color-cobalt)]"
+                          : "text-[var(--color-muted-ink)]"
                       }`}
+                      aria-hidden="true"
                     />
                     <span className="truncate">{item.label}</span>
                   </Link>
@@ -182,19 +215,6 @@ export const AppSidebar: React.FC = () => {
             </nav>
           </div>
         )}
-      </div>
-
-      {/* Bottom Academic Tip Card */}
-      <div className="p-3.5 border-t border-[rgba(127,187,221,0.4)]">
-        <div className="rounded-2xl bg-[#FFFBEB] border border-[#FFC22F]/60 p-3">
-          <div className="flex items-center gap-2 text-xs font-bold text-[#7A4100]">
-            <Sparkles className="h-3.5 w-3.5 text-[#F58B05]" />
-            <span>Trợ lý Học vụ ADLAS</span>
-          </div>
-          <p className="mt-1 text-[11px] leading-relaxed text-[#4A5F75]">
-            Cập nhật đúng MSSV trong Hồ sơ cá nhân để đồng bộ kết quả kiểm tra và bảng điểm.
-          </p>
-        </div>
       </div>
     </aside>
   );

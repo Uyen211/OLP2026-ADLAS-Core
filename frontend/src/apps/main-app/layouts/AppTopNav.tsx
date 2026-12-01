@@ -1,11 +1,9 @@
-/*
- * Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
- * SPDX-License-Identifier: MIT
- */
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
 
 import React, { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { BookOpen, Flame, LogOut, Menu, Shield, X } from "lucide-react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { BookOpen, LogOut, Menu, Shield, X } from "lucide-react";
 import { authService } from "../../../services/authService";
 import { useAuthStore } from "../../../stores/authStore";
 import { useCourseContextStore } from "../../../stores/courseContextStore";
@@ -17,9 +15,13 @@ import { NotificationsButton } from "./NotificationsButton";
 
 export const AppTopNav: React.FC = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { me, clearSession } = useAuthStore();
   const clearActiveCourse = useCourseContextStore((s) => s.clearActiveCourse);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const isCourses = location.pathname.startsWith("/courses");
+  const isAdminRoute = location.pathname.startsWith("/admin");
 
   const handleLogout = async () => {
     try {
@@ -35,38 +37,47 @@ export const AppTopNav: React.FC = () => {
   };
 
   return (
-    <header className="sticky top-0 z-30 border-b-2 border-[rgba(127,187,221,0.55)] bg-white/95 backdrop-blur-md shadow-sm">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+    <header className="sticky top-0 z-[var(--z-sticky)] border-b border-[var(--color-border)] bg-[var(--color-paper-white)]">
+      <div className="mx-auto flex h-[var(--topbar-height)] max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
         <div className="flex items-center gap-4">
           <Link
             to="/courses"
             onClick={() => clearActiveCourse()}
-            className="btn-tactile inline-flex items-center gap-2 focus:outline-none"
+            className="btn-tactile inline-flex items-center gap-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] focus-visible:outline-offset-2 rounded-[var(--radius-sm)]"
           >
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0F2236] font-mm-display text-base font-black text-white shadow-md border-2 border-[#F58B05]">
+            <span className="flex h-8 w-8 items-center justify-center rounded-[var(--radius-md)] bg-[var(--color-primary)] font-display text-sm font-semibold text-[var(--color-on-primary)]">
               A
             </span>
-            <span className="flex items-center gap-1 font-mm-display text-xl font-bold tracking-tight text-[#0F2236]">
+            <span className="font-display text-lg font-semibold tracking-tight text-[var(--color-ink)]">
               ADLAS
-              <span className="inline-block h-2 w-2 rounded-full bg-[#F58B05] animate-pulse" />
             </span>
           </Link>
 
-          <nav className="hidden items-center gap-1.5 md:flex">
+          <nav className="hidden items-center gap-1.5 md:flex" aria-label="Điều hướng toàn cục">
             <Link
               to="/courses"
-              className="btn-tactile inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 font-mm-ui text-sm font-bold text-[#0F2236] bg-[#F5FBFD] border border-[rgba(127,187,221,0.55)] hover:border-[#F58B05] transition-colors"
+              aria-current={isCourses ? "page" : undefined}
+              className={`inline-flex items-center gap-1.5 rounded-[var(--radius-md)] px-3 py-1.5 text-sm font-semibold transition-colors duration-[var(--duration-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] focus-visible:outline-offset-2 ${
+                isCourses
+                  ? "bg-[var(--color-info-bg)] text-[var(--color-cobalt)] border border-[var(--color-info-border)]"
+                  : "text-[var(--color-ink)] hover:bg-[var(--color-warm-sand)]/60"
+              }`}
             >
-              <BookOpen className="h-4 w-4 text-[#F58B05]" />
-              Môn học của tôi
+              <BookOpen className="h-4 w-4" aria-hidden="true" />
+              <span>Môn học của tôi</span>
             </Link>
             {me?.system_role === "ADMIN" && (
               <Link
                 to="/admin"
-                className="btn-tactile inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 font-mm-ui text-sm font-bold text-[#4A5F75] hover:bg-[#F5FBFD] hover:text-[#0F2236] transition-colors"
+                aria-current={isAdminRoute ? "page" : undefined}
+                className={`inline-flex items-center gap-1.5 rounded-[var(--radius-md)] px-3 py-1.5 text-sm font-semibold transition-colors duration-[var(--duration-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] focus-visible:outline-offset-2 ${
+                  isAdminRoute
+                    ? "bg-[var(--color-info-bg)] text-[var(--color-cobalt)] border border-[var(--color-info-border)]"
+                    : "text-[var(--color-muted-ink)] hover:bg-[var(--color-warm-sand)]/60 hover:text-[var(--color-ink)]"
+                }`}
               >
-                <Shield className="h-4 w-4 text-[#7FBBDD]" />
-                Quản trị hệ thống
+                <Shield className="h-4 w-4" aria-hidden="true" />
+                <span>Quản trị hệ thống</span>
               </Link>
             )}
           </nav>
@@ -77,15 +88,7 @@ export const AppTopNav: React.FC = () => {
         </div>
 
         <div className="hidden items-center gap-3 md:flex">
-          {/* Solar Academy Badge */}
-          <div className="streak-pill-solar cursor-default">
-            <Flame className="h-4 w-4 text-[#F58B05] fill-[#F58B05]" />
-            <span>ADLAS Edu</span>
-          </div>
-
           <NotificationsButton />
-
-          {/* User Popover Menu */}
           <UserMenuDropdown />
         </div>
 
@@ -95,27 +98,31 @@ export const AppTopNav: React.FC = () => {
             type="button"
             aria-label="Mở menu điều hướng"
             onClick={() => setMobileMenuOpen((prev) => !prev)}
-            className="inline-flex items-center justify-center rounded-xl border-2 border-[rgba(127,187,221,0.55)] p-2 text-[#0F2236]"
+            className="inline-flex items-center justify-center rounded-[var(--radius-md)] border border-[var(--color-border-control)] p-2 text-[var(--color-ink)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] focus-visible:outline-offset-2"
           >
-            {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            {mobileMenuOpen ? (
+              <X className="h-5 w-5" aria-hidden="true" />
+            ) : (
+              <Menu className="h-5 w-5" aria-hidden="true" />
+            )}
           </button>
         </div>
       </div>
 
       {mobileMenuOpen && (
-        <div className="border-t border-mm-divider bg-mm-bg px-4 py-4 md:hidden">
+        <div className="border-t border-[var(--color-border)] bg-[var(--color-paper-white)] px-4 py-4 md:hidden">
           <div className="space-y-3">
             {me && (
               <Link
                 to="/profile"
                 onClick={() => setMobileMenuOpen(false)}
-                className="flex items-center justify-between rounded-mm-panel border border-mm-border p-3 transition-colors hover:border-[#F58B05] hover:bg-[#F5FBFD]"
+                className="flex items-center justify-between rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-paper)] p-3 transition-colors hover:border-[var(--color-border-control)]"
               >
                 <div>
-                  <p className="font-mm-ui text-sm font-semibold text-mm-heading">
+                  <p className="text-sm font-semibold text-[var(--color-ink)]">
                     {me.full_name}
                   </p>
-                  <p className="font-mm-data text-xs text-[#4A5F75]">
+                  <p className="font-mono text-xs text-[var(--color-muted-ink)]">
                     {me.user_code ? `MSSV: ${me.user_code}` : me.email} (Cài đặt tài khoản)
                   </p>
                 </div>
@@ -129,28 +136,28 @@ export const AppTopNav: React.FC = () => {
               <Link
                 to="/courses"
                 onClick={() => setMobileMenuOpen(false)}
-                className="flex items-center gap-2 rounded-mm-btn px-3 py-2 font-mm-ui text-sm font-medium text-mm-heading hover:bg-mm-divider"
+                className="flex items-center gap-2 rounded-[var(--radius-md)] px-3 py-2 text-sm font-medium text-[var(--color-ink)] hover:bg-[var(--color-warm-sand)]/60"
               >
-                <BookOpen className="h-4 w-4" />
-                Môn học của tôi
+                <BookOpen className="h-4 w-4" aria-hidden="true" />
+                <span>Môn học của tôi</span>
               </Link>
               {me?.system_role === "ADMIN" && (
                 <Link
                   to="/admin"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="flex items-center gap-2 rounded-mm-btn px-3 py-2 font-mm-ui text-sm font-medium text-mm-heading hover:bg-mm-divider"
+                  className="flex items-center gap-2 rounded-[var(--radius-md)] px-3 py-2 text-sm font-medium text-[var(--color-ink)] hover:bg-[var(--color-warm-sand)]/60"
                 >
-                  <Shield className="h-4 w-4" />
-                  Bảng điều khiển quản trị
+                  <Shield className="h-4 w-4" aria-hidden="true" />
+                  <span>Bảng điều khiển quản trị</span>
                 </Link>
               )}
               <button
                 type="button"
                 onClick={handleLogout}
-                className="flex items-center gap-2 rounded-mm-btn px-3 py-2 text-left font-mm-ui text-sm font-medium text-mm-danger hover:bg-mm-danger-bg"
+                className="flex items-center gap-2 rounded-[var(--radius-md)] px-3 py-2 text-left text-sm font-medium text-[var(--color-danger)] hover:bg-[var(--color-danger-bg)]"
               >
-                <LogOut className="h-4 w-4" />
-                Đăng xuất
+                <LogOut className="h-4 w-4" aria-hidden="true" />
+                <span>Đăng xuất</span>
               </button>
             </div>
           </div>
