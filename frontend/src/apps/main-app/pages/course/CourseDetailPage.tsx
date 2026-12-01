@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import {
   Archive,
@@ -17,7 +17,10 @@ import {
   Edit3,
   FileCheck,
   FolderGit2,
+  ListTree,
   Lock,
+  PanelLeftClose,
+  PanelLeftOpen,
   Plus,
   Save,
   Send,
@@ -28,6 +31,9 @@ import {
   Unlock,
   Users,
 } from "lucide-react";
+import { DoodleIcon } from "@oreo-design/doodle-icons";
+import { RoughNotation } from "react-rough-notation";
+import rough from "roughjs";
 import { RichTextEditor } from "../../../../components/editors/RichTextEditor";
 import {
   AISurface,
@@ -81,7 +87,45 @@ const STATUS_BADGE: Record<CourseStatus, { label: string; variant: BadgeVariant 
 };
 
 const PAPER_INPUT_CLASS =
-  "w-full min-h-[44px] rounded-[var(--radius-sm)] border border-[var(--color-border-control)] bg-[var(--color-paper-white)] px-3 py-2 text-sm text-[var(--color-ink)] placeholder:text-[var(--color-muted-ink)] focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]/30 focus:border-[var(--color-focus)] disabled:bg-[var(--color-warm-sand)]/50 disabled:text-[var(--color-muted-ink)]";
+  "w-full min-h-[44px] rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--color-canvas)] px-3 py-2 text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]/25 focus:border-[var(--color-focus)] disabled:bg-[var(--color-sky-mist)]/60 disabled:text-[var(--ink-muted)]";
+
+const RoughStudyConnector: React.FC<{ active: boolean; seed: number }> = ({
+  active,
+  seed,
+}) => {
+  const svgRef = useRef<SVGSVGElement | null>(null);
+
+  useEffect(() => {
+    const svg = svgRef.current;
+    if (!svg) return;
+    while (svg.firstChild) {
+      svg.removeChild(svg.firstChild);
+    }
+    try {
+      const rc = rough.svg(svg);
+      const path = rc.path("M 12 2 C 8 14, 16 26, 12 38", {
+        stroke: active ? "#F58B05" : "#7FBBDD",
+        strokeWidth: active ? 2.4 : 1.8,
+        roughness: 1.35,
+        seed,
+      });
+      svg.appendChild(path);
+    } catch {
+      // Fallback safely in non-DOM test environments
+    }
+  }, [active, seed]);
+
+  return (
+    <svg
+      ref={svgRef}
+      width={24}
+      height={40}
+      viewBox="0 0 24 40"
+      aria-hidden="true"
+      className="mx-auto block shrink-0"
+    />
+  );
+};
 
 export const CourseDetailPage: React.FC = () => {
   const { courseId = "" } = useParams<{ courseId: string }>();
@@ -101,8 +145,10 @@ export const CourseDetailPage: React.FC = () => {
   const [securityQuiz, setSecurityQuiz] = useState<QuizSummaryResponse | null>(null);
   const [loading, setLoading] = useState(true);
 
-  // Reading environment preferences per EXPERIENCE.md §6.2
+  // Reading environment preferences per EXPERIENCE.md §6.2 & VISUAL-COMPOSITION.md §1.5
   const [readingMeasure, setReadingMeasure] = useState<ReadingMeasure>("70ch");
+  const [outlineOpen, setOutlineOpen] = useState(true);
+  const [activeLoIndex, setActiveLoIndex] = useState(0);
   const [aiPanelOpen, setAiPanelOpen] = useState(false);
 
   // Derive initial tab from pathname (e.g. /courses/:courseId/assignments) or ?tab= query
@@ -352,74 +398,117 @@ export const CourseDetailPage: React.FC = () => {
         </div>
       ) : (
         <div className="space-y-6">
-          {/* Course Metadata & Lifecycle Controls */}
-          <div className="flex flex-col justify-between gap-4 border-b border-[var(--color-border)] pb-4 lg:flex-row lg:items-center">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-paper-white)] px-2.5 py-0.5 font-mono text-xs font-medium text-[var(--color-ink)] tabular-nums">
-                {course.course_code} · {course.section_code}
-              </span>
-              <span className="font-mono text-xs text-[var(--color-muted-ink)] tabular-nums">
-                {course.semester} · {course.credits} tín chỉ
-              </span>
-              <RoleBadge role={course.my_role} />
-              <Badge variant={STATUS_BADGE[course.status].variant}>
-                {STATUS_BADGE[course.status].label}
-              </Badge>
-              {course.is_template && <Badge variant="citrus-lime">Môn mẫu</Badge>}
-            </div>
+          {/* Color-Blocked Editorial Hero (VISUAL-COMPOSITION.md §1.5) */}
+          <section
+            aria-label="Thông tin tổng quan học phần"
+            className="rounded-[var(--radius-xl)] border border-[var(--border-sky)] bg-[var(--color-sky-ice)] px-6 pt-6 pb-12 sm:px-8 sm:pt-7"
+          >
+            <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-end">
+              <div className="space-y-3 min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span
+                    translate="no"
+                    className="rounded-[var(--radius-sm)] border border-[var(--border-sky)] bg-[var(--color-canvas)] px-2.5 py-0.5 font-mono text-xs font-semibold text-[var(--ink-primary)] tabular-nums"
+                  >
+                    {course.course_code} · {course.section_code}
+                  </span>
+                  <span className="font-mono text-xs font-medium text-[var(--ink-secondary)] tabular-nums">
+                    {course.semester} · {course.credits} tín chỉ
+                  </span>
+                  <RoleBadge role={course.my_role} />
+                  <Badge variant={STATUS_BADGE[course.status].variant}>
+                    {STATUS_BADGE[course.status].label}
+                  </Badge>
+                  {course.is_template && <Badge variant="sunshine">Môn mẫu</Badge>}
+                </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              {canEdit && !course.is_template && (
-                <>
-                  {course.status === "UNPUBLISHED" && (
+                <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[var(--ink-primary)]">
+                  {course.name}
+                </h1>
+
+                <div className="flex flex-wrap items-center gap-4 text-xs font-medium text-[var(--ink-secondary)]">
+                  <span className="inline-flex items-center gap-1.5 font-mono tabular-nums">
+                    <Target className="h-3.5 w-3.5 text-[var(--ink-primary)]" />
+                    {course.learning_objectives.length} Chuẩn đầu ra (LO)
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 font-mono tabular-nums">
+                    <FolderGit2 className="h-3.5 w-3.5 text-[var(--ink-primary)]" />
+                    {assignments.length} Bài tập · {quizzes.length} Kiểm tra
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {canEdit && !course.is_template ? (
+                  <>
+                    {course.status === "UNPUBLISHED" && (
+                      <Button
+                        variant="primary"
+                        leftIcon={<CheckCircle2 className="h-4 w-4" />}
+                        onClick={() => setPendingStatusTarget("PUBLISHED")}
+                      >
+                        Xuất bản môn học
+                      </Button>
+                    )}
+                    {course.status === "PUBLISHED" && (
+                      <>
+                        <Button
+                          variant="primary"
+                          leftIcon={<Plus className="h-4 w-4" />}
+                          onClick={() => setAssignmentModalOpen(true)}
+                        >
+                          Tạo bài tập / Đồ án
+                        </Button>
+                        <Button
+                          variant="secondary"
+                          leftIcon={<Lock className="h-4 w-4" />}
+                          onClick={() => setPendingStatusTarget("ENROLLMENT_CLOSED")}
+                        >
+                          Đóng ghi danh
+                        </Button>
+                      </>
+                    )}
+                    {course.status === "ENROLLMENT_CLOSED" && (
+                      <Button
+                        variant="primary"
+                        leftIcon={<Unlock className="h-4 w-4" />}
+                        onClick={() => setPendingStatusTarget("PUBLISHED")}
+                      >
+                        Mở lại ghi danh
+                      </Button>
+                    )}
+                    {(course.status === "PUBLISHED" ||
+                      course.status === "ENROLLMENT_CLOSED") && (
+                      <Button
+                        variant="tertiary"
+                        leftIcon={<Archive className="h-4 w-4" />}
+                        onClick={() => setPendingStatusTarget("ARCHIVED")}
+                      >
+                        Lưu trữ môn
+                      </Button>
+                    )}
+                  </>
+                ) : (
+                  <Link to={`/courses/${course.id}/assignments`}>
                     <Button
                       variant="primary"
-                      leftIcon={<CheckCircle2 className="h-4 w-4" />}
-                      onClick={() => setPendingStatusTarget("PUBLISHED")}
+                      leftIcon={<FolderGit2 className="h-4 w-4" />}
                     >
-                      Xuất bản môn học
+                      Mở bài tập &amp; kiểm tra
                     </Button>
-                  )}
-                  {course.status === "PUBLISHED" && (
-                    <Button
-                      variant="secondary"
-                      leftIcon={<Lock className="h-4 w-4" />}
-                      onClick={() => setPendingStatusTarget("ENROLLMENT_CLOSED")}
-                    >
-                      Đóng ghi danh
-                    </Button>
-                  )}
-                  {course.status === "ENROLLMENT_CLOSED" && (
-                    <Button
-                      variant="secondary"
-                      leftIcon={<Unlock className="h-4 w-4" />}
-                      onClick={() => setPendingStatusTarget("PUBLISHED")}
-                    >
-                      Mở lại ghi danh
-                    </Button>
-                  )}
-                  {(course.status === "PUBLISHED" ||
-                    course.status === "ENROLLMENT_CLOSED") && (
-                    <Button
-                      variant="tertiary"
-                      leftIcon={<Archive className="h-4 w-4" />}
-                      onClick={() => setPendingStatusTarget("ARCHIVED")}
-                    >
-                      Lưu trữ môn
-                    </Button>
-                  )}
-                </>
-              )}
+                  </Link>
+                )}
+              </div>
             </div>
-          </div>
+          </section>
 
           {canEdit && course.status === "UNPUBLISHED" && (
-            <div className="flex flex-col justify-between gap-3 rounded-[var(--radius-md)] border border-[var(--color-warning-border)] bg-[var(--color-warning-bg)] px-4 py-3 text-sm text-[var(--color-warning)] sm:flex-row sm:items-center">
+            <div className="-mt-6 relative z-10 mx-1 sm:mx-3 flex flex-col justify-between gap-3 rounded-[var(--radius-lg)] border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-5 py-4 text-sm text-[var(--status-warning)] shadow-[var(--shadow-sm)] sm:flex-row sm:items-center">
               <div className="space-y-0.5">
-                <p className="font-semibold text-[var(--color-ink)]">
+                <p className="font-semibold text-[var(--ink-primary)]">
                   Môn học đang ở trạng thái Nháp
                 </p>
-                <p className="text-xs text-[var(--color-warning)]">
+                <p className="text-xs text-[var(--status-warning)]">
                   Sinh viên chưa thể nhập mã lớp để tham gia. Sau khi thêm ít nhất 1 Chuẩn đầu ra (CLO), hãy bấm <strong>Xuất bản môn học</strong> để mở lớp.
                 </p>
               </div>
@@ -448,424 +537,658 @@ export const CourseDetailPage: React.FC = () => {
             </div>
           )}
 
-          {/* Reading Environment: Syllabus & Learning Objectives (EXPERIENCE.md §6.2) */}
+          {/* Reading Environment: Syllabus, Interactive Study Map & Learning Objectives */}
           {activeTab === "overview" && (
             <div
-              className={`grid gap-6 items-start ${
-                aiPanelOpen ? "xl:grid-cols-[minmax(0,1fr)_21rem]" : "grid-cols-1"
-              }`}
+              className={`${
+                !(canEdit && course.status === "UNPUBLISHED") ? "-mt-6 relative z-10" : ""
+              } rounded-[var(--radius-xl)] border border-[var(--border-default)] bg-[var(--color-canvas)] p-4 sm:p-6 shadow-[var(--shadow-sm)]`}
             >
-              <div className="min-w-0 space-y-8">
-                {/* Dominant Reading Canvas */}
-                <section
-                  aria-label="Đề cương chi tiết môn học"
-                  className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-paper-white)] p-6 sm:p-8"
-                >
-                  <div className="mb-6 flex flex-col justify-between gap-4 border-b border-[var(--color-border)] pb-5 sm:flex-row sm:items-center">
-                    <div>
-                      <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--color-coral-text)]">
-                        Không gian đọc hiểu
-                      </p>
-                      <h2 className="mt-1 font-display text-2xl font-semibold text-[var(--color-ink)]">
-                        Đề cương chi tiết môn học
-                      </h2>
-                      <p className="mt-1 text-sm text-[var(--color-muted-ink)]">
-                        Thông tin học phần, số tín chỉ và nội dung đề cương giảng dạy
-                      </p>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2">
-                      {/* Adjustable Reading Width per EXPERIENCE.md §6.2 (60 / 70 / 80ch) */}
-                      <div
-                        className="inline-flex items-center rounded-[var(--radius-md)] border border-[var(--color-border-control)] bg-[var(--color-paper)] p-0.5"
-                        role="group"
-                        aria-label="Độ rộng khung đọc"
+              <div
+                className={`grid gap-6 items-start ${
+                  outlineOpen && aiPanelOpen
+                    ? "xl:grid-cols-[14rem_minmax(0,1fr)_20rem]"
+                    : outlineOpen
+                      ? "lg:grid-cols-[14rem_minmax(0,1fr)]"
+                      : aiPanelOpen
+                        ? "xl:grid-cols-[minmax(0,1fr)_21rem]"
+                        : "grid-cols-1"
+                }`}
+              >
+                {/* Collapsible Left Section Outline */}
+                {outlineOpen && (
+                  <aside
+                    aria-label="Mục lục học phần"
+                    className="rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--color-sky-whisper)] p-4 lg:sticky lg:top-20"
+                  >
+                    <div className="mb-3 flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-2.5">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[var(--ink-secondary)]">
+                        <ListTree className="h-3.5 w-3.5 text-[var(--ink-primary)]" />
+                        Mục lục
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setOutlineOpen(false)}
+                        aria-label="Thu gọn mục lục"
+                        className="rounded-[var(--radius-sm)] p-1 text-[var(--ink-secondary)] hover:bg-[var(--color-sky-mist)] hover:text-[var(--ink-primary)]"
                       >
-                        {(["60ch", "70ch", "80ch"] as const).map((measure) => (
-                          <button
-                            key={measure}
-                            type="button"
-                            onClick={() => setReadingMeasure(measure)}
-                            aria-pressed={readingMeasure === measure}
-                            className={`rounded-[var(--radius-sm)] px-2.5 py-1 font-mono text-xs font-medium transition-colors ${
-                              readingMeasure === measure
-                                ? "bg-[var(--color-paper-white)] text-[var(--color-ink)] shadow-xs"
-                                : "text-[var(--color-muted-ink)] hover:text-[var(--color-ink)]"
-                            }`}
+                        <PanelLeftClose className="h-4 w-4" />
+                      </button>
+                    </div>
+                    <nav aria-label="Điều hướng nhanh trong trang" className="space-y-1 text-sm">
+                      <a
+                        href="#course-syllabus"
+                        className="block rounded-[var(--radius-sm)] px-2.5 py-2 font-medium text-[var(--ink-primary)] hover:bg-[var(--color-sky-mist)] transition-colors"
+                      >
+                        1. Đề cương chi tiết
+                      </a>
+                      <a
+                        href="#course-study-map"
+                        className="block rounded-[var(--radius-sm)] px-2.5 py-2 font-medium text-[var(--ink-primary)] hover:bg-[var(--color-sky-mist)] transition-colors"
+                      >
+                        2. Bản đồ học tập (LO)
+                      </a>
+                      <a
+                        href="#course-lo-table"
+                        className="block rounded-[var(--radius-sm)] px-2.5 py-2 font-medium text-[var(--ink-primary)] hover:bg-[var(--color-sky-mist)] transition-colors"
+                      >
+                        3. Danh mục Chuẩn đầu ra
+                      </a>
+                    </nav>
+                  </aside>
+                )}
+
+                <div className="min-w-0 space-y-8">
+                  {/* Dominant Reading Canvas (~70ch, adjustable 60ch / 70ch / 80ch) */}
+                  <section
+                    id="course-syllabus"
+                    aria-label="Đề cương chi tiết môn học"
+                    className={`scroll-mt-20 rounded-[var(--radius-lg)] border border-[var(--border-sky)] p-6 sm:p-8 ${
+                      canEdit ? "bg-[var(--color-canvas)]" : "edu-dot-grid"
+                    }`}
+                  >
+                    <div className="mb-6 flex flex-col justify-between gap-4 border-b border-[var(--border-subtle)] bg-[var(--color-canvas)]/95 pb-5 sm:flex-row sm:items-center">
+                      <div>
+                        <p className="text-xs font-semibold uppercase tracking-wider text-[var(--ink-solar-text)]">
+                          Không gian đọc hiểu
+                        </p>
+                        <h2 className="mt-1 font-display text-2xl font-semibold text-[var(--ink-primary)]">
+                          Đề cương chi tiết môn học
+                        </h2>
+                        <p className="mt-1 text-sm text-[var(--ink-secondary)]">
+                          Thông tin học phần, số tín chỉ và nội dung đề cương giảng dạy
+                        </p>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        {!outlineOpen && (
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            aria-expanded={outlineOpen}
+                            leftIcon={<PanelLeftOpen className="h-3.5 w-3.5" />}
+                            onClick={() => setOutlineOpen(true)}
                           >
-                            {measure}
-                          </button>
-                        ))}
-                      </div>
+                            Mục lục
+                          </Button>
+                        )}
 
-                      {/* Collapsible Contextual AI Panel Toggle (closed by default) */}
-                      <Button
-                        variant={aiPanelOpen ? "primary" : "secondary"}
-                        size="sm"
-                        aria-expanded={aiPanelOpen}
-                        leftIcon={<Sparkles className="h-3.5 w-3.5" />}
-                        onClick={() => setAiPanelOpen((prev) => !prev)}
-                      >
-                        {aiPanelOpen ? "Ẩn trợ lý AI" : "Trợ lý AI"}
-                      </Button>
-
-                      {canEdit && (
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          leftIcon={<Copy className="h-3.5 w-3.5" />}
-                          onClick={() => setImportTplOpen(true)}
+                        {/* Adjustable Reading Width (60 / 70 / 80ch) */}
+                        <div
+                          className="inline-flex items-center rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--color-sky-whisper)] p-0.5"
+                          role="group"
+                          aria-label="Độ rộng khung đọc"
                         >
-                          Nạp từ Môn mẫu
+                          {(["60ch", "70ch", "80ch"] as const).map((measure) => (
+                            <button
+                              key={measure}
+                              type="button"
+                              onClick={() => setReadingMeasure(measure)}
+                              aria-pressed={readingMeasure === measure}
+                              className={`rounded-[var(--radius-sm)] px-2.5 py-1 font-mono text-xs font-medium transition-colors ${
+                                readingMeasure === measure
+                                  ? "bg-[var(--color-canvas)] text-[var(--ink-primary)] shadow-[var(--shadow-xs)]"
+                                  : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+                              }`}
+                            >
+                              {measure}
+                            </button>
+                          ))}
+                        </div>
+
+                        {/* Collapsible Contextual AI Panel Toggle (closed by default) */}
+                        <Button
+                          variant={aiPanelOpen ? "primary" : "secondary"}
+                          size="sm"
+                          aria-expanded={aiPanelOpen}
+                          leftIcon={<Sparkles className="h-3.5 w-3.5" />}
+                          onClick={() => setAiPanelOpen((prev) => !prev)}
+                        >
+                          {aiPanelOpen ? "Ẩn trợ lý AI" : "Trợ lý AI"}
                         </Button>
-                      )}
-                    </div>
-                  </div>
 
-                  {canEdit ? (
-                    <form
-                      onSubmit={handleSaveSyllabus}
-                      className={`mx-auto space-y-5 ${MEASURE_CLASS[readingMeasure]}`}
-                    >
-                      <div className="grid grid-cols-1 gap-4 sm:grid-cols-6">
-                        <div className="sm:col-span-3">
-                          <FormField label="Tên môn học" htmlFor="syllabus-name" required>
-                            <input
-                              id="syllabus-name"
-                              type="text"
-                              disabled={!canEdit}
-                              value={name}
-                              onChange={(e) => setName(e.target.value)}
-                              className={PAPER_INPUT_CLASS}
-                            />
-                          </FormField>
-                        </div>
-
-                        <div className="sm:col-span-2">
-                          <FormField label="Mã học phần" htmlFor="syllabus-course-code" required>
-                            <input
-                              id="syllabus-course-code"
-                              type="text"
-                              disabled
-                              value={course.course_code}
-                              className={`${PAPER_INPUT_CLASS} font-mono`}
-                            />
-                          </FormField>
-                        </div>
-
-                        <div className="sm:col-span-1">
-                          <FormField label="Số tín chỉ" htmlFor="syllabus-credits" required>
-                            <input
-                              id="syllabus-credits"
-                              type="number"
-                              min={1}
-                              max={6}
-                              disabled={!canEdit}
-                              value={credits}
-                              onChange={(e) => setCredits(Number(e.target.value))}
-                              className={`${PAPER_INPUT_CLASS} font-mono tabular-nums`}
-                            />
-                          </FormField>
-                        </div>
+                        {canEdit && (
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            leftIcon={<Copy className="h-3.5 w-3.5" />}
+                            onClick={() => setImportTplOpen(true)}
+                          >
+                            Nạp từ Môn mẫu
+                          </Button>
+                        )}
                       </div>
+                    </div>
 
-                      <FormField label="Nội dung đề cương và mục tiêu môn học">
+                    {canEdit ? (
+                      <form
+                        onSubmit={handleSaveSyllabus}
+                        className={`mx-auto space-y-5 ${MEASURE_CLASS[readingMeasure]}`}
+                      >
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-6">
+                          <div className="sm:col-span-3">
+                            <FormField label="Tên môn học" htmlFor="syllabus-name" required>
+                              <input
+                                id="syllabus-name"
+                                type="text"
+                                disabled={!canEdit}
+                                value={name}
+                                onChange={(e) => setName(e.target.value)}
+                                className={PAPER_INPUT_CLASS}
+                              />
+                            </FormField>
+                          </div>
+
+                          <div className="sm:col-span-2">
+                            <FormField label="Mã học phần" htmlFor="syllabus-course-code" required>
+                              <input
+                                id="syllabus-course-code"
+                                type="text"
+                                disabled
+                                translate="no"
+                                value={course.course_code}
+                                className={`${PAPER_INPUT_CLASS} font-mono`}
+                              />
+                            </FormField>
+                          </div>
+
+                          <div className="sm:col-span-1">
+                            <FormField label="Số tín chỉ" htmlFor="syllabus-credits" required>
+                              <input
+                                id="syllabus-credits"
+                                type="number"
+                                min={1}
+                                max={6}
+                                disabled={!canEdit}
+                                value={credits}
+                                onChange={(e) => setCredits(Number(e.target.value))}
+                                className={`${PAPER_INPUT_CLASS} font-mono tabular-nums`}
+                              />
+                            </FormField>
+                          </div>
+                        </div>
+
+                        <FormField label="Nội dung đề cương và mục tiêu môn học">
+                          <RichTextEditor
+                            value={syllabusHtml}
+                            onChange={setSyllabusHtml}
+                            readOnly={!canEdit}
+                          />
+                        </FormField>
+
+                        <div className="flex justify-end pt-2">
+                          <Button
+                            type="submit"
+                            variant="primary"
+                            loading={savingSyllabus}
+                            leftIcon={<Save className="h-4 w-4" />}
+                          >
+                            Lưu đề cương
+                          </Button>
+                        </div>
+                      </form>
+                    ) : (
+                      <article
+                        className={`mx-auto space-y-5 rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--color-canvas)] p-6 text-base leading-relaxed text-[var(--ink-primary)] shadow-[var(--shadow-xs)] ${MEASURE_CLASS[readingMeasure]}`}
+                      >
+                        <header className="space-y-1 border-b border-[var(--border-subtle)] pb-4">
+                          <h3 className="font-display text-xl font-semibold text-[var(--ink-primary)]">
+                            {course.name}
+                          </h3>
+                          <p
+                            translate="no"
+                            className="font-mono text-xs text-[var(--ink-secondary)] tabular-nums"
+                          >
+                            Mã học phần: {course.course_code} · {course.credits} tín chỉ · {course.semester}
+                          </p>
+                        </header>
                         <RichTextEditor
                           value={syllabusHtml}
                           onChange={setSyllabusHtml}
-                          readOnly={!canEdit}
+                          readOnly
                         />
-                      </FormField>
+                      </article>
+                    )}
+                  </section>
 
-                      <div className="flex justify-end pt-2">
-                        <Button
-                          type="submit"
-                          variant="primary"
-                          loading={savingSyllabus}
-                          leftIcon={<Save className="h-4 w-4" />}
-                        >
-                          Lưu đề cương
-                        </Button>
-                      </div>
-                    </form>
-                  ) : (
-                    <article
-                      className={`mx-auto space-y-5 text-base leading-relaxed text-[var(--color-ink)] ${MEASURE_CLASS[readingMeasure]}`}
+                  {/* Interactive Study Map / Milestone Rail (VISUAL-COMPOSITION.md §1.5) */}
+                  {course.learning_objectives.length > 0 && (
+                    <section
+                      id="course-study-map"
+                      aria-label="Bản đồ học tập và mốc chuẩn đầu ra"
+                      className="scroll-mt-20 rounded-[var(--radius-lg)] border border-[var(--border-sky)] bg-[var(--color-sky-whisper)] p-6 sm:p-7"
                     >
-                      <header className="space-y-1 border-b border-[var(--color-border)] pb-4">
-                        <h3 className="font-display text-2xl font-semibold text-[var(--color-ink)]">
-                          {course.name}
-                        </h3>
-                        <p className="font-mono text-xs text-[var(--color-muted-ink)] tabular-nums">
-                          Mã học phần: {course.course_code} · {course.credits} tín chỉ · {course.semester}
-                        </p>
-                      </header>
-                      <RichTextEditor
-                        value={syllabusHtml}
-                        onChange={setSyllabusHtml}
-                        readOnly
-                      />
-                    </article>
-                  )}
-                </section>
+                      <div className="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-[var(--border-subtle)] pb-4">
+                        <div className="flex items-start gap-3">
+                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-md)] border border-[var(--border-sky)] bg-[var(--color-canvas)] text-[var(--ink-primary)]">
+                            <DoodleIcon
+                              name="flag"
+                              size={22}
+                              strokeWidth={2}
+                              aria-hidden="true"
+                            />
+                          </div>
+                          <div>
+                            <span className="hand-note text-base">Lộ trình chinh phục học phần</span>
+                            <h2 className="font-display text-xl font-semibold text-[var(--ink-primary)]">
+                              <RoughNotation
+                                type="underline"
+                                show
+                                color="#F58B05"
+                                strokeWidth={2}
+                                padding={2}
+                                iterations={1}
+                              >
+                                Bản đồ học tập &amp; Chuẩn đầu ra
+                              </RoughNotation>
+                            </h2>
+                          </div>
+                        </div>
+                        <Badge variant="sunshine">
+                          <span className="font-mono tabular-nums">
+                            Chặng {Math.min(activeLoIndex + 1, course.learning_objectives.length)} /{" "}
+                            {course.learning_objectives.length}
+                          </span>
+                        </Badge>
+                      </div>
 
-                {/* Learning Objectives Section */}
-                <section
-                  aria-label="Danh mục Chuẩn đầu ra (LO)"
-                  className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-paper-white)] overflow-hidden"
-                >
-                  <div className="flex flex-col justify-between gap-3 border-b border-[var(--color-border)] px-6 py-5 sm:flex-row sm:items-center">
-                    <div>
-                      <h2 className="font-display text-xl font-semibold text-[var(--color-ink)]">
-                        Danh mục Chuẩn đầu ra (LO)
-                      </h2>
-                      <p className="mt-1 text-sm text-[var(--color-muted-ink)]">
-                        Quản lý các chuẩn đầu ra học phần theo thang nhận thức Bloom
-                      </p>
-                    </div>
+                      <ol className="space-y-1">
+                        {course.learning_objectives.map((lo, idx) => {
+                          const isSelected = idx === activeLoIndex;
+                          const isReached = idx <= activeLoIndex;
+                          const isLast = idx === course.learning_objectives.length - 1;
 
-                    {canEdit && (
-                      <Button
-                        variant="primary"
-                        leftIcon={<Plus className="h-4 w-4" />}
-                        onClick={() => {
-                          setEditingLo(null);
-                          setLoModalOpen(true);
-                        }}
-                      >
-                        Thêm chuẩn đầu ra
-                      </Button>
-                    )}
-                  </div>
-
-                  {course.learning_objectives.length === 0 ? (
-                    <div className="p-10">
-                      <EmptyState
-                        icon={<Target className="h-6 w-6 text-[var(--color-coral-text)]" />}
-                        title="Chưa có chuẩn đầu ra"
-                        description="Môn học chưa có chuẩn đầu ra nào. Cần ít nhất 1 LO trước khi xuất bản."
-                      />
-                    </div>
-                  ) : (
-                    <div className="overflow-x-auto">
-                      <table className="w-full border-collapse text-left">
-                        <thead>
-                          <tr className="border-b border-[var(--color-border)] bg-[var(--color-warm-sand)]/50 text-xs font-semibold text-[var(--color-muted-ink)]">
-                            <th className="px-6 py-3">STT</th>
-                            <th className="px-6 py-3">Mã LO</th>
-                            <th className="px-6 py-3">Tên chuẩn đầu ra</th>
-                            <th className="px-6 py-3">Mức Bloom</th>
-                            <th className="px-6 py-3">Trọng số (%)</th>
-                            {canEdit && <th className="px-6 py-3 text-right">Thao tác</th>}
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-[var(--color-border)] text-sm">
-                          {course.learning_objectives.map((lo, idx) => (
-                            <tr
-                              key={lo.id}
-                              className="transition-colors hover:bg-[var(--color-paper)]/60"
-                            >
-                              <td className="px-6 py-3.5 font-mono text-xs text-[var(--color-muted-ink)] tabular-nums">
-                                {idx + 1}
-                              </td>
-                              <td className="px-6 py-3.5 font-mono text-xs font-semibold text-[var(--color-ink)]">
-                                {lo.code}
-                              </td>
-                              <td className="px-6 py-3.5 text-[var(--color-ink)]">
-                                <p className="leading-relaxed">{lo.description}</p>
-                                {lo.detail_description && (
-                                  <p className="mt-0.5 text-xs text-[var(--color-muted-ink)]">
-                                    {lo.detail_description}
-                                  </p>
+                          return (
+                            <li key={lo.id} className="grid grid-cols-[2.5rem_minmax(0,1fr)] gap-3 sm:gap-4">
+                              {/* Left Milestone Node + RoughJS Connector */}
+                              <div className="flex flex-col items-center">
+                                <button
+                                  type="button"
+                                  onClick={() => setActiveLoIndex(idx)}
+                                  aria-expanded={isSelected}
+                                  aria-label={`Chọn chặng ${lo.code}`}
+                                  className={`btn-tactile flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 font-mono text-xs font-bold tabular-nums transition-colors ${
+                                    isSelected
+                                      ? "border-[var(--color-navy)] bg-[var(--color-solar)] text-[var(--ink-on-solar)] shadow-[var(--shadow-xs)]"
+                                      : isReached
+                                        ? "border-[var(--color-solar)] bg-[var(--color-sunshine)] text-[var(--ink-primary)]"
+                                        : "border-[var(--color-cerulean)] bg-[var(--color-canvas)] text-[var(--ink-secondary)] hover:border-[var(--ink-primary)]"
+                                  }`}
+                                >
+                                  {idx + 1}
+                                </button>
+                                {!isLast && (
+                                  <RoughStudyConnector
+                                    active={idx < activeLoIndex}
+                                    seed={101 + idx * 17}
+                                  />
                                 )}
-                              </td>
-                              <td className="px-6 py-3.5">
-                                <BloomBadge level={lo.bloom_level} />
-                              </td>
-                              <td className="px-6 py-3.5 font-mono text-xs text-[var(--color-muted-ink)] tabular-nums">
-                                {lo.weight_percent !== null && lo.weight_percent !== undefined
-                                  ? `${lo.weight_percent}%`
-                                  : "—"}
-                              </td>
-                              {canEdit && (
-                                <td className="px-6 py-3.5 text-right">
-                                  <div className="inline-flex items-center gap-1">
-                                    <button
-                                      type="button"
-                                      title="Di chuyển lên"
-                                      aria-label="Di chuyển lên"
-                                      disabled={idx === 0 || reordering}
-                                      onClick={() => handleMoveLo(idx, -1)}
-                                      className="rounded-[var(--radius-sm)] p-1.5 text-[var(--color-muted-ink)] hover:bg-[var(--color-warm-sand)] hover:text-[var(--color-ink)] disabled:opacity-30"
-                                    >
-                                      <ArrowUp className="h-4 w-4" />
-                                    </button>
-                                    <button
-                                      type="button"
-                                      title="Di chuyển xuống"
-                                      aria-label="Di chuyển xuống"
-                                      disabled={
-                                        idx === course.learning_objectives.length - 1 ||
-                                        reordering
-                                      }
-                                      onClick={() => handleMoveLo(idx, 1)}
-                                      className="rounded-[var(--radius-sm)] p-1.5 text-[var(--color-muted-ink)] hover:bg-[var(--color-warm-sand)] hover:text-[var(--color-ink)] disabled:opacity-30"
-                                    >
-                                      <ArrowDown className="h-4 w-4" />
-                                    </button>
-                                    <button
-                                      type="button"
-                                      title="Chỉnh sửa"
-                                      aria-label="Chỉnh sửa"
-                                      onClick={() => {
-                                        setEditingLo(lo);
-                                        setLoModalOpen(true);
-                                      }}
-                                      className="rounded-[var(--radius-sm)] p-1.5 text-[var(--color-cobalt)] hover:bg-[var(--color-info-bg)]"
-                                    >
-                                      <Edit3 className="h-4 w-4" />
-                                    </button>
-                                    <button
-                                      type="button"
-                                      title="Xóa chuẩn đầu ra"
-                                      aria-label="Xóa chuẩn đầu ra"
-                                      onClick={() => setDeletingLo(lo)}
-                                      className="rounded-[var(--radius-sm)] p-1.5 text-[var(--color-danger)] hover:bg-[var(--color-danger-bg)]"
-                                    >
-                                      <Trash2 className="h-4 w-4" />
-                                    </button>
-                                  </div>
-                                </td>
-                              )}
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
-                </section>
-              </div>
+                              </div>
 
-              {/* Collapsible Contextual AI / Socratic Panel (closed by default per EXPERIENCE.md §6.2) */}
-              {aiPanelOpen && (
-                <aside aria-label="Trợ lý đọc hiểu AI" className="xl:sticky xl:top-20">
-                  <AISurface
-                    title="Gợi ý đọc hiểu & chuẩn đầu ra"
-                    subtitle="Hỗ trợ ngữ cảnh"
-                    label="AI"
-                    evidence={
-                      <span>
-                        Tổng hợp từ đề cương và {course.learning_objectives.length} chuẩn đầu ra (LO) của học phần {course.course_code}.
-                      </span>
-                    }
+                              {/* Right Milestone Card */}
+                              <div className="pb-2">
+                                <div
+                                  className={`rounded-[var(--radius-lg)] border transition-colors ${
+                                    isSelected
+                                      ? "border-[var(--border-sky)] bg-[var(--color-canvas)] p-5 shadow-[var(--shadow-sm)]"
+                                      : "border-[var(--border-subtle)] bg-[var(--color-canvas)]/80 px-4 py-3 hover:border-[var(--color-cerulean)]"
+                                  }`}
+                                >
+                                  <button
+                                    type="button"
+                                    onClick={() => setActiveLoIndex(idx)}
+                                    aria-expanded={isSelected}
+                                    className="flex w-full flex-wrap items-center justify-between gap-2 text-left"
+                                  >
+                                    <div className="flex flex-wrap items-center gap-2">
+                                      <span
+                                        translate="no"
+                                        className="rounded-[var(--radius-sm)] bg-[var(--color-sky-mist)] px-2 py-0.5 font-mono text-xs font-bold text-[var(--ink-primary)]"
+                                      >
+                                        {lo.code}
+                                      </span>
+                                      <BloomBadge level={lo.bloom_level} />
+                                      {lo.weight_percent !== null &&
+                                        lo.weight_percent !== undefined && (
+                                          <span className="font-mono text-xs font-medium text-[var(--ink-secondary)] tabular-nums">
+                                            {lo.weight_percent}%
+                                          </span>
+                                        )}
+                                    </div>
+                                    <span className="text-xs font-semibold text-[var(--color-sky-link)]">
+                                      {isSelected ? "Đang xem" : "Mở chi tiết"}
+                                    </span>
+                                  </button>
+
+                                  <p
+                                    className={`mt-2 text-sm leading-relaxed text-[var(--ink-primary)] ${
+                                      isSelected ? "font-semibold" : "line-clamp-2"
+                                    }`}
+                                  >
+                                    {lo.description}
+                                  </p>
+
+                                  {isSelected && lo.detail_description && (
+                                    <div className="mt-4 pl-2">
+                                      <RoughNotation
+                                        type="bracket"
+                                        brackets={["left"]}
+                                        show
+                                        color="#7FBBDD"
+                                        strokeWidth={2.5}
+                                        padding={6}
+                                        iterations={1}
+                                      >
+                                        <div className="rounded-[var(--radius-md)] bg-[var(--color-sky-whisper)] px-4 py-3 text-xs leading-relaxed text-[var(--ink-secondary)]">
+                                          <p className="mb-1 flex items-center gap-1.5 font-semibold text-[var(--ink-primary)]">
+                                            <DoodleIcon
+                                              name="bulb"
+                                              size={16}
+                                              strokeWidth={2}
+                                              aria-hidden="true"
+                                            />
+                                            <span>Ghi chú giảng viên</span>
+                                          </p>
+                                          <p>{lo.detail_description}</p>
+                                        </div>
+                                      </RoughNotation>
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+                            </li>
+                          );
+                        })}
+                      </ol>
+                    </section>
+                  )}
+
+                  {/* Clean Learning Objectives Data Table (Rule 5: Zero Doodles Inside Tables) */}
+                  <section
+                    id="course-lo-table"
+                    aria-label="Danh mục Chuẩn đầu ra (LO)"
+                    className="scroll-mt-20 rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--color-canvas)] overflow-hidden"
                   >
-                    <p>
-                      Tập trung đối chiếu mục tiêu đề cương với từng chuẩn đầu ra để xác định mức độ nhận thức cần đạt trước khi làm bài tập.
-                    </p>
-                    {course.learning_objectives.length > 0 ? (
-                      <ul className="mt-2 space-y-1.5 text-xs">
-                        {course.learning_objectives.slice(0, 4).map((lo) => (
-                          <li key={lo.id} className="flex items-start gap-2">
-                            <span className="font-mono font-semibold text-[var(--color-ai)] shrink-0">
-                              {lo.code}
-                            </span>
-                            <span className="text-[var(--color-ink)] line-clamp-2">
-                              {lo.description}
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
+                    <div className="flex flex-col justify-between gap-3 border-b border-[var(--border-subtle)] bg-[var(--color-sky-whisper)] px-6 py-5 sm:flex-row sm:items-center">
+                      <div>
+                        <h2 className="font-display text-xl font-semibold text-[var(--ink-primary)]">
+                          Danh mục Chuẩn đầu ra (LO)
+                        </h2>
+                        <p className="mt-1 text-sm text-[var(--ink-secondary)]">
+                          Quản lý các chuẩn đầu ra học phần theo thang nhận thức Bloom
+                        </p>
+                      </div>
+
+                      {canEdit && (
+                        <Button
+                          variant="primary"
+                          leftIcon={<Plus className="h-4 w-4" />}
+                          onClick={() => {
+                            setEditingLo(null);
+                            setLoModalOpen(true);
+                          }}
+                        >
+                          Thêm chuẩn đầu ra
+                        </Button>
+                      )}
+                    </div>
+
+                    {course.learning_objectives.length === 0 ? (
+                      <div className="p-10">
+                        <EmptyState
+                          icon={<Target className="h-6 w-6 text-[var(--ink-solar-text)]" />}
+                          title="Chưa có chuẩn đầu ra"
+                          description="Môn học chưa có chuẩn đầu ra nào. Cần ít nhất 1 LO trước khi xuất bản."
+                        />
+                      </div>
                     ) : (
-                      <p className="mt-2 text-xs text-[var(--color-muted-ink)]">
-                        Học phần chưa có danh sách LO để gợi ý chi tiết.
-                      </p>
+                      <div className="overflow-x-auto">
+                        <table className="w-full border-collapse text-left">
+                          <thead>
+                            <tr className="border-b border-[var(--border-default)] bg-[var(--color-sky-whisper)] text-xs font-semibold uppercase tracking-wide text-[var(--ink-secondary)]">
+                              <th className="px-6 py-3">STT</th>
+                              <th className="px-6 py-3">Mã LO</th>
+                              <th className="px-6 py-3">Tên chuẩn đầu ra</th>
+                              <th className="px-6 py-3">Mức Bloom</th>
+                              <th className="px-6 py-3">Trọng số (%)</th>
+                              {canEdit && <th className="px-6 py-3 text-right">Thao tác</th>}
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-[var(--border-subtle)] text-sm">
+                            {course.learning_objectives.map((lo, idx) => (
+                              <tr
+                                key={lo.id}
+                                className="transition-colors hover:bg-[var(--color-sky-whisper)]"
+                              >
+                                <td className="px-6 py-3.5 font-mono text-xs text-[var(--ink-secondary)] tabular-nums">
+                                  {idx + 1}
+                                </td>
+                                <td
+                                  translate="no"
+                                  className="px-6 py-3.5 font-mono text-xs font-semibold text-[var(--ink-primary)]"
+                                >
+                                  {lo.code}
+                                </td>
+                                <td className="px-6 py-3.5 text-[var(--ink-primary)]">
+                                  <p className="leading-relaxed">{lo.description}</p>
+                                  {lo.detail_description && (
+                                    <p className="mt-0.5 text-xs text-[var(--ink-secondary)]">
+                                      {lo.detail_description}
+                                    </p>
+                                  )}
+                                </td>
+                                <td className="px-6 py-3.5">
+                                  <BloomBadge level={lo.bloom_level} />
+                                </td>
+                                <td className="px-6 py-3.5 font-mono text-xs text-[var(--ink-secondary)] tabular-nums">
+                                  {lo.weight_percent !== null && lo.weight_percent !== undefined
+                                    ? `${lo.weight_percent}%`
+                                    : "—"}
+                                </td>
+                                {canEdit && (
+                                  <td className="px-6 py-3.5 text-right">
+                                    <div className="inline-flex items-center gap-1">
+                                      <button
+                                        type="button"
+                                        title="Di chuyển lên"
+                                        aria-label="Di chuyển lên"
+                                        disabled={idx === 0 || reordering}
+                                        onClick={() => handleMoveLo(idx, -1)}
+                                        className="rounded-[var(--radius-sm)] p-1.5 text-[var(--ink-secondary)] hover:bg-[var(--color-sky-mist)] hover:text-[var(--ink-primary)] disabled:opacity-30"
+                                      >
+                                        <ArrowUp className="h-4 w-4" />
+                                      </button>
+                                      <button
+                                        type="button"
+                                        title="Di chuyển xuống"
+                                        aria-label="Di chuyển xuống"
+                                        disabled={
+                                          idx === course.learning_objectives.length - 1 ||
+                                          reordering
+                                        }
+                                        onClick={() => handleMoveLo(idx, 1)}
+                                        className="rounded-[var(--radius-sm)] p-1.5 text-[var(--ink-secondary)] hover:bg-[var(--color-sky-mist)] hover:text-[var(--ink-primary)] disabled:opacity-30"
+                                      >
+                                        <ArrowDown className="h-4 w-4" />
+                                      </button>
+                                      <button
+                                        type="button"
+                                        title="Chỉnh sửa"
+                                        aria-label="Chỉnh sửa"
+                                        onClick={() => {
+                                          setEditingLo(lo);
+                                          setLoModalOpen(true);
+                                        }}
+                                        className="rounded-[var(--radius-sm)] p-1.5 text-[var(--color-sky-link)] hover:bg-[var(--color-sky-mist)]"
+                                      >
+                                        <Edit3 className="h-4 w-4" />
+                                      </button>
+                                      <button
+                                        type="button"
+                                        title="Xóa chuẩn đầu ra"
+                                        aria-label="Xóa chuẩn đầu ra"
+                                        onClick={() => setDeletingLo(lo)}
+                                        className="rounded-[var(--radius-sm)] p-1.5 text-[var(--status-danger)] hover:bg-[var(--status-danger-bg)]"
+                                      >
+                                        <Trash2 className="h-4 w-4" />
+                                      </button>
+                                    </div>
+                                  </td>
+                                )}
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
                     )}
-                  </AISurface>
-                </aside>
-              )}
+                  </section>
+                </div>
+
+                {/* Collapsible Contextual AI / Socratic Panel (closed by default) */}
+                {aiPanelOpen && (
+                  <aside aria-label="Trợ lý đọc hiểu AI" className="xl:sticky xl:top-20">
+                    <AISurface
+                      title="Gợi ý đọc hiểu & chuẩn đầu ra"
+                      subtitle="Hỗ trợ ngữ cảnh"
+                      label="AI"
+                      evidence={
+                        <span>
+                          Tổng hợp từ đề cương và {course.learning_objectives.length} chuẩn đầu ra (LO) của học phần {course.course_code}.
+                        </span>
+                      }
+                    >
+                      <p>
+                        Tập trung đối chiếu mục tiêu đề cương với từng chuẩn đầu ra để xác định mức độ nhận thức cần đạt trước khi làm bài tập.
+                      </p>
+                      {course.learning_objectives.length > 0 ? (
+                        <ul className="mt-2 space-y-1.5 text-xs">
+                          {course.learning_objectives.slice(0, 4).map((lo) => (
+                            <li key={lo.id} className="flex items-start gap-2">
+                              <span className="font-mono font-semibold text-[var(--color-ai)] shrink-0">
+                                {lo.code}
+                              </span>
+                              <span className="text-[var(--ink-primary)] line-clamp-2">
+                                {lo.description}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="mt-2 text-xs text-[var(--ink-secondary)]">
+                          Học phần chưa có danh sách LO để gợi ý chi tiết.
+                        </p>
+                      )}
+                    </AISurface>
+                  </aside>
+                )}
+              </div>
             </div>
           )}
 
-          {/* Assignments & Quizzes Tab */}
+          {/* Assignments & Quizzes Tab (Clean Data List — Zero Doodles) */}
           {activeTab === "assignments" && (
-            <div className="space-y-6">
+            <div
+              className={`${
+                !(canEdit && course.status === "UNPUBLISHED") ? "-mt-6 relative z-10" : ""
+              } space-y-6 rounded-[var(--radius-xl)] border border-[var(--border-default)] bg-[var(--color-canvas)] p-5 sm:p-6 shadow-[var(--shadow-sm)]`}
+            >
               {/* Summary Strip */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <div className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-paper-white)] p-5">
+                <div className="rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--color-sky-whisper)] p-5">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-[var(--color-muted-ink)] uppercase tracking-wider">
+                    <span className="text-xs font-semibold text-[var(--ink-secondary)] uppercase tracking-wider">
                       Tổng số mục
                     </span>
-                    <span className="p-2 rounded-[var(--radius-sm)] bg-[var(--color-warm-sand)] text-[var(--color-ink)]">
+                    <span className="p-2 rounded-[var(--radius-sm)] bg-[var(--color-sky-mist)] text-[var(--ink-primary)]">
                       <FolderGit2 className="h-4 w-4" />
                     </span>
                   </div>
-                  <div className="mt-2 text-2xl font-bold font-mono text-[var(--color-ink)] tabular-nums">
+                  <div className="mt-2 text-2xl font-bold font-mono text-[var(--ink-primary)] tabular-nums">
                     {assignments.length + quizzes.length}
                   </div>
-                  <p className="mt-1 text-xs text-[var(--color-muted-ink)]">
+                  <p className="mt-1 text-xs text-[var(--ink-secondary)]">
                     {assignments.length} bài tập &middot; {quizzes.length} bài kiểm tra
                   </p>
                 </div>
 
-                <div className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-paper-white)] p-5">
+                <div className="rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--color-sky-whisper)] p-5">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-[var(--color-coral-text)] uppercase tracking-wider">
+                    <span className="text-xs font-semibold text-[var(--ink-solar-text)] uppercase tracking-wider">
                       Đang mở (Active)
                     </span>
-                    <span className="p-2 rounded-[var(--radius-sm)] bg-[var(--color-warning-bg)] text-[var(--color-warning)]">
+                    <span className="p-2 rounded-[var(--radius-sm)] bg-[var(--status-warning-bg)] text-[var(--status-warning)]">
                       <Clock className="h-4 w-4" />
                     </span>
                   </div>
-                  <div className="mt-2 text-2xl font-bold font-mono text-[var(--color-ink)] tabular-nums">
+                  <div className="mt-2 text-2xl font-bold font-mono text-[var(--ink-primary)] tabular-nums">
                     {
                       assignments.filter(
                         (a) => a.is_published && new Date(a.due_date) > new Date()
                       ).length
                     }
                   </div>
-                  <p className="mt-1 text-xs text-[var(--color-warning)]">
+                  <p className="mt-1 text-xs text-[var(--status-warning)]">
                     Chưa đến hạn nộp bài
                   </p>
                 </div>
 
-                <div className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-paper-white)] p-5">
+                <div className="rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--color-sky-whisper)] p-5">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-semibold text-[var(--color-ai)] uppercase tracking-wider">
                       Vấn đáp Viva AI
                     </span>
-                    <span className="p-2 rounded-[var(--radius-sm)] bg-[var(--color-soft-lavender)] text-[var(--color-ai)]">
+                    <span className="p-2 rounded-[var(--radius-sm)] bg-[var(--color-sky-mist)] text-[var(--color-ai)]">
                       <ShieldCheck className="h-4 w-4" />
                     </span>
                   </div>
-                  <div className="mt-2 text-2xl font-bold font-mono text-[var(--color-ink)] tabular-nums">
+                  <div className="mt-2 text-2xl font-bold font-mono text-[var(--ink-primary)] tabular-nums">
                     {assignments.filter((a) => a.is_viva_required).length}
                   </div>
-                  <p className="mt-1 text-xs text-[var(--color-muted-ink)]">
+                  <p className="mt-1 text-xs text-[var(--ink-secondary)]">
                     Bảo vệ liêm chính chống gian lận
                   </p>
                 </div>
 
-                <div className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-paper-white)] p-5">
+                <div className="rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--color-sky-whisper)] p-5">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-[var(--color-muted-ink)] uppercase tracking-wider">
+                    <span className="text-xs font-semibold text-[var(--ink-secondary)] uppercase tracking-wider">
                       Phiên bản bài nộp
                     </span>
-                    <span className="p-2 rounded-[var(--radius-sm)] bg-[var(--color-info-bg)] text-[var(--color-cobalt)]">
+                    <span className="p-2 rounded-[var(--radius-sm)] bg-[var(--status-info-bg)] text-[var(--status-info)]">
                       <FileCheck className="h-4 w-4" />
                     </span>
                   </div>
-                  <div className="mt-2 text-2xl font-bold font-mono text-[var(--color-ink)] tabular-nums">
+                  <div className="mt-2 text-2xl font-bold font-mono text-[var(--ink-primary)] tabular-nums">
                     {assignments.reduce((sum, a) => sum + (a.submission_count || 0), 0)}
                   </div>
-                  <p className="mt-1 text-xs text-[var(--color-muted-ink)]">
+                  <p className="mt-1 text-xs text-[var(--ink-secondary)]">
                     Đã nộp trên toàn khóa
                   </p>
                 </div>
               </div>
 
               {/* Main Content Panel */}
-              <div className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-paper-white)] p-6 sm:p-7 space-y-6">
+              <div className="rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--color-canvas)] p-6 sm:p-7 space-y-6">
                 <div className="flex flex-col justify-between gap-4 border-b border-[var(--color-border)] pb-5 sm:flex-row sm:items-center">
                   <div>
                     <h2 className="font-display text-xl font-semibold text-[var(--color-ink)]">
