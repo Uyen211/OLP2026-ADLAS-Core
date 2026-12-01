@@ -25,13 +25,6 @@ export const GradebookPage: React.FC = () => {
   const [detail, setDetail] = useState<{student:StudentGrade; breakdown:CalculationBreakdown} | null>(null);
   const dialogRef = useRef<HTMLElement | null>(null);
   const [showStructure, setShowStructure] = useState(false);
-  const [groupName, setGroupName] = useState("");
-  const [groupWeight, setGroupWeight] = useState("0");
-  const [groupScope, setGroupScope] = useState<GradeCategoryKey>("assignments");
-  const [manualGroupId, setManualGroupId] = useState("");
-  const [manualTitle, setManualTitle] = useState("");
-  const [manualMax, setManualMax] = useState("10");
-  const [manualSubweight, setManualSubweight] = useState("");
   const [groupWeights, setGroupWeights] = useState<Record<string,string>>({});
   const [groupSettings, setGroupSettings] = useState<Record<string,{category_scope:GradeCategoryKey;distribution_mode:"EQUAL"|"CUSTOM"|"MULTIPLIER";drop_lowest_count:number;is_hurdle:boolean;hurdle_min_score:number|null;is_active:boolean}>>({});
   const [categoryWeights, setCategoryWeights] = useState<Record<GradeCategoryKey,string>>({assignments:"0",attendance:"0",final:"0",midterm:"0"});
@@ -96,18 +89,6 @@ export const GradebookPage: React.FC = () => {
     finally { setBusy(false); }
   };
 
-  const addGroup = async () => {
-    if (!data || groupName.trim().length < 2) { setError("Tên nhóm điểm cần có ít nhất 2 ký tự."); return; }
-    setBusy(true); setError("");
-    try {
-      const groups = [...data.groups.map(({id,version,group_name})=>({id,version,group_name,...groupSettings[id],weight_percent:Number(groupWeights[id] ?? 0)})), {group_name:groupName.trim(),category_scope:groupScope,weight_percent:Number(groupWeight),distribution_mode:"EQUAL" as const,drop_lowest_count:0,is_hurdle:false,hurdle_min_score:4,is_active:true}];
-      const categories=data.categories.map(category=>({...category,weight_percent:Number(categoryWeights[category.category_key]??0)}));
-      await gradebookService.updateStructure(courseId,{expected_version:data.structure_version,categories,groups});
-      setGroupName("");setGroupWeight("0");await load();setNotice("Đã thêm nhóm điểm vào cấu trúc nháp.");
-    } catch(e) { setError(e instanceof ApiError ? e.message : "Không lưu được nhóm điểm."); }
-    finally {setBusy(false);}
-  };
-
   const saveWeights = async () => {
     if (!data) return;
     setBusy(true);setError("");
@@ -118,25 +99,6 @@ export const GradebookPage: React.FC = () => {
       await load();setNotice("Đã lưu trọng số nhóm điểm.");
     } catch(e) { setError(e instanceof ApiError ? e.message : "Không lưu được trọng số."); }
     finally {setBusy(false);}
-  };
-
-  const addManualColumn = async () => {
-    const group=data?.groups.find(item=>item.id===manualGroupId && item.is_active);
-    if (!group || manualTitle.trim().length < 2) { setError("Chọn nhóm đang hoạt động và nhập tên đầu điểm ít nhất 2 ký tự."); return; }
-    const payload:{item_type:string;title:string;max_points:number;weight_within_group?:number;multiplier?:number}={item_type:"MANUAL",title:manualTitle.trim(),max_points:Number(manualMax)};
-    if(group.distribution_mode==="CUSTOM") payload.weight_within_group=Number(manualSubweight);
-    if(group.distribution_mode==="MULTIPLIER") payload.multiplier=Number(manualSubweight);
-    setBusy(true);setError("");
-    try { await gradebookService.createColumn(courseId,group.id,payload);setManualTitle("");setManualSubweight("");await load();setNotice("Đã thêm cột điểm chấm tay."); }
-    catch(e) { setError(e instanceof ApiError ? e.message : "Không thể thêm cột điểm. Kiểm tra tỷ lệ/hệ số trong nhóm."); }
-    finally {setBusy(false);}
-  };
-
-  const saveColumnDistribution = async (columnId:string, version:number, mode:"CUSTOM"|"MULTIPLIER", raw:string) => {
-    const value=Number(raw);
-    if(!Number.isFinite(value)||value<=0||value>1000){setError("Tỷ lệ hoặc hệ số phải là số dương hợp lệ.");return;}
-    try { await gradebookService.updateColumn(courseId,columnId,{expected_version:version,...(mode==="CUSTOM"?{weight_within_group:value}:{multiplier:value})});setError("");setNotice("Đã lưu phân bổ cột điểm.");await load(); }
-    catch(e) { setError(e instanceof ApiError ? e.message : "Không lưu được phân bổ cột. Kiểm tra tổng tỷ lệ nhóm."); }
   };
 
   const showBreakdown = async (student: StudentGrade) => {
@@ -184,7 +146,124 @@ export const GradebookPage: React.FC = () => {
       </section>
       <MmCard padding="md" className="!rounded-xl"><div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="font-mm-display text-lg font-semibold text-[#0F2236]">Công bố điểm</h2><p className="mt-1 text-sm text-mm-text-secondary">Cột mới mặc định ẩn. Thay đổi được ghi audit; yêu cầu thông báo được đưa vào outbox.</p></div><span className={`rounded-full px-3 py-1 text-xs font-semibold ${publication?.is_locked?"bg-amber-100 text-amber-900":"bg-slate-100 text-slate-700"}`}>{publication?.is_locked?"Sổ đã khóa":"Sổ đang mở"}</span></div><div className="mt-4 grid gap-2 md:grid-cols-2 xl:grid-cols-3">{(publication?.columns??[]).map(column=><div key={column.column_id} className="flex min-w-0 items-center justify-between gap-3 rounded-lg border border-mm-border p-3"><div className="min-w-0"><p className="truncate text-sm font-semibold text-[#0F2236]">{column.title}</p><p className="mt-1 text-xs text-mm-text-secondary">{column.graded_count}/{column.total_students} đã có điểm · {column.is_muted?"Đang ẩn":"Đã công bố"}</p></div><MmButton variant="secondary" size="sm" disabled={busy||publication?.is_locked} aria-label={`${column.is_muted?"Công bố":"Ẩn lại"} ${column.title}`} onClick={()=>{setNotifyStudents(true);setConfirmColumn({id:column.column_id,title:column.title,version:column.version,muted:column.is_muted});}}>{column.is_muted?<><BellRing size={14}/>Công bố</>:<><BellOff size={14}/>Ẩn lại</>}</MmButton></div>)}{!publication?.columns.length&&<p className="text-sm text-mm-text-secondary">Chưa có cột điểm để công bố.</p>}</div></MmCard>
       <div className="flex justify-end"><MmButton variant="secondary" onClick={()=>setShowStructure(value=>!value)} disabled={publication?.is_locked} aria-expanded={showStructure}>{showStructure ? "Đóng cấu hình" : "Cấu hình nhóm điểm"}</MmButton></div>
-      {showStructure && !publication?.is_locked && <MmCard padding="md" className="!rounded-xl"><h2 className="font-mm-display text-lg font-semibold text-[#0F2236]">Cấu hình trọng số nhóm</h2><p className="mt-1 text-sm text-mm-text-secondary">Lưu cấu trúc từng phần khi cần. Nhóm có dữ liệu được lưu trữ thay vì xóa.</p><div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{data?.categories.map(category=><label key={category.category_key} className="rounded-lg border border-mm-border p-3 text-sm font-semibold text-[#0F2236]">{categoryLabels[category.category_key]}<span className="mt-2 flex items-center gap-2"><input aria-label={`Trọng số ${categoryLabels[category.category_key]}`} type="number" min="0" max="100" step="0.1" value={categoryWeights[category.category_key]??"0"} onChange={event=>setCategoryWeights(current=>({...current,[category.category_key]:event.target.value}))} className="min-h-11 w-full rounded-md border border-mm-border px-3 text-base tabular-nums"/><span>%</span></span></label>)}</div><p className="mt-2 text-xs text-mm-text-secondary">Đã phân bổ: {data?.categories.reduce((sum,category)=>sum+Number(categoryWeights[category.category_key]??0),0).toFixed(2)}% / 100%</p><p className="mt-4 font-semibold text-[#0F2236]">Nhóm đầu điểm · group weights bên trong từng category phải đủ 100%</p><div className="mt-3 space-y-2">{(data?.groups ?? []).map(group=><div key={group.id} className="grid items-center gap-3 rounded-lg border border-mm-border p-3 sm:grid-cols-[1fr_140px]"><div><p className="font-medium text-[#0F2236]">{group.group_name}</p><p className="text-xs text-mm-text-secondary">{group.is_active ? "Đang dùng" : "Đã lưu trữ"}</p><div className="mt-2 grid gap-2 sm:grid-cols-2">{(["assignments","attendance","final","midterm"] as const).map(scope=><button key={scope} type="button" aria-pressed={(groupSettings[group.id]?.category_scope ?? group.category_scope)===scope} onClick={()=>setGroupSettings(current=>({...current,[group.id]:{...current[group.id],category_scope:scope}}))} className={`min-h-10 rounded-md border px-3 text-xs font-semibold ${(groupSettings[group.id]?.category_scope ?? group.category_scope)===scope?"border-[#7FBBDD] bg-[#eaf6fa] text-[#0F2236]":"border-mm-border text-mm-text-secondary"}`}>{categoryLabels[scope]}</button>)}</div><div className="mt-2 flex flex-wrap items-center gap-3"><label className="text-xs text-mm-text-secondary">Phân bổ<select value={groupSettings[group.id]?.distribution_mode ?? group.distribution_mode} onChange={e=>setGroupSettings(current=>({...current,[group.id]:{...current[group.id],distribution_mode:e.target.value as "EQUAL"|"CUSTOM"|"MULTIPLIER"}}))} className="ml-2 min-h-10 rounded-md border border-mm-border bg-white px-2 text-sm text-[#0F2236]"><option value="EQUAL">Chia đều</option><option value="CUSTOM">Tỷ lệ riêng</option><option value="MULTIPLIER">Hệ số</option></select></label><label className="text-xs text-mm-text-secondary">Bỏ điểm thấp nhất<input aria-label={`Số cột bỏ thấp nhất trong ${group.group_name}`} type="number" min="0" max="100" value={groupSettings[group.id]?.drop_lowest_count ?? group.drop_lowest_count} onChange={e=>setGroupSettings(current=>({...current,[group.id]:{...current[group.id],drop_lowest_count:Number(e.target.value)}}))} className="ml-2 min-h-10 w-16 rounded-md border border-mm-border px-2 text-sm tabular-nums text-[#0F2236]"/></label><label className="flex min-h-10 items-center gap-2 text-xs text-mm-text-secondary"><input type="checkbox" checked={groupSettings[group.id]?.is_hurdle ?? group.is_hurdle} onChange={e=>setGroupSettings(current=>({...current,[group.id]:{...current[group.id],is_hurdle:e.target.checked}}))} className="h-4 w-4 accent-[#F58B05]"/>Điểm liệt</label>{(groupSettings[group.id]?.is_hurdle ?? group.is_hurdle) && <label className="text-xs text-mm-text-secondary">Ngưỡng<input type="number" min="1" max="5" step="0.1" value={groupSettings[group.id]?.hurdle_min_score ?? group.hurdle_min_score ?? 4} onChange={e=>setGroupSettings(current=>({...current,[group.id]:{...current[group.id],hurdle_min_score:Number(e.target.value)}}))} className="ml-2 min-h-10 w-20 rounded-md border border-mm-border px-2 text-base tabular-nums text-[#0F2236]"/></label>}<label className="flex min-h-10 items-center gap-2 text-xs font-semibold text-mm-text-secondary"><input type="checkbox" checked={groupSettings[group.id]?.is_active ?? group.is_active} onChange={e=>setGroupSettings(current=>({...current,[group.id]:{...current[group.id],is_active:e.target.checked}}))} className="h-4 w-4 accent-[#F58B05]"/>Đang sử dụng</label></div></div><label className="text-xs font-semibold text-mm-text-secondary">Trọng số (%)<input type="number" min="0" max="100" value={groupWeights[group.id] ?? group.weight_percent} disabled={!group.is_active} onChange={e=>setGroupWeights(items=>({...items,[group.id]:e.target.value}))} className="mt-1 min-h-11 w-full rounded-md border border-mm-border px-3 text-base tabular-nums text-[#0F2236] focus:border-[#7FBBDD] focus:outline-none focus:ring-2 focus:ring-[#7FBBDD]/30"/></label></div>)}</div>{(data?.groups ?? []).filter(group=>group.is_active && group.distribution_mode!=="EQUAL").map(group=><section key={`columns-${group.id}`} className="mt-4 rounded-lg border border-mm-border p-3"><h3 className="font-semibold text-[#0F2236]">Phân bổ cột · {group.group_name}</h3><p className="mt-1 text-xs text-mm-text-secondary">{group.distribution_mode==="CUSTOM"?`Tổng tỷ lệ hiện tại: ${group.allocated_percent}% / 100%`:"Mỗi cột cần một hệ số dương."}</p><div className="mt-2 grid gap-2">{group.columns.filter(column=>column.is_active).map(column=><label key={column.id} className="grid items-center gap-2 text-sm sm:grid-cols-[1fr_140px]"><span className="text-[#0F2236]">{column.title} <span className="text-xs text-mm-text-secondary">· tối đa {column.max_points}</span></span><input type="number" min="0.1" step="0.1" key={`${column.id}-${column.version}`} defaultValue={group.distribution_mode==="CUSTOM"?column.weight_within_group ?? "":column.multiplier ?? ""} placeholder={group.distribution_mode==="CUSTOM"?"Tỷ lệ %":"Hệ số"} onBlur={event=>{const old=group.distribution_mode==="CUSTOM"?column.weight_within_group:column.multiplier;if(event.target.value!==String(old ?? ""))void saveColumnDistribution(column.id,column.version,group.distribution_mode as "CUSTOM"|"MULTIPLIER",event.target.value);}} className="min-h-11 rounded-md border border-mm-border px-3 text-base tabular-nums text-[#0F2236]"/></label>)}</div></section>)}<div className="mt-4 grid gap-3 rounded-lg border border-[#cfe8ef] bg-[#f5fbfd] p-4 sm:grid-cols-2 lg:grid-cols-[1fr_2fr_120px_140px_auto] lg:items-end"><label className="text-xs font-semibold text-mm-text-secondary">Nhóm điểm<select value={manualGroupId} onChange={e=>setManualGroupId(e.target.value)} className="mt-1 min-h-11 w-full rounded-md border border-mm-border bg-white px-3 text-base text-[#0F2236]"><option value="">Chọn nhóm</option>{(data?.groups ?? []).filter(group=>group.is_active).map(group=><option key={group.id} value={group.id}>{group.group_name} · {group.distribution_mode}</option>)}</select></label><label className="text-xs font-semibold text-mm-text-secondary">Tên đầu điểm thủ công<input value={manualTitle} onChange={e=>setManualTitle(e.target.value)} placeholder="Ví dụ: Thuyết trình" className="mt-1 min-h-11 w-full rounded-md border border-mm-border px-3 text-base text-[#0F2236]"/></label><label className="text-xs font-semibold text-mm-text-secondary">Thang điểm<input type="number" min="0.1" step="0.1" value={manualMax} onChange={e=>setManualMax(e.target.value)} className="mt-1 min-h-11 w-full rounded-md border border-mm-border px-3 text-base tabular-nums text-[#0F2236]"/></label>{data?.groups.find(group=>group.id===manualGroupId)?.distribution_mode!=="EQUAL" && <label className="text-xs font-semibold text-mm-text-secondary">{data?.groups.find(group=>group.id===manualGroupId)?.distribution_mode==="CUSTOM"?"Tỷ lệ (%)":"Hệ số"}<input type="number" min="0.1" step="0.1" value={manualSubweight} onChange={e=>setManualSubweight(e.target.value)} className="mt-1 min-h-11 w-full rounded-md border border-mm-border px-3 text-base tabular-nums text-[#0F2236]"/></label>}<MmButton onClick={()=>void addManualColumn()} disabled={busy}>Thêm cột</MmButton></div><div className="mt-4 flex flex-wrap items-end gap-3 border-t border-mm-border pt-4"><label className="min-w-48 flex-1 text-xs font-semibold text-mm-text-secondary">Tên nhóm mới<input value={groupName} onChange={e=>setGroupName(e.target.value)} placeholder="Ví dụ: Bài tập" className="mt-1 min-h-11 w-full rounded-md border border-mm-border px-3 text-base text-[#0F2236] focus:border-[#7FBBDD] focus:outline-none focus:ring-2 focus:ring-[#7FBBDD]/30"/></label><label className="w-32 text-xs font-semibold text-mm-text-secondary">Trọng số (%)<input type="number" min="0" max="100" value={groupWeight} onChange={e=>setGroupWeight(e.target.value)} className="mt-1 min-h-11 w-full rounded-md border border-mm-border px-3 text-base tabular-nums text-[#0F2236] focus:border-[#7FBBDD] focus:outline-none focus:ring-2 focus:ring-[#7FBBDD]/30"/></label><label className="w-40 text-xs font-semibold text-mm-text-secondary">Phân loại<select value={groupScope} onChange={e=>setGroupScope(e.target.value as GradeCategoryKey)} className="mt-1 min-h-11 w-full rounded-md border border-mm-border bg-white px-3 text-base text-[#0F2236] focus:border-[#7FBBDD] focus:outline-none focus:ring-2 focus:ring-[#7FBBDD]/30"><option value="assignments">Bài tập</option><option value="attendance">Chuyên cần</option><option value="final">Cuối kỳ</option><option value="midterm">Giữa kỳ</option></select></label><MmButton onClick={()=>void addGroup()} disabled={busy}>Thêm nhóm</MmButton><MmButton variant="secondary" onClick={()=>void saveWeights()} disabled={busy || !data}>Lưu trọng số</MmButton></div></MmCard>}
+      {showStructure && !publication?.is_locked && (
+        <MmCard padding="md" className="!rounded-xl space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="font-mm-display text-lg font-semibold text-[#0F2236]">
+                Cấu hình trọng số 4 nhóm điểm
+              </h2>
+              <p className="mt-1 text-sm text-[#4A5F75]">
+                Tổng trọng số của 4 nhóm điểm (Bài tập, Chuyên cần, Giữa kỳ, Cuối kỳ) phải bằng 100%.
+              </p>
+            </div>
+            <MmButton variant="brand" size="sm" onClick={() => void saveWeights()} disabled={busy || !data}>
+              Lưu trọng số
+            </MmButton>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            {data?.categories.map((category) => (
+              <label
+                key={category.category_key}
+                className="rounded-xl border border-[rgba(15,34,54,0.12)] bg-[#F5FBFD] p-4 text-sm font-semibold text-[#0F2236]"
+              >
+                {categoryLabels[category.category_key]}
+                <span className="mt-2 flex items-center gap-2">
+                  <input
+                    aria-label={`Trọng số ${categoryLabels[category.category_key]}`}
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="0.1"
+                    value={categoryWeights[category.category_key] ?? "0"}
+                    onChange={(event) =>
+                      setCategoryWeights((current) => ({
+                        ...current,
+                        [category.category_key]: event.target.value,
+                      }))
+                    }
+                    className="min-h-11 w-full rounded-[10px] border border-[rgba(15,34,54,0.2)] bg-white px-3 text-base font-mono tabular-nums"
+                  />
+                  <span>%</span>
+                </span>
+              </label>
+            ))}
+          </div>
+
+          <p className="text-xs font-medium text-[#4A5F75]">
+            Đã phân bổ:{" "}
+            <strong className="font-mono text-[#0F2236]">
+              {data?.categories
+                .reduce((sum, category) => sum + Number(categoryWeights[category.category_key] ?? 0), 0)
+                .toFixed(2)}
+              %
+            </strong>{" "}
+            / 100%
+          </p>
+
+          {/* Bảng thống kê phân bổ đầu điểm theo từng nhóm */}
+          <div className="border-t border-[rgba(15,34,54,0.08)] pt-4">
+            <h3 className="text-sm font-bold text-[#0F2236] mb-3">
+              Thống kê các đầu điểm đang tính cho từng nhóm
+            </h3>
+            <div className="overflow-x-auto rounded-xl border border-[rgba(15,34,54,0.12)]">
+              <table className="w-full border-collapse text-left text-xs">
+                <thead>
+                  <tr className="bg-[#F8FAFC] border-b border-[rgba(15,34,54,0.12)] font-semibold text-[#0F2236]">
+                    <th className="py-3 px-4 w-[22%]">Nhóm điểm</th>
+                    <th className="py-3 px-4 w-[18%]">Trọng số tổng</th>
+                    <th className="py-3 px-4 w-[60%]">Các đầu điểm thành phần &amp; Trọng số trong nhóm</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[rgba(15,34,54,0.08)]">
+                  {data?.categories.map((cat) => {
+                    const catGroups = (data?.groups ?? []).filter(
+                      (g) => g.category_scope === cat.category_key && g.is_active
+                    );
+                    const catCols = catGroups.flatMap((g) => g.columns ?? []);
+                    return (
+                      <tr key={cat.category_key} className="hover:bg-[#F5FBFD]">
+                        <td className="py-3 px-4 font-semibold text-[#0F2236]">
+                          {categoryLabels[cat.category_key]}
+                        </td>
+                        <td className="py-3 px-4 font-mono font-bold text-[#0F2236]">
+                          {categoryWeights[cat.category_key] ?? cat.weight_percent}%
+                        </td>
+                        <td className="py-3 px-4">
+                          {catCols.length === 0 ? (
+                            <span className="text-[#4A5F75] italic">
+                              {cat.category_key === "attendance"
+                                ? "Tính tự động từ dữ liệu Điểm danh QR/PIN"
+                                : "Chưa có đầu điểm nào được gán vào nhóm này"}
+                            </span>
+                          ) : (
+                            <div className="flex flex-wrap gap-2">
+                              {catCols.map((col) => (
+                                <span
+                                  key={col.id}
+                                  className="inline-flex items-center gap-1.5 rounded-full bg-[#EAF6FA] border border-[#7FBBDD] px-3 py-1 text-xs font-medium text-[#0F2236]"
+                                >
+                                  <span>{col.title}</span>
+                                  <strong className="font-mono text-[#0284C7]">
+                                    {col.weight_within_group != null
+                                      ? `${col.weight_within_group}%`
+                                      : "Chia đều"}
+                                  </strong>
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </MmCard>
+      )}
       <MmCard padding="none" className="!overflow-hidden !rounded-xl">
         <div className="flex flex-col justify-between gap-3 border-b border-mm-border p-4 sm:flex-row sm:items-center"><div><h2 className="font-mm-display text-lg font-semibold text-[#0F2236]">Danh sách sinh viên</h2><p className="mt-1 text-sm text-mm-text-secondary">Trọng số hiện tại: <strong className="tabular-nums">{data?.total_weight ?? 0}%</strong>{data && !data.is_ready && " · Cần hoàn chỉnh cấu trúc 100% để tính tổng kết."}</p></div><label className="relative block w-full sm:max-w-xs"><span className="sr-only">Tìm sinh viên</span><Search size={16} className="absolute left-3 top-3 text-mm-text-muted"/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Tìm tên, mã hoặc email" className="min-h-11 w-full rounded-lg border border-mm-border bg-white pl-9 pr-3 text-base text-[#0F2236] placeholder:text-mm-text-muted focus:border-[#7FBBDD] focus:outline-none focus:ring-2 focus:ring-[#7FBBDD]/30"/></label></div>
         {busy && !data ? <div className="p-10 text-center text-sm text-mm-text-secondary" role="status">Đang tải sổ điểm…</div> : !students.length ? <div className="p-10 text-center"><p className="font-semibold text-[#0F2236]">{query ? "Không tìm thấy sinh viên" : "Chưa có sinh viên đang học"}</p><p className="mt-1 text-sm text-mm-text-secondary">{query ? "Thử tìm theo tên hoặc mã sinh viên khác." : "Sinh viên trong danh sách môn học sẽ xuất hiện tại đây."}</p></div> : <> <div className="space-y-3 p-3 lg:hidden">{students.map(student=><MmCard key={student.user_id} padding="sm" className="!rounded-xl !shadow-none"><button type="button" onClick={()=>void showBreakdown(student)} className="flex min-h-11 w-full items-center justify-between gap-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7FBBDD]"><span><span className="block font-semibold text-[#0F2236]">{student.full_name}</span><span className="text-xs text-mm-text-secondary">{student.user_code || student.email}</span></span><span className="text-right"><strong className="block tabular-nums text-[#0F2236]">{scoreText(student.total_score_10)}</strong><span className="text-xs text-mm-text-secondary">{student.is_provisional?"Tạm tính":student.letter_grade ?? "Đã tính"}</span></span></button><div className="mt-3 divide-y divide-mm-border">{columns.map(col=>{const cell=student.cells[col.id];return <label key={col.id} className="flex min-h-12 items-center justify-between gap-3 py-2 text-sm"><span className="min-w-0"><span className="block truncate font-medium text-[#0F2236]">{col.title}</span><span className="text-xs text-mm-text-secondary">{col.groupName} · tối đa {col.max_points}</span></span><input type="number" min="0" max={col.max_points} step="0.1" disabled={publication?.is_locked} defaultValue={cell?.official_score ?? ""} key={`${student.user_id}-${col.id}-${cell?.version ?? 0}`} onBlur={event=>{const old=cell?.official_score==null?"":String(cell.official_score);if(event.target.value!==old)void saveScore(student,col.id,event.target.value);}} className="min-h-11 w-24 shrink-0 rounded-md border border-mm-border bg-white px-2 text-base tabular-nums text-[#0F2236] focus:border-[#7FBBDD] focus:outline-none focus:ring-2 focus:ring-[#7FBBDD]/30" aria-label={`${col.title}, điểm của ${student.full_name}`}/></label>;})}<div className="space-y-2 py-3">{data?.categories.map(category=><div key={category.category_key} className="flex justify-between text-sm"><span>{categoryLabels[category.category_key]} ({category.weight_percent}%)</span><span className="tabular-nums">{scoreText(student.category_scores[category.category_key])}</span></div>)}</div></div></MmCard>)}</div><div className="hidden max-h-[68vh] overflow-auto lg:block" role="region" aria-label="Bảng điểm, cuộn trong vùng này để xem thêm cột" tabIndex={0}><table className="w-full min-w-[760px] border-separate border-spacing-0 text-left text-sm"><thead className="sticky top-0 z-10 bg-[#f5fbfd] text-xs text-mm-text-secondary"><tr><th scope="col" className="sticky left-0 z-20 min-w-56 border-b border-r border-mm-border bg-[#f5fbfd] px-4 py-3">Sinh viên</th>{columns.map(col=><th scope="col" key={col.id} className="min-w-32 border-b border-mm-border px-3 py-3"><span className="block font-semibold text-[#0F2236]">{col.title}</span><span className="mt-1 block">{col.groupName} · tối đa {col.max_points}</span></th>)}{data?.categories.map(category=><th scope="col" key={category.category_key} className="min-w-28 border-b border-mm-border px-3 py-3">{categoryLabels[category.category_key]}<span className="mt-1 block">{category.weight_percent}%</span></th>)}<th scope="col" className="sticky right-0 z-20 min-w-28 border-b border-l border-mm-border bg-[#f5fbfd] px-3 py-3">Tổng kết</th></tr></thead><tbody>{students.map(student=><tr key={student.user_id} className="group hover:bg-[#f5fbfd]"><th scope="row" className="sticky left-0 z-[1] border-b border-r border-mm-border bg-white px-4 py-3 group-hover:bg-[#f5fbfd]"><button type="button" onClick={()=>void showBreakdown(student)} className="block min-h-11 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7FBBDD]"><span className="block font-semibold text-[#0F2236]">{student.full_name}</span><span className="mt-1 block text-xs font-normal text-mm-text-secondary">{student.user_code || student.email}</span></button></th>{columns.map(col=>{const cell=student.cells[col.id];return <td key={col.id} className="border-b border-mm-border px-3 py-2"><label className="sr-only" htmlFor={`${student.user_id}-${col.id}`}>{col.title}, điểm của {student.full_name}</label><input id={`${student.user_id}-${col.id}`} type="number" min="0" max={col.max_points} step="0.1" disabled={publication?.is_locked} defaultValue={cell?.official_score ?? ""} key={`${student.user_id}-${col.id}-${cell?.version ?? 0}`} onBlur={e=>{const old=cell?.official_score == null ? "" : String(cell.official_score);if(e.target.value!==old)void saveScore(student,col.id,e.target.value);}} className="min-h-11 w-24 rounded-md border border-transparent bg-transparent px-2 text-base tabular-nums text-[#0F2236] hover:border-mm-border focus:border-[#7FBBDD] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#7FBBDD]/30" aria-describedby={`${student.user_id}-${col.id}-scale`}/><span id={`${student.user_id}-${col.id}-scale`} className="sr-only">Điểm tối đa {col.max_points}</span></td>;})}{data?.categories.map(category=><td key={category.category_key} className="border-b border-mm-border px-3 py-3 tabular-nums">{scoreText(student.category_scores[category.category_key])}</td>)}<td className="sticky right-0 border-b border-l border-mm-border bg-white px-3 py-3 group-hover:bg-[#f5fbfd]"><span className="font-semibold tabular-nums text-[#0F2236]">{scoreText(student.total_score_10)}</span><span className="mt-1 block text-xs text-mm-text-secondary">{student.is_provisional ? "Tạm tính" : student.letter_grade ?? "Đã tính"}</span></td></tr>)}</tbody></table></div></>}

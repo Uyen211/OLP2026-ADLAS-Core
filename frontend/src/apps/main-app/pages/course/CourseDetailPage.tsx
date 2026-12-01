@@ -11,7 +11,6 @@ import {
   ArrowLeft,
   ArrowUp,
   CheckCircle2,
-  ClipboardCheck,
   ClipboardList,
   Clock,
   Copy,
@@ -22,7 +21,6 @@ import {
   Plus,
   Save,
   Send,
-  ShieldCheck,
   Target,
   Trash2,
   Unlock,
@@ -696,17 +694,6 @@ export const CourseDetailPage: React.FC = () => {
 
                 <div className="rounded-xl border border-[rgba(15,34,54,0.12)] bg-white p-5 shadow-sm">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-[#0F2236] uppercase tracking-wider">Vấn đáp Viva AI</span>
-                    <span className="p-2 rounded-lg bg-[#FFC22F]/20 text-[#7A4100]"><ShieldCheck className="h-4 w-4" /></span>
-                  </div>
-                  <div className="mt-2 text-2xl font-bold font-mono text-[#0F2236]">
-                    {assignments.filter(a => a.is_viva_required).length}
-                  </div>
-                  <p className="mt-1 text-xs text-[#4A5F75]">Bảo vệ liêm chính chống gian lận</p>
-                </div>
-
-                <div className="rounded-xl border border-[rgba(15,34,54,0.12)] bg-white p-5 shadow-sm">
-                  <div className="flex items-center justify-between">
                     <span className="text-xs font-semibold text-[#4A5F75] uppercase tracking-wider">Phiên bản bài nộp</span>
                     <span className="p-2 rounded-lg bg-[#EAF6FA] text-[#0F2236]"><FileCheck className="h-4 w-4" /></span>
                   </div>
@@ -730,14 +717,6 @@ export const CourseDetailPage: React.FC = () => {
                   </div>
                   {canEdit && (
                     <div className="flex flex-wrap items-center gap-2.5">
-                      <button
-                        type="button"
-                        onClick={() => setQuizModalOpen(true)}
-                        className="inline-flex items-center gap-2 px-4 py-2.5 rounded-[10px] font-semibold text-sm border border-[rgba(15,34,54,0.2)] bg-white text-[#0F2236] hover:bg-[#F5FBFD] hover:border-[#7FBBDD] transition-colors shadow-sm"
-                      >
-                        <ClipboardCheck className="h-4 w-4 text-[#4A5F75]" />
-                        <span>Tạo bài kiểm tra</span>
-                      </button>
                       <button
                         type="button"
                         onClick={() => setAssignmentModalOpen(true)}
@@ -810,12 +789,6 @@ export const CourseDetailPage: React.FC = () => {
                                   {isDraft && (
                                     <span className="inline-flex items-center rounded-full bg-[#F1F5F9] px-2.5 py-1 text-xs font-medium text-[#4A5F75] border border-[rgba(15,34,54,0.12)]">
                                       Bản nháp
-                                    </span>
-                                  )}
-                                  {item.is_viva_required && (
-                                    <span className="inline-flex items-center gap-1 rounded-full bg-[#FFC22F]/25 px-3 py-1 text-xs font-semibold text-[#7A4100] border border-[#F58B05]/50">
-                                      <ShieldCheck className="h-3.5 w-3.5" />
-                                      Viva Vấn đáp ({item.viva_question_count} câu)
                                     </span>
                                   )}
                                 </div>

@@ -283,6 +283,9 @@ class QuizCreate(BaseModel):
     matrix_config: List[QuizMatrixRuleSchema] = Field(default_factory=list)
     question_ids: List[uuid.UUID] = Field(default_factory=list)
     grade_group_id: Optional[uuid.UUID] = None
+    grade_category: Optional[str] = Field("assignments", description="assignments, midterm, final, or practice")
+    weight_percent: Optional[Decimal] = Field(None, ge=0, le=100)
+    is_graded: bool = True
     grade_multiplier: Decimal = Decimal("1.00")
     selection_mode: str = "manual"  # manual, random_draw
     draw_rules: List[DrawRuleSchema] = Field(default_factory=list)

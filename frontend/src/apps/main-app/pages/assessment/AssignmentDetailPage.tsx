@@ -19,7 +19,6 @@ import {
   History,
   Lock,
   ShieldCheck,
-  Sparkles,
   UploadCloud,
   Users,
 } from "lucide-react";
@@ -358,7 +357,6 @@ export const AssignmentDetailPage: React.FC = () => {
       ? assignment.submissions[0]
       : undefined;
   const latestSubmissionMilestone = milestones.find((item) => item.id === latestSubmission?.milestone_id);
-  const assignmentVivaRequired = Boolean(assignment.is_viva_required || milestones.some((item) => item.is_viva_required));
   const vivaCardVisible = latestSubmission
     ? Boolean(assignment.is_viva_required || latestSubmissionMilestone?.is_viva_required)
     : Boolean(assignment.is_viva_required || milestones.find((item) => item.id === selectedMilestoneId)?.is_viva_required);
@@ -424,31 +422,12 @@ export const AssignmentDetailPage: React.FC = () => {
 
         {/* Minimalist Academic Badges */}
         <div className="flex flex-wrap items-center gap-2">
-          {assignmentVivaRequired && (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#F58B05]/40 bg-[#FFFBEB] px-3 py-1 text-xs font-semibold text-[#B45309]">
-              <Sparkles className="h-3.5 w-3.5 text-[#F58B05]" />
-              <span>Vấn đáp Viva ({assignment.viva_question_count || 3} câu)</span>
+          {assignment.is_group_assignment && (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#7FBBDD] bg-[#EAF6FA] px-3 py-1 text-xs font-semibold text-[#0F2236]">
+              <Users className="h-3.5 w-3.5" />
+              <span>Đồ án / Bài tập nhóm</span>
             </span>
           )}
-          <span
-            className={clsx(
-              "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold",
-              assignment.ai_policy_level === "GREEN"
-                ? "border-[rgba(21,128,61,0.28)] bg-[#ECFDF5] text-[#15803D]"
-                : assignment.ai_policy_level === "RED"
-                ? "border-[rgba(185,28,28,0.28)] bg-[#FEF2F2] text-[#B91C1C]"
-                : "border-[rgba(245,139,5,0.45)] bg-[#FFFBEB] text-[#B45309]"
-            )}
-          >
-            <Bot className="h-3.5 w-3.5" />
-            <span>
-              {assignment.ai_policy_level === "GREEN"
-                ? "Chính sách AI: Xanh (Tự do kèm khai báo)"
-                : assignment.ai_policy_level === "RED"
-                ? "Chính sách AI: Đỏ (Cấm sử dụng AI)"
-                : "Chính sách AI: Vàng (Có điều kiện & khai báo)"}
-            </span>
-          </span>
         </div>
       </div>
 

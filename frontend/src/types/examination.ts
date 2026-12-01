@@ -150,6 +150,9 @@ export interface QuizCreate {
   shuffle_questions: boolean;
   shuffle_options: boolean;
   snapshot_mode: boolean;
+  grade_category?: string;
+  weight_percent?: number;
+  is_graded?: boolean;
   matrix_config: QuizMatrixRule[];
   question_ids: string[];
 }

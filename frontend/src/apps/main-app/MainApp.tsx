@@ -98,10 +98,10 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) =
 };
 
 export const MainApp: React.FC = () => {
-  const { accessToken, setMe, clearSession } = useAuthStore();
+  const { accessToken, me, setMe, clearSession } = useAuthStore();
 
   useEffect(() => {
-    if (!accessToken) return;
+    if (!accessToken || me) return;
     authService
       .getMe()
       .then((profile) => setMe(profile))
@@ -110,7 +110,7 @@ export const MainApp: React.FC = () => {
           clearSession();
         }
       });
-  }, [accessToken, setMe, clearSession]);
+  }, [accessToken, me, setMe, clearSession]);
 
   return (
     <div className="min-h-screen bg-[#F5FBFD] text-[#0F2236]">

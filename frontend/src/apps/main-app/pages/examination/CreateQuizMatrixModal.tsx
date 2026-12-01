@@ -69,6 +69,8 @@ export const CreateQuizMatrixModal: React.FC<CreateQuizMatrixModalProps> = ({
   const [strictModeEnabled, setStrictModeEnabled] = useState(true);
   const [shuffleQuestions, setShuffleQuestions] = useState(true);
   const [shuffleOptions, setShuffleOptions] = useState(true);
+  const [gradeCategory, setGradeCategory] = useState<"assignments" | "midterm" | "final" | "NONE">("midterm");
+  const [weightPercent, setWeightPercent] = useState(100);
   const [rows, setRows] = useState<MatrixRowDraft[]>([]);
   const [loading, setLoading] = useState(false);
   const [bannerError, setBannerError] = useState<string | null>(null);
@@ -177,6 +179,9 @@ export const CreateQuizMatrixModal: React.FC<CreateQuizMatrixModalProps> = ({
         shuffle_questions: shuffleQuestions,
         shuffle_options: shuffleOptions,
         snapshot_mode: true,
+        grade_category: gradeCategory === "NONE" ? "practice" : gradeCategory,
+        weight_percent: gradeCategory === "NONE" ? 0 : weightPercent,
+        is_graded: gradeCategory !== "NONE",
         matrix_config: rows.map((r) => ({
           bank_id: r.bank_id,
           bloom_level: r.bloom_level || null,
@@ -242,6 +247,34 @@ export const CreateQuizMatrixModal: React.FC<CreateQuizMatrixModalProps> = ({
             className={mmInputClass(false)}
           />
         </FormField>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 rounded-xl border border-[#7FBBDD]/60 bg-[#F5FBFD] p-3.5">
+          <FormField label="Tính vào loại điểm" htmlFor="quiz-grade-category">
+            <select
+              id="quiz-grade-category"
+              value={gradeCategory}
+              onChange={(e) => setGradeCategory(e.target.value as any)}
+              className={mmInputClass(false)}
+            >
+              <option value="assignments">Điểm bài tập</option>
+              <option value="midterm">Điểm giữa kỳ</option>
+              <option value="final">Điểm cuối kỳ</option>
+              <option value="NONE">Không tính điểm (Luyện tập)</option>
+            </select>
+          </FormField>
+          <FormField label="Trọng số (%) trong nhóm điểm" htmlFor="quiz-weight-percent">
+            <input
+              id="quiz-weight-percent"
+              type="number"
+              min={0}
+              max={100}
+              disabled={gradeCategory === "NONE"}
+              value={gradeCategory === "NONE" ? 0 : weightPercent}
+              onChange={(e) => setWeightPercent(Number(e.target.value))}
+              className={mmInputClass(false)}
+            />
+          </FormField>
+        </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <FormField label="Thời lượng làm bài (phút)" htmlFor="quiz-duration" required>
