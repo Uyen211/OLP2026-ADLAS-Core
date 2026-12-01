@@ -1,5 +1,5 @@
-// Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
 // SPDX-License-Identifier: MIT
+// Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
 
 import React from "react";
 
@@ -20,10 +20,10 @@ export const Card: React.FC<CardProps> = ({
   ...rest
 }) => {
   const variants: Record<CardVariant, string> = {
-    default: "bg-white border-[rgba(15,34,54,0.12)]",
-    tint: "bg-[#F5FBFD] border-[rgba(127,187,221,0.55)]",
-    subtle: "bg-[#EAF6FA] border-[rgba(127,187,221,0.55)]",
-    accent: "bg-[#FFFBEB] border-[rgba(245,139,5,0.45)]",
+    default: "bg-[var(--color-paper-white)] border-[var(--color-border)]",
+    tint: "bg-[var(--color-paper)] border-[var(--color-border)]",
+    subtle: "bg-[var(--color-warm-sand)] border-[var(--color-border)]",
+    accent: "bg-[var(--color-soft-lavender)] border-[var(--color-ai-border)]",
   };
 
   const paddings: Record<NonNullable<CardProps["padding"]>, string> = {
@@ -34,12 +34,12 @@ export const Card: React.FC<CardProps> = ({
   };
 
   const interactiveCls = interactive
-    ? "transition-[transform,border-color,box-shadow] duration-150 hover:border-[#7FBBDD] hover:shadow-md cursor-pointer"
+    ? "transition-colors duration-[var(--duration-hover)] hover:border-[var(--color-border-control)] cursor-pointer"
     : "";
 
   return (
     <div
-      className={`rounded-[14px] border shadow-[0_1px_3px_rgba(15,34,54,0.05)] ${variants[variant]} ${paddings[padding]} ${interactiveCls} ${className}`}
+      className={`rounded-[var(--radius-md)] border ${variants[variant]} ${paddings[padding]} ${interactiveCls} ${className}`}
       {...rest}
     >
       {children}
