@@ -74,11 +74,13 @@ From the repository root, pass the target database explicitly:
 python scripts/seed_data.py --database-url <SQLALCHEMY_DATABASE_URL>
 ```
 
-For the packaged Docker backend, use the Compose configuration that points to
-your demo database. The seed reads the backend's `DATABASE_URL` and writes demo
-materials to the upload volume:
+For an existing Docker Compose project, check that its backend points to the
+intended database. Copy the scripts into the running backend and execute them
+there. The seed uses that backend's `DATABASE_URL` and its upload volume:
 ```powershell
-docker compose run --rm --no-deps -v "${PWD}:/workspace:ro" backend python /workspace/scripts/seed_data.py
+docker compose -p olp2026-adlas-core exec -T backend mkdir -p /tmp/adlas-seed
+docker compose -p olp2026-adlas-core cp ./scripts/. backend:/tmp/adlas-seed
+docker compose -p olp2026-adlas-core exec -T -e PYTHONPATH=/app backend python /tmp/adlas-seed/seed_data.py
 ```
 
 See [Database migrations](infra/database/migrations/README.md) for upgrade and

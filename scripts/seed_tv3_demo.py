@@ -31,14 +31,72 @@ from app.modules.examination.models import (
     Question,
     Quiz,
     QuizQuestion,
+    QuizAttemptQuestion,
+    QuizSubmission,
 )
 from app.modules.course.enums import BloomLevel
-from app.modules.examination.enums import QuestionType, QuizStatus, SecurityMode, GradeReleasePolicy
+from app.modules.examination.enums import QuestionType, QuizStatus, SecurityMode, GradeReleasePolicy, SubmissionStatus
 
-ASSIGNMENT_ID = uuid.UUID("a1111111-1111-1111-1111-111111111111")
+PROJECT_TITLE = "Đồ án nhóm demo TV3: Nền tảng ADLAS"
 QUIZ_ID = uuid.UUID("c3333333-3333-3333-3333-333333333333")
 FOLDER_CH1_ID = uuid.UUID("f1111111-1111-1111-1111-111111111111")
 FOLDER_CH2_ID = uuid.UUID("f2222222-2222-2222-2222-222222222222")
+
+
+async def _seed_submitted_attempt(db, quiz: Quiz, student_id: uuid.UUID) -> None:
+    existing = await db.scalar(select(QuizSubmission.id).where(
+        QuizSubmission.quiz_id == quiz.id,
+        QuizSubmission.user_id == student_id,
+        QuizSubmission.attempt_number == 1,
+    ))
+    if existing is not None:
+        return
+
+    questions = (await db.scalars(select(QuizQuestion).where(
+        QuizQuestion.quiz_id == quiz.id,
+    ).order_by(QuizQuestion.question_order))).all()
+    answers = [
+        next((option["key"] for option in question.options_snapshot if option.get("is_correct")), None)
+        for question in questions
+    ]
+    if not questions or any(answer is None for answer in answers):
+        raise RuntimeError("The TV3 demo quiz needs questions and correct answers before seeding an attempt.")
+
+    started_at = quiz.available_from or quiz.created_at
+    submission = QuizSubmission(
+        id=uuid.uuid5(quiz.id, f"adlas:demo:attempt:{student_id}"),
+        quiz_id=quiz.id,
+        user_id=student_id,
+        attempt_number=1,
+        started_at=started_at,
+        expires_at=started_at + timedelta(minutes=quiz.time_limit_mins),
+        tutor_security_mode=quiz.security_mode,
+        submitted_at=started_at + timedelta(minutes=1),
+        auto_score=Decimal("10.00"),
+        final_score=Decimal("10.00"),
+        status=SubmissionStatus.AUTO_GRADED.value,
+    )
+    snapshots = [
+        QuizAttemptQuestion(
+            id=uuid.uuid5(submission.id, str(question.id)),
+            submission_id=submission.id,
+            quiz_question_id=question.id,
+            question_id=question.question_id,
+            lo_id=question.lo_id,
+            question_order=question.question_order,
+            question_type=question.question_type,
+            question_text=question.question_text_snapshot,
+            options_snapshot=question.options_snapshot,
+            explanation_snapshot=question.explanation_snapshot,
+            default_points=question.default_points,
+        )
+        for question in questions
+    ]
+    submission.student_answers = {str(snapshot.id): answer for snapshot, answer in zip(snapshots, answers)}
+    db.add(submission)
+    await db.flush()
+    db.add_all(snapshots)
+
 
 
 async def seed_tv3_demo() -> None:
@@ -46,18 +104,21 @@ async def seed_tv3_demo() -> None:
         print("Starting TV3 demo seed...")
 
         # 1. Fetch Course IT4409 and Users
-        course = (await db.execute(select(Course).where(Course.course_code == "IT4409", Course.section_code == "L01", Course.semester == "HK1-2026-2027"))).scalar_one_or_none()
-        if not course:
-            print("Error: Course IT4409 not found. Please run seed_course_demo.py first.")
-            return
+        course = await db.scalar(select(Course).where(
+            Course.course_code == "IT4409",
+            Course.section_code == "L01",
+            Course.semester == "HK1-2026-2027",
+        ))
+        if course is None:
+            raise RuntimeError("TV3 demo requires IT4409 / L01. Run the unified seed.")
 
-        teacher = (await db.execute(select(User).where(User.email == "teacher1@adlas.edu.vn"))).scalar_one_or_none()
-        student1 = (await db.execute(select(User).where(User.email == "student1@adlas.edu.vn"))).scalar_one_or_none()
-        student2 = (await db.execute(select(User).where(User.email == "student2@adlas.edu.vn"))).scalar_one_or_none()
-
-        if not teacher or not student1 or not student2:
-            print("Error: Demo users not found.")
-            return
+        users = {}
+        for name in ("teacher1", "student1", "student2"):
+            user = await db.scalar(select(User).where(User.email == f"{name}@adlas.edu.vn"))
+            if user is None:
+                raise RuntimeError(f"TV3 demo account {name} is missing. Run the unified seed.")
+            users[name] = user
+        teacher, student1, student2 = (users[name] for name in ("teacher1", "student1", "student2"))
 
         # 2. Seed Question Folders
         folder_ch1 = (await db.execute(select(QuestionFolder).where(QuestionFolder.id == FOLDER_CH1_ID))).scalar_one_or_none()
@@ -83,7 +144,7 @@ async def seed_tv3_demo() -> None:
         await db.flush()
 
         # 3. Seed Question Bank and Sample Questions
-        bank = (await db.execute(select(QuestionBank).where(QuestionBank.course_id == course.id))).scalar_one_or_none()
+        bank = (await db.execute(select(QuestionBank).where(QuestionBank.course_id == course.id, QuestionBank.category_name == "Ngân hàng Trắc nghiệm Chuẩn IT4409"))).scalar_one_or_none()
         if not bank:
             bank = QuestionBank(
                 id=uuid.uuid4(),
@@ -133,9 +194,12 @@ async def seed_tv3_demo() -> None:
             ),
         ]
 
+        sample_questions = []
         for text, folder_id, diff, bloom, opts in sample_questions_data:
-            existing_q = (await db.execute(select(Question).where(Question.question_text == text))).scalar_one_or_none()
-            if not existing_q:
+            existing_q = (await db.execute(select(Question).where(Question.bank_id == bank.id, Question.folder_id == folder_id, Question.question_text == text))).scalar_one_or_none()
+            if existing_q is not None:
+                sample_questions.append(existing_q)
+            else:
                 q = Question(
                     bank_id=bank.id,
                     folder_id=folder_id,
@@ -149,11 +213,16 @@ async def seed_tv3_demo() -> None:
                     is_active=True,
                 )
                 db.add(q)
+                sample_questions.append(q)
+        await db.flush()
 
         # 4. Seed Quiz Exam with Strict Proctoring
         now = datetime.now(timezone.utc)
         existing_quiz = (await db.execute(select(Quiz).where(Quiz.id == QUIZ_ID))).scalar_one_or_none()
-        if not existing_quiz:
+        quiz = existing_quiz
+        if quiz is not None and quiz.course_id != course.id:
+            raise RuntimeError("The TV3 demo quiz ID belongs to another course.")
+        if quiz is None:
             quiz = Quiz(
                 id=QUIZ_ID,
                 course_id=course.id,
@@ -179,8 +248,7 @@ async def seed_tv3_demo() -> None:
             await db.flush()
 
             # Lấy các câu hỏi vừa tạo để snapshot vào QuizQuestion
-            all_qs = (await db.execute(select(Question).where(Question.bank_id == bank.id))).scalars().all()
-            for idx, q_item in enumerate(all_qs):
+            for idx, q_item in enumerate(sample_questions):
                 qq = QuizQuestion(
                     quiz_id=quiz.id,
                     question_id=q_item.id,
@@ -193,77 +261,90 @@ async def seed_tv3_demo() -> None:
                 )
                 db.add(qq)
 
-        # 5. Seed Project Topic, Group & Peer Review in Assignment
-        assignment = (await db.execute(select(Assignment).where(Assignment.id == ASSIGNMENT_ID))).scalar_one_or_none()
-        if assignment:
-            # Topic
-            topic = (
-                await db.execute(
-                    select(ProjectTopic)
-                    .where(ProjectTopic.assignment_id == assignment.id)
-                    .order_by(ProjectTopic.topic_code.asc())
-                    .limit(1)
-                )
-            ).scalar_one_or_none()
-            if not topic:
-                topic = ProjectTopic(
-                    id=uuid.uuid4(),
-                    assignment_id=assignment.id,
-                    topic_code="TP-01",
-                    title="Đề tài 01: Hệ thống Đánh giá năng lực sinh viên thông minh ADLAS",
-                    description="Xây dựng nền tảng đánh giá học tập bảo mật và phân tích năng lực tự động.",
-                    max_groups=5,
-                    current_groups_count=1,
-                    is_active=True,
-                )
-                db.add(topic)
-                await db.flush()
+        await db.flush()
+        await _seed_submitted_attempt(db, quiz, student2.id)
 
-            # Group
-            group = (
-                await db.execute(
-                    select(StudentGroup)
-                    .where(StudentGroup.assignment_id == assignment.id)
-                    .order_by(StudentGroup.group_name.asc())
-                    .limit(1)
-                )
-            ).scalar_one_or_none()
-            if not group:
-                group = StudentGroup(
-                    id=uuid.uuid4(),
-                    assignment_id=assignment.id,
-                    topic_id=topic.id,
-                    group_name="Nhóm 01 - Đội thi OLP 2026",
-                    leader_student_id=student1.id,
-                    join_code="GRP001",
-                    is_finalized=False,
-                )
-                db.add(group)
-                await db.flush()
+        # Use a dedicated group project; never repurpose the TV2 individual assignment.
+        assignment_id = uuid.uuid5(course.id, "adlas:demo:tv3:group-project")
+        assignment = await db.get(Assignment, assignment_id)
+        if assignment is None:
+            assignment = Assignment(
+                id=assignment_id,
+                course_id=course.id,
+                title=PROJECT_TITLE,
+                instructions="Làm việc theo nhóm, chọn đề tài và nộp báo cáo thiết kế ADLAS.",
+                is_group_assignment=True,
+                assignment_type="group_project",
+                group_min_size=2,
+                is_peer_review_required=True,
+                is_viva_required=False,
+                is_published=True,
+                available_from=now - timedelta(days=1),
+                due_date=now + timedelta(days=14),
+                until_date=now + timedelta(days=19),
+                created_by=teacher.id,
+            )
+            db.add(assignment)
+            await db.flush()
 
-                # Add members
-                m1 = GroupMember(group_id=group.id, student_id=student1.id, role="LEADER")
-                m2 = GroupMember(group_id=group.id, student_id=student2.id, role="MEMBER")
-                db.add(m1)
-                db.add(m2)
-                await db.flush()
+        topic_id = uuid.uuid5(assignment.id, "topic:TP-01")
+        topic = await db.get(ProjectTopic, topic_id)
+        if topic is None:
+            topic = ProjectTopic(
+                id=topic_id,
+                assignment_id=assignment.id,
+                topic_code="TP-01",
+                title="Thiết kế hệ thống đánh giá học tập ADLAS",
+                max_groups=5,
+                current_groups_count=0,
+                is_active=True,
+            )
+            db.add(topic)
+            await db.flush()
 
-                # Seed sample Peer Review: student1 review student2
-                pr = PeerReview(
-                    id=uuid.uuid4(),
-                    assignment_id=assignment.id,
-                    reviewer_id=student1.id,
-                    reviewee_id=student2.id,
-                    total_score=Decimal("88.00"),
-                    comment="Thành viên phối hợp rất tốt, hoàn thành đúng hạn các chức năng được phân công.",
-                    criteria_scores_json={"contribution": 90, "cooperation": 85, "quality": 89},
-                )
-                db.add(pr)
+        group_id = uuid.uuid5(assignment.id, "group:01")
+        group = await db.get(StudentGroup, group_id)
+        if group is None:
+            group = StudentGroup(
+                id=group_id,
+                assignment_id=assignment.id,
+                topic_id=topic.id,
+                group_name="Nhóm 01 - Đội thi OLP 2026",
+                leader_student_id=student1.id,
+                join_code=group_id.hex[:8].upper(),
+                is_finalized=False,
+            )
+            db.add(group)
+            topic.current_groups_count += 1
+            await db.flush()
+
+        for user, role in ((student1, "LEADER"), (student2, "MEMBER")):
+            member = await db.scalar(select(GroupMember.id).where(
+                GroupMember.group_id == group.id, GroupMember.student_id == user.id,
+            ))
+            if member is None:
+                db.add(GroupMember(group_id=group.id, student_id=user.id, role=role))
+
+        review = await db.scalar(select(PeerReview.id).where(
+            PeerReview.assignment_id == assignment.id,
+            PeerReview.milestone_id.is_(None),
+            PeerReview.reviewer_id == student1.id,
+            PeerReview.reviewee_id == student2.id,
+        ).limit(1))
+        if review is None:
+            db.add(PeerReview(
+                assignment_id=assignment.id,
+                reviewer_id=student1.id,
+                reviewee_id=student2.id,
+                total_score=Decimal("88.00"),
+                comment="Thành viên phối hợp tốt và hoàn thành đúng hạn.",
+                criteria_scores_json={"contribution": 90, "cooperation": 85, "quality": 89},
+            ))
 
         await db.commit()
         print("TV3 demo seed completed successfully!")
         print(f"  Quiz ID      : {QUIZ_ID}")
-        print(f"  Assignment ID: {ASSIGNMENT_ID}")
+        print(f"  Assignment ID: {assignment.id}")
 
 
 if __name__ == "__main__":
