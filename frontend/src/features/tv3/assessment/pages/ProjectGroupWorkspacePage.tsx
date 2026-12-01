@@ -2,11 +2,11 @@
 // Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
 
 import React, { useCallback, useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
-import { CheckCircle2, Clock, Flag, Users } from "lucide-react";
+import { useNavigate, useParams } from "react-router-dom";
+import { ArrowLeft, CheckCircle2, Clock, Flag, Users } from "lucide-react";
 import { DoodleIcon } from "@oreo-design/doodle-icons";
 import { RoughNotation } from "react-rough-notation";
-import { Badge, Card, LoadingState } from "../../../../components/ui";
+import { Badge, Button, Card, LoadingState } from "../../../../components/ui";
 import { CourseWorkspaceLayout } from "../../../../apps/main-app/layouts/CourseWorkspaceLayout";
 import { GroupFormationPanel } from "../components/GroupFormationPanel";
 import { TopicSlotList } from "../components/TopicSlotList";
@@ -28,6 +28,7 @@ import type { CourseDetail } from "../../../../types/course";
 
 export const ProjectGroupWorkspacePage: React.FC = () => {
   const { courseId, assignmentId } = useParams<{ courseId?: string; assignmentId: string }>();
+  const navigate = useNavigate();
   const me = useAuthStore((s) => s.me);
   const setActiveCourse = useCourseContextStore((s) => s.setActiveCourse);
 
@@ -130,6 +131,24 @@ export const ProjectGroupWorkspacePage: React.FC = () => {
           aria-label="Không gian đồ án nhóm"
           className="rounded-[var(--radius-xl)] border border-[var(--border-sky)] bg-[var(--color-sky-ice)] px-6 py-6 sm:px-8"
         >
+          <div className="mb-3">
+            <Button
+              variant="secondary"
+              size="sm"
+              leftIcon={<ArrowLeft className="h-4 w-4" />}
+              onClick={() => {
+                if (window.history.length > 1) {
+                  navigate(-1);
+                } else if (courseId && assignmentId) {
+                  navigate(`/courses/${courseId}/assignments/${assignmentId}`);
+                } else {
+                  navigate("/courses");
+                }
+              }}
+            >
+              Quay lại
+            </Button>
+          </div>
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div className="space-y-1.5">
               <div className="flex flex-wrap items-center gap-2">
