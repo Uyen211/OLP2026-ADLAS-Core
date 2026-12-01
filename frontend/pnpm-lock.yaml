@@ -32,6 +32,9 @@ importers:
       '@fontsource/space-grotesk':
         specifier: ^5.3.0
         version: 5.3.0
+      '@oreo-design/doodle-icons':
+        specifier: ^0.3.2
+        version: 0.3.2(react@18.3.1)
       '@supabase/supabase-js':
         specifier: ^2.43.4
         version: 2.119.2
@@ -465,6 +468,14 @@ packages:
   '@nodelib/fs.walk@1.2.8':
     resolution: {integrity: sha512-oGB+UxlgWcgQkgwo8GcEGwemoTFt3FIO9ababBmaGwXIoBKZ+GTy0pP185beGg7Llih/NSHSV2XAs1lnznocSg==}
     engines: {node: '>= 8'}
+
+  '@oreo-design/doodle-icons@0.3.2':
+    resolution: {integrity: sha512-Y82m/J6HXS5EiQh9xd7pGry1ui2sH8qrWLbUEbKAD093MrBiHQWH5waVF15wAnwE87HxYQYmvgEPd2+BGBL7Uw==}
+    peerDependencies:
+      react: '>=18'
+    peerDependenciesMeta:
+      react:
+        optional: true
 
   '@playwright/test@1.65.1':
     resolution: {integrity: sha512-y+NCIRm2LvY4slUVWvGh1nujJ8RF/hEisIsq2mtUPgdQC4L701bq5hZGMhrpeXjACvwvO9tj5dJqhvM6TP9lbw==}
@@ -2276,6 +2287,10 @@ snapshots:
     dependencies:
       '@nodelib/fs.scandir': 2.1.5
       fastq: 1.20.3
+
+  '@oreo-design/doodle-icons@0.3.2(react@18.3.1)':
+    optionalDependencies:
+      react: 18.3.1
 
   '@playwright/test@1.65.1':
     dependencies:
