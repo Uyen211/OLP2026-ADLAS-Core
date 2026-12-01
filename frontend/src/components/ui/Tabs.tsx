@@ -1,5 +1,5 @@
-// Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
 // SPDX-License-Identifier: MIT
+// Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
 
 import React from "react";
 
@@ -26,7 +26,7 @@ export function Tabs<T extends string = string>({
 }: TabsProps<T>) {
   return (
     <div
-      className={`flex items-center gap-1 border-b border-[rgba(15,34,54,0.12)] overflow-x-auto ${className}`}
+      className={`flex items-center gap-1 border-b border-[var(--border-subtle)] overflow-x-auto ${className}`}
       role="tablist"
     >
       {items.map((item) => {
@@ -39,20 +39,20 @@ export function Tabs<T extends string = string>({
             aria-selected={isActive}
             disabled={item.disabled}
             onClick={() => onChange(item.id)}
-            className={`relative inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold whitespace-nowrap transition-colors duration-150 disabled:opacity-45 disabled:cursor-not-allowed ${
+            className={`relative inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold whitespace-nowrap transition-colors duration-[var(--duration-button)] disabled:opacity-45 disabled:cursor-not-allowed focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] ${
               isActive
-                ? "text-[#0F2236]"
-                : "text-[#4A5F75] hover:text-[#0F2236] hover:bg-[#EAF6FA]/60 rounded-t-[8px]"
+                ? "text-ink"
+                : "text-ink-secondary hover:text-ink hover:bg-sky-mist/60 rounded-t-[var(--radius-sm)]"
             }`}
           >
             {item.icon && <span className="shrink-0">{item.icon}</span>}
             <span>{item.label}</span>
             {item.badge !== undefined && (
               <span
-                className={`px-2 py-0.5 text-[11px] font-bold rounded-full tabular-nums ${
+                className={`px-2 py-0.5 text-xs font-mono font-bold rounded-pill tabular-nums ${
                   isActive
-                    ? "bg-[#F58B05]/20 text-[#7A4100]"
-                    : "bg-[#F1F5F9] text-[#4A5F75]"
+                    ? "bg-solar/20 text-ink-solar"
+                    : "bg-sky-mist text-ink-secondary"
                 }`}
               >
                 {item.badge}
@@ -60,7 +60,7 @@ export function Tabs<T extends string = string>({
             )}
             {isActive && (
               <span
-                className="absolute bottom-0 left-2 right-2 h-[3px] rounded-t-full bg-[#F58B05]"
+                className="absolute bottom-0 left-2 right-2 h-[3px] rounded-t-full bg-solar"
                 aria-hidden="true"
               />
             )}

@@ -1,7 +1,5 @@
-/*
- * Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
- * SPDX-License-Identifier: MIT
- */
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
 
 import React, { useEffect, useMemo, useState } from "react";
 import { clsx } from "clsx";
@@ -596,14 +594,14 @@ export const AssignmentFormModal: React.FC<AssignmentFormModalProps> = ({
             className="flex items-start gap-2.5 rounded-mm-panel border border-mm-danger/30 bg-mm-danger-bg px-4 py-3 text-mm-danger"
           >
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-            <span className="font-mm-ui text-sm">{bannerError}</span>
+            <span className="font-sans text-sm">{bannerError}</span>
           </div>
         )}
 
         {/* Phần 1: Thông tin chung & Đề bài */}
         <section className="space-y-4">
           <div className="border-b border-mm-divider pb-2">
-            <h3 className="font-mm-display text-base font-semibold text-mm-heading">
+            <h3 className="font-display text-base font-semibold text-mm-heading">
               Thông tin chung &amp; Đề bài
             </h3>
           </div>
@@ -661,7 +659,7 @@ export const AssignmentFormModal: React.FC<AssignmentFormModalProps> = ({
                   className={clsx(mmInputClass(false), "pl-9")}
                 />
               </div>
-              <label className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-mm-btn bg-mm-btn-secondary px-4 py-2.5 font-mm-ui text-sm font-semibold text-mm-heading transition-colors hover:bg-mm-border">
+              <label className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-mm-btn bg-mm-btn-secondary px-4 py-2.5 font-sans text-sm font-semibold text-mm-heading transition-colors hover:bg-mm-border">
                 <FileUp className="h-4 w-4" />
                 <span>{uploadingAttachment ? "Đang tải..." : "Tải tệp lên"}</span>
                 <input
@@ -688,7 +686,7 @@ export const AssignmentFormModal: React.FC<AssignmentFormModalProps> = ({
         {/* Phần 2: Hình thức nộp & Giới hạn tệp */}
         <section className="space-y-4">
           <div className="border-b border-mm-divider pb-2">
-            <h3 className="font-mm-display text-base font-semibold text-mm-heading">
+            <h3 className="font-display text-base font-semibold text-mm-heading">
               Hình thức nộp bài &amp; Quy định tệp
             </h3>
           </div>
@@ -843,10 +841,10 @@ export const AssignmentFormModal: React.FC<AssignmentFormModalProps> = ({
                 className="mt-0.5 h-4 w-4 rounded border-mm-border text-mm-blue-hover focus:ring-mm-blue-hover/30"
               />
               <div>
-                <span className="block font-mm-ui text-sm font-medium text-mm-heading">
+                <span className="block font-sans text-sm font-medium text-mm-heading">
                   Bài tập thực hiện theo nhóm
                 </span>
-                <span className="block font-mm-ui text-xs text-mm-text-secondary">
+                <span className="block font-sans text-xs text-mm-text-secondary">
                   Một thành viên đại diện nộp bài cho cả nhóm học phần
                 </span>
               </div>
@@ -860,10 +858,10 @@ export const AssignmentFormModal: React.FC<AssignmentFormModalProps> = ({
                 className="mt-0.5 h-4 w-4 rounded border-mm-border text-mm-blue-hover focus:ring-mm-blue-hover/30"
               />
               <div>
-                <span className="block font-mm-ui text-sm font-medium text-mm-heading">
+                <span className="block font-sans text-sm font-medium text-mm-heading">
                   Nhiệm vụ chuyển giao năng lực (Transfer Task)
                 </span>
-                <span className="block font-mm-ui text-xs text-mm-text-secondary">
+                <span className="block font-sans text-xs text-mm-text-secondary">
                   Đánh dấu bài tập tổng hợp dùng cho hồ sơ năng lực đầu ra
                 </span>
               </div>
@@ -872,7 +870,7 @@ export const AssignmentFormModal: React.FC<AssignmentFormModalProps> = ({
 
           {isGroupAssignment && (
             <div className="space-y-4 rounded-mm-card border border-mm-blue-hover/40 bg-mm-blue-light/15 p-4">
-              <h4 className="font-mm-display text-sm font-semibold text-mm-heading">
+              <h4 className="font-display text-sm font-semibold text-mm-heading">
                 Cấu hình Nhóm, Đề tài &amp; Đánh giá chéo (T2-P-M3-01)
               </h4>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -956,7 +954,7 @@ export const AssignmentFormModal: React.FC<AssignmentFormModalProps> = ({
                   onChange={(e) => setIsPeerReviewRequired(e.target.checked)}
                   className="h-4 w-4 rounded border-mm-border text-mm-blue-hover"
                 />
-                <span className="font-mm-ui text-xs font-medium text-mm-heading">
+                <span className="font-sans text-xs font-medium text-mm-heading">
                   Yêu cầu thành viên nhóm đánh giá chéo % đóng góp của nhau (Peer Review)
                 </span>
               </label>
@@ -966,7 +964,7 @@ export const AssignmentFormModal: React.FC<AssignmentFormModalProps> = ({
           {/* Chế độ nộp 1 lần vs Chia nhiều giai đoạn (Milestones) */}
           <div className="space-y-3 rounded-mm-panel border border-mm-border bg-mm-bg p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="font-mm-ui text-sm font-medium text-mm-heading">
+              <span className="font-sans text-sm font-medium text-mm-heading">
                 Chế độ phân kỳ nộp bài
               </span>
               <div className="flex gap-2">
@@ -1007,7 +1005,7 @@ export const AssignmentFormModal: React.FC<AssignmentFormModalProps> = ({
         <section className="space-y-4">
           <div className="flex items-center gap-2 border-b border-mm-divider pb-2">
             <CalendarClock className="h-4 w-4 text-mm-blue-hover" />
-            <h3 className="font-mm-display text-base font-semibold text-mm-heading">
+            <h3 className="font-display text-base font-semibold text-mm-heading">
               Lịch mở đề, Hạn nộp (Due Date) &amp; Hạn khóa cổng (Until Date)
             </h3>
           </div>
@@ -1018,7 +1016,7 @@ export const AssignmentFormModal: React.FC<AssignmentFormModalProps> = ({
               className="flex items-start gap-2.5 rounded-mm-panel border border-mm-danger/30 bg-mm-danger-bg px-4 py-3 text-mm-danger"
             >
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-              <div className="space-y-1 font-mm-ui text-xs">
+              <div className="space-y-1 font-sans text-xs">
                 {scheduleValidation.availableError && (
                   <p>{scheduleValidation.availableError}</p>
                 )}
@@ -1099,7 +1097,7 @@ export const AssignmentFormModal: React.FC<AssignmentFormModalProps> = ({
                   type="button"
                   onClick={() => setLatePenaltyPercent(preset)}
                   className={clsx(
-                    "rounded-mm-btn border px-3.5 py-2 font-mm-data text-xs font-semibold transition-colors",
+                    "rounded-mm-btn border px-3.5 py-2 font-mono tabular-nums text-xs font-semibold transition-colors",
                     latePenaltyPercent === preset
                       ? "border-mm-blue-hover bg-mm-blue-light/35 text-mm-blue-deep"
                       : "border-mm-border bg-mm-bg text-mm-text-secondary hover:bg-mm-divider/50"
@@ -1127,7 +1125,7 @@ export const AssignmentFormModal: React.FC<AssignmentFormModalProps> = ({
         {/* Phần 4: Chính sách AI & Vấn đáp Viva Sandbox */}
         <section className="space-y-4">
           <div className="border-b border-mm-divider pb-2">
-            <h3 className="font-mm-display text-base font-semibold text-mm-heading">
+            <h3 className="font-display text-base font-semibold text-mm-heading">
               Chính sách sử dụng AI &amp; Vấn đáp Viva Sandbox
             </h3>
           </div>
@@ -1157,7 +1155,7 @@ export const AssignmentFormModal: React.FC<AssignmentFormModalProps> = ({
                   <div className="flex w-full items-center justify-between">
                     <span
                       className={clsx(
-                        "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 font-mm-ui text-xs font-medium",
+                        "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 font-sans text-xs font-medium",
                         opt.badgeClass
                       )}
                     >
@@ -1168,10 +1166,10 @@ export const AssignmentFormModal: React.FC<AssignmentFormModalProps> = ({
                       <CheckCircle2 className="h-4 w-4 text-mm-heading" />
                     )}
                   </div>
-                  <span className="font-mm-mid text-sm font-medium text-mm-heading">
+                  <span className="font-display text-sm font-medium text-mm-heading">
                     {opt.title}
                   </span>
-                  <span className="font-mm-ui text-xs leading-relaxed text-mm-text-secondary">
+                  <span className="font-sans text-xs leading-relaxed text-mm-text-secondary">
                     {opt.description}
                   </span>
                 </button>
@@ -1188,11 +1186,11 @@ export const AssignmentFormModal: React.FC<AssignmentFormModalProps> = ({
                 className="mt-0.5 h-4 w-4 rounded border-mm-border text-mm-blue-hover focus:ring-mm-blue-hover/30"
               />
               <div>
-                <span className="inline-flex items-center gap-1.5 font-mm-ui text-sm font-medium text-mm-heading">
+                <span className="inline-flex items-center gap-1.5 font-sans text-sm font-medium text-mm-heading">
                   <Sparkles className="h-4 w-4 text-mm-blue-hover" />
                   <span>Bắt buộc vấn đáp tự động Viva Sandbox sau khi nộp bài</span>
                 </span>
-                <span className="mt-0.5 block font-mm-ui text-xs text-mm-text-secondary">
+                <span className="mt-0.5 block font-sans text-xs text-mm-text-secondary">
                   Hệ thống sinh câu hỏi trực tiếp từ sản phẩm bài nộp để xác thực năng lực thực tế
                 </span>
               </div>
@@ -1200,7 +1198,7 @@ export const AssignmentFormModal: React.FC<AssignmentFormModalProps> = ({
 
             {isVivaRequired && (
               <div className="flex flex-wrap items-center gap-3">
-                <label className="font-mm-ui text-xs font-medium text-mm-text-secondary">
+                <label className="font-sans text-xs font-medium text-mm-text-secondary">
                   Độ khó:
                   <select value={vivaDifficulty} onChange={(e) => setVivaDifficulty(e.target.value as "EASY" | "MEDIUM" | "HARD")} className={clsx(mmInputClass(false), "ml-2 w-32")}>
                     <option value="EASY">Dễ</option><option value="MEDIUM">Trung bình</option><option value="HARD">Khó</option>
@@ -1208,7 +1206,7 @@ export const AssignmentFormModal: React.FC<AssignmentFormModalProps> = ({
                 </label>
                 <label
                   htmlFor="assignment-viva-count"
-                  className="font-mm-ui text-xs font-medium text-mm-text-secondary"
+                  className="font-sans text-xs font-medium text-mm-text-secondary"
                 >
                   Số câu hỏi:
                 </label>

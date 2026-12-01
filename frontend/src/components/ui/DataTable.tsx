@@ -1,5 +1,5 @@
-// Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
 // SPDX-License-Identifier: MIT
+// Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
 
 import React from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
@@ -85,15 +85,15 @@ export function DataTable<T>({
   };
 
   return (
-    <div className="rounded-[14px] border border-[rgba(15,34,54,0.12)] bg-white overflow-hidden shadow-[var(--shadow-card)]">
+    <div className="rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-canvas overflow-hidden shadow-card">
       <div className="overflow-x-auto">
         <table className="w-full border-collapse text-sm">
           <thead>
-            <tr className="bg-[#EAF6FA] border-b border-[rgba(15,34,54,0.12)]">
+            <tr className="bg-sky-whisper border-b border-[var(--border-default)]">
               {columns.map((col) => (
                 <th
                   key={col.key}
-                  className={`px-4 py-3 text-xs font-bold uppercase tracking-wider text-[#2B4257] whitespace-nowrap ${
+                  className={`px-4 py-3 text-xs font-bold uppercase tracking-wider text-ink-secondary whitespace-nowrap ${
                     alignCls[col.align || "left"]
                   } ${col.widthClass || ""}`}
                 >
@@ -102,19 +102,21 @@ export function DataTable<T>({
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-[rgba(15,34,54,0.08)]">
+          <tbody className="divide-y divide-[var(--border-subtle)]">
             {data.map((row, idx) => (
               <tr
                 key={rowKey(row, idx)}
                 onClick={onRowClick ? () => onRowClick(row) : undefined}
                 className={`transition-colors ${
-                  onRowClick ? "cursor-pointer hover:bg-[#F5FBFD]" : "hover:bg-[#F5FBFD]/60"
+                  onRowClick
+                    ? "cursor-pointer hover:bg-sky-whisper"
+                    : "hover:bg-sky-whisper/60"
                 } ${rowClassName ? rowClassName(row) : ""}`}
               >
                 {columns.map((col) => (
                   <td
                     key={col.key}
-                    className={`px-4 py-3 text-[#0F2236] align-middle ${
+                    className={`px-4 py-3 text-ink align-middle ${
                       alignCls[col.align || "left"]
                     }`}
                   >
@@ -127,33 +129,36 @@ export function DataTable<T>({
         </table>
       </div>
 
-      {page !== undefined && totalPages !== undefined && totalPages > 1 && onPageChange && (
-        <div className="flex items-center justify-between px-4 py-3 border-t border-[rgba(15,34,54,0.08)] bg-[#F5FBFD] text-xs text-[#4A5F75]">
-          <span className="tabular-nums font-medium">
-            Trang {page} / {totalPages}
-          </span>
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              disabled={page <= 1}
-              onClick={() => onPageChange(page - 1)}
-              className="p-1.5 rounded-[8px] border border-[rgba(15,34,54,0.16)] bg-white text-[#0F2236] disabled:opacity-40 hover:bg-[#EAF6FA]"
-              aria-label="Trang trước"
-            >
-              <ChevronLeft className="w-4 h-4" />
-            </button>
-            <button
-              type="button"
-              disabled={page >= totalPages}
-              onClick={() => onPageChange(page + 1)}
-              className="p-1.5 rounded-[8px] border border-[rgba(15,34,54,0.16)] bg-white text-[#0F2236] disabled:opacity-40 hover:bg-[#EAF6FA]"
-              aria-label="Trang sau"
-            >
-              <ChevronRight className="w-4 h-4" />
-            </button>
+      {page !== undefined &&
+        totalPages !== undefined &&
+        totalPages > 1 &&
+        onPageChange && (
+          <div className="flex items-center justify-between px-4 py-3 border-t border-[var(--border-subtle)] bg-sky-whisper text-xs text-ink-secondary">
+            <span className="font-mono tabular-nums font-medium">
+              Trang {page} / {totalPages}
+            </span>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                disabled={page <= 1}
+                onClick={() => onPageChange(page - 1)}
+                className="p-1.5 rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-canvas text-ink disabled:opacity-40 hover:bg-sky-mist transition-colors"
+                aria-label="Trang trước"
+              >
+                <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                disabled={page >= totalPages}
+                onClick={() => onPageChange(page + 1)}
+                className="p-1.5 rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-canvas text-ink disabled:opacity-40 hover:bg-sky-mist transition-colors"
+                aria-label="Trang sau"
+              >
+                <ChevronRight className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </div>
           </div>
-        </div>
-      )}
+        )}
     </div>
   );
 }

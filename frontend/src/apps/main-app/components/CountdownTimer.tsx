@@ -1,7 +1,5 @@
-/*
- * Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
- * SPDX-License-Identifier: MIT
- */
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
 
 import React, { useEffect, useState } from "react";
 
@@ -16,7 +14,9 @@ export const CountdownTimer: React.FC<CountdownTimerProps> = ({
   onExpire,
   className,
 }) => {
-  const [remaining, setRemaining] = useState<number>(Math.max(0, Math.floor(initialSeconds)));
+  const [remaining, setRemaining] = useState<number>(
+    Math.max(0, Math.floor(initialSeconds))
+  );
 
   useEffect(() => {
     setRemaining(Math.max(0, Math.floor(initialSeconds)));
@@ -44,7 +44,7 @@ export const CountdownTimer: React.FC<CountdownTimerProps> = ({
   const formatted = `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
 
   return (
-    <span className={className ?? "font-mm-mono font-medium tabular-nums"}>
+    <span className={className ?? "font-mono font-semibold tabular-nums"}>
       {formatted}
     </span>
   );

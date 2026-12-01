@@ -1,7 +1,5 @@
-/*
- * Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
- * SPDX-License-Identifier: MIT
- */
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
 
 import React from "react";
 import { clsx } from "clsx";
@@ -30,7 +28,7 @@ export function PillTabs<T extends string = string>({
     <div
       role="tablist"
       className={clsx(
-        "inline-flex flex-wrap items-center gap-1 rounded-full border border-mm-border bg-mm-bg p-1",
+        "inline-flex flex-wrap items-center gap-1 rounded-[var(--radius-md)] border border-[var(--border-sky)] bg-sky-mist p-1",
         className
       )}
     >
@@ -44,16 +42,16 @@ export function PillTabs<T extends string = string>({
             aria-selected={active}
             onClick={() => onChange(item.value)}
             className={clsx(
-              "inline-flex items-center gap-2 rounded-full px-4 py-2 font-mm-ui text-sm font-medium transition-colors duration-150",
+              "inline-flex items-center gap-2 rounded-[var(--radius-sm)] px-4 py-2 text-sm font-semibold transition-colors duration-[var(--duration-button)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-focus)]",
               active
-                ? "bg-black/5 text-mm-heading"
-                : "text-mm-text-secondary hover:bg-black/[0.03] hover:text-mm-heading"
+                ? "bg-canvas text-ink shadow-xs"
+                : "text-ink-secondary hover:bg-canvas/60 hover:text-ink"
             )}
           >
             {item.icon}
             <span>{item.label}</span>
             {typeof item.count === "number" && (
-              <span className="rounded-full bg-mm-divider px-2 py-0.5 font-mm-data text-xs text-mm-text-secondary">
+              <span className="rounded-pill bg-sky-whisper border border-[var(--border-subtle)] px-2 py-0.5 font-mono tabular-nums text-xs text-ink-secondary">
                 {item.count}
               </span>
             )}

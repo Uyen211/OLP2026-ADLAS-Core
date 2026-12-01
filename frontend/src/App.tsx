@@ -1,5 +1,5 @@
-// Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
 // SPDX-License-Identifier: MIT
+// Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
 
 import React, { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -46,7 +46,7 @@ export const App: React.FC = () => {
 
   if (checkingAdmin) {
     return (
-      <div className="min-h-screen bg-[#F5FBFD] grid place-items-center p-6">
+      <div className="min-h-screen bg-sky-whisper grid place-items-center p-6">
         <div className="w-full max-w-md">
           <LoadingState label="Đang xác minh quyền quản trị hệ thống…" rows={2} />
         </div>

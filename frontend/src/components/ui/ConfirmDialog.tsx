@@ -1,5 +1,5 @@
-// Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
 // SPDX-License-Identifier: MIT
+// Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
 
 import React, { useEffect, useState } from "react";
 import { AlertTriangle } from "lucide-react";
@@ -42,7 +42,8 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
     }
   }, [isOpen]);
 
-  const keywordMatched = !confirmKeyword || typedKeyword.trim() === confirmKeyword;
+  const keywordMatched =
+    !confirmKeyword || typedKeyword.trim() === confirmKeyword;
 
   return (
     <Modal
@@ -53,11 +54,17 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
       strict={strict}
       footer={
         <>
-          <Button variant="outline" onClick={onClose} disabled={loading}>
+          <Button variant="secondary" onClick={onClose} disabled={loading}>
             {cancelLabel}
           </Button>
           <Button
-            variant={variant === "danger" ? "danger" : variant === "accent" ? "accent" : "primary"}
+            variant={
+              variant === "danger"
+                ? "danger"
+                : variant === "accent"
+                ? "accent"
+                : "primary"
+            }
             onClick={onConfirm}
             loading={loading}
             disabled={!keywordMatched}
@@ -70,18 +77,26 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
       <div className="space-y-4">
         <div className="flex items-start gap-3">
           {variant === "danger" && (
-            <div className="w-10 h-10 rounded-[10px] bg-[#FEF2F2] border border-[rgba(185,28,28,0.28)] flex items-center justify-center shrink-0">
-              <AlertTriangle className="w-5 h-5 text-[#B91C1C]" aria-hidden="true" />
+            <div className="w-10 h-10 rounded-[var(--radius-md)] bg-semantic-danger-bg border border-[var(--status-danger-border)] flex items-center justify-center shrink-0">
+              <AlertTriangle
+                className="w-5 h-5 text-semantic-danger"
+                aria-hidden="true"
+              />
             </div>
           )}
-          <div className="text-sm text-[#2B4257] leading-relaxed flex-1">{description}</div>
+          <div className="text-sm text-ink-secondary leading-relaxed flex-1">
+            {description}
+          </div>
         </div>
 
         {confirmKeyword && (
-          <div className="rounded-[12px] border border-[rgba(185,28,28,0.28)] bg-[#FEF2F2] p-4 space-y-2.5">
-            <p className="text-xs font-semibold text-[#991B1B]">
+          <div className="rounded-[var(--radius-lg)] border border-[var(--status-danger-border)] bg-semantic-danger-bg p-4 space-y-2.5">
+            <p className="text-xs font-semibold text-semantic-danger">
               Để xác nhận thao tác không thể hoàn tác này, vui lòng nhập chính xác chuỗi{" "}
-              <code className="px-1.5 py-0.5 rounded bg-white border border-[#B91C1C]/30 font-mono text-[#B91C1C]">
+              <code
+                className="px-1.5 py-0.5 rounded-[var(--radius-sm)] bg-canvas border border-[var(--status-danger-border)] font-mono text-semantic-danger"
+                translate="no"
+              >
                 {confirmKeyword}
               </code>{" "}
               vào ô bên dưới:

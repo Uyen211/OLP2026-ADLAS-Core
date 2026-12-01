@@ -1,7 +1,5 @@
-/*
- * Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
- * SPDX-License-Identifier: MIT
- */
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
 
 import React from "react";
 import { clsx } from "clsx";
@@ -14,32 +12,32 @@ export const BLOOM_META: Record<
   REMEMBER: {
     label: "Nhận biết",
     groupLabel: "Nhận biết",
-    badgeClass: "bg-mm-btn-secondary text-mm-text-secondary",
+    badgeClass: "bg-sky-mist text-ink-secondary border border-[var(--border-subtle)]",
   },
   UNDERSTAND: {
     label: "Thông hiểu",
     groupLabel: "Thông hiểu",
-    badgeClass: "bg-mm-blue-light text-mm-blue-active",
+    badgeClass: "bg-sky-ice text-ink border border-[var(--border-sky)]",
   },
   APPLY: {
     label: "Vận dụng",
     groupLabel: "Vận dụng",
-    badgeClass: "bg-mm-blue-500 text-white",
+    badgeClass: "bg-sky-link text-canvas",
   },
   ANALYZE: {
     label: "Phân tích",
     groupLabel: "Phân tích - Đánh giá",
-    badgeClass: "bg-mm-blue-deep text-white",
+    badgeClass: "bg-navy text-navy-on",
   },
   EVALUATE: {
     label: "Đánh giá",
     groupLabel: "Phân tích - Đánh giá",
-    badgeClass: "bg-mm-blue-deep text-white",
+    badgeClass: "bg-navy text-navy-on",
   },
   CREATE: {
     label: "Sáng tạo",
     groupLabel: "Sáng tạo",
-    badgeClass: "bg-mm-blue-primary text-white",
+    badgeClass: "bg-solar text-solar-on",
   },
 };
 
@@ -53,7 +51,7 @@ export const BloomBadge: React.FC<BloomBadgeProps> = ({ level, className }) => {
   return (
     <span
       className={clsx(
-        "inline-flex items-center rounded-full px-3 py-0.5 font-mm-ui text-xs font-medium",
+        "inline-flex items-center rounded-pill px-3 py-0.5 text-xs font-semibold",
         meta.badgeClass,
         className
       )}

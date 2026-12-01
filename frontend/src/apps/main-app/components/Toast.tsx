@@ -1,7 +1,5 @@
-/*
- * Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
- * SPDX-License-Identifier: MIT
- */
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
 
 import React from "react";
 import { create } from "zustand";
@@ -47,10 +45,13 @@ export const toast = {
 };
 
 const STYLE_BY_TYPE: Record<ToastType, string> = {
-  success: "border-mm-success/30 bg-mm-success-bg text-mm-success",
-  error: "border-mm-danger/30 bg-mm-danger-bg text-mm-danger",
-  warning: "border-mm-warning/30 bg-mm-warning-bg text-mm-warning",
-  info: "border-mm-blue-light bg-mm-bg text-mm-blue-deep",
+  success:
+    "border-[var(--status-success-border)] bg-semantic-success-bg text-semantic-success",
+  error:
+    "border-[var(--status-danger-border)] bg-semantic-danger-bg text-semantic-danger",
+  warning:
+    "border-[var(--status-warning-border)] bg-semantic-warning-bg text-semantic-warning",
+  info: "border-[var(--status-info-border)] bg-semantic-info-bg text-sky-link",
 };
 
 export const ToastContainer: React.FC = () => {
@@ -61,28 +62,36 @@ export const ToastContainer: React.FC = () => {
   return (
     <div
       aria-live="polite"
-      className="fixed right-5 top-5 z-50 flex w-full max-w-sm flex-col gap-2.5"
+      className="fixed right-5 top-5 z-toast flex w-full max-w-sm flex-col gap-2.5"
     >
-      {items.map((toast) => (
+      {items.map((item) => (
         <div
-          key={toast.id}
+          key={item.id}
           className={clsx(
-            "flex items-start gap-3 rounded-mm-panel border px-4 py-3 shadow-mm-elevated",
-            STYLE_BY_TYPE[toast.type]
+            "flex items-start gap-3 rounded-[var(--radius-lg)] border px-4 py-3 shadow-popover",
+            STYLE_BY_TYPE[item.type]
           )}
         >
-          {toast.type === "success" && <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" />}
-          {toast.type === "error" && <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />}
-          {toast.type === "warning" && <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />}
-          {toast.type === "info" && <Info className="mt-0.5 h-5 w-5 shrink-0" />}
-          <p className="flex-1 font-mm-ui text-sm font-medium">{toast.message}</p>
+          {item.type === "success" && (
+            <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+          )}
+          {item.type === "error" && (
+            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+          )}
+          {item.type === "warning" && (
+            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+          )}
+          {item.type === "info" && (
+            <Info className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+          )}
+          <p className="flex-1 text-sm font-medium text-ink">{item.message}</p>
           <button
             type="button"
             aria-label="Đóng thông báo"
-            onClick={() => dismiss(toast.id)}
-            className="rounded-full p-0.5 opacity-70 hover:opacity-100"
+            onClick={() => dismiss(item.id)}
+            className="rounded-full p-0.5 opacity-70 hover:opacity-100 transition-opacity"
           >
-            <X className="h-4 w-4" />
+            <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
       ))}

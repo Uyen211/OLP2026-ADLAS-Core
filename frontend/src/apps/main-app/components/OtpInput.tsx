@@ -1,7 +1,5 @@
-/*
- * Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
- * SPDX-License-Identifier: MIT
- */
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
 
 import React, { useRef } from "react";
 import { clsx } from "clsx";
@@ -53,7 +51,10 @@ export const OtpInput: React.FC<OtpInputProps> = ({
     }
   };
 
-  const handleKeyDown = (index: number, event: React.KeyboardEvent<HTMLInputElement>) => {
+  const handleKeyDown = (
+    index: number,
+    event: React.KeyboardEvent<HTMLInputElement>
+  ) => {
     if (event.key === "Backspace") {
       if (digits[index]) {
         const next = [...digits];
@@ -74,7 +75,10 @@ export const OtpInput: React.FC<OtpInputProps> = ({
   };
 
   const handlePaste = (event: React.ClipboardEvent<HTMLInputElement>) => {
-    const text = event.clipboardData.getData("text").replace(/\D/g, "").slice(0, length);
+    const text = event.clipboardData
+      .getData("text")
+      .replace(/\D/g, "")
+      .slice(0, length);
     if (text) {
       event.preventDefault();
       onChange(text);
@@ -101,10 +105,10 @@ export const OtpInput: React.FC<OtpInputProps> = ({
           onKeyDown={(e) => handleKeyDown(index, e)}
           onPaste={handlePaste}
           className={clsx(
-            "h-14 w-12 rounded-mm-btn border bg-mm-bg text-center font-mm-mono text-2xl font-medium text-mm-heading transition-colors focus:outline-none focus:ring-2 disabled:bg-mm-btn-secondary disabled:text-mm-text-muted",
+            "h-14 w-12 rounded-[var(--radius-md)] border bg-canvas text-center font-mono tabular-nums text-2xl font-semibold text-ink transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] focus-visible:outline-offset-2 disabled:bg-sky-mist disabled:text-ink-muted",
             hasError
-              ? "border-mm-danger focus:border-mm-danger focus:ring-mm-danger/20"
-              : "border-mm-border focus:border-mm-blue-hover focus:ring-mm-blue-hover/20"
+              ? "border-[var(--status-danger)]"
+              : "border-[var(--border-default)] hover:border-[var(--border-strong)]"
           )}
         />
       ))}

@@ -1,7 +1,5 @@
-/*
- * Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
- * SPDX-License-Identifier: MIT
- */
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
 
 import React from "react";
 import { clsx } from "clsx";
@@ -35,15 +33,15 @@ export function PillFilter<T extends string = string>({
             type="button"
             onClick={() => onChange(opt.value)}
             className={clsx(
-              "inline-flex items-center gap-1.5 rounded-full border px-4 py-1.5 font-mm-ui text-sm font-medium transition-colors duration-150",
+              "inline-flex items-center gap-1.5 rounded-pill border px-4 py-1.5 text-sm font-semibold transition-colors duration-[var(--duration-button)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-focus)]",
               active
-                ? "border-mm-border bg-black/5 text-mm-heading"
-                : "border-transparent bg-transparent text-mm-text-secondary hover:bg-black/[0.03] hover:text-mm-heading"
+                ? "border-[var(--border-sky)] bg-sky-ice text-ink"
+                : "border-transparent bg-transparent text-ink-secondary hover:bg-sky-whisper hover:text-ink"
             )}
           >
             <span>{opt.label}</span>
             {typeof opt.count === "number" && (
-              <span className="font-mm-data text-xs text-mm-text-muted">
+              <span className="font-mono tabular-nums text-xs text-ink-secondary">
                 ({opt.count})
               </span>
             )}

@@ -1,17 +1,18 @@
-// Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
 // SPDX-License-Identifier: MIT
+// Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
 
 import React from "react";
 import { Link } from "react-router-dom";
 import {
-  X,
-  ShieldCheck,
-  CheckCircle2,
   AlertTriangle,
-  ExternalLink,
+  CheckCircle2,
   Clock,
+  ExternalLink,
+  ShieldCheck,
+  X,
 } from "lucide-react";
 import type { CalculationBreakdown, StudentGrade } from "../../../../types/gradebook";
+import { Badge, Button } from "../../../../components/ui";
 
 interface GradeEvidenceDrawerProps {
   isOpen: boolean;
@@ -37,74 +38,87 @@ export const GradeEvidenceDrawer: React.FC<GradeEvidenceDrawerProps> = ({
     <div
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-50 overflow-hidden bg-black/40 flex justify-end transition-opacity"
+      aria-label={student.full_name}
+      className="fixed inset-0 z-drawer overflow-hidden bg-navy/40 backdrop-blur-[2px] flex justify-end transition-opacity"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="w-full max-w-2xl bg-white h-full shadow-2xl flex flex-col justify-between overflow-y-auto animate-in slide-in-from-right duration-200">
+      <div className="w-full max-w-2xl bg-canvas h-full shadow-lg flex flex-col justify-between overflow-y-auto scroll-contain">
         {/* Header */}
-        <div className="p-6 border-b border-[#539189]/15 flex items-start justify-between bg-[#fffdf5]">
+        <div className="p-6 border-b border-[var(--border-sky)] flex items-start justify-between bg-sky-whisper">
           <div>
             <div className="flex items-center gap-2">
-              <span className="p-1.5 rounded-lg bg-[#a15809]/10 text-[#a15809]">
-                <ShieldCheck className="h-4 w-4" />
+              <span className="p-1.5 rounded-[var(--radius-sm)] bg-sky-mist text-sky-link">
+                <ShieldCheck className="h-4 w-4" aria-hidden="true" />
               </span>
-              <span className="text-xs font-bold text-[#a15809] uppercase tracking-wider">
+              <span className="text-xs font-bold text-ink-solar uppercase tracking-wider">
                 Hồ Sơ Minh Chứng Đánh Giá (EBAF)
               </span>
             </div>
-            <h2 className="text-xl font-bold text-[#0f2236] mt-1.5">
+            <h2 className="font-display text-xl font-bold text-ink mt-1.5">
               {student.full_name}
             </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              MSSV: <strong>{student.user_code || "—"}</strong> &middot; Email: {student.email}
+            <p className="text-xs text-ink-secondary mt-0.5">
+              MSSV:{" "}
+              <strong className="font-mono text-ink" translate="no">
+                {student.user_code || "—"}
+              </strong>{" "}
+              &middot; Email: {student.email}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
+            aria-label="Đóng hồ sơ minh chứng"
+            className="p-1.5 rounded-[var(--radius-sm)] text-ink-secondary hover:text-ink hover:bg-sky-mist transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-focus)]"
           >
-            <X className="h-5 w-5" />
+            <X className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
 
         {/* Content Body */}
         <div className="p-6 space-y-6 flex-1">
           {/* Summary Score Card */}
-          <div className="p-4 rounded-2xl border border-[#539189]/20 bg-white shadow-sm flex items-center justify-between">
+          <div className="p-4 rounded-[var(--radius-lg)] border border-[var(--border-sky)] bg-canvas shadow-xs flex flex-wrap items-center justify-between gap-4">
             <div>
-              <span className="text-xs text-slate-500 font-medium">Điểm tổng kết khóa học</span>
+              <span className="text-xs text-ink-secondary font-medium">
+                Điểm tổng kết khóa học
+              </span>
               <div className="flex items-baseline gap-2 mt-1">
-                <span className="text-3xl font-extrabold text-[#0f2236]">
+                <span className="font-mono tabular-nums text-3xl font-bold text-ink">
                   {scoreText(breakdown.total_score_10)}
                 </span>
-                <span className="text-sm font-semibold text-slate-400">/ 10</span>
-                <span className="ml-2 rounded-full bg-[#fdefb1] px-2.5 py-0.5 text-xs font-bold text-[#a15809]">
-                  {breakdown.letter_grade || "Chưa xếp loại"}
+                <span className="font-mono text-sm font-semibold text-ink-muted">
+                  / 10
                 </span>
+                <Badge variant="sunshine" className="ml-1">
+                  {breakdown.letter_grade || "Chưa xếp loại"}
+                </Badge>
               </div>
             </div>
             <div className="text-right">
-              <span className={`inline-flex items-center gap-1 text-xs font-bold ${
-                breakdown.is_provisional ? "text-amber-700" : "text-emerald-700"
-              }`}>
-                {breakdown.is_provisional ? (
-                  <>
+              <Badge
+                variant={breakdown.is_provisional ? "warning" : "success"}
+                icon={
+                  breakdown.is_provisional ? (
                     <AlertTriangle className="h-3.5 w-3.5" />
-                    <span>Tạm tính (còn {breakdown.missing_columns_count} cột)</span>
-                  </>
-                ) : (
-                  <>
+                  ) : (
                     <CheckCircle2 className="h-3.5 w-3.5" />
-                    <span>Đã chốt minh chứng</span>
-                  </>
-                )}
-              </span>
+                  )
+                }
+              >
+                {breakdown.is_provisional
+                  ? `Tạm tính (còn ${breakdown.missing_columns_count} cột)`
+                  : "Đã chốt minh chứng"}
+              </Badge>
               {breakdown.input_digest_sha256 && (
-                <div className="text-[10px] text-slate-400 mt-1 font-mono truncate max-w-[200px]" title={breakdown.input_digest_sha256}>
-                  SHA256: {breakdown.input_digest_sha256.slice(0, 16)}...
+                <div
+                  className="text-xs text-ink-muted mt-1.5 font-mono truncate max-w-[220px]"
+                  title={breakdown.input_digest_sha256}
+                  translate="no"
+                >
+                  SHA256: {breakdown.input_digest_sha256.slice(0, 16)}…
                 </div>
               )}
             </div>
@@ -112,28 +126,35 @@ export const GradeEvidenceDrawer: React.FC<GradeEvidenceDrawerProps> = ({
 
           {/* 4 Pillar Breakdown */}
           <div className="space-y-3">
-            <h3 className="font-bold text-sm text-[#0f2236]">
+            <h3 className="font-display font-bold text-sm text-ink">
               1. Phân bổ điểm 4 Danh mục (Categories)
             </h3>
             <div className="grid grid-cols-2 gap-3">
               {breakdown.categories.map((c) => (
                 <div
                   key={c.category_key}
-                  className="p-3 rounded-xl border border-slate-200 bg-slate-50/50 space-y-1"
+                  className="p-3 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-sky-whisper space-y-1"
                 >
                   <div className="flex justify-between items-center text-xs">
-                    <span className="font-semibold text-slate-700 capitalize">
-                      {c.category_key === "assignments" ? "Bài tập & Đồ án" :
-                       c.category_key === "attendance" ? "Chuyên cần" :
-                       c.category_key === "midterm" ? "Giữa kỳ" : "Cuối kỳ"}
+                    <span className="font-semibold text-ink capitalize">
+                      {c.category_key === "assignments"
+                        ? "Bài tập & Đồ án"
+                        : c.category_key === "attendance"
+                        ? "Chuyên cần"
+                        : c.category_key === "midterm"
+                        ? "Giữa kỳ"
+                        : "Cuối kỳ"}
                     </span>
-                    <span className="text-slate-400 font-mono">{c.weight_percent}%</span>
+                    <span className="text-ink-secondary font-mono tabular-nums">
+                      {c.weight_percent}%
+                    </span>
                   </div>
                   <div className="flex items-baseline justify-between pt-1">
-                    <strong className="text-base text-[#0f2236]">
-                      {scoreText(c.score_10)} <span className="text-xs font-normal text-slate-500">/ 10</span>
+                    <strong className="font-mono tabular-nums text-base text-ink">
+                      {scoreText(c.score_10)}{" "}
+                      <span className="text-xs font-normal text-ink-secondary">/ 10</span>
                     </strong>
-                    <span className="text-[11px] font-medium text-slate-500">
+                    <span className="font-mono tabular-nums text-xs font-medium text-ink-secondary">
                       +{c.contribution_to_total.toFixed(2)}đ
                     </span>
                   </div>
@@ -144,23 +165,26 @@ export const GradeEvidenceDrawer: React.FC<GradeEvidenceDrawerProps> = ({
 
           {/* Group and Submission Evidence Details */}
           <div className="space-y-4">
-            <h3 className="font-bold text-sm text-[#0f2236]">
+            <h3 className="font-display font-bold text-sm text-ink">
               2. Chuỗi Bằng Chứng Từng Đầu Điểm (Audited Grade Evidence)
             </h3>
 
             {breakdown.groups.map((group) => (
               <div
                 key={group.group_id}
-                className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3 shadow-sm"
+                className="rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-canvas p-4 space-y-3 shadow-xs"
               >
-                <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+                <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-2">
                   <div>
-                    <h4 className="font-bold text-xs text-[#0f2236]">{group.group_name}</h4>
-                    <span className="text-[11px] text-slate-500">
-                      Trọng số: {group.weight_percent}% &middot; Đóng góp: +{group.contribution_to_total.toFixed(2)}đ
+                    <h4 className="font-display font-bold text-xs text-ink">
+                      {group.group_name}
+                    </h4>
+                    <span className="font-mono tabular-nums text-xs text-ink-secondary">
+                      Trọng số: {group.weight_percent}% &middot; Đóng góp: +
+                      {group.contribution_to_total.toFixed(2)}đ
                     </span>
                   </div>
-                  <span className="text-sm font-bold text-[#a15809]">
+                  <span className="font-mono tabular-nums text-sm font-bold text-ink-solar">
                     {scoreText(group.score_10)} / 10
                   </span>
                 </div>
@@ -169,45 +193,48 @@ export const GradeEvidenceDrawer: React.FC<GradeEvidenceDrawerProps> = ({
                   {group.columns.map((col) => (
                     <div
                       key={col.column_id}
-                      className="p-3 rounded-xl border border-slate-100 bg-slate-50/70 space-y-2 text-xs"
+                      className="p-3 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-sky-whisper space-y-2 text-xs"
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div>
-                          <strong className="text-slate-800 text-xs block">{col.title}</strong>
-                          <span className="text-[10px] text-slate-500">
-                            Loại: {col.item_type} &middot; Thang: {col.max_points}đ &middot; Tỷ trọng: {col.effective_weight_percent.toFixed(1)}%
+                          <strong className="text-ink text-xs block">{col.title}</strong>
+                          <span className="font-mono tabular-nums text-xs text-ink-secondary">
+                            Loại: {col.item_type} &middot; Thang: {col.max_points}đ
+                            &middot; Tỷ trọng: {col.effective_weight_percent.toFixed(1)}%
                           </span>
                         </div>
-                        <div className="text-right">
-                          <span className="text-xs font-bold text-slate-800">
-                            {col.raw_score == null ? "—" : `${col.raw_score} / ${col.max_points}`}
+                        <div className="text-right shrink-0">
+                          <span className="font-mono tabular-nums text-xs font-bold text-ink">
+                            {col.raw_score == null
+                              ? "—"
+                              : `${col.raw_score} / ${col.max_points}`}
                           </span>
-                          <span className="block text-[10px] text-slate-500">
+                          <span className="block font-mono tabular-nums text-xs text-ink-secondary">
                             Chuẩn hóa: {scoreText(col.normalized_score_10)}/10
                           </span>
                         </div>
                       </div>
 
                       {/* Evidence Trail details */}
-                      <div className="pt-2 border-t border-slate-200/60 flex flex-wrap items-center gap-3 text-[11px] text-slate-600">
+                      <div className="pt-2 border-t border-[var(--border-subtle)] flex flex-wrap items-center gap-3 text-xs text-ink-secondary">
                         {col.submission_id && (
                           <Link
                             to={`/courses/${courseId}/assignments/${col.item_id}/speedgrader?submissionId=${col.submission_id}`}
-                            className="inline-flex items-center gap-1 font-semibold text-[#a15809] hover:underline"
+                            className="inline-flex items-center gap-1 font-semibold text-sky-link hover:text-ink hover:underline transition-colors"
                           >
-                            <ExternalLink className="h-3 w-3" />
+                            <ExternalLink className="h-3 w-3" aria-hidden="true" />
                             <span>Mở bài nộp SpeedGrader</span>
                           </Link>
                         )}
                         {col.graded_at && (
-                          <span className="flex items-center gap-1 text-slate-500 text-[10px]">
-                            <Clock className="h-3 w-3" />
+                          <span className="flex items-center gap-1 font-mono tabular-nums text-ink-secondary text-xs">
+                            <Clock className="h-3 w-3" aria-hidden="true" />
                             Chấm: {new Date(col.graded_at).toLocaleString("vi-VN")}
                           </span>
                         )}
                         {col.instructor_feedback && (
-                          <p className="w-full mt-1 p-2 rounded bg-white border border-slate-200 text-[11px] text-slate-700 italic">
-                            &quot;{col.instructor_feedback}&quot;
+                          <p className="w-full mt-1 p-2.5 rounded-[var(--radius-sm)] bg-canvas border border-[var(--border-subtle)] text-xs text-ink italic">
+                            &ldquo;{col.instructor_feedback}&rdquo;
                           </p>
                         )}
                       </div>
@@ -220,14 +247,10 @@ export const GradeEvidenceDrawer: React.FC<GradeEvidenceDrawerProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="p-4 border-t border-slate-200 bg-slate-50 flex justify-end">
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-2 rounded-xl text-xs font-semibold bg-[#0f2236] text-white hover:bg-slate-800 transition-all"
-          >
+        <div className="p-4 border-t border-[var(--border-subtle)] bg-sky-whisper flex justify-end">
+          <Button variant="navy" size="sm" onClick={onClose}>
             Đóng hồ sơ minh chứng
-          </button>
+          </Button>
         </div>
       </div>
     </div>
