@@ -4,6 +4,8 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowUpRight, CheckCheck, Clock3, RefreshCw, Sparkles } from "lucide-react";
+import { Coolshape } from "coolshapes-react";
+import { RoughNotation } from "react-rough-notation";
 import { notificationService, type DashboardTask } from "../../../../services/notificationService";
 import { Badge, Button, EmptyState, ErrorState, Skeleton } from "../../../../components/ui";
 
@@ -98,13 +100,23 @@ export const DashboardTasksPanel: React.FC = () => {
           </div>
         ) : items.length === 0 ? (
           <div className="mt-4 rounded-[var(--radius-md)] bg-[var(--color-sky-whisper)] border border-[var(--border-sky)] p-4 text-center space-y-2">
+            <div className="flex justify-center" aria-hidden="true">
+              <Coolshape type="star" index={1} size={32} noise={false} />
+            </div>
             <EmptyState
               icon={<CheckCheck className="h-5 w-5 text-[var(--status-success)]" />}
               title="Bạn đã theo kịp công việc"
               description="Khi có hạn nộp, Viva hoặc bài cần chấm, nội dung sẽ xuất hiện ở đây."
             />
             <p className="hand-note text-base -rotate-1" aria-hidden="true">
-              Mọi mốc học tập đều đúng nhịp!
+              <RoughNotation
+                type="highlight"
+                show
+                color="rgba(255, 194, 47, 0.42)"
+                padding={2}
+              >
+                Mọi mốc học tập đều đúng nhịp!
+              </RoughNotation>
             </p>
           </div>
         ) : (

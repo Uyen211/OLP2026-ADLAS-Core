@@ -101,7 +101,7 @@
      ------------------------------------------------------------------------ */
   --font-display: "Space Grotesk", "Be Vietnam Pro", system-ui, -apple-system, sans-serif;
   --font-body: "Be Vietnam Pro", "DM Sans", system-ui, -apple-system, sans-serif;
-  --font-handwriting: "Caveat", cursive;
+  --font-handwriting: "Pangolin", "Be Vietnam Pro", cursive;
   --font-accent: var(--font-handwriting);
   --font-data: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;

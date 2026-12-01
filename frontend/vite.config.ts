@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: MIT
  */
 
+// SPDX-License-Identifier: MIT
 import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import path from "path";
@@ -29,5 +30,10 @@ export default defineConfig({
     setupFiles: "./src/test/setup.ts",
     include: ["src/**/*.test.{ts,tsx}"],
     clearMocks: true,
+    server: {
+      deps: {
+        inline: ["coolshapes-react"],
+      },
+    },
   },
 });

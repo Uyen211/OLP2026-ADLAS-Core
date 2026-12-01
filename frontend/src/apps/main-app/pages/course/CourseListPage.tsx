@@ -6,17 +6,17 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   ArrowRight,
   BookOpen,
-  Compass,
   Copy,
   Flame,
   KeyRound,
   Plus,
   Search,
   Sparkles,
-  Sun,
   Target,
   Users,
 } from "lucide-react";
+import { Coolshape } from "coolshapes-react";
+import { RoughNotation } from "react-rough-notation";
 import { courseService } from "../../../../services/courseService";
 import { ApiError } from "../../../../services/httpClient";
 import { useAuthStore } from "../../../../stores/authStore";
@@ -291,9 +291,9 @@ export const CourseListPage: React.FC = () => {
                   </div>
                   <div
                     aria-hidden="true"
-                    className="hidden sm:flex shrink-0 w-20 h-20 rounded-[var(--radius-full)] bg-[var(--color-sunshine)] text-[var(--ink-primary)] items-center justify-center shadow-[var(--shadow-xs)] -rotate-6 border-2 border-[var(--color-canvas)]"
+                    className="hidden sm:flex shrink-0 w-20 h-20 rounded-[var(--radius-full)] bg-[var(--color-sky-whisper)] border-2 border-[var(--color-canvas)] items-center justify-center shadow-[var(--shadow-xs)] -rotate-6"
                   >
-                    <Sun className="w-9 h-9" />
+                    <Coolshape type="star" index={3} size={52} noise={false} />
                   </div>
                 </div>
               </section>
@@ -305,12 +305,12 @@ export const CourseListPage: React.FC = () => {
                 aria-label={canCreateCourse ? "Nhịp lớp học" : "Tiếp tục học tập"}
                 className="relative rounded-[var(--radius-xl)] bg-[var(--color-sky-ice)]/55 border border-[var(--border-sky)] p-3 sm:p-4 overflow-hidden"
               >
-                {/* Restrained geometric sun stamp */}
+                {/* Playful geometric Coolshape sticker */}
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none hidden sm:flex absolute right-6 top-5 w-11 h-11 rounded-full bg-[var(--color-sunshine)] text-[var(--ink-primary)] items-center justify-center shadow-[var(--shadow-xs)] rotate-6 z-10"
+                  className="pointer-events-none hidden sm:flex absolute right-6 top-5 w-11 h-11 rounded-full bg-[var(--color-canvas)] border border-[var(--border-sky)] items-center justify-center shadow-[var(--shadow-xs)] rotate-6 z-10"
                 >
-                  <Compass className="w-5 h-5" />
+                  <Coolshape type="flower" index={2} size={30} noise={false} />
                 </div>
 
                 <div className="rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--color-canvas)] shadow-[var(--shadow-sm)] overflow-hidden">
@@ -327,7 +327,15 @@ export const CourseListPage: React.FC = () => {
                           {STATUS_LABELS[leadCourse.status].label}
                         </Badge>
                         <span className="hand-note text-lg -rotate-1 ml-1 hidden sm:inline-block">
-                          {canCreateCourse ? "Lớp học trọng tâm!" : "Giữ vững phong độ!"}
+                          <RoughNotation
+                            type="underline"
+                            show
+                            color="#F58B05"
+                            strokeWidth={2}
+                            padding={2}
+                          >
+                            {canCreateCourse ? "Lớp học trọng tâm!" : "Giữ vững phong độ!"}
+                          </RoughNotation>
                         </span>
                       </div>
 
