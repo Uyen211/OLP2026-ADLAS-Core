@@ -310,13 +310,16 @@ class LearningRepository:
 
         now = datetime.now(timezone.utc)
         if attempt:
-            attempt.attempt_count += 1
-            attempt.selected_option = selected_option
-            attempt.updated_at = now
-            if is_correct or attempt.is_correct:
-                attempt.is_correct = True
-                if not attempt.passed_at:
+            if attempt.passed_at is None:
+                attempt.attempt_count += 1
+                attempt.selected_option = selected_option
+                attempt.updated_at = now
+                if is_correct:
+                    attempt.is_correct = True
                     attempt.passed_at = now
+            else:
+                # Preserve attempt_count once passed so post-pass retries do not skew Heatmap metrics.
+                attempt.updated_at = now
         else:
             attempt = StudentCheckpointAttempt(
                 user_id=user_id,

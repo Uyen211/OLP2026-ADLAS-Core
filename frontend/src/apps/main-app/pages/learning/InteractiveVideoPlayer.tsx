@@ -4,7 +4,7 @@
  */
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, CheckCircle2, Clock, Lock } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Lightbulb, Lock, RotateCcw } from "lucide-react";
 import { learningService } from "../../../../services/learningService";
 import { ApiError } from "../../../../services/httpClient";
 import type { MaterialCheckpoint } from "../../../../types/learning";
@@ -13,6 +13,7 @@ import { showToast } from "../../components/Toast";
 export interface InteractiveVideoPlayerProps {
   courseId: string;
   src: string;
+  storageKey?: string;
   checkpoints: MaterialCheckpoint[];
   isCompleted: boolean;
   onCheckpointPassed: (checkpointId: string) => void;
@@ -22,6 +23,7 @@ export interface InteractiveVideoPlayerProps {
 export const InteractiveVideoPlayer: React.FC<InteractiveVideoPlayerProps> = ({
   courseId,
   src,
+  storageKey,
   checkpoints,
   isCompleted,
   onCheckpointPassed,
@@ -29,13 +31,45 @@ export const InteractiveVideoPlayer: React.FC<InteractiveVideoPlayerProps> = ({
 }) => {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [duration, setDuration] = useState(0);
-  const [maxWatched, setMaxWatched] = useState(0);
+  const [maxWatched, setMaxWatched] = useState<number>(() => {
+    if (!storageKey) return 0;
+    try {
+      const saved = localStorage.getItem(storageKey);
+      const parsed = saved ? Number(saved) : 0;
+      return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+    } catch {
+      return 0;
+    }
+  });
   const [activeCheckpoint, setActiveCheckpoint] = useState<MaterialCheckpoint | null>(null);
-  const [countdown, setCountdown] = useState(10);
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+  const [failStreakMap, setFailStreakMap] = useState<Record<string, number>>({});
   const [completionTriggered, setCompletionTriggered] = useState(isCompleted);
   const lastTriggeredRef = useRef<Record<string, number>>({});
+
+  useEffect(() => {
+    if (!storageKey) {
+      setMaxWatched(0);
+      return;
+    }
+    try {
+      const saved = localStorage.getItem(storageKey);
+      const parsed = saved ? Number(saved) : 0;
+      setMaxWatched(Number.isFinite(parsed) && parsed > 0 ? parsed : 0);
+    } catch {
+      setMaxWatched(0);
+    }
+  }, [storageKey]);
+
+  useEffect(() => {
+    if (!storageKey || maxWatched <= 0) return;
+    try {
+      localStorage.setItem(storageKey, String(Math.floor(maxWatched)));
+    } catch {
+      // Ignore storage quota / privacy mode errors
+    }
+  }, [storageKey, maxWatched]);
 
   // Earliest unpassed blocking checkpoint caps seeking
   const earliestBlockingStop = useMemo(() => {
@@ -43,6 +77,13 @@ export const InteractiveVideoPlayer: React.FC<InteractiveVideoPlayerProps> = ({
       .filter((c) => c.is_blocking && !c.is_passed && c.stop_time_seconds !== null && c.stop_time_seconds !== undefined)
       .sort((a, b) => (a.stop_time_seconds ?? 0) - (b.stop_time_seconds ?? 0));
     return unpassed.length > 0 ? unpassed[0].stop_time_seconds! : Infinity;
+  }, [checkpoints]);
+
+  const lastPassedStop = useMemo(() => {
+    const passed = checkpoints
+      .filter((c) => c.is_passed && c.stop_time_seconds !== null && c.stop_time_seconds !== undefined)
+      .map((c) => c.stop_time_seconds!);
+    return passed.length > 0 ? Math.max(...passed) : 0;
   }, [checkpoints]);
 
   const allBlockingPassed = useMemo(
@@ -58,34 +99,22 @@ export const InteractiveVideoPlayer: React.FC<InteractiveVideoPlayerProps> = ({
       setFeedback(null);
       if (videoRef.current) {
         const stopAt = chk.stop_time_seconds ?? videoRef.current.currentTime;
-        const rewindTo = Math.max(0, stopAt - (chk.rewind_seconds ?? 15));
+        const rewindDelta = Math.min(chk.rewind_seconds ?? 15, stopAt);
+        const rewindTo = Math.max(0, stopAt - rewindDelta);
         videoRef.current.currentTime = rewindTo;
         videoRef.current.play().catch(() => {});
       }
     }, 1500);
   };
 
-  // Countdown timer while checkpoint overlay is active
-  useEffect(() => {
-    if (!activeCheckpoint || feedback) return;
-    if (countdown <= 0) {
-      rewindAndResume(
-        activeCheckpoint,
-        `Hết thời gian! Video sẽ tự động lùi lại ${activeCheckpoint.rewind_seconds ?? 15} giây để bạn nghe lại.`
-      );
-      return;
-    }
-    const timer = setTimeout(() => setCountdown((c) => c - 1), 1000);
-    return () => clearTimeout(timer);
-  }, [activeCheckpoint, countdown, feedback]);
-
   const handleTimeUpdate = () => {
     const vid = videoRef.current;
     if (!vid || activeCheckpoint) return;
     const current = vid.currentTime;
 
-    if (current > maxWatched && current <= earliestBlockingStop + 0.5) {
-      setMaxWatched(current);
+    const nextMax = current > maxWatched && current <= earliestBlockingStop + 0.5 ? current : maxWatched;
+    if (nextMax > maxWatched) {
+      setMaxWatched(nextMax);
     }
 
     // Trigger earliest unpassed checkpoint at or past stop_time_seconds
@@ -104,14 +133,13 @@ export const InteractiveVideoPlayer: React.FC<InteractiveVideoPlayerProps> = ({
           vid.currentTime = stopAt;
         }
         setActiveCheckpoint(chk);
-        setCountdown(chk.time_limit_seconds ?? 10);
         setFeedback(null);
         break;
       }
     }
 
-    // Complete when >= 90% watched and all blocking checkpoints passed
-    if (!completionTriggered && duration > 0 && current / duration >= 0.9 && allBlockingPassed) {
+    // Complete when >= 80% watched and all blocking checkpoints passed
+    if (!completionTriggered && duration > 0 && Math.max(current, nextMax) / duration >= 0.8 && allBlockingPassed) {
       setCompletionTriggered(true);
       onReadyToComplete();
     }
@@ -120,7 +148,7 @@ export const InteractiveVideoPlayer: React.FC<InteractiveVideoPlayerProps> = ({
   const handleSeeking = () => {
     const vid = videoRef.current;
     if (!vid) return;
-    const cap = Math.min(Math.max(maxWatched + 1, 0), earliestBlockingStop);
+    const cap = Math.min(Math.max(maxWatched + 1, lastPassedStop + 1, 0), earliestBlockingStop);
     if (vid.currentTime > cap + 0.8) {
       vid.currentTime = Math.max(0, cap - 0.5);
       showToast("warning", "Bạn cần hoàn thành các mốc kiểm tra trước khi tua vượt.");
@@ -137,20 +165,30 @@ export const InteractiveVideoPlayer: React.FC<InteractiveVideoPlayerProps> = ({
   };
 
   const handleSelectOption = async (optKey: string) => {
-    if (!activeCheckpoint || submitting || feedback) return;
+    if (!activeCheckpoint || submitting || feedback?.type === "ok") return;
     setSubmitting(true);
     try {
       const res = await learningService.submitCheckpoint(courseId, activeCheckpoint.id, optKey);
       if (res.is_correct) {
+        setFailStreakMap((prev) => ({ ...prev, [activeCheckpoint.id]: 0 }));
         setFeedback({ type: "ok", text: "Chính xác! Video sẽ tiếp tục phát." });
         onCheckpointPassed(activeCheckpoint.id);
         setTimeout(() => {
           setActiveCheckpoint(null);
           setFeedback(null);
           videoRef.current?.play().catch(() => {});
-        }, 1000);
+        }, 1200);
       } else {
-        rewindAndResume(activeCheckpoint, res.message);
+        const nextStreak = (failStreakMap[activeCheckpoint.id] || 0) + 1;
+        setFailStreakMap((prev) => ({ ...prev, [activeCheckpoint.id]: nextStreak }));
+        if (nextStreak >= 3) {
+          setFeedback({
+            type: "err",
+            text: "Chưa chính xác! Hãy đọc kỹ gợi ý bên dưới và chọn lại đáp án.",
+          });
+        } else {
+          rewindAndResume(activeCheckpoint, res.message);
+        }
       }
     } catch (err) {
       showToast("error", err instanceof ApiError ? err.message : "Không thể gửi câu trả lời.");
@@ -159,16 +197,43 @@ export const InteractiveVideoPlayer: React.FC<InteractiveVideoPlayerProps> = ({
     }
   };
 
+  const handleManualRewind = () => {
+    if (!activeCheckpoint) return;
+    rewindAndResume(
+      activeCheckpoint,
+      `Đang lùi lại ${Math.min(activeCheckpoint.rewind_seconds ?? 15, activeCheckpoint.stop_time_seconds ?? 0)} giây để bạn nghe lại.`
+    );
+  };
+
+  const activeFailStreak = activeCheckpoint ? failStreakMap[activeCheckpoint.id] || 0 : 0;
+
   return (
-    <div className="space-y-4">
+    <div
+      className="space-y-4"
+      onKeyDown={(e) => {
+        if (!activeCheckpoint) return;
+        if (["ArrowLeft", "ArrowRight", "MediaPlayPause"].includes(e.key)) {
+          e.preventDefault();
+          e.stopPropagation();
+        } else if (e.key === " " && (e.target as HTMLElement)?.tagName !== "BUTTON") {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+      }}
+    >
       {/* Sleek Cinema Container */}
       <div className="relative aspect-video w-full overflow-hidden rounded-2xl border border-slate-800 bg-black shadow-xl">
         <video
           ref={videoRef}
-          controls
+          controls={!activeCheckpoint}
           preload="metadata"
           src={src}
           onLoadedMetadata={(e) => setDuration(e.currentTarget.duration || 0)}
+          onPlay={() => {
+            if (activeCheckpoint && videoRef.current) {
+              videoRef.current.pause();
+            }
+          }}
           onTimeUpdate={handleTimeUpdate}
           onSeeking={handleSeeking}
           onEnded={handleEnded}
@@ -187,21 +252,22 @@ export const InteractiveVideoPlayer: React.FC<InteractiveVideoPlayerProps> = ({
                   : "border-slate-200"
               }`}
             >
-              <div className="mb-3.5 flex items-center justify-between">
+              <div className="mb-3.5 flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 border border-amber-200/80 px-3 py-1 text-xs font-semibold text-amber-700">
                   <Lock className="h-3.5 w-3.5" />
                   Điểm dừng kiểm tra nhận thức
                 </span>
-                <span
-                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 font-mono text-xs font-bold ${
-                    countdown <= 3
-                      ? "bg-rose-50 text-rose-600 border border-rose-200"
-                      : "bg-slate-100 text-slate-700 border border-slate-200"
-                  }`}
-                >
-                  <Clock className="h-3.5 w-3.5" />
-                  {countdown}s
-                </span>
+                {(activeCheckpoint.stop_time_seconds ?? 0) > 0 && (
+                  <button
+                    type="button"
+                    disabled={submitting || feedback?.type === "ok"}
+                    onClick={handleManualRewind}
+                    className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 disabled:opacity-50"
+                  >
+                    <RotateCcw className="h-3 w-3" />
+                    Nghe lại đoạn trước
+                  </button>
+                )}
               </div>
 
               <p className="mb-4 text-sm font-bold text-slate-900 leading-snug">
@@ -213,7 +279,7 @@ export const InteractiveVideoPlayer: React.FC<InteractiveVideoPlayerProps> = ({
                   <button
                     key={key}
                     type="button"
-                    disabled={submitting || Boolean(feedback)}
+                    disabled={submitting || feedback?.type === "ok"}
                     onClick={() => handleSelectOption(key)}
                     className="group flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-left text-xs font-medium text-slate-800 transition-all hover:border-blue-500 hover:bg-blue-50/50 hover:text-blue-900 disabled:opacity-60 shadow-none hover:shadow-xs"
                   >
@@ -224,6 +290,16 @@ export const InteractiveVideoPlayer: React.FC<InteractiveVideoPlayerProps> = ({
                   </button>
                 ))}
               </div>
+
+              {activeFailStreak >= 3 && (activeCheckpoint.expected_concept || activeCheckpoint.source_citation) && (
+                <div className="mt-3 flex items-start gap-2 rounded-xl border border-blue-200 bg-blue-50/70 p-3 text-xs text-blue-900">
+                  <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-blue-600" />
+                  <div>
+                    <span className="font-semibold">Gợi ý trọng tâm: </span>
+                    <span>{activeCheckpoint.expected_concept || activeCheckpoint.source_citation}</span>
+                  </div>
+                </div>
+              )}
 
               {feedback && (
                 <div

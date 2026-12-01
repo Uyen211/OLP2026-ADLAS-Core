@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: MIT
  */
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useId, useRef, useState } from "react";
 import {
   AlertCircle,
   Clock,
@@ -45,6 +45,7 @@ export interface MaterialViewerModalProps {
   matchingLo?: LOResponse;
   initialPosition?: number;
   enableSocratic?: boolean;
+  onCompleted?: (materialId: string) => void;
   onClose: () => void;
   onDownload: (material: LearningMaterial) => void;
 }
@@ -81,9 +82,20 @@ export const MaterialViewerModal: React.FC<MaterialViewerModalProps> = ({
   matchingLo,
   enableSocratic = false,
   initialPosition = 1,
+  onCompleted,
   onClose,
   onDownload,
 }) => {
+  const titleId = useId();
+  const closeRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const previous = document.activeElement;
+    closeRef.current?.focus();
+    return () => {
+      if (previous instanceof HTMLElement && previous.isConnected) previous.focus();
+    };
+  }, [open]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [objectUrl, setObjectUrl] = useState<string | null>(null);
@@ -169,6 +181,7 @@ export const MaterialViewerModal: React.FC<MaterialViewerModalProps> = ({
     try {
       await learningService.completeMaterial(courseId, material.id);
       setIsCompleted(true);
+      onCompleted?.(material.id);
       showToast("success", "Chúc mừng! Bạn đã hoàn thành học liệu này.");
     } catch (err) {
       showToast(
@@ -178,7 +191,7 @@ export const MaterialViewerModal: React.FC<MaterialViewerModalProps> = ({
     } finally {
       setCompleting(false);
     }
-  }, [courseId, material, completing, isCompleted]);
+  }, [courseId, material, completing, isCompleted, onCompleted]);
 
   useEffect(() => {
     if (!open || !material) {
@@ -303,16 +316,42 @@ export const MaterialViewerModal: React.FC<MaterialViewerModalProps> = ({
     .map((c) => c.section_index ?? 1);
   const lockedFromIndex =
     unpassedBlockingSections.length > 0 ? Math.min(...unpassedBlockingSections) : undefined;
-  const canUseSocratic = hasSocratic && Boolean(
+  const allBlockingPassed = lockedFromIndex === undefined;
+  const canUseSocratic = hasSocratic && allBlockingPassed && Boolean(
     structuredContent?.items.some((item) => item.index === currentPageIndex)
-  ) && (lockedFromIndex === undefined || currentPageIndex <= lockedFromIndex);
+  );
   const assignedExercise = socraticExercises.find((exercise) =>
     exercise.section_index === currentPageIndex && !exercise.archived_at
   );
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
-      <div className="flex max-h-[92vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2 backdrop-blur-sm sm:p-4">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        onKeyDown={(event) => {
+          if (event.defaultPrevented) return;
+          if (event.key === "Escape") {
+            event.stopPropagation();
+            onClose();
+          }
+          if (event.key !== "Tab") return;
+          const controls = Array.from(event.currentTarget.querySelectorAll<HTMLElement>(
+            'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), video[controls], iframe, [tabindex="0"]',
+          )).filter((element) => element.getClientRects().length > 0);
+          const first = controls[0];
+          const last = controls[controls.length - 1];
+          if (event.shiftKey && event.target === first && last) {
+            event.preventDefault();
+            last.focus();
+          } else if (!event.shiftKey && event.target === last && first) {
+            event.preventDefault();
+            first.focus();
+          }
+        }}
+        className="flex max-h-[92dvh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
+      >
         {/* Header */}
         <div className="flex items-start justify-between gap-4 border-b border-slate-100 bg-white px-6 py-4">
           <div className="flex items-start gap-3.5">
@@ -320,7 +359,7 @@ export const MaterialViewerModal: React.FC<MaterialViewerModalProps> = ({
               {MATERIAL_ICON[material.material_type] || <FileText className="h-5 w-5" />}
             </div>
             <div>
-              <h3 className="font-display text-base font-bold text-slate-900">
+              <h3 id={titleId} className="font-display text-base font-bold text-slate-900">
                 {material.title}
               </h3>
               <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">
@@ -344,9 +383,10 @@ export const MaterialViewerModal: React.FC<MaterialViewerModalProps> = ({
           </div>
 
           <button
+            ref={closeRef}
             type="button"
             onClick={onClose}
-            className="rounded-lg p-2 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
+            className="flex min-h-11 min-w-11 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600"
             aria-label="Đóng trình xem"
           >
             <X className="h-5 w-5" />
@@ -354,14 +394,19 @@ export const MaterialViewerModal: React.FC<MaterialViewerModalProps> = ({
         </div>
 
         {/* Content Body */}
-        <div className="flex-1 overflow-y-auto bg-slate-50/80 p-6">
+        <div className="flex-1 overflow-y-auto bg-slate-50/80 p-3 sm:p-6">
+          {enableSocratic && examLocked && (
+            <p role="status" className="mb-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+              Socratic tạm khoá khi đang thi hoặc chưa xác minh được trạng thái thi. Bạn có thể thử lại sau khi rời phòng thi.
+            </p>
+          )}
           {!fileUrl ? (
             <div className="flex flex-col items-center justify-center py-16 text-center text-sm text-slate-500">
               <FileText className="mb-2 h-10 w-10 opacity-40 text-slate-400" />
               <p>Học liệu này chưa có tệp đính kèm hoặc liên kết.</p>
             </div>
           ) : loading ? (
-            <div className="flex flex-col items-center justify-center py-20 text-sm text-slate-500">
+            <div role="status" className="flex flex-col items-center justify-center py-20 text-sm text-slate-600">
               <Loader2 className="mb-3 h-8 w-8 animate-spin text-blue-600" />
               <p>Đang tải nội dung học liệu...</p>
             </div>
@@ -378,6 +423,7 @@ export const MaterialViewerModal: React.FC<MaterialViewerModalProps> = ({
             <InteractiveVideoPlayer
               courseId={courseId}
               src={isExternalUrl ? fileUrl : objectUrl!}
+              storageKey={`adlas:video-max:${userId}:${courseId}:${material.id}`}
               checkpoints={checkpoints}
               isCompleted={isCompleted}
               onCheckpointPassed={handleCheckpointPassed}
@@ -493,7 +539,17 @@ export const MaterialViewerModal: React.FC<MaterialViewerModalProps> = ({
               </div>
 
               <div className="lg:col-span-5">
-                <div className="max-h-[65vh] space-y-3 overflow-y-auto">
+                <div className="space-y-3 lg:max-h-[65vh] lg:overflow-y-auto">
+                  {canUseSocratic && (
+                    <div className="rounded-lg border border-slate-200 bg-white p-3">
+                      <h4 className="font-semibold text-slate-900">Luyện tập tại trang {currentPageIndex}</h4>
+                      <p className="mt-1 text-sm text-slate-700">
+                        {assignedExercise
+                          ? "Trả lời câu hỏi giảng viên giao để nhận gợi ý."
+                          : "Chọn một đoạn ở trang đang đọc để bắt đầu."}
+                      </p>
+                    </div>
+                  )}
                   <DocumentCheckpointsPanel
                     courseId={courseId}
                     checkpoints={checkpoints}
@@ -501,7 +557,13 @@ export const MaterialViewerModal: React.FC<MaterialViewerModalProps> = ({
                     completing={completing}
                     onCheckpointPassed={handleCheckpointPassed}
                     onCompleteMaterial={handleCompleteMaterial}
+                    onFocusSection={setCurrentPageIndex}
                   />
+                  {hasSocratic && !allBlockingPassed && (
+                    <div className="rounded-lg border border-amber-200 bg-amber-50/70 p-3 text-xs text-amber-800">
+                      Hoàn thành tất cả câu hỏi kiểm tra bắt buộc ở trên để mở khóa phần Hỏi đáp Socratic cuối bài.
+                    </div>
+                  )}
                   {canUseSocratic && socraticError && (
                     <div className="space-y-2 rounded-lg border border-slate-200 bg-white p-3 text-sm">
                       <p role="alert" className="text-slate-700">{socraticError}</p>
