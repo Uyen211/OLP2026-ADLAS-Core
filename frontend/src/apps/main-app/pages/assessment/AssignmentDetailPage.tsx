@@ -1,7 +1,5 @@
-/*
- * Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
- * SPDX-License-Identifier: MIT
- */
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams, Link } from "react-router-dom";
@@ -29,6 +27,7 @@ import { assessmentService } from "../../../../services/assessmentService";
 import { courseService } from "../../../../services/courseService";
 import { useCourseContextStore } from "../../../../stores/courseContextStore";
 import { AppShell } from "../../../../components/layouts";
+import { AIPolicyBadge, Badge, Button } from "../../../../components/ui";
 import type {
   AssignmentDetail,
   PledgeStatusResponse,
@@ -425,45 +424,29 @@ export const AssignmentDetailPage: React.FC = () => {
         {/* Minimalist Academic Badges */}
         <div className="flex flex-wrap items-center gap-2">
           {assignmentVivaRequired && (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#F58B05]/40 bg-[#FFFBEB] px-3 py-1 text-xs font-semibold text-[#B45309]">
-              <Sparkles className="h-3.5 w-3.5 text-[#F58B05]" />
-              <span>Vấn đáp Viva ({assignment.viva_question_count || 3} câu)</span>
-            </span>
+            <Badge variant="ai" icon={<Sparkles className="h-3.5 w-3.5" />}>
+              Vấn đáp Viva ({assignment.viva_question_count || 3} câu)
+            </Badge>
           )}
-          <span
-            className={clsx(
-              "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold",
-              assignment.ai_policy_level === "GREEN"
-                ? "border-[rgba(21,128,61,0.28)] bg-[#ECFDF5] text-[#15803D]"
-                : assignment.ai_policy_level === "RED"
-                ? "border-[rgba(185,28,28,0.28)] bg-[#FEF2F2] text-[#B91C1C]"
-                : "border-[rgba(245,139,5,0.45)] bg-[#FFFBEB] text-[#B45309]"
-            )}
-          >
-            <Bot className="h-3.5 w-3.5" />
-            <span>
-              {assignment.ai_policy_level === "GREEN"
-                ? "Chính sách AI: Xanh (Tự do kèm khai báo)"
-                : assignment.ai_policy_level === "RED"
-                ? "Chính sách AI: Đỏ (Cấm sử dụng AI)"
-                : "Chính sách AI: Vàng (Có điều kiện & khai báo)"}
-            </span>
-          </span>
+          <AIPolicyBadge level={normalizedAiPolicy} />
         </div>
       </div>
 
       {isInstructor && (
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[rgba(15,34,54,0.12)] bg-[#EAF6FA]/60 px-5 py-3.5">
-          <p className="text-xs font-medium text-[#0F2236]">
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-warm-sand)]/50 px-5 py-3.5">
+          <p className="text-xs font-medium text-[var(--color-ink)]">
             Chế độ Giảng viên: Bạn có thể kiểm tra toàn bộ bản tóm tắt AI, câu hỏi Viva và câu trả lời của sinh viên.
           </p>
           <div className="flex flex-wrap items-center gap-2.5">
             {rubricEditHref && (
               <Link to={rubricEditHref}>
-                <button type="button" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] font-semibold text-xs border border-[rgba(15,34,54,0.2)] bg-white text-[#0F2236] hover:bg-[#F5FBFD] hover:border-[#7FBBDD] transition-colors shadow-xs">
-                  <ClipboardList className="h-4 w-4 text-[#4A5F75]" />
-                  <span>Thiết kế Rubric</span>
-                </button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  leftIcon={<ClipboardList className="h-4 w-4" />}
+                >
+                  Thiết kế Rubric
+                </Button>
               </Link>
             )}
             <Link
@@ -662,28 +645,28 @@ export const AssignmentDetailPage: React.FC = () => {
               {/* File Upload Zone (Khóa bởi AcademicIntegrityModal nếu chính sách Vàng/Đỏ chưa ký) */}
                 <div>
                   {isUploadLocked ? (
-                    <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-mm-border bg-mm-divider/45 p-8 text-center">
-                      <div className="rounded-xl border border-mm-border bg-white p-3 text-mm-text-muted">
+                    <div className="flex flex-col items-center justify-center gap-3 rounded-[var(--radius-md)] border-2 border-dashed border-[var(--color-border-control)] bg-[var(--color-paper)] p-8 text-center">
+                      <div className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-paper-white)] p-3 text-[var(--color-muted-ink)]">
                         <Lock className="h-6 w-6" />
                       </div>
                       <div className="max-w-md space-y-1">
-                        <p className="font-mm-mid text-sm font-semibold text-mm-heading">
+                        <p className="text-sm font-semibold text-[var(--color-ink)]">
                           Khu vực tải tệp đang tạm khóa theo quy chế Liêm chính Học thuật
                         </p>
-                        <p className="font-mm-ui text-xs leading-relaxed text-mm-text-secondary">
+                        <p className="text-xs leading-relaxed text-[var(--color-muted-ink)]">
                           Bài tập áp dụng chính sách AI mức{" "}
                           {normalizedAiPolicy === "RED" ? "Đỏ (Cấm sử dụng AI)" : "Vàng (Giới hạn có kiểm soát)"}. Bạn cần đọc 3 điều khoản và ký cam kết liêm chính để mở khóa vùng kéo-thả tệp.
                         </p>
                       </div>
-                      <MmButton
+                      <Button
                         type="button"
-                        variant="brand"
+                        variant="primary"
                         size="md"
+                        leftIcon={<ShieldCheck className="h-4 w-4" />}
                         onClick={() => setPledgeModalOpen(true)}
                       >
-                        <ShieldCheck className="h-4 w-4" />
-                        <span>Bắt đầu nộp bài &amp; Ký cam kết liêm chính</span>
-                      </MmButton>
+                        Bắt đầu nộp bài &amp; Ký cam kết liêm chính
+                      </Button>
                     </div>
                   ) : (
                   <>

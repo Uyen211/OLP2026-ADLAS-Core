@@ -1,7 +1,5 @@
-/*
- * Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
- * SPDX-License-Identifier: MIT
- */
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { clsx } from "clsx";
@@ -10,10 +8,9 @@ import {
   Bot,
   CheckCircle2,
   Lock,
-  ShieldAlert,
   ShieldCheck,
-  ShieldOff,
 } from "lucide-react";
+import { AIPolicyBadge, Badge, Button } from "../../../../components/ui";
 import { assessmentService } from "../../../../services/assessmentService";
 import { ApiError } from "../../../../services/httpClient";
 import type {
@@ -22,7 +19,6 @@ import type {
   PledgeStatusResponse,
   PledgeTerm,
 } from "../../../../types/assessment";
-import { MmButton } from "../../components/MmButton";
 import { MmModal } from "../../components/MmModal";
 import { showToast } from "../../components/Toast";
 import { resolveErrorMessage } from "../../constants/errorMessages";
@@ -185,32 +181,21 @@ export const AcademicIntegrityModal: React.FC<AcademicIntegrityModalProps> = ({
   const policyMeta = useMemo(() => {
     if (normalizedPolicy === "GREEN") {
       return {
-        label: "Mức Xanh — Cho phép AI hỗ trợ kèm khai báo",
-        badgeClass: "bg-mm-success-bg text-mm-success border-mm-success/30",
         description:
           "Bạn được phép sử dụng các công cụ AI để tra cứu, gợi ý và cải thiện bài làm. Vui lòng khai báo minh bạch bên dưới.",
-        Icon: ShieldCheck,
       };
     }
     if (normalizedPolicy === "RED") {
       return {
-        label: "Mức Đỏ — Cấm sử dụng AI tạo sinh",
-        badgeClass: "bg-mm-danger-bg text-mm-danger border-mm-danger/30",
         description:
           "Bài tập này yêu cầu 100% sinh viên tự thực hiện, không sử dụng AI hỗ trợ sinh mã nguồn hoặc văn bản.",
-        Icon: ShieldOff,
       };
     }
     return {
-      label: "Mức Vàng — Giới hạn có kiểm soát",
-      badgeClass: "bg-mm-warning-bg text-mm-warning border-mm-warning/30",
       description:
         "Chỉ sử dụng AI ở phạm vi cho phép. Nếu có dùng công cụ AI, bạn bắt buộc mô tả phương thức sử dụng tối thiểu 20 ký tự.",
-      Icon: ShieldAlert,
     };
   }, [normalizedPolicy]);
-
-  const PolicyIcon = policyMeta.Icon;
 
   const handleConfirm = async () => {
     if (!accepted) {
@@ -280,13 +265,13 @@ export const AcademicIntegrityModal: React.FC<AcademicIntegrityModalProps> = ({
       onClose={onCancel}
       footer={
         <div className="flex w-full flex-col-reverse items-stretch justify-between gap-3 sm:flex-row sm:items-center">
-          <span className="font-mm-ui text-xs text-mm-text-muted">
+          <span className="font-mono text-xs text-[var(--color-muted-ink)] tabular-nums">
             Phiên bản biên bản: {pledgeStatus?.pledge_version || "v1.0"} · Lưu vết bất biến
           </span>
           <div className="flex flex-wrap items-center justify-end gap-2.5">
-            <MmButton variant="secondary" onClick={onCancel} disabled={submitting}>
+            <Button variant="secondary" onClick={onCancel} disabled={submitting}>
               Hủy bỏ
-            </MmButton>
+            </Button>
             <div
               title={
                 !accepted
@@ -296,15 +281,15 @@ export const AcademicIntegrityModal: React.FC<AcademicIntegrityModalProps> = ({
                     : undefined
               }
             >
-              <MmButton
-                variant="brand"
+              <Button
+                variant="primary"
                 loading={submitting}
                 disabled={!canConfirm}
+                leftIcon={<ShieldCheck className="h-4 w-4" />}
                 onClick={() => void handleConfirm()}
               >
-                <ShieldCheck className="h-4 w-4" />
-                <span>Tôi cam đoan &amp; Tiếp tục nộp bài</span>
-              </MmButton>
+                Tôi cam đoan &amp; Tiếp tục nộp bài
+              </Button>
             </div>
           </div>
         </div>
@@ -314,34 +299,26 @@ export const AcademicIntegrityModal: React.FC<AcademicIntegrityModalProps> = ({
         {errorMessage && (
           <div
             role="alert"
-            className="flex items-start gap-2.5 rounded-mm-panel border border-mm-danger/30 bg-mm-danger-bg px-4 py-3 text-mm-danger"
+            className="flex items-start gap-2.5 rounded-[var(--radius-md)] border border-[var(--color-danger-border)] bg-[var(--color-danger-bg)] px-4 py-3 text-[var(--color-danger)]"
           >
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-            <span className="font-mm-ui text-sm">{errorMessage}</span>
+            <span className="text-sm">{errorMessage}</span>
           </div>
         )}
 
         {/* Khối chính sách AI của bài tập */}
-        <div
-          className={clsx(
-            "flex items-start gap-3 rounded-mm-card border p-4",
-            policyMeta.badgeClass
-          )}
-        >
-          <PolicyIcon className="mt-0.5 h-5 w-5 shrink-0" />
-          <div className="space-y-1">
-            <h3 className="font-mm-mid text-sm font-semibold">{policyMeta.label}</h3>
-            <p className="font-mm-ui text-xs leading-relaxed opacity-90">
-              {policyMeta.description}
-            </p>
-          </div>
+        <div className="space-y-2 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-paper)] p-4">
+          <AIPolicyBadge level={normalizedPolicy} />
+          <p className="text-xs leading-relaxed text-[var(--color-muted-ink)]">
+            {policyMeta.description}
+          </p>
         </div>
 
         {/* 3 Điều khoản liêm chính học thuật */}
-        <section className="space-y-3 rounded-mm-card border border-mm-border bg-mm-bg p-5">
-          <div className="flex items-center gap-2 border-b border-mm-divider pb-2.5">
-            <Lock className="h-4 w-4 text-mm-blue-hover" />
-            <h3 className="font-mm-display text-sm font-semibold text-mm-heading">
+        <section className="space-y-3 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-paper-white)] p-5">
+          <div className="flex items-center gap-2 border-b border-[var(--color-border)] pb-2.5">
+            <Lock className="h-4 w-4 text-[var(--color-cobalt)]" />
+            <h3 className="font-display text-sm font-semibold text-[var(--color-ink)]">
               Nội dung 3 điều khoản cam kết liêm chính học thuật
             </h3>
           </div>
@@ -349,12 +326,12 @@ export const AcademicIntegrityModal: React.FC<AcademicIntegrityModalProps> = ({
             {terms.map((term, index) => (
               <li
                 key={term.code}
-                className="flex items-start gap-3 rounded-mm-panel bg-mm-divider/35 px-3.5 py-2.5"
+                className="flex items-start gap-3 rounded-[var(--radius-sm)] bg-[var(--color-paper)] px-3.5 py-2.5"
               >
-                <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-mm-bg font-mm-data text-xs font-semibold text-mm-blue-deep">
+                <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--color-warm-sand)] font-mono text-xs font-semibold text-[var(--color-ink)] tabular-nums">
                   {index + 1}
                 </span>
-                <p className="font-mm-ui text-xs leading-relaxed text-mm-heading">
+                <p className="text-xs leading-relaxed text-[var(--color-ink)]">
                   {term.text}
                 </p>
               </li>
@@ -363,10 +340,10 @@ export const AcademicIntegrityModal: React.FC<AcademicIntegrityModalProps> = ({
         </section>
 
         {/* Bảng khai báo AI thích ứng theo mức GREEN / YELLOW / RED */}
-        <section className="space-y-4 rounded-mm-card border border-mm-border bg-mm-bg p-5">
-          <div className="flex items-center gap-2 border-b border-mm-divider pb-2.5">
-            <Bot className="h-4 w-4 text-mm-blue-hover" />
-            <h3 className="font-mm-display text-sm font-semibold text-mm-heading">
+        <section className="space-y-4 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-paper-white)] p-5">
+          <div className="flex items-center gap-2 border-b border-[var(--color-border)] pb-2.5">
+            <Bot className="h-4 w-4 text-[var(--color-ai)]" />
+            <h3 className="font-display text-sm font-semibold text-[var(--color-ink)]">
               Khai báo mức độ sử dụng Trí tuệ nhân tạo (AI Disclosure)
             </h3>
           </div>
@@ -374,12 +351,14 @@ export const AcademicIntegrityModal: React.FC<AcademicIntegrityModalProps> = ({
           {/* Thanh tỷ lệ tự thực hiện */}
           <div className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-              <span className="font-mm-ui font-medium text-mm-heading">
+              <span className="font-medium text-[var(--color-ink)]">
                 Tỷ lệ tự thực hiện của bạn:
               </span>
-              <span className="rounded-full bg-mm-blue-light/35 px-3 py-0.5 font-mm-data text-xs font-semibold text-mm-blue-deep">
-                {selfContributionPct}% Tự làm ({100 - selfContributionPct}% AI hỗ trợ)
-              </span>
+              <Badge variant="info">
+                <span className="font-mono tabular-nums">
+                  {selfContributionPct}% Tự làm ({100 - selfContributionPct}% AI hỗ trợ)
+                </span>
+              </Badge>
             </div>
             <input
               type="range"
