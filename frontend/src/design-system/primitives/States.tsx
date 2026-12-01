@@ -11,10 +11,6 @@ export interface SkeletonProps {
   className?: string;
 }
 
-/**
- * Structured skeleton loader (per DESIGN.md v1.1: skeletons for structured content,
- * never fake percentages).
- */
 export const Skeleton: React.FC<SkeletonProps> = ({
   variant = "row",
   lines = 3,
@@ -24,7 +20,7 @@ export const Skeleton: React.FC<SkeletonProps> = ({
     return (
       <div
         aria-hidden="true"
-        className={`h-10 w-10 rounded-[var(--radius-full)] bg-[var(--color-warm-sand)] animate-pulse ${className}`}
+        className={`h-10 w-10 rounded-[var(--radius-full)] bg-[var(--color-sky-mist)] animate-pulse ${className}`}
       />
     );
   }
@@ -33,11 +29,11 @@ export const Skeleton: React.FC<SkeletonProps> = ({
     return (
       <div
         aria-hidden="true"
-        className={`rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-paper-white)] p-4 space-y-3 ${className}`}
+        className={`rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--color-canvas)] p-4 space-y-3 ${className}`}
       >
-        <div className="h-4 w-2/5 rounded-[var(--radius-sm)] bg-[var(--color-warm-sand)] animate-pulse" />
-        <div className="h-3 w-4/5 rounded-[var(--radius-sm)] bg-[var(--color-warm-sand)]/80 animate-pulse" />
-        <div className="h-3 w-3/5 rounded-[var(--radius-sm)] bg-[var(--color-warm-sand)]/70 animate-pulse" />
+        <div className="h-4 w-2/5 rounded-[var(--radius-sm)] bg-[var(--color-sky-mist)] animate-pulse" />
+        <div className="h-3 w-4/5 rounded-[var(--radius-sm)] bg-[var(--color-sky-mist)]/80 animate-pulse" />
+        <div className="h-3 w-3/5 rounded-[var(--radius-sm)] bg-[var(--color-sky-mist)]/70 animate-pulse" />
       </div>
     );
   }
@@ -49,7 +45,7 @@ export const Skeleton: React.FC<SkeletonProps> = ({
           key={idx}
           className={`${
             variant === "text" ? "h-3.5" : "h-9"
-          } rounded-[var(--radius-sm)] bg-[var(--color-warm-sand)] animate-pulse`}
+          } rounded-[var(--radius-sm)] bg-[var(--color-sky-mist)] animate-pulse`}
           style={{ width: `${Math.max(45, 100 - idx * 10)}%` }}
         />
       ))}
@@ -70,13 +66,13 @@ export const LoadingState: React.FC<LoadingStateProps> = ({
 }) => {
   return (
     <div
-      className={`rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-paper-white)] p-6 space-y-3 ${className}`}
+      className={`rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--color-canvas)] p-6 space-y-3 ${className}`}
       role="status"
       aria-live="polite"
     >
-      <div className="flex items-center gap-2.5 text-sm font-medium text-[var(--color-muted-ink)]">
+      <div className="flex items-center gap-2.5 text-sm font-medium text-[var(--ink-secondary)]">
         <RefreshCw
-          className="w-4 h-4 animate-spin text-[var(--color-cobalt)]"
+          className="w-4 h-4 animate-spin text-[var(--color-sky-link)]"
           aria-hidden="true"
         />
         <span>{label}</span>
@@ -109,21 +105,21 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
 }) => {
   const defaultIcon =
     variant === "no-results" ? (
-      <SearchX className="w-6 h-6 text-[var(--color-cobalt)]" aria-hidden="true" />
+      <SearchX className="w-6 h-6 text-[var(--color-sky-link)]" aria-hidden="true" />
     ) : (
-      <Inbox className="w-6 h-6 text-[var(--color-cobalt)]" aria-hidden="true" />
+      <Inbox className="w-6 h-6 text-[var(--color-sky-link)]" aria-hidden="true" />
     );
 
   return (
     <div
-      className={`rounded-[var(--radius-md)] border border-dashed border-[var(--color-border-control)] bg-[var(--color-paper)] p-8 text-center flex flex-col items-center justify-center gap-3 ${className}`}
+      className={`rounded-[var(--radius-lg)] border border-dashed border-[var(--border-sky)] bg-[var(--color-sky-whisper)] p-7 text-center flex flex-col items-center justify-center gap-3 ${className}`}
     >
-      <div className="w-12 h-12 rounded-[var(--radius-full)] bg-[var(--color-warm-sand)] border border-[var(--color-border)] flex items-center justify-center">
+      <div className="w-12 h-12 rounded-[var(--radius-full)] bg-[var(--color-sky-mist)] border border-[var(--border-sky)] flex items-center justify-center">
         {icon || defaultIcon}
       </div>
       <div className="space-y-1 max-w-md">
-        <h3 className="text-base font-semibold text-[var(--color-ink)]">{title}</h3>
-        <p className="text-sm text-[var(--color-muted-ink)] leading-relaxed">
+        <h3 className="font-display text-base font-semibold text-[var(--ink-primary)]">{title}</h3>
+        <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
           {description}
         </p>
       </div>
@@ -160,18 +156,18 @@ export const ErrorState: React.FC<ErrorStateProps> = ({
 }) => {
   return (
     <div
-      className={`rounded-[var(--radius-md)] border border-[var(--color-danger-border)] bg-[var(--color-danger-bg)] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${className}`}
+      className={`rounded-[var(--radius-lg)] border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${className}`}
       role="alert"
     >
       <div className="flex items-start gap-3">
-        <div className="w-9 h-9 rounded-[var(--radius-md)] bg-[var(--color-paper-white)] border border-[var(--color-danger-border)] flex items-center justify-center shrink-0 mt-0.5">
-          <AlertTriangle className="w-5 h-5 text-[var(--color-danger)]" aria-hidden="true" />
+        <div className="w-9 h-9 rounded-[var(--radius-md)] bg-[var(--color-canvas)] border border-[var(--status-danger-border)] flex items-center justify-center shrink-0 mt-0.5">
+          <AlertTriangle className="w-5 h-5 text-[var(--status-danger)]" aria-hidden="true" />
         </div>
         <div className="space-y-1">
-          <h3 className="text-sm font-semibold text-[var(--color-danger)]">{title}</h3>
-          <p className="text-sm text-[var(--color-ink)]">{message}</p>
+          <h3 className="text-sm font-semibold text-[var(--status-danger)]">{title}</h3>
+          <p className="text-sm text-[var(--ink-primary)]">{message}</p>
           {correlationId && (
-            <p className="text-xs font-mono text-[var(--color-muted-ink)] tabular-nums">
+            <p className="text-xs font-mono text-[var(--ink-secondary)] tabular-nums">
               Mã tra cứu: {correlationId}
             </p>
           )}

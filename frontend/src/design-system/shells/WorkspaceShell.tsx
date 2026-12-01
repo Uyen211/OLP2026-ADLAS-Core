@@ -48,7 +48,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
       />
 
       {tabs && tabs.length > 0 && (
-        <div className="w-full border-b border-[var(--color-border)] mb-6 overflow-x-auto scrollbar-none">
+        <div className="w-full border-b border-[var(--border-subtle)] mb-6 overflow-x-auto scrollbar-none">
           <nav
             aria-label="Workspace tabs"
             className="flex items-center gap-1 min-w-max pb-px"
@@ -66,10 +66,10 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                   aria-controls={`tabpanel-${tab.id}`}
                   disabled={tab.disabled}
                   onClick={() => onTabChange?.(tab.id)}
-                  className={`inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-t-[var(--radius-md)] transition-colors duration-[var(--duration-hover)] border-b-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] focus-visible:outline-offset-2 touch-manipulation select-none ${
+                  className={`btn-tactile inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-t-[var(--radius-md)] border-b-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] focus-visible:outline-offset-2 touch-manipulation select-none ${
                     isActive
-                      ? "border-[var(--color-cobalt)] text-[var(--color-cobalt)] bg-[var(--color-info-bg)]/60"
-                      : "border-transparent text-[var(--color-muted-ink)] hover:text-[var(--color-ink)] hover:bg-[var(--color-warm-sand)]/50"
+                      ? "border-[var(--color-solar)] text-[var(--ink-primary)] bg-[var(--color-sky-mist)]/70"
+                      : "border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--color-sky-whisper)]"
                   } ${
                     tab.disabled
                       ? "opacity-50 cursor-not-allowed pointer-events-none"
@@ -77,17 +77,22 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                   }`}
                 >
                   {tab.icon && (
-                    <span className="shrink-0" aria-hidden="true">
+                    <span
+                      className={`shrink-0 ${
+                        isActive ? "text-[var(--ink-solar-text)]" : "text-[var(--ink-secondary)]"
+                      }`}
+                      aria-hidden="true"
+                    >
                       {tab.icon}
                     </span>
                   )}
                   <span>{tab.label}</span>
                   {tab.count !== undefined && (
                     <span
-                      className={`px-1.5 py-0.5 text-xs rounded-[var(--radius-full)] font-mono tabular-nums ${
+                      className={`px-1.5 py-0.5 text-xs rounded-[var(--radius-pill)] font-mono tabular-nums ${
                         isActive
-                          ? "bg-[var(--color-citrus-lime)] text-[var(--color-ink)]"
-                          : "bg-[var(--color-warm-sand)] text-[var(--color-muted-ink)]"
+                          ? "bg-[var(--color-sunshine)] text-[var(--ink-primary)]"
+                          : "bg-[var(--color-sky-mist)] text-[var(--ink-secondary)]"
                       }`}
                     >
                       {tab.count}

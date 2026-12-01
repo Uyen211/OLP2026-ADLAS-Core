@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
 
-import React from "react";
+import React, { useCallback, useRef } from "react";
 import { Loader2 } from "lucide-react";
 
 export type ButtonVariant =
@@ -23,6 +23,8 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
   variant?: ButtonVariant;
   size?: ButtonSize;
   loading?: boolean;
+  /** Subtle <= 5px cursor-following magnetic pull on fine pointers (disabled on reduced-motion) */
+  magnetic?: boolean;
   leftIcon?: React.ReactNode;
   rightIcon?: React.ReactNode;
 }
@@ -30,10 +32,10 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   /* DESIGN-CORE.md §7.1: Solar Orange (#F58B05) + Deep Navy (#0F2236) ink (~7.5:1 AA) */
   primary:
-    "bg-[var(--color-primary)] text-[var(--color-on-primary)] border-transparent hover:bg-[var(--color-primary-hover)] active:bg-[var(--color-primary-active)] shadow-[var(--shadow-xs)]",
+    "bg-[var(--color-primary)] text-[var(--color-on-primary)] border-transparent hover:bg-[var(--color-primary-hover)] hover:shadow-[var(--shadow-sm)] active:bg-[var(--color-primary-active)] shadow-[var(--shadow-xs)]",
   /* Authoritative Secondary: Deep Navy (#0F2236) + Pure White (#FFFFFF) ink */
   navy:
-    "bg-[var(--color-navy)] text-[var(--ink-on-navy)] border-transparent hover:bg-[var(--navy-hover)] shadow-[var(--shadow-xs)]",
+    "bg-[var(--color-navy)] text-[var(--ink-on-navy)] border-transparent hover:bg-[var(--navy-hover)] hover:shadow-[var(--shadow-sm)] shadow-[var(--shadow-xs)]",
   /* Secondary: Sky Mist (#EAF6FA) + Deep Navy (#0F2236) + Sky border */
   secondary:
     "bg-[var(--color-sky-mist)] text-[var(--ink-primary)] border-[var(--border-sky)] hover:bg-[var(--color-sky-ice)]",
@@ -49,7 +51,7 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
 
   /* Backward-compatibility aliases mapped to canonical variants */
   accent:
-    "bg-[var(--color-primary)] text-[var(--color-on-primary)] border-transparent hover:bg-[var(--color-primary-hover)] active:bg-[var(--color-primary-active)] shadow-[var(--shadow-xs)]",
+    "bg-[var(--color-primary)] text-[var(--color-on-primary)] border-transparent hover:bg-[var(--color-primary-hover)] hover:shadow-[var(--shadow-sm)] active:bg-[var(--color-primary-active)] shadow-[var(--shadow-xs)]",
   outline:
     "bg-[var(--color-canvas)] text-[var(--ink-primary)] border-[var(--border-default)] hover:bg-[var(--color-sky-whisper)] hover:border-[var(--border-strong)]",
   ghost:
@@ -76,26 +78,67 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       variant = "primary",
       size = "md",
       loading = false,
+      magnetic = false,
       leftIcon,
       rightIcon,
       disabled,
       className = "",
       children,
       type = "button",
+      onMouseMove,
+      onMouseLeave,
       ...rest
     },
     ref
   ) => {
     const isIconOnly = variant === "icon-only";
     const sizeCls = isIconOnly ? ICON_ONLY_SIZES[size] : SIZE_CLASSES[size];
+    const localRef = useRef<HTMLButtonElement | null>(null);
+
+    const setRefs = useCallback(
+      (node: HTMLButtonElement | null) => {
+        localRef.current = node;
+        if (typeof ref === "function") {
+          ref(node);
+        } else if (ref) {
+          ref.current = node;
+        }
+      },
+      [ref]
+    );
+
+    const handleMouseMove = (e: React.MouseEvent<HTMLButtonElement>) => {
+      onMouseMove?.(e);
+      if (!magnetic || disabled || loading || !localRef.current) return;
+      if (
+        typeof window !== "undefined" &&
+        (window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
+          !window.matchMedia("(pointer: fine)").matches)
+      ) {
+        return;
+      }
+      const rect = localRef.current.getBoundingClientRect();
+      const dx = ((e.clientX - (rect.left + rect.width / 2)) / (rect.width / 2)) * 5;
+      const dy = ((e.clientY - (rect.top + rect.height / 2)) / (rect.height / 2)) * 4;
+      localRef.current.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`;
+    };
+
+    const handleMouseLeave = (e: React.MouseEvent<HTMLButtonElement>) => {
+      onMouseLeave?.(e);
+      if (magnetic && localRef.current) {
+        localRef.current.style.transform = "";
+      }
+    };
 
     return (
       <button
-        ref={ref}
+        ref={setRefs}
         type={type}
         disabled={disabled || loading}
         aria-busy={loading || undefined}
-        className={`btn-tactile relative inline-flex items-center justify-center gap-2 font-semibold rounded-[var(--radius-md)] border select-none whitespace-nowrap focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] focus-visible:outline-offset-2 disabled:opacity-55 disabled:cursor-not-allowed ${VARIANT_CLASSES[variant]} ${sizeCls} ${className}`}
+        onMouseMove={handleMouseMove}
+        onMouseLeave={handleMouseLeave}
+        className={`group btn-tactile relative inline-flex items-center justify-center gap-2 font-semibold rounded-[var(--radius-md)] border select-none whitespace-nowrap focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] focus-visible:outline-offset-2 disabled:opacity-55 disabled:cursor-not-allowed ${VARIANT_CLASSES[variant]} ${sizeCls} ${className}`}
         {...rest}
       >
         {loading && (
@@ -112,13 +155,19 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
           }`}
         >
           {leftIcon && (
-            <span className="shrink-0 inline-flex items-center" aria-hidden="true">
+            <span
+              className="shrink-0 inline-flex items-center transition-transform duration-[var(--duration-hover)] group-hover:scale-105"
+              aria-hidden="true"
+            >
               {leftIcon}
             </span>
           )}
           {children}
           {rightIcon && (
-            <span className="shrink-0 inline-flex items-center" aria-hidden="true">
+            <span
+              className="shrink-0 inline-flex items-center transition-transform duration-[var(--duration-hover)] group-hover:translate-x-0.5"
+              aria-hidden="true"
+            >
               {rightIcon}
             </span>
           )}

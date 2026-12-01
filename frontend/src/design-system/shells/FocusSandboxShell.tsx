@@ -15,6 +15,10 @@ export interface FocusSandboxShellProps {
   children: React.ReactNode;
 }
 
+/**
+ * Assessment Workspace Sandbox Shell (VISUAL-COMPOSITION.md §2.5):
+ * Pure white L0 canvas, zero decorative distraction, high-contrast sticky header.
+ */
 export const FocusSandboxShell: React.FC<FocusSandboxShellProps> = ({
   title,
   subtitle,
@@ -26,19 +30,19 @@ export const FocusSandboxShell: React.FC<FocusSandboxShellProps> = ({
   children,
 }) => {
   return (
-    <div className="min-h-screen bg-[var(--color-paper)] text-[var(--color-ink)] flex flex-col">
-      {/* Sticky Security Top Bar (z-index: 100) */}
-      <header className="sticky top-0 z-[var(--z-sticky)] min-h-[var(--topbar-height)] bg-[var(--color-paper-white)] text-[var(--color-ink)] border-b border-[var(--color-border)] px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
+    <div className="min-h-screen bg-[var(--color-canvas)] text-[var(--ink-primary)] flex flex-col">
+      {/* Sticky Security Top Bar */}
+      <header className="sticky top-0 z-[var(--z-sticky)] min-h-[var(--topbar-height)] bg-[rgba(255,255,255,0.96)] backdrop-blur-[8px] text-[var(--ink-primary)] border-b border-[var(--border-subtle)] px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="w-8 h-8 rounded-[var(--radius-md)] bg-[var(--color-primary)] text-[var(--color-on-primary)] flex items-center justify-center shrink-0">
+          <div className="w-8 h-8 rounded-[var(--radius-md)] bg-[var(--color-solar)] text-[var(--ink-on-solar)] flex items-center justify-center shrink-0 shadow-[var(--shadow-xs)]">
             <ShieldAlert className="w-4 h-4" aria-hidden="true" />
           </div>
           <div className="min-w-0">
-            <h1 className="font-display text-sm sm:text-base font-semibold text-[var(--color-ink)] truncate">
+            <h1 className="font-display text-sm sm:text-base font-bold text-[var(--ink-primary)] truncate">
               {title}
             </h1>
             {(subtitle || studentLabel) && (
-              <p className="text-xs text-[var(--color-muted-ink)] truncate">
+              <p className="text-xs text-[var(--ink-secondary)] truncate">
                 {[subtitle, studentLabel].filter(Boolean).join(" • ")}
               </p>
             )}

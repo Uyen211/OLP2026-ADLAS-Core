@@ -57,7 +57,7 @@ export const Drawer: React.FC<DrawerProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-[var(--z-drawer)] flex justify-end bg-[var(--color-ink)]/40 backdrop-blur-[1px]"
+      className="fixed inset-0 z-[var(--z-drawer)] flex justify-end bg-[rgba(15,34,54,0.42)] backdrop-blur-[2px] animate-edu-fade-in"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -65,22 +65,22 @@ export const Drawer: React.FC<DrawerProps> = ({
       <aside
         ref={panelRef}
         tabIndex={-1}
-        className={`w-full ${WIDTH_CLASSES[width]} h-full bg-[var(--color-paper-white)] text-[var(--color-ink)] border-l border-[var(--color-border)] rounded-l-[var(--radius-lg)] shadow-[var(--elevation-2)] flex flex-col focus:outline-none`}
+        className={`w-full ${WIDTH_CLASSES[width]} h-full bg-[var(--color-canvas)] text-[var(--ink-primary)] border-l border-[var(--border-default)] rounded-l-[var(--radius-xl)] shadow-[var(--shadow-lg)] flex flex-col focus:outline-none animate-edu-slide-up`}
         role="dialog"
         aria-modal="true"
         aria-label={title}
       >
-        <div className="flex items-start justify-between gap-4 px-6 py-4 border-b border-[var(--color-border)] bg-[var(--color-paper)]">
+        <div className="flex items-start justify-between gap-4 px-6 py-4 border-b border-[var(--border-subtle)] bg-[var(--color-sky-whisper)]">
           <div className="min-w-0">
-            <h2 className="text-base font-semibold text-[var(--color-ink)]">{title}</h2>
+            <h2 className="font-display text-base font-bold text-[var(--ink-primary)]">{title}</h2>
             {subtitle && (
-              <p className="text-xs text-[var(--color-muted-ink)] mt-0.5">{subtitle}</p>
+              <p className="text-xs text-[var(--ink-secondary)] mt-0.5">{subtitle}</p>
             )}
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-[var(--radius-md)] text-[var(--color-muted-ink)] hover:text-[var(--color-ink)] hover:bg-[var(--color-warm-sand)] transition-colors duration-[var(--duration-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] focus-visible:outline-offset-2 shrink-0"
+            className="btn-tactile p-1.5 rounded-[var(--radius-md)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--color-sky-mist)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] focus-visible:outline-offset-2 shrink-0"
             aria-label="Đóng ngăn kéo"
           >
             <X className="w-5 h-5" aria-hidden="true" />
@@ -90,7 +90,7 @@ export const Drawer: React.FC<DrawerProps> = ({
         <div className="p-6 overflow-y-auto scroll-contain flex-1">{children}</div>
 
         {footer && (
-          <div className="px-6 py-4 border-t border-[var(--color-border)] bg-[var(--color-paper)] flex items-center justify-end gap-2.5">
+          <div className="px-6 py-4 border-t border-[var(--border-subtle)] bg-[var(--color-sky-whisper)] flex items-center justify-end gap-2.5">
             {footer}
           </div>
         )}

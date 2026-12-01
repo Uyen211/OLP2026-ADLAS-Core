@@ -44,7 +44,6 @@ export const Dialog: React.FC<DialogProps> = ({
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
 
-    // Move focus into the dialog container on open
     panelRef.current?.focus();
 
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -65,7 +64,7 @@ export const Dialog: React.FC<DialogProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-[var(--z-dialog)] flex items-center justify-center p-4 bg-[var(--color-ink)]/45 backdrop-blur-[2px]"
+      className="fixed inset-0 z-[var(--z-dialog)] flex items-center justify-center p-4 bg-[rgba(15,34,54,0.42)] backdrop-blur-[2px] animate-edu-fade-in"
       onMouseDown={(e) => {
         if (!strict && e.target === e.currentTarget) {
           onClose();
@@ -75,25 +74,25 @@ export const Dialog: React.FC<DialogProps> = ({
       <div
         ref={panelRef}
         tabIndex={-1}
-        className={`w-full ${MAX_WIDTH_CLASSES[maxWidth]} bg-[var(--color-paper-white)] text-[var(--color-ink)] rounded-[var(--radius-lg)] shadow-[var(--elevation-2)] border border-[var(--color-border)] overflow-hidden flex flex-col max-h-[90vh] focus:outline-none`}
+        className={`w-full ${MAX_WIDTH_CLASSES[maxWidth]} bg-[var(--color-canvas)] text-[var(--ink-primary)] rounded-[var(--radius-xl)] shadow-[var(--shadow-lg)] border border-[var(--border-default)] overflow-hidden flex flex-col max-h-[90vh] focus:outline-none animate-edu-scale-in`}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
       >
-        <div className="flex items-start justify-between gap-4 px-6 py-4 border-b border-[var(--color-border)] bg-[var(--color-paper)]">
+        <div className="flex items-start justify-between gap-4 px-6 py-4 border-b border-[var(--border-subtle)] bg-[var(--color-sky-whisper)]">
           <div className="space-y-0.5 min-w-0">
-            <h3 id={titleId} className="text-base font-semibold text-[var(--color-ink)]">
+            <h3 id={titleId} className="font-display text-base font-bold text-[var(--ink-primary)]">
               {title}
             </h3>
             {subtitle && (
-              <p className="text-xs text-[var(--color-muted-ink)]">{subtitle}</p>
+              <p className="text-xs text-[var(--ink-secondary)]">{subtitle}</p>
             )}
           </div>
           {!strict && (
             <button
               type="button"
               onClick={onClose}
-              className="p-1.5 rounded-[var(--radius-md)] text-[var(--color-muted-ink)] hover:text-[var(--color-ink)] hover:bg-[var(--color-warm-sand)] transition-colors duration-[var(--duration-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] focus-visible:outline-offset-2 shrink-0"
+              className="btn-tactile p-1.5 rounded-[var(--radius-md)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--color-sky-mist)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] focus-visible:outline-offset-2 shrink-0"
               aria-label="Đóng hộp thoại"
             >
               <X className="w-5 h-5" aria-hidden="true" />
@@ -104,7 +103,7 @@ export const Dialog: React.FC<DialogProps> = ({
         <div className="p-6 overflow-y-auto scroll-contain flex-1">{children}</div>
 
         {footer && (
-          <div className="px-6 py-4 border-t border-[var(--color-border)] bg-[var(--color-paper)] flex items-center justify-end gap-2.5">
+          <div className="px-6 py-4 border-t border-[var(--border-subtle)] bg-[var(--color-sky-whisper)] flex items-center justify-end gap-2.5">
             {footer}
           </div>
         )}
