@@ -129,6 +129,7 @@ export const MainApp: React.FC = () => {
           <Route path="/courses" element={<ProtectedRoute><CourseListPage /></ProtectedRoute>} />
           <Route path="/courses/:courseId" element={<ProtectedRoute><CourseDetailPage /></ProtectedRoute>} />
           <Route path="/courses/:courseId/assignments" element={<ProtectedRoute><CourseDetailPage /></ProtectedRoute>} />
+          <Route path="/courses/:courseId/materials" element={<ProtectedRoute><CourseDetailPage /></ProtectedRoute>} />
           <Route path="/courses/:courseId/roster" element={<ProtectedRoute><StudentRosterPage /></ProtectedRoute>} />
           <Route path="/courses/:courseId/attendance" element={<ProtectedRoute><AttendancePage /></ProtectedRoute>} />
 

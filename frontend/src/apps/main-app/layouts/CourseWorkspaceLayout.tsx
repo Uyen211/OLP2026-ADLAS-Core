@@ -16,6 +16,7 @@ export interface CourseWorkspaceLayoutProps {
 
 const SEGMENT_LABELS: Record<CourseNavSegment, string> = {
   overview: "Tổng quan & Đề cương",
+  materials: "Học liệu & Bài giảng",
   assignments: "Bài tập & Đồ án",
   exams: "Kiểm tra & Khảo thí",
   "question-bank": "Ngân hàng câu hỏi",

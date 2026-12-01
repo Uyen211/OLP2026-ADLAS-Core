@@ -14,6 +14,7 @@ import {
   GraduationCap,
   LayoutDashboard,
   LogOut,
+  LibraryBig,
   Menu,
   QrCode,
   Shield,
@@ -112,6 +113,11 @@ export const AppShell: React.FC<AppShellProps> = ({
           icon: <BookOpen className="w-4 h-4" />,
         },
         {
+          label: "Học liệu & Bài giảng",
+          to: `${base}/materials`,
+          icon: <LibraryBig className="w-4 h-4" />,
+        },
+        {
           label: "Thành viên & Nhóm",
           to: `${base}/roster`,
           icon: <Users className="w-4 h-4" />,
@@ -153,6 +159,11 @@ export const AppShell: React.FC<AppShellProps> = ({
         icon: <BookOpen className="w-4 h-4" />,
       },
       {
+        label: "Học liệu & Bài giảng",
+        to: `${base}/materials`,
+        icon: <LibraryBig className="w-4 h-4" />,
+      },
+      {
         label: "Điểm danh của tôi",
         to: `${base}/attendance`,
         icon: <QrCode className="w-4 h-4" />,
@@ -179,6 +190,15 @@ export const AppShell: React.FC<AppShellProps> = ({
   }, [courseId, isCourseInstructor, isAdmin]);
 
   const isNavActive = (item: NavItem) => {
+    if (courseId && location.pathname === `/courses/${courseId}`) {
+      const query = new URLSearchParams(location.search);
+      if (query.get("tab") === "materials" || query.has("tutorMaterial")) {
+        return item.to === `/courses/${courseId}/materials`;
+      }
+      if (query.get("tab") === "assignments") {
+        return item.to === `/courses/${courseId}/assignments`;
+      }
+    }
     if (courseId && item.to === `/courses/${courseId}`) {
       return location.pathname === item.to;
     }
@@ -270,6 +290,7 @@ export const AppShell: React.FC<AppShellProps> = ({
             <Link
               key={item.to}
               to={item.to}
+              aria-current={active ? "page" : undefined}
               onClick={() => setMobileMenuOpen(false)}
               className={`relative flex items-center gap-3 px-3.5 py-2.5 rounded-[10px] text-sm font-semibold transition-colors duration-150 ${
                 active

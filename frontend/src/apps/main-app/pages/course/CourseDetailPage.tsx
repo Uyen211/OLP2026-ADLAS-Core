@@ -4,7 +4,7 @@
  */
 
 import React, { useCallback, useEffect, useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { Link, useMatch, useParams, useSearchParams } from "react-router-dom";
 import {
   Archive,
   ArrowDown,
@@ -79,6 +79,8 @@ import { StudentDashboard } from "./StudentDashboard";
 export const CourseDetailPage: React.FC = () => {
   const { courseId = "" } = useParams<{ courseId: string }>();
   const [searchParams] = useSearchParams();
+  const assignmentsRoute = useMatch("/courses/:courseId/assignments");
+  const materialsRoute = useMatch("/courses/:courseId/materials");
   const me = useAuthStore((s) => s.me);
   const setActiveCourse = useCourseContextStore((s) => s.setActiveCourse);
 
@@ -281,9 +283,11 @@ export const CourseDetailPage: React.FC = () => {
     tabs.unshift("overview");
   }
   const requestedTab = searchParams.get("tab");
-  const activeTab = searchParams.has("tutorMaterial")
-    ? "materials"
-    : tabs.find((tab) => tab === requestedTab) ?? (showOverview ? "overview" : "syllabus");
+  const activeTab = assignmentsRoute
+    ? "assignments"
+    : materialsRoute || searchParams.has("tutorMaterial")
+      ? "materials"
+      : tabs.find((tab) => tab === requestedTab) ?? (showOverview ? "overview" : "syllabus");
   const statusConfirmCopy: Record<CourseStatus, { title: string; desc: string }> = {
     PUBLISHED: {
       title: "Xuất bản môn học?",
@@ -304,7 +308,7 @@ export const CourseDetailPage: React.FC = () => {
   };
 
   return (
-    <CourseWorkspaceLayout course={course} activeSegment={activeTab === "assignments" ? "assignments" : activeTab === "roster" ? "roster" : "overview"}>
+    <CourseWorkspaceLayout course={course} activeSegment={activeTab === "assignments" || activeTab === "roster" || activeTab === "materials" ? activeTab : "overview"}>
       {loading ? (
         <div className="space-y-4">
           <div className="h-10 w-64 animate-pulse rounded-mm-btn bg-mm-divider" />

@@ -19,6 +19,7 @@ import type { CourseDetail } from "../../../types/course";
 
 export type CourseNavSegment =
   | "overview"
+  | "materials"
   | "assignments"
   | "exams"
   | "question-bank"

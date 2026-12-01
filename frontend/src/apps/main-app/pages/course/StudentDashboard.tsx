@@ -4,7 +4,7 @@
  */
 
 import { useCallback, useEffect, useState } from "react";
-import { ArrowRight, CalendarClock, CheckCircle2 } from "lucide-react";
+import { ArrowRight, CalendarClock, CheckCircle2, Clock3, RefreshCw } from "lucide-react";
 import { Link } from "react-router-dom";
 import { httpRequest } from "../../../../services/httpClient";
 
@@ -56,18 +56,31 @@ function taskAction(task: Task) {
   return task.state === "late" ? "Nộp muộn" : "Nộp bài";
 }
 
+function taskStatus(task: Task) {
+  if (task.state === "late") return { label: "Đã quá hạn", className: "bg-red-50 text-red-800" };
+  if (task.state === "upcoming") return { label: "Chưa mở", className: "bg-sky-50 text-sky-900" };
+  if (task.state === "resume") return { label: "Đang làm", className: "bg-amber-50 text-amber-900" };
+  if (task.state === "ready") return { label: "Sẵn sàng", className: "bg-emerald-50 text-emerald-800" };
+  return { label: "Cần hoàn thành", className: "bg-slate-100 text-slate-700" };
+}
+
 export function StudentDashboard({ courseId }: { courseId: string }) {
   const [data, setData] = useState<Dashboard | null>(null);
   const [failed, setFailed] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [showAll, setShowAll] = useState(false);
   const [clock, setClock] = useState(() => Date.now());
   const [offset, setOffset] = useState(0);
   const [revision, setRevision] = useState(0);
-  const refresh = useCallback(() => setRevision((value) => value + 1), []);
+  const refresh = useCallback(() => {
+    setRefreshing(true);
+    setRevision((value) => value + 1);
+  }, []);
 
   useEffect(() => {
     let current = true;
     setFailed(false);
+    setRefreshing(true);
     void httpRequest<Dashboard>(`/courses/${courseId}/analytics/student-dashboard`)
       .then((result) => {
         if (!current) return;
@@ -78,6 +91,9 @@ export function StudentDashboard({ courseId }: { courseId: string }) {
       })
       .catch(() => {
         if (current) setFailed(true);
+      })
+      .finally(() => {
+        if (current) setRefreshing(false);
       });
     return () => { current = false; };
   }, [courseId, revision]);
@@ -112,100 +128,134 @@ export function StudentDashboard({ courseId }: { courseId: string }) {
 
   if (!data) {
     return (
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-600" role="status">
-        {failed ? "Không thể tải tổng quan." : "Đang tải tổng quan…"}
-        {failed && <button type="button" onClick={refresh} className="ml-3 font-semibold text-indigo-700 underline">Thử lại</button>}
+      <div className="rounded-2xl border border-[var(--border-default)] bg-white p-5 text-sm text-[var(--text-secondary)]" role={failed ? "alert" : "status"}>
+        <p className="font-semibold text-[var(--text-primary)]">{failed ? "Chưa thể tải tổng quan môn học" : "Đang tải tổng quan…"}</p>
+        <p className="mt-1">{failed ? "Kiểm tra kết nối rồi thử tải lại để xem việc cần làm và tiến độ." : "Đang tổng hợp hoạt động học tập của bạn."}</p>
+        {failed && <button type="button" onClick={refresh} disabled={refreshing} className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-lg bg-[var(--color-primary)] px-4 font-semibold text-white hover:bg-[var(--color-primary-hover)] disabled:cursor-wait disabled:opacity-70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-primary)]"><RefreshCw aria-hidden="true" className="h-4 w-4" />{refreshing ? " Đang tải lại…" : " Thử tải lại"}</button>}
       </div>
     );
   }
 
   const { progress, todo, unavailable_sources: unavailable } = data;
   return (
-    <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
-      {(failed || unavailable.length > 0) && (
-        <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900 lg:col-span-2">
-          {failed ? "Chưa thể làm mới. Đang hiển thị dữ liệu lần tải trước." : "Một phần dữ liệu tạm thời chưa tải được."}
-          <button type="button" onClick={refresh} className="min-h-[44px] px-2 font-semibold underline">Thử lại</button>
+    <div className="min-w-0 space-y-4">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="text-sm font-semibold uppercase tracking-wide text-[var(--color-accent-ink)]">Tổng quan môn học</p>
+          <p className="mt-1 text-sm text-[var(--text-muted)]">Ưu tiên việc gần hạn, sau đó theo dõi tiến độ của bạn.</p>
         </div>
-      )}
-      <section className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6" aria-labelledby="student-todo-title">
-        <h2 id="student-todo-title" className="flex items-center gap-2 text-lg font-bold text-slate-900">
-          <CalendarClock aria-hidden="true" className="h-5 w-5 text-indigo-700" /> Việc cần làm
-        </h2>
-        {!todo.length ? (
-          <p className="mt-3 text-sm text-slate-600">
-            {unavailable.some((source) => source !== "materials") ? "Chưa thể xác nhận danh sách việc cần làm." : "Không có việc sắp đến hạn."}
-          </p>
-        ) : (
-          <ul className="mt-3 divide-y divide-slate-100">
-            {(showAll ? todo : todo.slice(0, 3)).map((task) => (
-              <li key={`${task.kind}-${task.id}`} className="flex min-w-0 flex-wrap items-center justify-between gap-2 py-3">
-                <div className="min-w-0 flex-1 basis-40">
-                  <p className="break-words font-semibold text-slate-900">{task.kind === "viva" ? "Vấn đáp · " : ""}{task.title}</p>
-                  <p className="mt-1 text-sm text-slate-600">
-                    {task.opens_at ? `Mở lúc ${dateTime.format(new Date(task.opens_at))}`
-                      : task.due_at ? `${task.state === "late" ? "Hạn chót" : "Hạn"} ${dateTime.format(new Date(task.due_at))} · ${timeLeft(task.due_at, clock + offset)}`
-                        : task.state === "late" ? "Đã qua hạn nộp"
-                        : task.state === "pending" ? "Vấn đáp đang được chuẩn bị" : "Có thể thực hiện ngay"}
-                  </p>
-                </div>
-                {task.path && (
-                  <Link to={task.path} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-indigo-700 px-3 text-sm font-semibold text-white hover:bg-indigo-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-700">
-                    {taskAction(task)} <ArrowRight aria-hidden="true" className="h-4 w-4" />
-                  </Link>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-        {todo.length > 3 && (
-          <button type="button" aria-expanded={showAll} className="min-h-[44px] text-sm font-semibold text-indigo-700 underline" onClick={() => setShowAll(!showAll)}>
-            {showAll ? "Thu gọn" : `Xem tất cả ${todo.length} việc`}
-          </button>
-        )}
-      </section>
-      <section className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6" aria-labelledby="student-progress-title">
-        <h2 id="student-progress-title" className="flex items-center gap-2 text-lg font-bold text-slate-900">
-          <CheckCircle2 aria-hidden="true" className="h-5 w-5 text-indigo-700" /> Tiến độ môn học
-        </h2>
-        {progress.percent === null ? (
-          <p className="mt-3 text-sm text-slate-600">{unavailable.length ? "Chưa thể tính tiến độ toàn môn." : "Chưa có hoạt động."}</p>
-        ) : (
-          <div className="mt-3">
-            <p className="text-3xl font-bold tabular-nums text-indigo-800">{progress.percent}%</p>
-            <progress className="mt-2 h-2 w-full accent-indigo-700" aria-label="Tiến độ môn học" value={progress.percent} max={100} />
+        <button type="button" onClick={refresh} disabled={refreshing} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-[var(--border-default)] bg-white px-3 text-sm font-semibold text-[var(--text-primary)] hover:bg-[var(--surface-tint)] disabled:cursor-wait disabled:opacity-70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-primary)]">
+          <RefreshCw aria-hidden="true" className="h-4 w-4" /> {refreshing ? "Đang làm mới…" : "Làm mới"}
+        </button>
+      </div>
+      <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+        {(failed || unavailable.length > 0) && (
+          <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--color-warning-border)] bg-[var(--color-warning-bg)] p-3 text-sm text-amber-950 lg:col-span-2">
+            <span>{failed ? "Không làm mới được. Bạn đang xem dữ liệu tải trước đó." : "Một phần dữ liệu chưa sẵn sàng; các số liệu còn lại vẫn được hiển thị."}</span>
+            <button type="button" onClick={refresh} disabled={refreshing} className="min-h-11 rounded-lg px-3 font-semibold underline disabled:cursor-wait disabled:opacity-70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-primary)]">{refreshing ? "Đang tải lại…" : "Thử tải lại"}</button>
           </div>
         )}
-        <dl className="mt-3 space-y-2 text-sm">
-          {metrics.map(([key, label]) => (
-            <div key={key} className="flex justify-between gap-3">
-              <dt className="text-slate-600">{label}</dt>
-              <dd className="text-right font-semibold text-slate-900">
-                {progress[key] ? `${progress[key].completed}/${progress[key].total}` : "Tạm thời không tải được"}
-              </dd>
+        <section className="min-w-0 rounded-2xl border border-[var(--border-default)] bg-white p-4 shadow-sm sm:p-6" aria-labelledby="student-todo-title">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <h2 id="student-todo-title" className="flex items-center gap-2 text-lg font-bold text-[var(--text-primary)]">
+                <CalendarClock aria-hidden="true" className="h-5 w-5 text-[var(--color-accent-ink)]" /> Việc cần làm
+              </h2>
+              <p className="mt-1 text-sm text-[var(--text-muted)]">Tối đa 3 việc gần hạn nhất được ưu tiên ở đây.</p>
             </div>
-          ))}
-          <div className="flex justify-between gap-3 border-t border-slate-100 pt-2">
-            <dt className="text-slate-600">Chuyên cần tạm tính</dt>
-            <dd className="text-right font-semibold text-slate-900">
-              {progress.attendance === null ? "Chưa có dữ liệu" : `${decimal.format(progress.attendance)}/10`}
-            </dd>
+            {todo.length > 0 && <span className="rounded-full bg-[var(--surface-subtle)] px-3 py-1 text-xs font-semibold text-[var(--text-secondary)]">{todo.length} việc</span>}
           </div>
-        </dl>
-        {!!progress.weeks?.length && (
-          <details className="mt-3 border-t border-slate-100">
-            <summary className="cursor-pointer py-3 text-sm font-semibold text-indigo-700">Xem theo tuần</summary>
-            <ul className="space-y-2 text-sm text-slate-700">
-              {progress.weeks.map((week) => (
-                <li key={week.id} className="flex justify-between gap-3">
-                  <span className="break-words">{week.title}</span>
-                  <span className="shrink-0 tabular-nums">{week.completed}/{week.total} học liệu</span>
-                </li>
-              ))}
+          {!todo.length ? (
+            <div className="mt-4 rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--surface-tint)] px-4 py-5">
+              <p className="font-semibold text-[var(--text-primary)]">{unavailable.some((source) => source !== "materials") ? "Chưa thể xác nhận danh sách việc cần làm" : "Không có việc sắp đến hạn"}</p>
+              <p className="mt-1 text-sm text-[var(--text-muted)]">{unavailable.some((source) => source !== "materials") ? "Thử tải lại sau ít phút. Tiến độ đang có vẫn được giữ bên cạnh." : "Khi có bài tập, bài kiểm tra hoặc vấn đáp, việc cần làm sẽ xuất hiện tại đây."}</p>
+            </div>
+          ) : (
+            <ul className="mt-3 divide-y divide-[var(--border-default)]">
+              {(showAll ? todo : todo.slice(0, 3)).map((task) => {
+                const status = taskStatus(task);
+                return (
+                  <li key={`${task.kind}-${task.id}`} className="flex min-w-0 flex-wrap items-center justify-between gap-3 py-4 first:pt-3 last:pb-1">
+                    <div className="min-w-0 flex-1 basis-48">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="break-words font-semibold text-[var(--text-primary)]">{task.kind === "viva" ? "Vấn đáp · " : ""}{task.title}</p>
+                        <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${status.className}`}>{status.label}</span>
+                      </div>
+                      <p className="mt-1 flex items-start gap-1.5 text-sm text-[var(--text-muted)]">
+                        <Clock3 aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
+                        <span>
+                          {task.opens_at ? `Mở lúc ${dateTime.format(new Date(task.opens_at))}`
+                            : task.due_at ? <><span className="font-medium text-[var(--text-secondary)]">{task.state === "late" ? "Hạn cuối" : "Hạn nộp"}: </span><time dateTime={task.due_at}>{dateTime.format(new Date(task.due_at))}</time><span> · {timeLeft(task.due_at, clock + offset)}</span></>
+                              : task.state === "late" ? "Đã qua hạn nộp"
+                              : task.state === "pending" ? "Vấn đáp đang được chuẩn bị"
+                              : "Có thể thực hiện ngay"}
+                        </span>
+                      </p>
+                    </div>
+                    {task.path && (
+                      <Link to={task.path} className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-lg bg-[var(--color-primary)] px-4 text-sm font-semibold text-white transition-colors hover:bg-[var(--color-primary-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-primary)] sm:w-auto">
+                        {taskAction(task)} <ArrowRight aria-hidden="true" className="h-4 w-4" />
+                      </Link>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
-          </details>
-        )}
-      </section>
+          )}
+          {todo.length > 3 && (
+            <button type="button" aria-expanded={showAll} className="mt-2 min-h-11 rounded-lg px-2 text-sm font-semibold text-[var(--color-accent-ink)] underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-primary)]" onClick={() => setShowAll(!showAll)}>
+              {showAll ? "Thu gọn danh sách" : `Xem tất cả ${todo.length} việc`}
+            </button>
+          )}
+        </section>
+        <section className="min-w-0 rounded-2xl border border-[var(--border-default)] bg-white p-4 shadow-sm sm:p-6" aria-labelledby="student-progress-title">
+          <h2 id="student-progress-title" className="flex items-center gap-2 text-lg font-bold text-[var(--text-primary)]">
+            <CheckCircle2 aria-hidden="true" className="h-5 w-5 text-[var(--color-accent-ink)]" /> Tiến độ môn học
+          </h2>
+          <p className="mt-1 text-sm text-[var(--text-muted)]">Tính từ học liệu bắt buộc, bài tập và bài kiểm tra đã áp dụng cho bạn.</p>
+          {progress.percent === null ? (
+            <div className="mt-4 rounded-xl bg-[var(--surface-tint)] p-4 text-sm text-[var(--text-secondary)]">{unavailable.length ? "Chưa thể tính tiến độ toàn môn. Các số liệu theo từng mục sẽ hiện khi nguồn dữ liệu sẵn sàng." : "Môn học chưa có hoạt động để tính tiến độ."}</div>
+          ) : (
+            <div className="mt-4 rounded-xl border border-[var(--border-sky)] bg-[var(--surface-tint)] p-4">
+              <div className="flex flex-wrap items-end justify-between gap-2">
+                <span className="text-sm font-medium text-[var(--text-secondary)]">Hoàn thành toàn môn</span>
+                <span className="text-3xl font-bold tabular-nums text-[var(--text-primary)]">{progress.percent}<span className="ml-0.5 text-xl">%</span></span>
+              </div>
+              <progress className="mt-3 h-2.5 w-full accent-amber-600" aria-label="Tiến độ môn học" value={progress.percent} max={100} />
+            </div>
+          )}
+          <dl className="mt-4 grid gap-2 sm:grid-cols-2">
+            {metrics.map(([key, label]) => (
+              <div key={key} className="rounded-xl border border-[var(--border-default)] bg-white px-3 py-3">
+                <dt className="text-sm text-[var(--text-muted)]">{label}</dt>
+                <dd className="mt-1 text-lg font-semibold tabular-nums text-[var(--text-primary)]">
+                  {progress[key] ? <><span>{progress[key].completed}</span><span className="mx-1 text-sm font-normal text-[var(--text-muted)]">/</span><span>{progress[key].total}</span><span className="ml-1 text-sm font-normal text-[var(--text-muted)]">hoàn thành</span></> : <span className="text-sm font-medium">Tạm thời chưa có dữ liệu</span>}
+                </dd>
+              </div>
+            ))}
+            <div className="rounded-xl border border-[var(--border-default)] bg-white px-3 py-3 sm:col-span-2">
+              <dt className="text-sm text-[var(--text-muted)]">Chuyên cần tạm tính</dt>
+              <dd className="mt-1 text-lg font-semibold tabular-nums text-[var(--text-primary)]">
+                {progress.attendance === null ? <span className="text-sm font-medium">Chưa có dữ liệu</span> : <>{decimal.format(progress.attendance)}<span className="mx-1 text-sm font-normal text-[var(--text-muted)]">/</span>10<span className="ml-2 text-sm font-normal text-[var(--text-muted)]">điểm</span></>}
+              </dd>
+              <p className="mt-1 text-xs text-[var(--text-muted)]">Chỉ số tham khảo từ tiến độ học liệu bắt buộc.</p>
+            </div>
+          </dl>
+          {!!progress.weeks?.length && (
+            <details className="mt-4 border-t border-[var(--border-default)]">
+              <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold text-[var(--color-accent-ink)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-primary)]">Xem tiến độ học liệu theo tuần</summary>
+              <ul className="space-y-2 pb-2 text-sm text-[var(--text-secondary)]">
+                {progress.weeks.map((week) => (
+                  <li key={week.id} className="flex justify-between gap-3 rounded-lg bg-[var(--surface-tint)] px-3 py-2">
+                    <span className="break-words">{week.title}</span>
+                    <span className="shrink-0 font-semibold tabular-nums">{week.completed}/{week.total}</span>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </section>
+      </div>
     </div>
   );
 }
