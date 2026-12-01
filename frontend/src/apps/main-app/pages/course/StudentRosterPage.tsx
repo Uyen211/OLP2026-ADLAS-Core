@@ -1,7 +1,5 @@
-/*
- * Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
- * SPDX-License-Identifier: MIT
- */
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
 
 import React, { useCallback, useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
@@ -22,9 +20,8 @@ import type {
   GroupSetResponse,
   RosterItemResponse,
 } from "../../../../types/course";
+import { Badge, Button, Card } from "../../../../components/ui";
 import { ConfirmModal } from "../../components/ConfirmModal";
-import { MmButton } from "../../components/MmButton";
-import { MmCard } from "../../components/MmCard";
 import { showToast } from "../../components/Toast";
 import { CourseWorkspaceLayout } from "../../layouts/CourseWorkspaceLayout";
 import { AddStudentModal } from "./AddStudentModal";
@@ -250,80 +247,80 @@ export const StudentRosterPage: React.FC<StudentRosterPageProps> = ({
 
   const content = (
     <div className="space-y-6">
-      {/* Top Banner Solar Pop */}
-      <div className="relative overflow-hidden rounded-[24px] bg-gradient-to-r from-[#F58B05] via-[#FFC22F] to-[#F58B05] p-6 text-[#1A1000] shadow-lg">
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-          <div>
-            <div className="inline-flex items-center gap-1.5 rounded-full bg-white/90 px-3 py-0.5 text-xs font-black text-[#0F2236] shadow-sm mb-2">
-              <Users className="h-3.5 w-3.5 text-[#F58B05]" />
-              <span>Ghi Danh &amp; Phân Nhóm Học Tập</span>
-            </div>
-            <h1 className="font-mm-display text-2xl md:text-3xl font-black text-[#1A1000]">
-              Danh Sách Sinh Viên &amp; Mã Vào Lớp
+      {/* Learning Studio Header (Crisp Sky & Solar Academy) */}
+      <section
+        aria-label="Quản lý danh sách sinh viên và mã vào lớp"
+        className="rounded-[var(--radius-xl)] border border-[var(--border-sky)] bg-[var(--color-sky-ice)] px-6 py-6 sm:px-8"
+      >
+        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+          <div className="space-y-1.5">
+            <Badge variant="sky" icon={<Users className="h-3.5 w-3.5" />}>
+              Ghi danh &amp; Phân nhóm học tập
+            </Badge>
+            <h1 className="font-display text-2xl md:text-3xl font-bold tracking-tight text-[var(--ink-primary)]">
+              Danh sách Sinh viên &amp; Mã vào lớp
             </h1>
-            <p className="font-script text-lg md:text-xl font-bold text-[#1A1000] mt-0.5 -rotate-1">
-              Sinh viên tự nhập mã 6 ký tự để ghi danh và đồng bộ kết quả học vụ
+            <p className="text-sm text-[var(--ink-secondary)]">
+              Sinh viên tự nhập mã 6 ký tự để ghi danh và đồng bộ kết quả học vụ.
             </p>
           </div>
-          <div className="flex items-center gap-2">
-            <span className="rounded-2xl bg-white/90 border-2 border-[#1A1000] px-4 py-2 font-mm-data text-sm font-black text-[#0F2236] shadow">
+          <div className="flex items-center gap-2 shrink-0">
+            <span className="rounded-[var(--radius-md)] border border-[var(--border-sky)] bg-[var(--color-canvas)] px-4 py-2 font-mono text-sm font-bold tabular-nums text-[var(--ink-primary)] shadow-[var(--shadow-xs)]">
               Sĩ số: {totalStudents} sinh viên
             </span>
           </div>
         </div>
-      </div>
+      </section>
 
       {isInstructor && (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          {/* Join Code Card with Solar Amber Accent */}
-          <div className="lg:col-span-7 notebook-sheet-solar relative overflow-hidden bg-white p-6 shadow-md border-2 border-[rgba(127,187,221,0.6)]">
+          {/* Join Code Card */}
+          <Card className="lg:col-span-7 space-y-5">
             <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
               <div>
-                <div className="flex items-center gap-2">
-                  <span className="h-2.5 w-2.5 rounded-full bg-[#F58B05]" />
-                  <p className="font-mm-ui text-xs font-bold uppercase tracking-wider text-[#4A5F75]">
-                    Mã Vào Lớp Chính Thức (Join Code)
-                  </p>
-                </div>
-                <div className="mt-2 flex items-center gap-3">
-                  <span className="font-mm-data text-4xl font-black leading-none tracking-[0.25em] text-[#0F2236] bg-[#F5FBFD] px-4 py-2 rounded-2xl border-2 border-[#C4E9F2]">
+                <p className="text-xs font-semibold uppercase tracking-wider text-[var(--ink-secondary)]">
+                  Mã vào lớp chính thức (Join Code)
+                </p>
+                <div className="mt-2 flex flex-wrap items-center gap-3">
+                  <span
+                    translate="no"
+                    className="font-mono text-3xl sm:text-4xl font-bold leading-none tracking-[0.22em] tabular-nums text-[var(--ink-primary)] bg-[var(--color-sky-whisper)] px-4 py-2.5 rounded-[var(--radius-lg)] border border-[var(--border-sky)]"
+                  >
                     {joinCode || "------"}
                   </span>
                   {joinCode && (
-                    <button
-                      type="button"
+                    <Button
+                      variant="primary"
+                      size="sm"
                       onClick={handleCopyCode}
-                      className="btn-tactile btn-amber-solar flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-black shadow"
+                      leftIcon={
+                        copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />
+                      }
                     >
-                      {copied ? (
-                        <Check className="h-4 w-4" />
-                      ) : (
-                        <Copy className="h-4 w-4" />
-                      )}
-                      <span>{copied ? "Đã chép" : "Sao chép"}</span>
-                    </button>
+                      {copied ? "Đã chép" : "Sao chép"}
+                    </Button>
                   )}
                 </div>
               </div>
 
               {!isReadOnly && (
-                <button
-                  type="button"
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
                   onClick={() => setConfirmRegenerate(true)}
-                  className="btn-tactile flex items-center gap-1.5 rounded-xl border border-[#C4E9F2] bg-[#F5FBFD] px-3 py-2 text-xs font-bold text-[#0F2236] hover:bg-[#EAF6FA]"
                 >
-                  <RefreshCw className="h-3.5 w-3.5 text-[#F58B05]" />
-                  <span>Cấp mã mới</span>
-                </button>
+                  Cấp mã mới
+                </Button>
               )}
             </div>
 
-            <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t-2 border-[rgba(15,34,54,0.06)] pt-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-4">
               <div>
-                <span className="font-mm-ui text-sm font-bold text-[#0F2236]">
+                <span className="text-sm font-semibold text-[var(--ink-primary)]">
                   Cho phép sinh viên tự vào lớp bằng mã
                 </span>
-                <p className="text-xs text-[#4A5F75]">
+                <p className="text-xs text-[var(--ink-secondary)]">
                   {enrollmentOpen ? "Đang mở nhận sinh viên" : "Đang khóa ghi danh"}
                 </p>
               </div>
@@ -331,89 +328,90 @@ export const StudentRosterPage: React.FC<StudentRosterPageProps> = ({
                 type="button"
                 role="switch"
                 aria-checked={enrollmentOpen}
+                aria-label="Cho phép sinh viên tự vào lớp bằng mã"
                 disabled={isReadOnly || togglingEnrollment}
                 onClick={handleToggleEnrollment}
                 className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer items-center rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
-                  enrollmentOpen ? "bg-[#F58B05]" : "bg-[#CBD5E1]"
+                  enrollmentOpen ? "bg-[var(--color-solar)]" : "bg-[var(--border-strong)]"
                 }`}
               >
                 <span
-                  className={`inline-block h-5 w-5 transform rounded-full bg-white shadow-md transition-transform ${
+                  className={`inline-block h-5 w-5 transform rounded-full bg-[var(--color-canvas)] shadow-[var(--shadow-xs)] transition-transform ${
                     enrollmentOpen ? "translate-x-6" : "translate-x-1"
                   }`}
                 />
               </button>
             </div>
-          </div>
+          </Card>
 
           {/* Quick Operations Card */}
-          <div className="notebook-sheet-solar flex flex-col justify-between lg:col-span-5 bg-white p-6 shadow-md border-2 border-[rgba(127,187,221,0.6)]">
+          <Card variant="tint" className="flex flex-col justify-between lg:col-span-5">
             <div>
-              <div className="flex items-center gap-2">
-                <span className="h-2.5 w-2.5 rounded-full bg-[#FFC22F]" />
-                <h3 className="font-mm-display text-base font-black text-[#0F2236]">
-                  Quản Trị Sĩ Số &amp; Dữ Liệu Lớp
-                </h3>
-              </div>
-              <p className="mt-1 font-mm-ui text-sm text-mm-text-secondary">
+              <h2 className="font-display text-base font-bold text-[var(--ink-primary)]">
+                Quản trị Sĩ số &amp; Dữ liệu lớp
+              </h2>
+              <p className="mt-1 text-sm text-[var(--ink-secondary)]">
                 Sinh viên tự đăng ký tài khoản và nhập mã Join Code để vào lớp.
               </p>
-              <p className="mt-2 font-mm-ui text-sm text-mm-text-secondary">
+              <p className="mt-2 text-sm text-[var(--ink-secondary)]">
                 Tổng số đã ghi danh:{" "}
-                <span className="font-mm-data font-bold text-mm-heading">
+                <span className="font-mono font-bold tabular-nums text-[var(--ink-primary)]">
                   {totalStudents} sinh viên
                 </span>
               </p>
             </div>
 
             <div className="mt-5 flex flex-wrap gap-2.5">
-
               <RosterExportButton courseId={courseId} courseCode={course?.course_code} />
-              <MmButton
+              <Button
                 variant="secondary"
+                size="sm"
                 disabled={isReadOnly || totalStudents === 0}
+                leftIcon={<Shuffle className="h-4 w-4" />}
                 onClick={() => setPartitionOpen(true)}
               >
-                <Shuffle className="h-4 w-4" />
-                <span>Phân nhóm ngẫu nhiên</span>
-              </MmButton>
+                Phân nhóm ngẫu nhiên
+              </Button>
             </div>
-          </div>
+          </Card>
         </div>
       )}
 
       {isInstructor && (
-        <MmCard variant="standard" radius="card" padding="none">
-          <div className="flex flex-col justify-between gap-3 border-b border-mm-divider px-6 py-4 sm:flex-row sm:items-center">
+        <section
+          aria-label="Danh sách sinh viên"
+          className="rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--color-canvas)] shadow-[var(--shadow-xs)] overflow-hidden"
+        >
+          <div className="flex flex-col justify-between gap-3 border-b border-[var(--border-subtle)] bg-[var(--color-sky-whisper)] px-6 py-4 sm:flex-row sm:items-center">
             <div>
-              <h3 className="font-mm-mid text-lg font-medium text-mm-heading">
+              <h2 className="font-display text-lg font-semibold text-[var(--ink-primary)]">
                 Danh sách sinh viên
-              </h3>
-              <p className="font-mm-data text-xs text-mm-text-muted">
+              </h2>
+              <p className="font-mono text-xs tabular-nums text-[var(--ink-secondary)]">
                 Tổng số: {totalStudents} sinh viên
               </p>
             </div>
 
             <div className="relative w-full sm:w-72">
-              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-mm-text-muted" />
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--ink-muted)]" />
               <input
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Tìm theo họ tên hoặc MSSV..."
-                className="w-full rounded-full border border-mm-border bg-mm-bg py-2 pl-10 pr-4 font-mm-ui text-sm text-mm-text placeholder:text-mm-text-muted focus:border-mm-blue-hover focus:outline-none focus:ring-2 focus:ring-mm-blue-hover/20"
+                placeholder="Tìm theo họ tên hoặc MSSV…"
+                className="min-h-[40px] w-full rounded-[var(--radius-pill)] border border-[var(--border-default)] bg-[var(--color-canvas)] py-2 pl-10 pr-4 text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:border-[var(--color-focus)] focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]/20"
               />
             </div>
           </div>
 
           {loadingRoster ? (
-            <div className="p-8 text-center font-mm-ui text-sm text-mm-text-muted">
-              Đang tải danh sách sinh viên...
+            <div className="p-8 text-center text-sm text-[var(--ink-secondary)]">
+              Đang tải danh sách sinh viên…
             </div>
           ) : rosterItems.length === 0 ? (
             <div className="p-10 text-center">
-              <Users className="mx-auto mb-3 h-8 w-8 text-mm-text-muted" />
-              <p className="font-mm-ui text-sm text-mm-text-secondary">
+              <Users className="mx-auto mb-3 h-8 w-8 text-[var(--ink-muted)]" />
+              <p className="text-sm text-[var(--ink-secondary)]">
                 Chưa có sinh viên nào trong danh sách lớp.
               </p>
             </div>
@@ -421,7 +419,7 @@ export const StudentRosterPage: React.FC<StudentRosterPageProps> = ({
             <div className="overflow-x-auto">
               <table className="w-full border-collapse text-left">
                 <thead>
-                  <tr className="border-b border-mm-divider bg-mm-divider/40 font-mm-ui text-xs font-medium text-mm-text-secondary">
+                  <tr className="border-b border-[var(--border-default)] bg-[var(--color-sky-whisper)] text-xs font-semibold uppercase tracking-wide text-[var(--ink-secondary)]">
                     <th className="px-6 py-3">STT</th>
                     <th className="px-6 py-3">MSSV</th>
                     <th className="px-6 py-3">Họ và tên</th>
@@ -431,38 +429,42 @@ export const StudentRosterPage: React.FC<StudentRosterPageProps> = ({
                     {!isReadOnly && <th className="px-6 py-3 text-right">Thao tác</th>}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-mm-divider font-mm-ui text-sm">
+                <tbody className="divide-y divide-[var(--border-subtle)] text-sm">
                   {rosterItems.map((student, idx) => (
-                    <tr key={student.user_id} className="hover:bg-mm-divider/20">
-                      <td className="px-6 py-3.5 font-mm-data text-xs text-mm-text-muted">
+                    <tr
+                      key={student.user_id}
+                      className="transition-colors hover:bg-[var(--color-sky-whisper)]"
+                    >
+                      <td className="px-6 py-3.5 font-mono text-xs tabular-nums text-[var(--ink-secondary)]">
                         {idx + 1}
                       </td>
-                      <td className="px-6 py-3.5 font-mm-mono text-xs text-mm-heading">
+                      <td
+                        translate="no"
+                        className="px-6 py-3.5 font-mono text-xs font-semibold tabular-nums text-[var(--ink-primary)]"
+                      >
                         {student.user_code || "—"}
                       </td>
-                      <td className="px-6 py-3.5 font-medium text-mm-heading">
+                      <td className="px-6 py-3.5 font-medium text-[var(--ink-primary)]">
                         {student.full_name}
                       </td>
-                      <td className="px-6 py-3.5 text-mm-text-secondary">
+                      <td className="px-6 py-3.5 text-[var(--ink-secondary)]">
                         {student.email}
                       </td>
                       <td className="px-6 py-3.5">
                         {student.group_name ? (
-                          <span className="inline-flex rounded-full bg-mm-blue-light/50 px-2.5 py-0.5 text-xs font-medium text-mm-blue-deep">
-                            {student.group_name}
-                          </span>
+                          <Badge variant="sky">{student.group_name}</Badge>
                         ) : (
-                          <span className="text-xs text-mm-text-muted">Chưa xếp nhóm</span>
+                          <span className="text-xs text-[var(--ink-muted)]">Chưa xếp nhóm</span>
                         )}
                       </td>
                       <td className="px-6 py-3.5">
-                        <span
-                          className={
+                        <Badge
+                          variant={
                             student.status === "ACTIVE"
-                              ? "inline-flex rounded-full bg-mm-success-bg px-2.5 py-0.5 text-xs font-medium text-mm-success"
+                              ? "success"
                               : student.status === "COMPLETED"
-                                ? "inline-flex rounded-full bg-mm-blue-light/50 px-2.5 py-0.5 text-xs font-medium text-mm-blue-deep"
-                                : "inline-flex rounded-full bg-mm-divider px-2.5 py-0.5 text-xs font-medium text-mm-text-muted"
+                                ? "info"
+                                : "neutral"
                           }
                         >
                           {student.status === "ACTIVE"
@@ -470,7 +472,7 @@ export const StudentRosterPage: React.FC<StudentRosterPageProps> = ({
                             : student.status === "COMPLETED"
                               ? "Hoàn thành"
                               : "Đã rời lớp"}
-                        </span>
+                        </Badge>
                       </td>
                       {!isReadOnly && (
                         <td className="px-6 py-3.5 text-right">
@@ -478,7 +480,7 @@ export const StudentRosterPage: React.FC<StudentRosterPageProps> = ({
                             type="button"
                             aria-label={`Xóa ${student.full_name}`}
                             onClick={() => setRemovingStudent(student)}
-                            className="inline-flex items-center gap-1 rounded-mm-btn px-2.5 py-1.5 text-xs font-medium text-mm-danger hover:bg-mm-danger-bg"
+                            className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] px-2.5 py-1.5 text-xs font-semibold text-[var(--status-danger)] hover:bg-[var(--status-danger-bg)] transition-colors"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                             <span>Xóa</span>
@@ -491,54 +493,56 @@ export const StudentRosterPage: React.FC<StudentRosterPageProps> = ({
               </table>
             </div>
           )}
-        </MmCard>
+        </section>
       )}
 
-      <MmCard variant="standard" radius="card" padding="lg">
-        <div className="mb-4 flex items-center justify-between">
+      <Card className="space-y-4">
+        <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-3">
           <div>
-            <h3 className="font-mm-mid text-lg font-medium text-mm-heading">
+            <h2 className="font-display text-lg font-semibold text-[var(--ink-primary)]">
               Danh sách nhóm học tập
-            </h3>
-            <p className="font-mm-ui text-xs text-mm-text-helper">
+            </h2>
+            <p className="text-xs text-[var(--ink-secondary)]">
               Các bộ nhóm đã được thiết lập trong lớp học phần này
             </p>
           </div>
         </div>
 
         {loadingGroups ? (
-          <p className="py-6 text-center font-mm-ui text-sm text-mm-text-muted">
-            Đang tải danh sách nhóm...
+          <p className="py-6 text-center text-sm text-[var(--ink-secondary)]">
+            Đang tải danh sách nhóm…
           </p>
         ) : groupSets.length === 0 ? (
-          <p className="py-6 text-center font-mm-ui text-sm text-mm-text-secondary">
+          <p className="py-6 text-center text-sm text-[var(--ink-secondary)]">
             Chưa có bộ nhóm nào được tạo trong lớp học này.
           </p>
         ) : (
           <div className="space-y-6">
             {groupSets.map((set) => (
               <div key={set.group_set_name} className="space-y-3">
-                <h4 className="font-mm-mid text-base font-medium text-mm-heading">
+                <h3 className="font-display text-base font-semibold text-[var(--ink-primary)]">
                   {set.group_set_name}
-                </h4>
+                </h3>
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                   {set.groups.map((grp) => {
                     const isMember = grp.members.some((m) => m.user_id === me?.id);
                     return (
                       <div
                         key={grp.id ?? grp.name}
-                        className="rounded-mm-panel border border-mm-border bg-mm-bg p-4"
+                        className="rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--color-sky-whisper)] p-4"
                       >
-                        <div className="mb-2.5 flex items-center justify-between border-b border-mm-divider pb-2">
-                          <span className="font-mm-ui text-sm font-semibold text-mm-heading">
+                        <div className="mb-2.5 flex items-center justify-between border-b border-[var(--border-subtle)] pb-2">
+                          <span className="text-sm font-semibold text-[var(--ink-primary)]">
                             {grp.name}
                           </span>
-                          <span className="rounded-full bg-mm-divider px-2.5 py-0.5 font-mm-data text-xs text-mm-text-secondary">
-                            {grp.members.length} thành viên
-                          </span>
+                          <Badge variant="neutral">
+                            <span className="font-mono tabular-nums">
+                              {grp.members.length} thành viên
+                            </span>
+                          </Badge>
                         </div>
                         {grp.members.length === 0 ? (
-                          <p className="py-2 font-mm-ui text-xs text-mm-text-muted">
+                          <p className="py-2 text-xs text-[var(--ink-muted)]">
                             Chưa có thành viên
                           </p>
                         ) : (
@@ -546,12 +550,12 @@ export const StudentRosterPage: React.FC<StudentRosterPageProps> = ({
                             {grp.members.map((m) => (
                               <li
                                 key={m.user_id}
-                                className="flex items-center justify-between font-mm-ui text-xs text-mm-text-secondary"
+                                className="flex items-center justify-between text-xs text-[var(--ink-secondary)]"
                               >
-                                <span className="truncate font-medium text-mm-heading">
+                                <span className="truncate font-medium text-[var(--ink-primary)]">
                                   {m.full_name}
                                 </span>
-                                <span className="font-mm-mono text-[11px] text-mm-text-muted">
+                                <span className="font-mono text-[11px] tabular-nums text-[var(--ink-muted)]">
                                   {m.user_code || ""}
                                 </span>
                               </li>
@@ -559,16 +563,15 @@ export const StudentRosterPage: React.FC<StudentRosterPageProps> = ({
                           </ul>
                         )}
                         {!isInstructor && !isMember && grp.id && (
-                          <MmButton
+                          <Button
                             variant="secondary"
                             size="sm"
-                            fullWidth
+                            className="mt-3 w-full"
                             loading={joiningGroupId === grp.id}
                             onClick={() => grp.id && handleStudentJoinGroup(grp.id)}
-                            className="mt-3"
                           >
                             Tham gia nhóm
-                          </MmButton>
+                          </Button>
                         )}
                       </div>
                     );
@@ -578,7 +581,7 @@ export const StudentRosterPage: React.FC<StudentRosterPageProps> = ({
             ))}
           </div>
         )}
-      </MmCard>
+      </Card>
 
       <AddStudentModal
         open={addStudentOpen}

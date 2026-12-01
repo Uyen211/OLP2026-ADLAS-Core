@@ -1,16 +1,18 @@
-// Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
 // SPDX-License-Identifier: MIT
+// Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
 
 import React, { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Sparkles, Layers, Search, Calendar } from "lucide-react";
+import { SplitPaneWorkspace } from "../../../../design-system";
 import {
-  EduBadge,
-  EduButton,
-  EduCard,
-  EduEmptyState,
-  SplitPaneWorkspace,
-} from "../../../../design-system";
+  AISurface,
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  LoadingState,
+} from "../../../../components/ui";
 import { QuestionFolderTree } from "../components/QuestionFolderTree";
 import { OneClickExtractorWizard } from "../components/OneClickExtractorWizard";
 import { CourseWorkspaceLayout } from "../../../../apps/main-app/layouts/CourseWorkspaceLayout";
@@ -101,198 +103,215 @@ export const QuestionBankPage: React.FC = () => {
   return (
     <CourseWorkspaceLayout activeSegment="question-bank">
       <div className="space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[rgba(15,34,54,0.1)]">
-              <div>
-                <h1 className="font-display text-xl sm:text-2xl font-bold text-[#0F2236]">
-                  Ngân Hàng Câu Hỏi & Trích Xuất AI
-                </h1>
-                <p className="text-xs sm:text-sm text-[#4A5F75] mt-1">
-                  Quản lý thư mục, phân loại độ khó, soạn câu hỏi và bóc tách tự động bằng Gemini AI.
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <Link to={`/courses/${courseId}/exams`}>
-                  <EduButton variant="sky" size="sm">
-                    <Calendar className="w-4 h-4 mr-1.5" />
-                    <span>Tạo đề &amp; Phòng thi</span>
-                  </EduButton>
-                </Link>
-                <EduButton
-                  variant="amber"
-                  onClick={() => setShowExtractorWizard(true)}
-                >
-                  <Sparkles className="w-4 h-4 mr-2" />
-                  <span>Trích xuất AI 1-Click (Gemini)</span>
-                </EduButton>
-              </div>
-            </div>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[var(--border-subtle)] pb-4">
+          <div>
+            <h1 className="font-display text-xl sm:text-2xl font-bold text-[var(--ink-primary)]">
+              Ngân Hàng Câu Hỏi &amp; Trích Xuất AI
+            </h1>
+            <p className="mt-1 text-xs sm:text-sm text-[var(--ink-secondary)]">
+              Quản lý thư mục, phân loại độ khó, soạn câu hỏi và bóc tách tự động bằng Gemini AI.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link to={`/courses/${courseId}/exams`}>
+              <Button
+                variant="secondary"
+                size="sm"
+                leftIcon={<Calendar className="h-4 w-4" />}
+              >
+                Tạo đề &amp; Phòng thi
+              </Button>
+            </Link>
+            <Button
+              variant="primary"
+              size="sm"
+              leftIcon={<Sparkles className="h-4 w-4" />}
+              onClick={() => setShowExtractorWizard(true)}
+            >
+              Trích xuất AI 1-Click (Gemini)
+            </Button>
+          </div>
+        </div>
 
-            {showExtractorWizard ? (
-              <OneClickExtractorWizard
-                courseId={courseId || ""}
-                banks={banks}
+        {showExtractorWizard ? (
+          <AISurface
+            title="Trình trích xuất câu hỏi AI 1-Click (Gemini)"
+            subtitle="Bóc tách tự động từ tài liệu PDF / DOCX / Văn bản"
+            label="AI"
+          >
+            <OneClickExtractorWizard
+              courseId={courseId || ""}
+              banks={banks}
+              folders={folders}
+              onComplete={() => {
+                setShowExtractorWizard(false);
+                void loadAll();
+              }}
+              onCancel={() => setShowExtractorWizard(false)}
+            />
+          </AISurface>
+        ) : (
+          <SplitPaneWorkspace
+            leftPane={
+              <QuestionFolderTree
                 folders={folders}
-                onComplete={() => {
-                  setShowExtractorWizard(false);
-                  void loadAll();
-                }}
-                onCancel={() => setShowExtractorWizard(false)}
+                selectedFolderId={selectedFolderId}
+                stats={stats}
+                onSelectFolder={setSelectedFolderId}
+                onCreateFolder={handleCreateFolder}
+                onDeleteFolder={handleDeleteFolder}
               />
-            ) : (
-              <SplitPaneWorkspace
-                leftPane={
-                  <QuestionFolderTree
-                    folders={folders}
-                    selectedFolderId={selectedFolderId}
-                    stats={stats}
-                    onSelectFolder={setSelectedFolderId}
-                    onCreateFolder={handleCreateFolder}
-                    onDeleteFolder={handleDeleteFolder}
-                  />
-                }
-                rightPane={
-                  <div className="space-y-4">
-                    {/* Filter Bar */}
-                    <div className="card-sky-tint rounded-2xl p-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3">
-                      <div className="flex items-center gap-2 text-sm font-bold text-[#0f2236]">
-                        <Layers className="w-4 h-4 text-[#F58B05]" />
-                        <span>
-                          {selectedFolderId
-                            ? folders.find((f) => f.id === selectedFolderId)?.folder_name || "Thư mục"
-                            : "Tất cả câu hỏi"}
-                        </span>
-                        <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-mono font-bold text-[#0f2236] border border-[#7FBBDD]">
-                          {filteredQuestions.length} câu
-                        </span>
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-2">
-                        <div className="relative">
-                          <Search className="w-3.5 h-3.5 text-[#4A5F75] absolute left-3 top-1/2 -translate-y-1/2" />
-                          <input
-                            type="search"
-                            value={searchQuery}
-                            onChange={(e) => setSearchQuery(e.target.value)}
-                            placeholder="Tìm câu hỏi..."
-                            className="rounded-xl border border-[#7FBBDD] bg-white pl-8 pr-3 py-1.5 text-xs text-[#0F2236] focus:outline-none focus:border-[#F58B05]"
-                          />
-                        </div>
-                        <select
-                          value={filterDifficulty}
-                          onChange={(e) => setFilterDifficulty(e.target.value)}
-                          className="rounded-xl border border-[#7FBBDD] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#0F2236]"
-                        >
-                          <option value="">Tất cả độ khó</option>
-                          <option value="easy">Dễ</option>
-                          <option value="medium">Trung bình</option>
-                          <option value="hard">Khó</option>
-                        </select>
-                        <select
-                          value={filterType}
-                          onChange={(e) => setFilterType(e.target.value)}
-                          className="rounded-xl border border-[#7FBBDD] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#0F2236]"
-                        >
-                          <option value="">Tất cả loại câu</option>
-                          <option value="MULTIPLE_CHOICE">Trắc nghiệm 1 đáp án</option>
-                          <option value="MULTI_SELECT">Nhiều đáp án</option>
-                          <option value="ESSAY">Tự luận</option>
-                        </select>
-                      </div>
-                    </div>
-
-                    {isLoading ? (
-                      <div className="py-12 text-center text-sm text-[#4a5f75]">
-                        Đang tải câu hỏi ngân hàng...
-                      </div>
-                    ) : filteredQuestions.length === 0 ? (
-                      <EduEmptyState
-                        title="Chưa có câu hỏi nào phù hợp"
-                        description="Hãy bấm 'Trích xuất AI 1-Click (Gemini)' để bóc tách câu hỏi từ file PDF/DOCX/Văn bản, hoặc điều chỉnh bộ lọc."
-                        actionLabel="Trích xuất ngay"
-                        onAction={() => setShowExtractorWizard(true)}
-                      />
-                    ) : (
-                      <div className="space-y-3">
-                        {filteredQuestions.map((q, idx) => (
-                          <EduCard
-                            key={q.id}
-                            variant="surface"
-                            padding="md"
-                            className="border-2 border-[rgba(127,187,221,0.45)] space-y-2.5 hover:border-[#F58B05] transition-colors"
-                          >
-                            <div className="flex items-start justify-between gap-3">
-                              <div className="flex items-center gap-2 flex-wrap">
-                                <span className="w-6 h-6 rounded-full bg-[#FFC22F] text-[#1A1400] text-xs font-black flex items-center justify-center">
-                                  {idx + 1}
-                                </span>
-                                <EduBadge
-                                  variant={
-                                    q.difficulty === "easy"
-                                      ? "correct"
-                                      : q.difficulty === "hard"
-                                      ? "incorrect"
-                                      : "hint"
-                                  }
-                                  label={
-                                    q.difficulty === "easy"
-                                      ? "Dễ"
-                                      : q.difficulty === "hard"
-                                      ? "Khó"
-                                      : "Trung bình"
-                                  }
-                                />
-                                <span className="rounded-full bg-[#EAF6FA] border border-[#7FBBDD] px-2.5 py-0.5 text-[11px] font-bold text-[#0F2236]">
-                                  {q.question_type === "ESSAY"
-                                    ? "Tự luận"
-                                    : q.question_type === "MULTI_SELECT"
-                                    ? "Nhiều đáp án"
-                                    : "1 đáp án"}
-                                </span>
-                                <span className="rounded-full bg-[#FFFBEB] border border-[#FFC22F] px-2.5 py-0.5 text-[11px] font-bold text-[#7A4100]">
-                                  {q.bloom_level}
-                                </span>
-                                <span className="text-xs font-mono font-bold text-[#4a5f75]">
-                                  {q.default_points} điểm
-                                </span>
-                              </div>
-                            </div>
-
-                            <p className="text-sm font-bold text-[#0f2236] pl-8">
-                              {q.question_text}
-                            </p>
-
-                            {q.question_type === "ESSAY" ? (
-                              <div className="pl-8">
-                                <div className="rounded-xl bg-[#FFFBEB] border border-[#FFC22F]/50 p-3 text-xs text-[#7A4100]">
-                                  <strong>Gợi ý đáp án / Thang chấm:</strong>{" "}
-                                  {q.explanation || "Chấm tự luận theo nội dung sinh viên trình bày."}
-                                </div>
-                              </div>
-                            ) : (
-                              <div className="pl-8 grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 text-xs">
-                                {q.options.map((opt) => (
-                                  <div
-                                    key={opt.key}
-                                    className={`p-2.5 rounded-xl border ${
-                                      opt.is_correct
-                                        ? "bg-[#ecfdf5] border-[#15803d]/40 font-bold text-[#15803d]"
-                                        : "bg-[#F5FBFD] border-[rgba(15,34,54,0.08)] text-[#4a5f75]"
-                                    }`}
-                                  >
-                                    <span className="font-black mr-1.5">{opt.key}.</span>
-                                    {opt.text}
-                                  </div>
-                                ))}
-                              </div>
-                            )}
-                          </EduCard>
-                        ))}
-                      </div>
-                    )}
+            }
+            rightPane={
+              <div className="space-y-4">
+                {/* Filter Bar */}
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 rounded-[var(--radius-lg)] border border-[var(--border-sky)] bg-[var(--color-sky-whisper)] p-3.5">
+                  <div className="flex items-center gap-2 text-sm font-bold text-[var(--ink-primary)]">
+                    <Layers className="h-4 w-4 text-[var(--ink-solar-text)]" />
+                    <span>
+                      {selectedFolderId
+                        ? folders.find((f) => f.id === selectedFolderId)?.folder_name || "Thư mục"
+                        : "Tất cả câu hỏi"}
+                    </span>
+                    <Badge variant="neutral">
+                      <span className="font-mono tabular-nums">
+                        {filteredQuestions.length} câu
+                      </span>
+                    </Badge>
                   </div>
-                }
-              />
-            )}
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="relative">
+                      <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--ink-muted)]" />
+                      <input
+                        type="search"
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        placeholder="Tìm câu hỏi…"
+                        className="min-h-[36px] rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--color-canvas)] pl-8 pr-3 py-1.5 text-xs text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:border-[var(--color-focus)] focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]/20"
+                      />
+                    </div>
+                    <select
+                      aria-label="Lọc theo độ khó"
+                      value={filterDifficulty}
+                      onChange={(e) => setFilterDifficulty(e.target.value)}
+                      className="min-h-[36px] rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--color-canvas)] px-2.5 py-1.5 text-xs font-semibold text-[var(--ink-primary)]"
+                    >
+                      <option value="">Tất cả độ khó</option>
+                      <option value="easy">Dễ</option>
+                      <option value="medium">Trung bình</option>
+                      <option value="hard">Khó</option>
+                    </select>
+                    <select
+                      aria-label="Lọc theo loại câu hỏi"
+                      value={filterType}
+                      onChange={(e) => setFilterType(e.target.value)}
+                      className="min-h-[36px] rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--color-canvas)] px-2.5 py-1.5 text-xs font-semibold text-[var(--ink-primary)]"
+                    >
+                      <option value="">Tất cả loại câu</option>
+                      <option value="MULTIPLE_CHOICE">Trắc nghiệm 1 đáp án</option>
+                      <option value="MULTI_SELECT">Nhiều đáp án</option>
+                      <option value="ESSAY">Tự luận</option>
+                    </select>
+                  </div>
+                </div>
+
+                {isLoading ? (
+                  <LoadingState label="Đang tải câu hỏi ngân hàng…" rows={3} />
+                ) : filteredQuestions.length === 0 ? (
+                  <Card className="p-8">
+                    <EmptyState
+                      title="Chưa có câu hỏi nào phù hợp"
+                      description="Hãy bấm “Trích xuất AI 1-Click (Gemini)” để bóc tách câu hỏi từ file PDF/DOCX/Văn bản, hoặc điều chỉnh bộ lọc."
+                      action={
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          leftIcon={<Sparkles className="h-4 w-4" />}
+                          onClick={() => setShowExtractorWizard(true)}
+                        >
+                          Trích xuất ngay
+                        </Button>
+                      }
+                    />
+                  </Card>
+                ) : (
+                  <div className="space-y-3">
+                    {filteredQuestions.map((q, idx) => (
+                      <Card
+                        key={q.id}
+                        className="space-y-2.5 transition-colors hover:border-[var(--color-cerulean)]"
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[var(--color-sunshine)] font-mono text-xs font-bold tabular-nums text-[var(--ink-primary)]">
+                              {idx + 1}
+                            </span>
+                            <Badge
+                              variant={
+                                q.difficulty === "easy"
+                                  ? "success"
+                                  : q.difficulty === "hard"
+                                    ? "danger"
+                                    : "warning"
+                              }
+                            >
+                              {q.difficulty === "easy"
+                                ? "Dễ"
+                                : q.difficulty === "hard"
+                                  ? "Khó"
+                                  : "Trung bình"}
+                            </Badge>
+                            <Badge variant="neutral">
+                              {q.question_type === "ESSAY"
+                                ? "Tự luận"
+                                : q.question_type === "MULTI_SELECT"
+                                  ? "Nhiều đáp án"
+                                  : "1 đáp án"}
+                            </Badge>
+                            <Badge variant="warning">{q.bloom_level}</Badge>
+                            <span className="font-mono text-xs font-semibold tabular-nums text-[var(--ink-secondary)]">
+                              {q.default_points} điểm
+                            </span>
+                          </div>
+                        </div>
+
+                        <p className="pl-8 text-sm font-semibold text-[var(--ink-primary)]">
+                          {q.question_text}
+                        </p>
+
+                        {q.question_type === "ESSAY" ? (
+                          <div className="pl-8">
+                            <div className="rounded-[var(--radius-md)] border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] p-3 text-xs text-[var(--status-warning)]">
+                              <strong>Gợi ý đáp án / Thang chấm:</strong>{" "}
+                              {q.explanation || "Chấm tự luận theo nội dung sinh viên trình bày."}
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="grid grid-cols-1 gap-2 pl-8 pt-1 text-xs sm:grid-cols-2">
+                            {q.options.map((opt) => (
+                              <div
+                                key={opt.key}
+                                className={`rounded-[var(--radius-md)] border p-2.5 ${
+                                  opt.is_correct
+                                    ? "border-[var(--status-success-border)] bg-[var(--status-success-bg)] font-semibold text-[var(--status-success)]"
+                                    : "border-[var(--border-subtle)] bg-[var(--color-sky-whisper)] text-[var(--ink-secondary)]"
+                                }`}
+                              >
+                                <span className="mr-1.5 font-mono font-bold">{opt.key}.</span>
+                                {opt.text}
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </Card>
+                    ))}
+                  </div>
+                )}
+              </div>
+            }
+          />
+        )}
       </div>
     </CourseWorkspaceLayout>
   );

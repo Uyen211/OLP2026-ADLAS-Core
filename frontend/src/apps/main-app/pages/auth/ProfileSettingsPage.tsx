@@ -1,5 +1,5 @@
-// Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
 // SPDX-License-Identifier: MIT
+// Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
 
 import React, { useEffect, useState } from "react";
 import { CheckCircle2, GraduationCap, Save } from "lucide-react";
@@ -65,22 +65,22 @@ export const ProfileSettingsPage: React.FC = () => {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Identity Summary Card */}
           <Card variant="tint" className="lg:col-span-4 space-y-5">
-            <div className="flex flex-col items-center text-center pb-5 border-b border-[rgba(127,187,221,0.45)]">
-              <div className="w-20 h-20 rounded-full bg-[#0F2236] text-white font-display text-2xl font-bold flex items-center justify-center border-4 border-white shadow-sm mb-3">
+            <div className="flex flex-col items-center text-center pb-5 border-b border-[var(--border-sky)]">
+              <div className="w-20 h-20 rounded-full bg-[var(--color-navy)] text-[var(--ink-on-navy)] font-display text-2xl font-bold flex items-center justify-center border-4 border-[var(--color-canvas)] shadow-[var(--shadow-sm)] mb-3">
                 {me?.full_name ? me.full_name.charAt(0).toUpperCase() : <GraduationCap className="w-8 h-8" />}
               </div>
-              <h2 className="font-display text-lg font-bold text-[#0F2236]">
+              <h2 className="font-display text-lg font-bold text-[var(--ink-primary)]">
                 {me?.full_name || "Người dùng"}
               </h2>
-              <p className="text-xs text-[#4A5F75] font-mono mt-0.5">{me?.email}</p>
+              <p className="text-xs text-[var(--ink-secondary)] font-mono mt-0.5">{me?.email}</p>
 
               <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
-                <Badge variant="amber" className="font-mono tabular-nums">
+                <Badge variant="sunshine" className="font-mono tabular-nums">
                   {me?.user_code
                     ? `${isTeacher ? "Mã GV" : "MSSV"}: ${me.user_code}`
                     : "Chưa có mã định danh"}
                 </Badge>
-                <Badge variant="primary">
+                <Badge variant="sky">
                   {me?.system_role === "ADMIN" || me?.system_role === "SUPER_ADMIN"
                     ? "Quản trị viên"
                     : isTeacher
@@ -92,15 +92,15 @@ export const ProfileSettingsPage: React.FC = () => {
 
             <div className="space-y-2.5 text-xs">
               <div className="flex items-center justify-between">
-                <span className="text-[#4A5F75]">Trạng thái tài khoản</span>
-                <span className="inline-flex items-center gap-1 font-semibold text-[#15803D]">
+                <span className="text-[var(--ink-secondary)]">Trạng thái tài khoản</span>
+                <span className="inline-flex items-center gap-1 font-semibold text-[var(--status-success)]">
                   <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
                   Đang hoạt động
                 </span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-[#4A5F75]">Số lớp đang tham gia</span>
-                <span className="font-mono font-bold text-[#0F2236] tabular-nums">
+                <span className="text-[var(--ink-secondary)]">Số lớp đang tham gia</span>
+                <span className="font-mono font-bold text-[var(--ink-primary)] tabular-nums">
                   {me?.course_roles?.length ?? 0} lớp
                 </span>
               </div>
@@ -111,10 +111,10 @@ export const ProfileSettingsPage: React.FC = () => {
           <Card className="lg:col-span-8">
             <form onSubmit={handleSave} className="space-y-5">
               <div className="space-y-1">
-                <h2 className="font-display text-lg font-bold text-[#0F2236]">
+                <h2 className="font-display text-lg font-bold text-[var(--ink-primary)]">
                   Thông tin định danh
                 </h2>
-                <p className="text-xs text-[#4A5F75]">
+                <p className="text-xs text-[var(--ink-secondary)]">
                   Thông tin này hiển thị trên danh sách lớp, biên bản vấn đáp Viva và sổ điểm.
                 </p>
               </div>
