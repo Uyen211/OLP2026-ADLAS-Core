@@ -63,21 +63,26 @@ docker compose up -d
 ```
 
 ### Step 3: Run Seed Data Script
+Run the unified seed after applying the database migrations. It loads TV2
+Learning data, TV3 exam and project data in `IT4409 / L01`, and the TV1
+Gradebook fixture in `SE-GOLDEN-01 / 01`. The seed does not truncate or migrate
+tables. It reapplies fixture scores to the dedicated demo course, so use a demo
+database.
+
+From the repository root, pass the target database explicitly:
 ```bash
-python scripts/seed_data.py --profile demo
+python scripts/seed_data.py --database-url <SQLALCHEMY_DATABASE_URL>
 ```
 
-Seed profiles:
-- `golden`: an isolated 8-student Gradebook course with 4 groups, 9 columns, and independent expected results for drop-lowest, CUSTOM milestone weights, MULTIPLIER, missing data, rounding, and hurdle outcomes.
-- `demo`: full TV1/TV3 demo data and isolated API test accounts.
-- `volume --students 40`: demo data plus a deterministic number of enrolled pagination users (1–500).
-- `verify`: check core seeded users/courses and print database counts without changing data.
-
-Run through Docker with the repository mounted when using the packaged backend image:
+For the packaged Docker backend, use the Compose configuration that points to
+your demo database. The seed reads the backend's `DATABASE_URL` and writes demo
+materials to the upload volume:
 ```powershell
-docker compose run --rm --no-deps -v "${PWD}:/workspace" -w /workspace/backend backend python /workspace/scripts/seed_data.py --profile demo
-docker compose run --rm --no-deps -v "${PWD}:/workspace" -w /workspace/backend backend python /workspace/scripts/seed_data.py --profile verify
+docker compose run --rm --no-deps -v "${PWD}:/workspace:ro" backend python /workspace/scripts/seed_data.py
 ```
+
+See [Database migrations](infra/database/migrations/README.md) for upgrade and
+Gradebook fixture verification instructions.
 
 ### Step 4: Access Interfaces
 - Main Application: `http://localhost:5173`
