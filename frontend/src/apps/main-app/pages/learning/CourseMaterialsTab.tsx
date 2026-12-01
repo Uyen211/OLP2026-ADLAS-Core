@@ -45,6 +45,20 @@ const MATERIAL_ICON: Record<MaterialType, React.ReactNode> = {
   DOCUMENT: <FileText className="h-4 w-4 text-emerald-500" />,
 };
 
+const MATERIAL_LABEL: Record<MaterialType, string> = {
+  SLIDE: "Slide bài giảng",
+  PDF: "Tài liệu PDF",
+  VIDEO: "Video bài giảng",
+  DOCUMENT: "Tài liệu",
+};
+
+const OPEN_LABEL: Record<MaterialType, string> = {
+  SLIDE: "Mở slide",
+  PDF: "Đọc tài liệu",
+  VIDEO: "Xem video",
+  DOCUMENT: "Đọc tài liệu",
+};
+
 const formatDateTime = (isoStr: string) => {
   try {
     return new Date(isoStr).toLocaleString("vi-VN", {
@@ -69,7 +83,7 @@ export const CourseMaterialsTab: React.FC<CourseMaterialsTabProps> = ({
   socraticRole,
   availableLos,
 }) => {
-  const { search, pathname } = useLocation();
+  const { search } = useLocation();
   const navigate = useNavigate();
   const sourceParams = new URLSearchParams(search);
   const sourceId = sourceParams.get("tutorMaterial");
@@ -88,12 +102,18 @@ export const CourseMaterialsTab: React.FC<CourseMaterialsTabProps> = ({
   const [editingMaterial, setEditingMaterial] = useState<LearningMaterial | null>(null);
   const [checkpointMaterial, setCheckpointMaterial] = useState<LearningMaterial | null>(null);
   const [viewingMaterial, setViewingMaterial] = useState<LearningMaterial | null>(null);
+  const [completedMaterials, setCompletedMaterials] = useState<Record<string, boolean>>({});
+  const nextMaterial = !canEdit
+    ? modules.filter((module) => !module.is_locked).flatMap((module) => module.materials)
+      .find((item) => item.is_mandatory && item.file_url && !completedMaterials[item.id])
+    : undefined;
 
   useEffect(() => {
     if (!sourceId) return;
-    const source = modules.flatMap((module) => module.materials).find((item) => item.id === sourceId);
+    const source = modules.filter((module) => canEdit || !module.is_locked)
+      .flatMap((module) => module.materials).find((item) => item.id === sourceId);
     if (source) setViewingMaterial(source);
-  }, [modules, sourceId]);
+  }, [canEdit, modules, sourceId]);
 
   // Deletion confirm modals
   const [deletingModule, setDeletingModule] = useState<LearningModule | null>(null);
@@ -231,7 +251,7 @@ export const CourseMaterialsTab: React.FC<CourseMaterialsTabProps> = ({
 
   if (loading) {
     return (
-      <div className="flex flex-col items-center justify-center gap-3 py-16">
+      <div role="status" className="flex flex-col items-center justify-center gap-3 py-16">
         <div className="h-8 w-8 animate-spin rounded-full border-2 border-mm-brand border-t-transparent" />
         <p className="font-mm-ui text-sm text-mm-text-muted">Đang tải danh sách bài học và học liệu...</p>
       </div>
@@ -246,7 +266,7 @@ export const CourseMaterialsTab: React.FC<CourseMaterialsTabProps> = ({
           <h3 className="font-mm-mid text-base font-medium text-mm-heading">
             Không thể tải dữ liệu học liệu
           </h3>
-          <p className="mt-1 max-w-md font-mm-ui text-sm text-mm-text-secondary">{loadError}</p>
+          <p role="alert" className="mt-1 max-w-md font-mm-ui text-sm text-mm-text-secondary">{loadError}</p>
           <MmButton variant="secondary" className="mt-4" onClick={loadModules}>
             Thử lại
           </MmButton>
@@ -258,13 +278,14 @@ export const CourseMaterialsTab: React.FC<CourseMaterialsTabProps> = ({
   return (
     <div className="space-y-6">
       {/* Header bar */}
-      <div className="flex flex-col justify-between gap-4 border-b border-mm-divider pb-4 sm:flex-row sm:items-center">
+      <div className="flex flex-col justify-between gap-4 rounded-xl border border-mm-divider bg-mm-surface p-5 sm:flex-row sm:items-center">
         <div>
           <h2 className="font-mm-mid text-[22px] font-semibold text-mm-heading">
-            Học liệu & Cấu trúc Bài học
+            Học liệu & Bài giảng
           </h2>
           <p className="mt-1 font-mm-ui text-sm text-mm-text-secondary">
-            Danh mục các chương, bài giảng đa phương tiện và tài liệu chuẩn đầu ra (BR-LO-01)
+            {canEdit ? "Thêm học liệu vào từng chương và công bố khi đã sẵn sàng."
+              : "Mở một chương để xem video, đọc tài liệu và làm câu hỏi trong bài."}
           </p>
         </div>
 
@@ -277,10 +298,30 @@ export const CourseMaterialsTab: React.FC<CourseMaterialsTabProps> = ({
             }}
           >
             <FolderPlus className="h-4 w-4" />
-            <span>Thêm chương/bài học</span>
+            <span>Thêm chương</span>
           </MmButton>
         )}
       </div>
+
+      {sourceId && !viewingMaterial && !modules.some((module) =>
+        (canEdit || !module.is_locked) && module.materials.some((item) => item.id === sourceId)) && (
+        <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+          <span>Chưa mở được tài liệu từ liên kết này. Có thể chương đang khoá hoặc học liệu chưa được công bố.</span>
+          <MmButton variant="secondary" size="sm" onClick={loadModules}>Thử lại</MmButton>
+        </div>
+      )}
+
+      {nextMaterial && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-mm-divider border-l-4 border-l-mm-brand bg-mm-surface p-4">
+          <div className="min-w-0">
+            <p className="text-sm font-medium text-mm-text-secondary">Học liệu bắt buộc gợi ý</p>
+            <p className="break-words font-semibold text-mm-heading">{nextMaterial.title}</p>
+          </div>
+          <MmButton variant="primary" className="min-h-11" onClick={() => setViewingMaterial(nextMaterial)}>
+            {OPEN_LABEL[nextMaterial.material_type]}
+          </MmButton>
+        </div>
+      )}
 
       {/* Modules list */}
       {modules.length === 0 ? (
@@ -334,7 +375,8 @@ export const CourseMaterialsTab: React.FC<CourseMaterialsTabProps> = ({
                     <button
                       type="button"
                       className="text-mm-text-muted hover:text-mm-text-primary p-1"
-                      aria-label="Toggle module accordion"
+                      aria-label={`${isExpanded ? "Thu gọn" : "Mở"} chương ${mod.title}`}
+                      aria-expanded={isExpanded}
                     >
                       {isExpanded ? (
                         <ChevronDown className="h-5 w-5" />
@@ -544,13 +586,16 @@ export const CourseMaterialsTab: React.FC<CourseMaterialsTabProps> = ({
                                       {mat.est_duration_minutes} phút
                                     </span>
                                     <span>•</span>
-                                    <span>Định dạng: {mat.material_type}</span>
+                                    <span>{MATERIAL_LABEL[mat.material_type]}</span>
+                                    {!canEdit && completedMaterials[mat.id] && (
+                                      <span className="font-medium text-emerald-800">Đã hoàn thành</span>
+                                    )}
                                   </div>
                                 </div>
                               </div>
 
                               {/* Material Actions */}
-                              <div className="flex items-center gap-1">
+                              <div className="flex flex-wrap items-center gap-1">
                                 {mat.file_url && (
                                   <>
                                     <MmButton
@@ -559,7 +604,7 @@ export const CourseMaterialsTab: React.FC<CourseMaterialsTabProps> = ({
                                       onClick={() => setViewingMaterial(mat)}
                                     >
                                       <Eye className="h-3.5 w-3.5" />
-                                      <span>Xem</span>
+                                      <span>{canEdit ? "Xem trước" : OPEN_LABEL[mat.material_type]}</span>
                                     </MmButton>
                                     <MmButton
                                       variant="secondary"
@@ -696,9 +741,10 @@ export const CourseMaterialsTab: React.FC<CourseMaterialsTabProps> = ({
         initialPosition={viewingMaterial?.id === sourceId && Number.isSafeInteger(sourcePosition) ? Math.max(sourcePosition, 1) : 1}
         enableSocratic={socraticRole === "STUDENT"}
         matchingLo={availableLos.find((lo) => lo.id === viewingMaterial?.lo_id)}
+        onCompleted={(materialId) => setCompletedMaterials((previous) => ({ ...previous, [materialId]: true }))}
         onClose={() => {
           setViewingMaterial(null);
-          if (sourceId) navigate(pathname, { replace: true });
+          if (sourceId) navigate(`/courses/${courseId}/materials`, { replace: true });
           if (!canEdit) {
             loadModules();
           }

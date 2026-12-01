@@ -226,7 +226,7 @@ function Chat({ course, title, actor }: { course: string; title: string; actor: 
               {(turn.answer.sources ?? (turn.answer.source ? [turn.answer.source] : [])).map((source) => (
                 <Link key={`${source.id}:${source.position}`} onClick={close} className="mt-2 block text-blue-700 underline"
                   to={source.id === "syllabus" ? `/courses/${course}` :
-                    `/courses/${course}?tutorMaterial=${encodeURIComponent(source.id)}&position=${source.position}`}>
+                    `/courses/${course}/materials?tutorMaterial=${encodeURIComponent(source.id)}&position=${source.position}`}>
                   {source.title}{source.id !== "syllabus" && ` · Vị trí ${source.position}`}
                 </Link>
               ))}

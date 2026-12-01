@@ -444,7 +444,7 @@ export function SocraticSelection({ courseId, materialId, sectionIndex, onSessio
           }
         }}
       >
-        {expanded ? "Ẩn văn bản" : "Chọn văn bản để hỏi"}
+        {expanded ? "Thu gọn đoạn văn" : "Luyện tập từ đoạn đang đọc"}
       </MmButton>
       {expanded && (
         <>
@@ -454,7 +454,7 @@ export function SocraticSelection({ courseId, materialId, sectionIndex, onSessio
           {text && (
             <>
               <label className="block text-slate-800">
-                Văn bản vị trí đang đọc
+                Bôi đen đoạn bạn muốn luyện tập
                 <textarea
                   readOnly value={text} rows={5}
                   onSelect={(event) => {
