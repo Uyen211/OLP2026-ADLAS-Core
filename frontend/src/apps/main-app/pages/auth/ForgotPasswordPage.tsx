@@ -1,7 +1,7 @@
-// Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
 // SPDX-License-Identifier: MIT
+// Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
 
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft, CheckCircle2, Mail } from "lucide-react";
 import { authService } from "../../../../services/authService";
@@ -10,6 +10,7 @@ import { AuthShell } from "../../../../components/layouts";
 import { Button, Input } from "../../../../components/ui";
 
 export const ForgotPasswordPage: React.FC = () => {
+  const emailRef = useRef<HTMLInputElement | null>(null);
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
@@ -18,8 +19,11 @@ export const ForgotPasswordPage: React.FC = () => {
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     const cleaned = email.trim();
-    if (!cleaned || !cleaned.includes("@")) {
-      setError("Vui lòng nhập địa chỉ email hợp lệ.");
+    if (!cleaned || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleaned)) {
+      setError(
+        "Hãy nhập địa chỉ email đúng định dạng (ví dụ: sinhvien@adlas.edu.vn) để nhận liên kết đặt lại mật khẩu."
+      );
+      emailRef.current?.focus();
       return;
     }
 
@@ -33,7 +37,9 @@ export const ForgotPasswordPage: React.FC = () => {
       if (err instanceof ApiError) {
         setError(err.message);
       } else {
-        setError("Không thể gửi yêu cầu lúc này. Vui lòng thử lại sau.");
+        setError(
+          "Hệ thống chưa thể gửi yêu cầu lúc này. Bạn hãy thử lại sau giây lát."
+        );
       }
     } finally {
       setLoading(false);
@@ -46,20 +52,26 @@ export const ForgotPasswordPage: React.FC = () => {
       subtitle="Nhập email đã đăng ký để nhận hướng dẫn đặt lại mật khẩu"
     >
       {submitted ? (
-        <div className="space-y-5 text-center">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#ECFDF5] border border-[rgba(21,128,61,0.3)] text-[#15803D]">
+        <div className="space-y-5 text-center" role="status" aria-live="polite">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-semantic-success-bg border border-[var(--status-success-border)] text-semantic-success">
             <CheckCircle2 className="h-6 w-6" aria-hidden="true" />
           </div>
-          <p className="text-sm leading-relaxed text-[#2B4257]">
-            Nếu địa chỉ email <span className="font-semibold text-[#0F2236]">{email}</span>{" "}
-            tồn tại trong hệ thống, liên kết đặt lại mật khẩu (hiệu lực 15 phút) đã được
-            gửi đến hộp thư của bạn.
+          <p className="text-sm leading-relaxed text-ink-secondary">
+            Nếu địa chỉ email{" "}
+            <span className="font-semibold text-ink">{email.trim()}</span> tồn tại trong
+            hệ thống, liên kết đặt lại mật khẩu (hiệu lực 15 phút) đã được gửi đến hộp
+            thư của bạn.
           </p>
-          <p className="text-xs text-[#4A5F75]">
-            Trường hợp môi trường chạy ngoại tuyến không có máy chủ thư, vui lòng liên hệ Quản trị viên để cấp lại mật khẩu.
+          <p className="text-xs text-ink-secondary leading-relaxed">
+            Trường hợp môi trường chạy ngoại tuyến không có máy chủ thư, bạn hãy liên hệ
+            Quản trị viên để cấp lại mật khẩu.
           </p>
           <Link to="/login" className="block">
-            <Button variant="secondary" className="w-full" leftIcon={<ArrowLeft className="w-4 h-4" />}>
+            <Button
+              variant="secondary"
+              className="w-full"
+              leftIcon={<ArrowLeft className="w-4 h-4" />}
+            >
               Quay lại đăng nhập
             </Button>
           </Link>
@@ -67,6 +79,7 @@ export const ForgotPasswordPage: React.FC = () => {
       ) : (
         <form onSubmit={handleSubmit} noValidate className="space-y-4">
           <Input
+            ref={emailRef}
             label="Email đã đăng ký"
             required
             type="email"
@@ -94,7 +107,7 @@ export const ForgotPasswordPage: React.FC = () => {
           <div className="pt-1 text-center">
             <Link
               to="/login"
-              className="inline-flex items-center gap-1.5 text-sm font-medium text-[#4A5F75] hover:text-[#0F2236]"
+              className="inline-flex items-center gap-1.5 text-sm font-medium text-ink-secondary hover:text-ink transition-colors"
             >
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />
               <span>Quay lại đăng nhập</span>

@@ -1,7 +1,5 @@
-/*
- * Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
- * SPDX-License-Identifier: MIT
- */
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -32,11 +30,9 @@ import type {
   StudentAnswersMap,
   ViolationEventPayload,
 } from "../../../../types/examination";
-import { FormField, mmInputClass } from "../../components/FormField";
+import { FocusSandboxShell } from "../../../../components/layouts";
+import { Badge, Button, Card, Input, Modal } from "../../../../components/ui";
 import { MathCodeContent } from "../../components/MathCodeContent";
-import { MmButton } from "../../components/MmButton";
-import { MmCard } from "../../components/MmCard";
-import { MmModal } from "../../components/MmModal";
 import { showToast } from "../../components/Toast";
 import {
   formatCountdown,
@@ -179,58 +175,55 @@ export const ExamTakingPage: React.FC = () => {
   }, [quizId]);
 
   // Flush current state to POST /autosave
-  const flushAutosave = useCallback(
-    async (submissionId: string) => {
-      if (!navigator.onLine) {
+  const flushAutosave = useCallback(async (submissionId: string) => {
+    if (!navigator.onLine) {
+      setIsOffline(true);
+      setSyncStatus("offline");
+      return;
+    }
+
+    const currentSeq = Math.max(1, seqRef.current);
+    seqRef.current = currentSeq;
+
+    const tabDelta = pendingTabBlurDeltaRef.current;
+    const fsDelta = pendingFullscreenDeltaRef.current;
+    const violationEvent = pendingViolationRef.current;
+
+    pendingTabBlurDeltaRef.current = 0;
+    pendingFullscreenDeltaRef.current = 0;
+    pendingViolationRef.current = null;
+
+    setSyncStatus("saving");
+    try {
+      const res = await examinationService.autosaveAttempt(submissionId, {
+        seq_num: currentSeq,
+        answers: answersRef.current,
+        flagged_questions: flaggedRef.current,
+        tab_blur_delta: tabDelta,
+        fullscreen_exit_delta: fsDelta,
+        violation_event: violationEvent,
+      });
+      setRemainingSeconds(res.remaining_seconds);
+      setTabBlurCount(res.tab_blur_count);
+      setFullscreenExitCount(res.fullscreen_exit_count);
+      setIsOffline(false);
+      setSyncStatus("saved");
+    } catch (err) {
+      // Restore unsent violation deltas if network dropped
+      pendingTabBlurDeltaRef.current += tabDelta;
+      pendingFullscreenDeltaRef.current += fsDelta;
+      if (violationEvent && !pendingViolationRef.current) {
+        pendingViolationRef.current = violationEvent;
+      }
+
+      if (err instanceof ApiError && err.code === "NETWORK_ERROR") {
         setIsOffline(true);
         setSyncStatus("offline");
-        return;
+      } else {
+        setSyncStatus("error");
       }
-
-      const currentSeq = Math.max(1, seqRef.current);
-      seqRef.current = currentSeq;
-
-      const tabDelta = pendingTabBlurDeltaRef.current;
-      const fsDelta = pendingFullscreenDeltaRef.current;
-      const violationEvent = pendingViolationRef.current;
-
-      pendingTabBlurDeltaRef.current = 0;
-      pendingFullscreenDeltaRef.current = 0;
-      pendingViolationRef.current = null;
-
-      setSyncStatus("saving");
-      try {
-        const res = await examinationService.autosaveAttempt(submissionId, {
-          seq_num: currentSeq,
-          answers: answersRef.current,
-          flagged_questions: flaggedRef.current,
-          tab_blur_delta: tabDelta,
-          fullscreen_exit_delta: fsDelta,
-          violation_event: violationEvent,
-        });
-        setRemainingSeconds(res.remaining_seconds);
-        setTabBlurCount(res.tab_blur_count);
-        setFullscreenExitCount(res.fullscreen_exit_count);
-        setIsOffline(false);
-        setSyncStatus("saved");
-      } catch (err) {
-        // Restore unsent violation deltas if network dropped
-        pendingTabBlurDeltaRef.current += tabDelta;
-        pendingFullscreenDeltaRef.current += fsDelta;
-        if (violationEvent && !pendingViolationRef.current) {
-          pendingViolationRef.current = violationEvent;
-        }
-
-        if (err instanceof ApiError && err.code === "NETWORK_ERROR") {
-          setIsOffline(true);
-          setSyncStatus("offline");
-        } else {
-          setSyncStatus("error");
-        }
-      }
-    },
-    []
-  );
+    }
+  }, []);
 
   // Schedule 2-tier autosave: immediate localStorage + 300ms debounced server POST
   const persistAndScheduleSync = useCallback(
@@ -270,7 +263,10 @@ export const ExamTakingPage: React.FC = () => {
 
   const requestFullscreenSafely = useCallback(async () => {
     try {
-      if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+      if (
+        !document.fullscreenElement &&
+        document.documentElement.requestFullscreen
+      ) {
         await document.documentElement.requestFullscreen();
       }
     } catch {
@@ -423,7 +419,10 @@ export const ExamTakingPage: React.FC = () => {
     };
     const handleOnline = () => {
       setIsOffline(false);
-      showToast("info", "Đã khôi phục kết nối mạng. Đang đồng bộ bản nháp lên máy chủ...");
+      showToast(
+        "info",
+        "Đã khôi phục kết nối mạng. Đang đồng bộ bản nháp lên máy chủ…"
+      );
       void flushAutosave(attempt.submission_id);
     };
 
@@ -583,56 +582,75 @@ export const ExamTakingPage: React.FC = () => {
   // Pre-exam Gate Screen
   if (!attempt) {
     return (
-      <div className="min-h-screen bg-[#F5FBFD] text-[#0F2236] px-4 py-10">
-        <div className="mx-auto max-w-xl space-y-6">
+      <FocusSandboxShell
+        title={quizInfo?.title ?? "Phòng thi trực tuyến"}
+        subtitle="Cổng xác nhận trước khi làm bài"
+      >
+        <div className="mx-auto max-w-xl space-y-5 py-4">
           <Link
             to={`/courses/${courseId}/exams`}
-            className="inline-flex items-center gap-1.5 font-mm-ui text-sm font-medium text-mm-text-secondary hover:text-mm-heading"
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-ink-secondary hover:text-ink transition-colors"
           >
-            <ArrowLeft className="h-4 w-4" />
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             <span>Quay lại danh sách kỳ thi</span>
           </Link>
 
-          <MmCard variant="ambient" radius="card-lg" padding="lg">
+          <Card
+            padding="lg"
+            className="rounded-[var(--radius-xl)] border-[var(--border-default)] shadow-xs"
+          >
             {loadingGate ? (
-              <div className="space-y-3 py-8">
-                <div className="h-7 w-2/3 animate-pulse rounded-mm-btn bg-mm-divider" />
-                <div className="h-24 animate-pulse rounded-mm-panel bg-mm-divider/60" />
+              <div className="space-y-3 py-8" role="status" aria-live="polite">
+                <div className="h-7 w-2/3 rounded-[var(--radius-md)] bg-sky-mist" />
+                <div className="h-24 rounded-[var(--radius-md)] bg-sky-whisper" />
               </div>
             ) : !quizInfo ? (
-              <div className="py-8 text-center">
-                <AlertCircle className="mx-auto mb-3 h-10 w-10 text-mm-danger" />
-                <p className="font-mm-ui text-sm text-mm-text-secondary">
+              <div className="py-8 text-center" role="alert">
+                <AlertCircle
+                  className="mx-auto mb-3 h-10 w-10 text-semantic-danger"
+                  aria-hidden="true"
+                />
+                <p className="text-sm text-ink-secondary">
                   {gateError || "Không tìm thấy thông tin kỳ thi."}
                 </p>
               </div>
             ) : (
               <form onSubmit={handleStartExam} className="space-y-5">
                 <div>
-                  <div className="mb-2 flex flex-wrap items-center gap-2">
-                    <span className="inline-flex items-center gap-1 rounded-full bg-mm-blue-light/30 px-3 py-0.5 font-mm-ui text-xs font-medium text-mm-blue-hover">
-                      <ShieldCheck className="h-3.5 w-3.5" />
+                  <div className="mb-2.5 flex flex-wrap items-center gap-2">
+                    <Badge
+                      variant="info"
+                      icon={<ShieldCheck className="h-3.5 w-3.5" />}
+                    >
                       {SECURITY_MODE_LABELS[quizInfo.security_mode]}
-                    </span>
-                    <span className="inline-flex items-center gap-1 rounded-full bg-mm-divider px-3 py-0.5 font-mm-data text-xs text-mm-text-secondary">
-                      <Clock className="h-3.5 w-3.5" />
-                      {quizInfo.time_limit_mins} phút · {quizInfo.question_count} câu
-                    </span>
+                    </Badge>
+                    <Badge variant="neutral" icon={<Clock className="h-3.5 w-3.5" />}>
+                      <span className="font-mono tabular-nums">
+                        {quizInfo.time_limit_mins} phút · {quizInfo.question_count} câu
+                      </span>
+                    </Badge>
                   </div>
-                  <h1 className="font-mm-display text-[26px] font-semibold tracking-tight text-mm-heading">
+                  <h2 className="font-display text-2xl font-bold tracking-tight text-ink">
                     {quizInfo.title}
-                  </h1>
-                  <p className="mt-1 font-mm-ui text-xs text-mm-text-secondary">
+                  </h2>
+                  <p className="mt-1.5 text-xs text-ink-secondary font-mono tabular-nums">
                     Thời gian mở đề: {formatDateTime(quizInfo.available_from)} —{" "}
                     {formatDateTime(quizInfo.available_until)}
                   </p>
                 </div>
 
                 {activeSession?.has_active_session && (
-                  <div className="flex items-start gap-2.5 rounded-mm-panel border border-mm-blue-hover/30 bg-mm-blue-light/20 px-4 py-3 text-mm-blue-deep">
-                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
-                    <div className="font-mm-ui text-sm">
-                      Bạn đang có một phiên thi chưa nộp. Bấm tiếp tục để khôi phục bài làm và bản nháp đã lưu.
+                  <div
+                    role="status"
+                    className="flex items-start gap-2.5 rounded-[var(--radius-md)] border border-[var(--status-info-border)] bg-semantic-info-bg px-4 py-3 text-ink"
+                  >
+                    <CheckCircle2
+                      className="mt-0.5 h-4 w-4 shrink-0 text-sky-link"
+                      aria-hidden="true"
+                    />
+                    <div className="text-sm leading-relaxed">
+                      Bạn đang có một phiên thi chưa nộp. Bấm tiếp tục để khôi phục bài
+                      làm và bản nháp đã lưu.
                     </div>
                   </div>
                 )}
@@ -640,220 +658,211 @@ export const ExamTakingPage: React.FC = () => {
                 {gateError && (
                   <div
                     role="alert"
-                    className="flex items-start gap-2.5 rounded-mm-panel border border-mm-danger/30 bg-mm-danger-bg px-4 py-3 text-mm-danger"
+                    className="flex items-start gap-2.5 rounded-[var(--radius-md)] border border-[var(--status-danger-border)] bg-semantic-danger-bg px-4 py-3 text-semantic-danger"
                   >
-                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                    <span className="font-mm-ui text-sm">{gateError}</span>
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span className="text-sm">{gateError}</span>
                   </div>
                 )}
 
-                <div className="rounded-mm-panel border border-mm-border bg-mm-divider/30 p-4 font-mm-ui text-xs leading-relaxed text-mm-text-secondary">
-                  <p className="mb-1.5 font-medium text-mm-heading">
+                <div className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-sky-whisper p-4 text-xs leading-relaxed text-ink-secondary">
+                  <p className="mb-1.5 font-semibold text-ink">
                     Quy chế phòng thi trực tuyến ADLAS:
                   </p>
                   <ul className="list-disc space-y-1 pl-4">
                     <li>
-                      Trình duyệt sẽ tự động kích hoạt chế độ toàn màn hình (Fullscreen) khi bắt đầu.
+                      Trình duyệt sẽ tự động kích hoạt chế độ toàn màn hình (Fullscreen)
+                      khi bắt đầu.
                     </li>
                     <li>
-                      Mọi thao tác chuyển tab, rời cửa sổ hoặc thoát Fullscreen đều được ghi nhận về máy chủ.
+                      Mọi thao tác chuyển tab, rời cửa sổ hoặc thoát Fullscreen đều được
+                      ghi nhận về máy chủ.
                     </li>
                     <li>
-                      Đáp án được tự động lưu tức thì trên thiết bị và đồng bộ liên tục lên máy chủ (Autosave 2 tầng).
+                      Đáp án được tự động lưu tức thì trên thiết bị và đồng bộ liên tục
+                      lên máy chủ (Autosave 2 tầng).
                     </li>
                   </ul>
                 </div>
 
                 {quizInfo.has_passcode && !activeSession?.has_active_session && (
-                  <FormField
-                    label="Mật khẩu phòng thi (Passcode)"
-                    htmlFor="exam-passcode"
-                    required
-                    helper="Nhập đúng mật khẩu do Giảng viên cung cấp tại phòng thi"
-                  >
-                    <div className="relative">
-                      <KeyRound className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-mm-text-muted" />
-                      <input
-                        id="exam-passcode"
-                        type="text"
-                        autoFocus
-                        value={passcodeInput}
-                        onChange={(e) => setPasscodeInput(e.target.value)}
-                        placeholder="Nhập mật khẩu phòng thi..."
-                        className={`${mmInputClass(false)} pl-9 font-mm-mono`}
-                      />
-                    </div>
-                  </FormField>
+                  <div className="relative">
+                    <Input
+                      id="exam-passcode"
+                      label="Mật khẩu phòng thi (Passcode)"
+                      hint="Nhập đúng mật khẩu do Giảng viên cung cấp tại phòng thi"
+                      required
+                      type="text"
+                      autoFocus
+                      value={passcodeInput}
+                      onChange={(e) => setPasscodeInput(e.target.value)}
+                      placeholder="Nhập mật khẩu phòng thi…"
+                      className="font-mono pl-9"
+                      rightElement={
+                        <KeyRound
+                          className="h-4 w-4 text-ink-muted pointer-events-none"
+                          aria-hidden="true"
+                        />
+                      }
+                    />
+                  </div>
                 )}
 
-                <MmButton
+                <Button
                   type="submit"
-                  variant="brand"
+                  variant="primary"
                   size="lg"
-                  fullWidth
                   loading={starting}
+                  leftIcon={<Maximize2 className="h-4 w-4" />}
+                  className="w-full"
                 >
-                  <Maximize2 className="h-4 w-4" />
-                  <span>
-                    {activeSession?.has_active_session
-                      ? "Tiếp tục bài thi & Bật toàn màn hình"
-                      : "Bắt đầu làm bài & Bật toàn màn hình"}
-                  </span>
-                </MmButton>
+                  {activeSession?.has_active_session
+                    ? "Tiếp tục bài thi & Bật toàn màn hình"
+                    : "Bắt đầu làm bài & Bật toàn màn hình"}
+                </Button>
               </form>
             )}
-          </MmCard>
+          </Card>
         </div>
-      </div>
+      </FocusSandboxShell>
     );
   }
 
   const isCriticalTime = remainingSeconds < 300;
   const unansweredCount = attempt.questions.length - answeredCount;
 
+  const autosaveBadge =
+    syncStatus === "offline" ? (
+      <Badge variant="warning" icon={<CloudOff className="h-3.5 w-3.5" />}>
+        Lưu cục bộ (Offline)
+      </Badge>
+    ) : syncStatus === "error" ? (
+      <Badge variant="danger">Chờ đồng bộ lại</Badge>
+    ) : syncStatus === "saving" ? (
+      <Badge variant="info">Đang đồng bộ…</Badge>
+    ) : (
+      <Badge variant="success" icon={<CheckCircle2 className="h-3.5 w-3.5" />}>
+        Đã lưu tự động
+      </Badge>
+    );
+
   return (
-    <div className="min-h-screen bg-mm-bg">
-      {/* Sticky Exam Header */}
-      <header className="sticky top-0 z-30 border-b border-mm-border bg-mm-bg/95 backdrop-blur-sm">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          <div className="min-w-0">
-            <h1 className="truncate font-mm-mid text-base font-medium text-mm-heading sm:text-lg">
-              {quizInfo?.title ?? "Phòng thi trực tuyến"}
-            </h1>
-            <p className="font-mm-ui text-xs text-mm-text-muted">
-              Lượt thi #{attempt.attempt_number} · Đã làm {answeredCount}/
-              {attempt.questions.length} câu
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2.5">
-            {/* Autosave Badge */}
-            <div
-              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-mm-ui text-xs font-medium ${
-                syncStatus === "offline"
-                  ? "bg-mm-warning-bg text-mm-warning"
-                  : syncStatus === "error"
-                    ? "bg-mm-danger-bg text-mm-danger"
-                    : syncStatus === "saving"
-                      ? "bg-mm-blue-light/30 text-mm-blue-hover"
-                      : "bg-mm-success-bg text-mm-success"
-              }`}
+    <FocusSandboxShell
+      title={quizInfo?.title ?? "Phòng thi trực tuyến"}
+      subtitle={`Lượt thi #${attempt.attempt_number} · Đã làm ${answeredCount}/${attempt.questions.length} câu`}
+      statusNode={autosaveBadge}
+      timerNode={
+        <div
+          className={`inline-flex items-center gap-1.5 rounded-[var(--radius-md)] border px-3.5 py-1.5 font-mono text-base font-bold tabular-nums ${
+            isCriticalTime
+              ? "border-[var(--status-danger-border)] bg-semantic-danger-bg text-semantic-danger"
+              : "border-[var(--border-default)] bg-sky-whisper text-ink"
+          }`}
+        >
+          <Clock className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span
+            role="timer"
+            aria-label={`Thời gian còn lại ${formatCountdown(remainingSeconds)}`}
+            aria-live="off"
+          >
+            {formatCountdown(remainingSeconds)}
+          </span>
+        </div>
+      }
+      actions={
+        <div className="flex items-center gap-2">
+          {!isFullscreen && (
+            <Button
+              variant="secondary"
+              size="sm"
+              leftIcon={<Maximize2 className="h-4 w-4" />}
+              onClick={() => void requestFullscreenSafely()}
             >
-              {syncStatus === "offline" ? (
-                <>
-                  <CloudOff className="h-3.5 w-3.5" />
-                  <span>Lưu cục bộ (Offline)</span>
-                </>
-              ) : syncStatus === "saving" ? (
-                <span>Đang đồng bộ...</span>
-              ) : syncStatus === "error" ? (
-                <span>Chờ đồng bộ lại</span>
-              ) : (
-                <>
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                  <span>Đã lưu tự động</span>
-                </>
-              )}
-            </div>
-
-            {/* Countdown Clock */}
-            <div
-              className={`inline-flex items-center gap-1.5 rounded-mm-btn border px-3.5 py-1.5 font-mm-mono text-base font-medium ${
-                isCriticalTime
-                  ? "animate-pulse border-mm-danger bg-mm-danger-bg text-mm-danger"
-                  : "border-mm-border bg-mm-divider/40 text-mm-heading"
-              }`}
-            >
-              <Clock className="h-4 w-4" />
-              <span>{formatCountdown(remainingSeconds)}</span>
-            </div>
-
-            {!isFullscreen && (
-              <MmButton
-                variant="secondary"
-                size="sm"
-                onClick={() => void requestFullscreenSafely()}
+              <span className="hidden sm:inline">Toàn màn hình</span>
+            </Button>
+          )}
+          <Button
+            variant="primary"
+            size="sm"
+            leftIcon={<Send className="h-4 w-4" />}
+            onClick={() => setSubmitModalOpen(true)}
+          >
+            Nộp bài
+          </Button>
+        </div>
+      }
+      banner={
+        isOffline || violationBanner ? (
+          <div className="mx-auto max-w-[1440px] space-y-2 px-4 pt-4 sm:px-6">
+            {isOffline && (
+              <div
+                role="alert"
+                className="flex items-center gap-2.5 rounded-[var(--radius-md)] border border-[var(--status-warning-border)] bg-semantic-warning-bg px-4 py-3 text-semantic-warning"
               >
-                <Maximize2 className="h-4 w-4" />
-                <span className="hidden sm:inline">Toàn màn hình</span>
-              </MmButton>
+                <WifiOff className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span className="text-sm font-medium text-ink">
+                  [E-10] Mất kết nối mạng! Đáp án của bạn vẫn đang được lưu an toàn trên
+                  thiết bị và sẽ tự động đồng bộ ngay khi có mạng trở lại.
+                </span>
+              </div>
             )}
 
-            <MmButton
-              variant="brand"
-              size="sm"
-              onClick={() => setSubmitModalOpen(true)}
-            >
-              <Send className="h-4 w-4" />
-              <span>Nộp bài</span>
-            </MmButton>
-          </div>
-        </div>
-      </header>
-
-      {/* Banners: Offline E-10 & Proctoring Violations */}
-      <div className="mx-auto max-w-7xl space-y-2 px-4 pt-4 sm:px-6">
-        {isOffline && (
-          <div
-            role="alert"
-            className="flex items-center gap-2.5 rounded-mm-panel border border-mm-warning/40 bg-mm-warning-bg px-4 py-3 text-mm-warning"
-          >
-            <WifiOff className="h-4 w-4 shrink-0" />
-            <span className="font-mm-ui text-sm font-medium">
-              [E-10] Mất kết nối mạng! Đáp án của bạn vẫn đang được lưu an toàn trên thiết bị và sẽ tự động đồng bộ ngay khi có mạng trở lại.
-            </span>
-          </div>
-        )}
-
-        {violationBanner && (
-          <div
-            role="alert"
-            className="flex flex-wrap items-center justify-between gap-2 rounded-mm-panel border border-mm-danger/30 bg-mm-danger-bg px-4 py-3 text-mm-danger"
-          >
-            <div className="flex items-center gap-2.5">
-              <ShieldAlert className="h-4 w-4 shrink-0" />
-              <span className="font-mm-ui text-sm">
-                {violationBanner} (Chuyển tab: {tabBlurCount} · Thoát Fullscreen:{" "}
-                {fullscreenExitCount})
-              </span>
-            </div>
-            <div className="flex items-center gap-2">
-              {!isFullscreen && (
-                <MmButton
-                  variant="danger"
-                  size="sm"
-                  onClick={() => void requestFullscreenSafely()}
-                >
-                  Bật lại toàn màn hình
-                </MmButton>
-              )}
-              <button
-                type="button"
-                onClick={() => setViolationBanner(null)}
-                className="font-mm-ui text-xs underline"
+            {violationBanner && (
+              <div
+                role="alert"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-md)] border border-[var(--status-danger-border)] bg-semantic-danger-bg px-4 py-3 text-semantic-danger"
               >
-                Đã hiểu
-              </button>
-            </div>
+                <div className="flex items-center gap-2.5">
+                  <ShieldAlert className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span className="text-sm font-medium">
+                    {violationBanner} (Chuyển tab:{" "}
+                    <span className="font-mono tabular-nums">{tabBlurCount}</span> · Thoát
+                    Fullscreen:{" "}
+                    <span className="font-mono tabular-nums">{fullscreenExitCount}</span>)
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  {!isFullscreen && (
+                    <Button
+                      variant="danger"
+                      size="sm"
+                      onClick={() => void requestFullscreenSafely()}
+                    >
+                      Bật lại toàn màn hình
+                    </Button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setViolationBanner(null)}
+                    className="text-xs font-semibold underline underline-offset-2 hover:opacity-80"
+                  >
+                    Đã hiểu
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
-        )}
-      </div>
-
+        ) : undefined
+      }
+    >
       {/* Main 2-Column Exam Workspace */}
-      <main className="mx-auto grid max-w-7xl grid-cols-1 gap-6 px-4 py-6 sm:px-6 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Left: Question Area */}
         <section className="space-y-4 lg:col-span-8">
           {currentQuestion && (
-            <MmCard variant="standard" radius="card" padding="lg">
-              <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-mm-divider pb-4">
+            <Card
+              padding="lg"
+              className="rounded-[var(--radius-lg)] border-[var(--border-default)] shadow-xs"
+            >
+              <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-4">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="rounded-full bg-mm-dark px-3 py-1 font-mm-mono text-xs font-medium text-white">
+                  <span className="rounded-pill bg-navy px-3 py-1 font-mono tabular-nums text-xs font-semibold text-navy-on">
                     Câu {currentIdx + 1} / {attempt.questions.length}
                   </span>
-                  <span className="rounded-mm-tag bg-mm-divider px-2.5 py-1 font-mm-ui text-xs text-mm-text-secondary">
+                  <Badge variant="neutral">
                     {QUESTION_TYPE_LABELS[currentQuestion.question_type]}
-                  </span>
-                  <span className="font-mm-data text-xs text-mm-text-muted">
+                  </Badge>
+                  <span className="font-mono tabular-nums text-xs font-medium text-ink-secondary">
                     {toNumeric(currentQuestion.default_points)} điểm
                   </span>
                 </div>
@@ -861,13 +870,13 @@ export const ExamTakingPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => handleToggleFlag(currentQuestion.id)}
-                  className={`inline-flex items-center gap-1.5 rounded-mm-btn border px-3 py-1.5 font-mm-ui text-xs font-medium transition-colors ${
+                  className={`inline-flex items-center gap-1.5 rounded-[var(--radius-md)] border px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] ${
                     flagged.includes(currentQuestion.id)
-                      ? "border-mm-warning bg-mm-warning-bg text-mm-warning"
-                      : "border-mm-border bg-mm-bg text-mm-text-secondary hover:bg-mm-divider/40"
+                      ? "border-[var(--status-warning-border)] bg-semantic-warning-bg text-semantic-warning"
+                      : "border-[var(--border-default)] bg-canvas text-ink-secondary hover:bg-sky-whisper hover:text-ink"
                   }`}
                 >
-                  <Flag className="h-3.5 w-3.5" />
+                  <Flag className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>
                     {flagged.includes(currentQuestion.id)
                       ? "Đã cắm cờ xem lại"
@@ -876,19 +885,24 @@ export const ExamTakingPage: React.FC = () => {
                 </button>
               </div>
 
-              <div className="mb-6">
+              <div className="mb-6 max-w-[68ch]">
                 <MathCodeContent
                   content={currentQuestion.question_text}
-                  className="text-base text-mm-heading"
+                  className="text-base leading-relaxed text-ink"
                 />
               </div>
 
               {currentQuestion.question_type === "ESSAY" ? (
                 <div className="space-y-2">
-                  <label className="block font-mm-ui text-xs font-medium text-mm-text-secondary">
-                    Bài làm tự luận (điểm tự luận sẽ được giảng viên chấm thủ công; điểm tự động tạm tính theo phần trắc nghiệm)
+                  <label
+                    htmlFor={`essay-answer-${currentQuestion.id}`}
+                    className="block text-xs font-semibold text-ink-secondary"
+                  >
+                    Bài làm tự luận (điểm tự luận sẽ được giảng viên chấm thủ công; điểm tự
+                    động tạm tính theo phần trắc nghiệm)
                   </label>
                   <textarea
+                    id={`essay-answer-${currentQuestion.id}`}
                     rows={7}
                     value={
                       typeof answers[currentQuestion.id] === "string"
@@ -897,9 +911,11 @@ export const ExamTakingPage: React.FC = () => {
                           ? String((answers[currentQuestion.id] as string[])[0] ?? "")
                           : ""
                     }
-                    onChange={(e) => handleEssayChange(currentQuestion.id, e.target.value)}
-                    placeholder="Nhập câu trả lời tự luận của bạn tại đây..."
-                    className="w-full rounded-mm-panel border border-mm-border bg-mm-bg p-4 font-mm-ui text-sm text-mm-heading placeholder:text-mm-text-muted focus:border-mm-blue-hover focus:outline-none focus:ring-2 focus:ring-mm-blue-hover/20"
+                    onChange={(e) =>
+                      handleEssayChange(currentQuestion.id, e.target.value)
+                    }
+                    placeholder="Nhập câu trả lời tự luận của bạn tại đây…"
+                    className="w-full rounded-[var(--radius-md)] border border-[var(--border-default)] bg-canvas p-4 text-base sm:text-sm text-ink placeholder:text-ink-muted leading-relaxed transition-colors hover:border-[var(--border-strong)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] focus-visible:outline-offset-2"
                   />
                 </div>
               ) : (
@@ -921,17 +937,18 @@ export const ExamTakingPage: React.FC = () => {
                             ? handleToggleMulti(currentQuestion.id, key)
                             : handleSelectSingle(currentQuestion.id, key)
                         }
-                        className={`flex w-full items-start gap-3 rounded-mm-panel border p-4 text-left transition-all ${
+                        aria-pressed={isSelected}
+                        className={`flex w-full items-start gap-3 rounded-[var(--radius-md)] border p-4 text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] focus-visible:outline-offset-2 ${
                           isSelected
-                            ? "border-mm-blue-hover bg-mm-blue-light/20 ring-1 ring-mm-blue-hover/30"
-                            : "border-mm-border bg-mm-bg hover:border-mm-blue-400 hover:bg-mm-divider/20"
+                            ? "border-sky-link bg-sky-mist shadow-xs"
+                            : "border-[var(--border-default)] bg-canvas hover:border-sky-cerulean hover:bg-sky-whisper"
                         }`}
                       >
                         <span
-                          className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full font-mm-mono text-xs font-medium ${
+                          className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full font-mono text-xs font-bold ${
                             isSelected
-                              ? "bg-mm-blue-hover text-white"
-                              : "bg-mm-divider text-mm-heading"
+                              ? "bg-navy text-navy-on"
+                              : "bg-sky-mist text-ink"
                           }`}
                         >
                           {key}
@@ -939,7 +956,7 @@ export const ExamTakingPage: React.FC = () => {
                         <MathCodeContent
                           content={opt.text}
                           inline
-                          className="pt-0.5 text-sm text-mm-heading"
+                          className="pt-0.5 text-sm leading-relaxed text-ink"
                         />
                       </button>
                     );
@@ -947,49 +964,52 @@ export const ExamTakingPage: React.FC = () => {
                 </div>
               )}
 
-              <div className="mt-6 flex items-center justify-between border-t border-mm-divider pt-4">
-                <MmButton
+              <div className="mt-6 flex items-center justify-between border-t border-[var(--border-subtle)] pt-4">
+                <Button
                   variant="secondary"
                   disabled={currentIdx === 0}
+                  leftIcon={<ChevronLeft className="h-4 w-4" />}
                   onClick={() => setCurrentIdx((i) => Math.max(0, i - 1))}
                 >
-                  <ChevronLeft className="h-4 w-4" />
-                  <span>Câu trước</span>
-                </MmButton>
+                  Câu trước
+                </Button>
 
                 {currentIdx < attempt.questions.length - 1 ? (
-                  <MmButton
-                    variant="brand"
+                  <Button
+                    variant="primary"
+                    rightIcon={<ChevronRight className="h-4 w-4" />}
                     onClick={() =>
                       setCurrentIdx((i) =>
                         Math.min(attempt.questions.length - 1, i + 1)
                       )
                     }
                   >
-                    <span>Câu tiếp theo</span>
-                    <ChevronRight className="h-4 w-4" />
-                  </MmButton>
+                    Câu tiếp theo
+                  </Button>
                 ) : (
-                  <MmButton
-                    variant="brand"
+                  <Button
+                    variant="primary"
+                    leftIcon={<Send className="h-4 w-4" />}
                     onClick={() => setSubmitModalOpen(true)}
                   >
-                    <Send className="h-4 w-4" />
-                    <span>Hoàn thành & Nộp bài</span>
-                  </MmButton>
+                    Hoàn thành &amp; Nộp bài
+                  </Button>
                 )}
               </div>
-            </MmCard>
+            </Card>
           )}
         </section>
 
         {/* Right: Question Palette Grid */}
         <aside className="lg:col-span-4">
-          <MmCard variant="standard" radius="card" padding="md" className="sticky top-24">
-            <h2 className="font-mm-mid text-base font-medium text-mm-heading">
+          <Card
+            padding="md"
+            className="sticky top-[76px] rounded-[var(--radius-lg)] border-[var(--border-default)] bg-sky-whisper"
+          >
+            <h2 className="font-display text-base font-bold text-ink">
               Bảng điều hướng câu hỏi
             </h2>
-            <p className="mt-0.5 font-mm-ui text-xs text-mm-text-secondary">
+            <p className="mt-0.5 text-xs text-ink-secondary">
               Bấm vào số thứ tự để chuyển nhanh tới câu hỏi
             </p>
 
@@ -1000,29 +1020,29 @@ export const ExamTakingPage: React.FC = () => {
                 const isAnswered = hasAnswerValue(answers[q.id]);
 
                 let styleClass =
-                  "border-mm-border bg-mm-bg text-mm-heading hover:bg-mm-divider/40";
+                  "border-[var(--border-default)] bg-canvas text-ink hover:bg-sky-mist";
                 if (isFlagged) {
                   styleClass =
-                    "border-mm-warning bg-mm-warning-bg text-mm-warning";
+                    "border-[var(--status-warning-border)] bg-semantic-warning-bg text-semantic-warning";
                 } else if (isAnswered) {
-                  styleClass =
-                    "border-mm-blue-hover bg-mm-blue-hover text-white";
+                  styleClass = "border-navy bg-navy text-navy-on";
                 }
 
                 return (
                   <button
                     key={q.id}
                     type="button"
+                    aria-current={isCurrent ? "step" : undefined}
                     onClick={() => setCurrentIdx(idx)}
-                    className={`relative flex h-10 items-center justify-center rounded-mm-btn border font-mm-mono text-sm font-medium transition-all ${styleClass} ${
-                      isCurrent ? "ring-2 ring-mm-dark ring-offset-1" : ""
+                    className={`relative flex h-10 items-center justify-center rounded-[var(--radius-md)] border font-mono tabular-nums text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] ${styleClass} ${
+                      isCurrent ? "ring-2 ring-solar ring-offset-1" : ""
                     }`}
                   >
                     {idx + 1}
                     {isFlagged && (
                       <span
                         aria-hidden="true"
-                        className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-mm-warning"
+                        className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-semantic-warning"
                       />
                     )}
                   </button>
@@ -1030,113 +1050,109 @@ export const ExamTakingPage: React.FC = () => {
               })}
             </div>
 
-            <div className="mt-5 space-y-2 border-t border-mm-divider pt-4 font-mm-ui text-xs text-mm-text-secondary">
+            <div className="mt-5 space-y-2 border-t border-[var(--border-subtle)] pt-4 text-xs text-ink-secondary">
               <div className="flex items-center justify-between">
                 <span className="inline-flex items-center gap-2">
-                  <span className="h-3 w-3 rounded bg-mm-blue-hover" />
+                  <span className="h-3 w-3 rounded-[var(--radius-sm)] bg-navy" />
                   Đã trả lời
                 </span>
-                <span className="font-mm-data font-medium text-mm-heading">
+                <span className="font-mono tabular-nums font-semibold text-ink">
                   {answeredCount}
                 </span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="inline-flex items-center gap-2">
-                  <span className="h-3 w-3 rounded border border-mm-border bg-mm-bg" />
+                  <span className="h-3 w-3 rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-canvas" />
                   Chưa trả lời
                 </span>
-                <span className="font-mm-data font-medium text-mm-heading">
+                <span className="font-mono tabular-nums font-semibold text-ink">
                   {unansweredCount}
                 </span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="inline-flex items-center gap-2">
-                  <span className="h-3 w-3 rounded border border-mm-warning bg-mm-warning-bg" />
+                  <span className="h-3 w-3 rounded-[var(--radius-sm)] border border-[var(--status-warning-border)] bg-semantic-warning-bg" />
                   Đã cắm cờ xem lại
                 </span>
-                <span className="font-mm-data font-medium text-mm-heading">
+                <span className="font-mono tabular-nums font-semibold text-ink">
                   {flagged.length}
                 </span>
               </div>
             </div>
 
             <div className="mt-5">
-              <MmButton
-                variant="primary"
-                fullWidth
+              <Button
+                variant="navy"
+                className="w-full"
+                leftIcon={<Send className="h-4 w-4" />}
                 onClick={() => setSubmitModalOpen(true)}
               >
-                <Send className="h-4 w-4" />
-                <span>Nộp bài thi</span>
-              </MmButton>
+                Nộp bài thi
+              </Button>
             </div>
-          </MmCard>
+          </Card>
         </aside>
-      </main>
+      </div>
 
       {/* Confirm Submit Modal */}
-      <MmModal
-        open={submitModalOpen}
+      <Modal
+        isOpen={submitModalOpen}
         title="Xác nhận nộp bài thi?"
         subtitle="Sau khi nộp bài, hệ thống sẽ khóa bài làm và tiến hành chấm điểm tự động."
         onClose={() => !submitting && setSubmitModalOpen(false)}
         footer={
           <>
-            <MmButton
+            <Button
               variant="secondary"
               disabled={submitting}
               onClick={() => setSubmitModalOpen(false)}
             >
               Tiếp tục làm bài
-            </MmButton>
-            <MmButton
-              variant="brand"
+            </Button>
+            <Button
+              variant="primary"
               loading={submitting}
               onClick={() => void handleFinalSubmit(false)}
             >
               Xác nhận nộp bài
-            </MmButton>
+            </Button>
           </>
         }
       >
         <div className="space-y-4">
           <div className="grid grid-cols-3 gap-3 text-center">
-            <div className="rounded-mm-panel border border-mm-border bg-mm-divider/30 p-3">
-              <p className="font-mm-data text-2xl font-medium text-mm-blue-hover">
+            <div className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-sky-whisper p-3">
+              <p className="font-mono tabular-nums text-2xl font-bold text-navy">
                 {answeredCount}
               </p>
-              <p className="font-mm-ui text-xs text-mm-text-secondary">
-                Đã trả lời
-              </p>
+              <p className="text-xs text-ink-secondary">Đã trả lời</p>
             </div>
-            <div className="rounded-mm-panel border border-mm-border bg-mm-divider/30 p-3">
-              <p className="font-mm-data text-2xl font-medium text-mm-danger">
+            <div className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-sky-whisper p-3">
+              <p className="font-mono tabular-nums text-2xl font-bold text-semantic-danger">
                 {unansweredCount}
               </p>
-              <p className="font-mm-ui text-xs text-mm-text-secondary">
-                Chưa làm
-              </p>
+              <p className="text-xs text-ink-secondary">Chưa làm</p>
             </div>
-            <div className="rounded-mm-panel border border-mm-border bg-mm-divider/30 p-3">
-              <p className="font-mm-data text-2xl font-medium text-mm-warning">
+            <div className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-sky-whisper p-3">
+              <p className="font-mono tabular-nums text-2xl font-bold text-semantic-warning">
                 {flagged.length}
               </p>
-              <p className="font-mm-ui text-xs text-mm-text-secondary">
-                Đang cắm cờ
-              </p>
+              <p className="text-xs text-ink-secondary">Đang cắm cờ</p>
             </div>
           </div>
 
           {unansweredCount > 0 && (
-            <div className="flex items-start gap-2 rounded-mm-panel border border-mm-warning/40 bg-mm-warning-bg px-3.5 py-2.5 text-mm-warning">
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-              <span className="font-mm-ui text-sm">
-                Bạn vẫn còn {unansweredCount} câu chưa chọn đáp án. Bạn có chắc chắn muốn nộp bài ngay không?
+            <div className="flex items-start gap-2.5 rounded-[var(--radius-md)] border border-[var(--status-warning-border)] bg-semantic-warning-bg px-3.5 py-2.5 text-semantic-warning">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <span className="text-sm text-ink">
+                Bạn vẫn còn{" "}
+                <strong className="font-mono tabular-nums">{unansweredCount}</strong> câu
+                chưa chọn đáp án. Bạn có chắc chắn muốn nộp bài ngay không?
               </span>
             </div>
           )}
         </div>
-      </MmModal>
-    </div>
+      </Modal>
+    </FocusSandboxShell>
   );
 };

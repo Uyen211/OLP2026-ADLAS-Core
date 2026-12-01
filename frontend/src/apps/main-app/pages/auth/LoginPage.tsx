@@ -1,9 +1,9 @@
-// Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
 // SPDX-License-Identifier: MIT
+// Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
 
 import React, { useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { AlertCircle, Eye, EyeOff, Lock, LogIn } from "lucide-react";
+import { AlertCircle, CheckCircle2, Eye, EyeOff, Lock, LogIn } from "lucide-react";
 import { authService } from "../../../../services/authService";
 import { ApiError } from "../../../../services/httpClient";
 import { useAuthStore } from "../../../../stores/authStore";
@@ -24,7 +24,8 @@ export const LoginPage: React.FC = () => {
   const location = useLocation();
   const { setSession, setPendingMfaToken } = useAuthStore();
 
-  const locationState = (location.state as { registeredEmail?: string; message?: string } | null) ?? null;
+  const locationState =
+    (location.state as { registeredEmail?: string; message?: string } | null) ?? null;
 
   const identifierRef = useRef<HTMLInputElement | null>(null);
   const passwordRef = useRef<HTMLInputElement | null>(null);
@@ -50,10 +51,11 @@ export const LoginPage: React.FC = () => {
 
     const nextErrors: { identifier?: string; password?: string } = {};
     if (!identifier.trim()) {
-      nextErrors.identifier = "Vui lòng không để trống trường này.";
+      nextErrors.identifier =
+        "Hãy nhập email trường hoặc MSSV / Mã giảng viên để tiếp tục.";
     }
     if (!password) {
-      nextErrors.password = "Vui lòng không để trống trường này.";
+      nextErrors.password = "Hãy nhập mật khẩu của tài khoản này.";
     }
 
     if (Object.keys(nextErrors).length > 0) {
@@ -95,7 +97,11 @@ export const LoginPage: React.FC = () => {
         showToast("success", "Đăng nhập thành công!");
         const params = new URLSearchParams(window.location.search);
         const redirectTarget = params.get("redirect");
-        if (redirectTarget && redirectTarget.startsWith("/") && !redirectTarget.startsWith("//")) {
+        if (
+          redirectTarget &&
+          redirectTarget.startsWith("/") &&
+          !redirectTarget.startsWith("//")
+        ) {
           navigate(redirectTarget, { replace: true });
         } else {
           navigate(resolveLandingPath(response.user.landing), { replace: true });
@@ -119,7 +125,9 @@ export const LoginPage: React.FC = () => {
           setBannerError(err.message);
         }
       } else {
-        setBannerError("Đã xảy ra lỗi khi đăng nhập. Vui lòng thử lại.");
+        setBannerError(
+          "Hệ thống chưa thể kết nối để đăng nhập lúc này. Bạn hãy thử lại sau giây lát."
+        );
       }
     } finally {
       setLoading(false);
@@ -133,7 +141,10 @@ export const LoginPage: React.FC = () => {
       footer={
         <span>
           Chưa có tài khoản?{" "}
-          <Link to="/register" className="font-semibold text-[#2A6E94] hover:text-[#0F2236] underline">
+          <Link
+            to="/register"
+            className="font-semibold text-sky-link hover:text-ink underline underline-offset-2 transition-colors"
+          >
             Đăng ký tài khoản mới
           </Link>
         </span>
@@ -142,16 +153,19 @@ export const LoginPage: React.FC = () => {
       {locationState?.message && !bannerError && (
         <div
           role="status"
-          className="rounded-[10px] border border-[rgba(21,128,61,0.3)] bg-[#ECFDF5] px-4 py-3 text-sm font-medium text-[#15803D]"
+          aria-live="polite"
+          className="flex items-start gap-2.5 rounded-[var(--radius-md)] border border-[var(--status-success-border)] bg-semantic-success-bg px-4 py-3 text-sm font-medium text-semantic-success"
         >
-          {locationState.message}
+          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>{locationState.message}</span>
         </div>
       )}
 
       {bannerError && (
         <div
           role="alert"
-          className="flex items-start gap-2.5 rounded-[10px] border border-[rgba(185,28,28,0.3)] bg-[#FEF2F2] px-4 py-3 text-[#B91C1C]"
+          aria-live="polite"
+          className="flex items-start gap-2.5 rounded-[var(--radius-md)] border border-[var(--status-danger-border)] bg-semantic-danger-bg px-4 py-3 text-semantic-danger"
         >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <div className="text-sm leading-snug">
@@ -177,6 +191,7 @@ export const LoginPage: React.FC = () => {
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
         <Input
           ref={identifierRef}
+          id="login-identifier"
           label="Email hoặc MSSV / Mã giảng viên"
           required
           type="text"
@@ -195,6 +210,7 @@ export const LoginPage: React.FC = () => {
 
         <Input
           ref={passwordRef}
+          id="login-password"
           label="Mật khẩu"
           required
           type={showPassword ? "text" : "password"}
@@ -213,27 +229,31 @@ export const LoginPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setShowPassword((prev) => !prev)}
-              className="p-1.5 rounded-md text-[#4A5F75] hover:text-[#0F2236]"
+              className="p-1.5 rounded-[var(--radius-sm)] text-ink-secondary hover:text-ink hover:bg-sky-whisper transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-focus)]"
               aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
             >
-              {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              {showPassword ? (
+                <EyeOff className="w-4 h-4" aria-hidden="true" />
+              ) : (
+                <Eye className="w-4 h-4" aria-hidden="true" />
+              )}
             </button>
           }
         />
 
         <div className="flex items-center justify-between gap-2 pt-0.5">
-          <label className="inline-flex items-center gap-2 text-xs text-[#2B4257] cursor-pointer select-none">
+          <label className="inline-flex items-center gap-2 text-xs text-ink-secondary cursor-pointer select-none">
             <input
               type="checkbox"
               checked={rememberMe}
               onChange={(e) => setRememberMe(e.target.checked)}
-              className="h-4 w-4 rounded border-[rgba(15,34,54,0.3)] text-[#0F2236] focus:ring-[#7FBBDD]"
+              className="h-4 w-4 rounded-[var(--radius-sm)] border-[var(--border-strong)] accent-navy focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-focus)]"
             />
             <span>Ghi nhớ đăng nhập 7 ngày</span>
           </label>
           <Link
             to="/forgot-password"
-            className="text-xs font-semibold text-[#2A6E94] hover:text-[#0F2236]"
+            className="text-xs font-semibold text-sky-link hover:text-ink transition-colors"
           >
             Quên mật khẩu?
           </Link>

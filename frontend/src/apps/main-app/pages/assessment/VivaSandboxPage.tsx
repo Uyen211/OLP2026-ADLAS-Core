@@ -1,7 +1,5 @@
-/*
- * Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
- * SPDX-License-Identifier: MIT
- */
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
@@ -11,21 +9,24 @@ import {
   CheckCircle2,
   Clock,
   Eye,
+  Loader2,
   Lock,
   MessageSquare,
   Send,
-  Shield,
   ShieldAlert,
   ShieldCheck,
-  Sparkles,
 } from "lucide-react";
 import { clsx } from "clsx";
 
 import { assessmentService } from "../../../../services/assessmentService";
-import type { VivaQuestion, VivaStartResponse, VivaViolationLog } from "../../../../types/assessment";
+import type {
+  VivaQuestion,
+  VivaStartResponse,
+  VivaViolationLog,
+} from "../../../../types/assessment";
 import { useAuthStore } from "../../../../stores/authStore";
-import { MmButton } from "../../components/MmButton";
-import { MmModal } from "../../components/MmModal";
+import { FocusSandboxShell } from "../../../../components/layouts";
+import { Badge, Button, Modal } from "../../../../components/ui";
 import { toast } from "../../components/Toast";
 import { resolveErrorMessage } from "../../constants/errorMessages";
 
@@ -48,7 +49,7 @@ export const VivaSandboxPage: React.FC = () => {
   // Security Monitoring State
   const [showBriefingModal, setShowBriefingModal] = useState<boolean>(true);
   const [briefingAccepted, setBriefingAccepted] = useState<boolean>(false);
-  const [shakeInput, setShakeInput] = useState<boolean>(false);
+  const [pasteBlockedNotice, setPasteBlockedNotice] = useState<boolean>(false);
   const [windowBlurWarning, setWindowBlurWarning] = useState<boolean>(false);
   const [lastBlurTimestamp, setLastBlurTimestamp] = useState<string>("");
   const [preparingSession, setPreparingSession] = useState<boolean>(false);
@@ -103,7 +104,9 @@ export const VivaSandboxPage: React.FC = () => {
       if (err?.code === "E-VIVA-PREPARING") {
         preparingStartedAt.current ??= Date.now();
         if (Date.now() - preparingStartedAt.current >= 120_000) {
-          setSessionError("Hệ thống chưa chuẩn bị xong bộ câu hỏi sau 2 phút. Bạn có thể thử tải lại hoặc quay về bài nộp.");
+          setSessionError(
+            "Hệ thống chưa chuẩn bị xong bộ câu hỏi sau 2 phút. Bạn có thể thử tải lại hoặc quay về bài nộp."
+          );
           setPreparingSession(false);
           return;
         }
@@ -111,7 +114,9 @@ export const VivaSandboxPage: React.FC = () => {
         return;
       }
       setPreparingSession(false);
-      setSessionError(resolveErrorMessage(err?.code, "Không thể khởi tạo phiên vấn đáp Viva."));
+      setSessionError(
+        resolveErrorMessage(err?.code, "Không thể khởi tạo phiên vấn đáp Viva.")
+      );
     } finally {
       setLoading(false);
     }
@@ -132,9 +137,14 @@ export const VivaSandboxPage: React.FC = () => {
   // Handle Timeout
   const handleTimeExpire = useCallback(async () => {
     if (!submissionId) return;
-    toast.error("Hết giờ làm bài vấn đáp! Hệ thống đang tự động niêm phong phiên thi...");
+    toast.error(
+      "Hết giờ làm bài vấn đáp! Hệ thống đang tự động niêm phong phiên thi…"
+    );
     try {
-      const timeSpent = Math.max(0, Math.floor((Date.now() - questionStartTime) / 1000));
+      const timeSpent = Math.max(
+        0,
+        Math.floor((Date.now() - questionStartTime) / 1000)
+      );
       const result = await assessmentService.timeoutVivaSession(submissionId, {
         question_id: currentQuestion?.id,
         answer_text: answerText.trim() || undefined,
@@ -146,7 +156,9 @@ export const VivaSandboxPage: React.FC = () => {
         await initSession();
       }
     } catch {
-      toast.error("Chưa nhận được xác nhận kết thúc từ máy chủ. Hãy kết nối lại hoặc tải lại phòng thi để đồng bộ trạng thái.");
+      toast.error(
+        "Chưa nhận được xác nhận kết thúc từ máy chủ. Hãy kết nối lại hoặc tải lại phòng thi để đồng bộ trạng thái."
+      );
       await initSession();
     }
   }, [submissionId, currentQuestion, answerText, questionStartTime, initSession]);
@@ -208,33 +220,32 @@ export const VivaSandboxPage: React.FC = () => {
     };
   }, [briefingAccepted, isCompleted, submissionId]);
 
-  // Clipboard Paste Lock (BR-VIVA-01 / E-9)
-  const triggerPasteBlock = useCallback((e: React.SyntheticEvent) => {
-    e.preventDefault();
-    setShakeInput(true);
+  // EBAF Clipboard Paste-Lock Invariant (BR-VIVA-01 / E-9)
+  const triggerPasteBlock = useCallback(
+    (e: React.SyntheticEvent) => {
+      e.preventDefault();
+      setPasteBlockedNotice(true);
 
-    const nowIso = new Date().toISOString();
-    const newLog: VivaViolationLog = {
-      type: "PASTE_ATTEMPT",
-      timestamp: nowIso,
-      details: { reason: "Cố gắng dán nội dung từ Clipboard (Ctrl+V / Paste)" },
-    };
-    setViolationLogs((prev) => [newLog, ...prev]);
-    toast.error(resolveErrorMessage("E-9"));
+      const nowIso = new Date().toISOString();
+      const newLog: VivaViolationLog = {
+        type: "PASTE_ATTEMPT",
+        timestamp: nowIso,
+        details: { reason: "Cố gắng dán nội dung từ Clipboard (Ctrl+V / Paste)" },
+      };
+      setViolationLogs((prev) => [newLog, ...prev]);
+      toast.error(resolveErrorMessage("E-9"));
 
-    if (submissionId) {
-      assessmentService
-        .recordSecurityViolation(submissionId, {
-          violation_type: "PASTE_ATTEMPT",
-          details: { timestamp: nowIso },
-        })
-        .catch(() => {});
-    }
-
-    setTimeout(() => {
-      setShakeInput(false);
-    }, 600);
-  }, [submissionId]);
+      if (submissionId) {
+        assessmentService
+          .recordSecurityViolation(submissionId, {
+            violation_type: "PASTE_ATTEMPT",
+            details: { timestamp: nowIso },
+          })
+          .catch(() => {});
+      }
+    },
+    [submissionId]
+  );
 
   // Handle Keydown for Paste shortcuts (Ctrl+V, Cmd+V, Shift+Insert)
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -257,7 +268,10 @@ export const VivaSandboxPage: React.FC = () => {
 
     try {
       setSubmitting(true);
-      const timeSpent = Math.max(0, Math.floor((Date.now() - questionStartTime) / 1000));
+      const timeSpent = Math.max(
+        0,
+        Math.floor((Date.now() - questionStartTime) / 1000)
+      );
 
       const res = await assessmentService.submitVivaAnswer(submissionId, {
         question_id: currentQuestion.id,
@@ -266,6 +280,7 @@ export const VivaSandboxPage: React.FC = () => {
       });
 
       toast.success("Đã ghi nhận câu trả lời!");
+      setPasteBlockedNotice(false);
 
       if (res.is_completed || !res.next_question) {
         setIsCompleted(true);
@@ -276,7 +291,9 @@ export const VivaSandboxPage: React.FC = () => {
         textareaRef.current?.focus();
       }
     } catch (err: any) {
-      toast.error(resolveErrorMessage(err?.code, err?.message || "Lỗi khi gửi câu trả lời."));
+      toast.error(
+        resolveErrorMessage(err?.code, err?.message || "Lỗi khi gửi câu trả lời.")
+      );
     } finally {
       setSubmitting(false);
     }
@@ -288,415 +305,542 @@ export const VivaSandboxPage: React.FC = () => {
     return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
   }, [remainingSeconds]);
 
+  const studentLabel = `Thí sinh: ${me?.full_name || "Học viên"} • MSSV: ${me?.user_code || "SV2026"}`;
+
   if (loading || preparingSession) {
     return (
-      <main className="edu-dot-grid flex min-h-[70vh] items-center justify-center bg-gradient-to-br from-[#e5f5ff] via-[#f5fbfd] to-[#fff3d7] px-4 py-12" role="status" aria-live="polite">
-        <section className="w-full max-w-xl overflow-hidden rounded-3xl border border-[#b8dcee] bg-white/95 p-7 text-center shadow-xl sm:p-10">
-          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-[#d9f1ff] to-[#fff0c5] text-[#d87900] shadow-inner">
-            <Sparkles className="h-8 w-8" aria-hidden="true" />
-          </div>
-          <p className="mt-5 text-xs font-bold uppercase tracking-[0.18em] text-[#9b5b00]">Phòng vấn đáp Viva</p>
-          <h1 className="mt-2 font-mm-display text-2xl font-bold text-[#0F2236]">Chuẩn bị cho phần thể hiện của bạn</h1>
-          <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-[#4A5F75]">
-            {preparingSession
-              ? "Đang phân tích bản tóm tắt đã lưu và chuẩn bị câu hỏi theo đề tài của bạn. Câu hỏi sẽ xuất hiện khi sẵn sàng."
-              : "Đang mở biên bản đã lưu và kiểm tra trạng thái phiên trước khi bắt đầu."}
-          </p>
-          <div className="mx-auto mt-7 h-2 max-w-sm overflow-hidden rounded-full bg-[#e5f0f5]" aria-label="Đang xử lý; không có phần trăm tiến độ">
-            <div className="h-full w-1/3 rounded-full bg-gradient-to-r from-[#7FBBDD] via-[#FFC22F] to-[#F58B05] motion-safe:animate-[viva-progress_1.8s_ease-in-out_infinite] motion-reduce:animate-none" />
-          </div>
-          <p className="mt-3 text-xs text-[#64748b]">Vui lòng giữ trang này mở. Nếu chuẩn bị quá lâu, hệ thống sẽ cho phép bạn thử lại.</p>
-        </section>
-      </main>
+      <FocusSandboxShell
+        title="Phòng Vấn Đáp Viva Sandbox"
+        subtitle="Đang chuẩn bị phiên vấn đáp"
+        studentLabel={studentLabel}
+      >
+        <div
+          className="flex min-h-[65vh] items-center justify-center px-4 py-12"
+          role="status"
+          aria-live="polite"
+        >
+          <section className="w-full max-w-xl rounded-[var(--radius-xl)] border border-[var(--border-default)] bg-canvas p-7 text-center shadow-xs sm:p-10">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-[var(--radius-lg)] bg-sky-mist border border-[var(--border-sky)] text-ink">
+              <Loader2 className="h-7 w-7 animate-spin" aria-hidden="true" />
+            </div>
+            <p className="mt-5 text-xs font-semibold uppercase tracking-wider text-ink-secondary">
+              Phòng vấn đáp Viva
+            </p>
+            <h2 className="mt-2 font-display text-2xl font-bold text-ink">
+              Chuẩn bị cho phần thể hiện của bạn
+            </h2>
+            <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-ink-secondary">
+              {preparingSession
+                ? "Đang phân tích bản tóm tắt đã lưu và chuẩn bị câu hỏi theo đề tài của bạn. Câu hỏi sẽ xuất hiện ngay khi sẵn sàng."
+                : "Đang mở biên bản đã lưu và kiểm tra trạng thái phiên trước khi bắt đầu."}
+            </p>
+            <p className="mt-4 text-xs text-ink-muted">
+              Vui lòng giữ trang này mở. Nếu chuẩn bị quá lâu, hệ thống sẽ cho phép bạn thử lại.
+            </p>
+          </section>
+        </div>
+      </FocusSandboxShell>
     );
   }
 
   if (sessionError && !currentQuestion) {
-    return <main className="grid min-h-[70vh] place-items-center bg-[#f7fafc] px-4 py-12"><section role="alert" className="w-full max-w-lg rounded-2xl border border-amber-300 bg-white p-7 text-center shadow-lg"><AlertTriangle className="mx-auto h-9 w-9 text-amber-600"/><h1 className="mt-3 font-mm-display text-xl font-bold text-[#0F2236]">Chưa thể mở phiên Viva</h1><p className="mt-2 text-sm leading-6 text-slate-600">{sessionError}</p><div className="mt-5 flex justify-center gap-3"><MmButton variant="ghost" onClick={() => navigate(-1)}>Quay về bài nộp</MmButton><MmButton variant="brand" onClick={() => void initSession()}>Thử lại</MmButton></div></section></main>;
+    return (
+      <FocusSandboxShell
+        title="Phòng Vấn Đáp Viva Sandbox"
+        subtitle="Không thể mở phiên"
+        studentLabel={studentLabel}
+      >
+        <div className="grid min-h-[65vh] place-items-center px-4 py-12">
+          <section
+            role="alert"
+            className="w-full max-w-lg rounded-[var(--radius-xl)] border border-[var(--status-warning-border)] bg-canvas p-7 text-center shadow-xs"
+          >
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-semantic-warning-bg text-semantic-warning">
+              <AlertTriangle className="h-6 w-6" aria-hidden="true" />
+            </div>
+            <h2 className="mt-4 font-display text-xl font-bold text-ink">
+              Chưa thể mở phiên Viva
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-ink-secondary">
+              {sessionError}
+            </p>
+            <div className="mt-6 flex justify-center gap-3">
+              <Button variant="secondary" onClick={() => navigate(-1)}>
+                Quay về bài nộp
+              </Button>
+              <Button variant="primary" onClick={() => void initSession()}>
+                Thử lại
+              </Button>
+            </div>
+          </section>
+        </div>
+      </FocusSandboxShell>
+    );
   }
 
   // Pre-exam Security Briefing Modal
   if (showBriefingModal && !isCompleted) {
     return (
-      <MmModal
-        open={showBriefingModal}
-        onClose={() => navigate(-1)}
-        title="Quy chế phòng thi Vấn đáp Viva Sandbox"
-        maxWidthClass="max-w-2xl"
+      <FocusSandboxShell
+        title="Phòng Vấn Đáp Viva Sandbox"
+        subtitle="Quy chế phòng thi"
+        studentLabel={studentLabel}
       >
-        <div className="space-y-4 text-xs font-mm-ui text-mm-dark">
-          <div className="rounded-xl border border-[#dbeafe] bg-[#f8fbff] p-4 text-[#1e40af] flex items-start gap-3">
-            <ShieldCheck className="h-5 w-5 text-mm-blue-primary flex-shrink-0 mt-0.5" />
-            <div>
-              <p className="font-bold text-sm text-mm-dark">Khảo thí Độc bản & Giám sát Tự động (OLP 2026)</p>
-              <p className="mt-1 leading-relaxed text-xs text-[#4b5563]">
-                Hệ thống AI đóng vai trò Hội đồng phản biện, đặt câu hỏi trực tiếp dựa trên chính đề tài, mã nguồn và tài liệu bài làm cụ thể mà bạn đã nộp.
-              </p>
-            </div>
-          </div>
-
-          <div className="space-y-2.5">
-            <h4 className="font-semibold text-mm-dark uppercase tracking-wider text-[11px]">
-              Quy tắc bắt buộc trong phòng thi:
-            </h4>
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-              <div className="rounded-xl border border-[#e5e7eb] p-3 bg-white">
-                <div className="flex items-center gap-2 font-semibold text-mm-dark">
-                  <Lock className="h-4 w-4 text-mm-blue-primary" />
-                  <span>Khóa Clipboard (BR-VIVA-01)</span>
-                </div>
-                <p className="mt-1 text-[#6b7280] text-[11px] leading-relaxed">
-                  Mọi thao tác dán nội dung (Ctrl+V) bị vô hiệu hóa. Câu trả lời phải do thí sinh tự gõ trực tiếp.
+        <Modal
+          isOpen={showBriefingModal}
+          onClose={() => navigate(-1)}
+          title="Quy chế phòng thi Vấn đáp Viva Sandbox"
+          subtitle="Đọc kỹ các nguyên tắc giám sát trước khi bắt đầu tính giờ"
+          maxWidth="2xl"
+          footer={
+            <>
+              <Button variant="secondary" onClick={() => navigate(-1)}>
+                Quay lại
+              </Button>
+              <Button
+                variant="primary"
+                leftIcon={<ShieldCheck className="h-4 w-4" />}
+                onClick={() => {
+                  setShowBriefingModal(false);
+                  setBriefingAccepted(true);
+                  setQuestionStartTime(Date.now());
+                }}
+              >
+                Tôi đã hiểu &amp; Bắt đầu làm bài
+              </Button>
+            </>
+          }
+        >
+          <div className="space-y-4 text-sm text-ink">
+            <div className="rounded-[var(--radius-lg)] border border-[var(--border-sky)] bg-sky-whisper p-4 flex items-start gap-3">
+              <ShieldCheck
+                className="h-5 w-5 text-sky-link shrink-0 mt-0.5"
+                aria-hidden="true"
+              />
+              <div>
+                <p className="font-display font-semibold text-sm text-ink">
+                  Khảo thí Độc bản &amp; Giám sát Tự động (OLP 2026)
                 </p>
-              </div>
-
-              <div className="rounded-xl border border-[#e5e7eb] p-3 bg-white">
-                <div className="flex items-center gap-2 font-semibold text-mm-dark">
-                  <Eye className="h-4 w-4 text-mm-blue-primary" />
-                  <span>Giám sát chuyển cửa sổ</span>
-                </div>
-                <p className="mt-1 text-[#6b7280] text-[11px] leading-relaxed">
-                  Mọi hành vi chuyển tab hoặc rời phòng thi đều được ghi nhận chi tiết thời điểm vào nhật ký giám sát.
-                </p>
-              </div>
-
-              <div className="rounded-xl border border-[#e5e7eb] p-3 bg-white">
-                <div className="flex items-center gap-2 font-semibold text-mm-dark">
-                  <MessageSquare className="h-4 w-4 text-mm-blue-primary" />
-                  <span>Độ dài tối thiểu (&ge; 50 từ)</span>
-                </div>
-                <p className="mt-1 text-[#6b7280] text-[11px] leading-relaxed">
-                  Mỗi câu trả lời cần đạt tối thiểu 50 từ để chứng minh chiều sâu tư duy và năng lực thực chất.
-                </p>
-              </div>
-
-              <div className="rounded-xl border border-[#e5e7eb] p-3 bg-white">
-                <div className="flex items-center gap-2 font-semibold text-mm-dark">
-                  <Clock className="h-4 w-4 text-mm-blue-primary" />
-                  <span>Quy trình 1 chiều cố định</span>
-                </div>
-                <p className="mt-1 text-[#6b7280] text-[11px] leading-relaxed">
-                  Sau khi nộp câu trả lời, hệ thống chuyển sang câu tiếp theo và không thể quay lại sửa câu trước.
+                <p className="mt-1 leading-relaxed text-xs text-ink-secondary">
+                  Hệ thống AI đóng vai trò Hội đồng phản biện, đặt câu hỏi trực tiếp dựa
+                  trên chính đề tài, mã nguồn và tài liệu bài làm cụ thể mà bạn đã nộp.
                 </p>
               </div>
             </div>
-          </div>
 
-          <div className="flex items-center justify-end gap-3 pt-4 border-t border-[#f3f4f6]">
-            <MmButton variant="ghost" onClick={() => navigate(-1)}>
-              Quay lại
-            </MmButton>
-            <MmButton
-              variant="brand"
-              onClick={() => {
-                setShowBriefingModal(false);
-                setBriefingAccepted(true);
-                setQuestionStartTime(Date.now());
-              }}
-              className="rounded-full shadow-sm"
-            >
-              <ShieldCheck className="h-4 w-4 mr-1.5" />
-              Tôi đã hiểu & Bắt đầu làm bài
-            </MmButton>
+            <div className="space-y-2.5">
+              <h4 className="font-semibold text-ink uppercase tracking-wider text-xs">
+                Quy tắc bắt buộc trong phòng thi:
+              </h4>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] p-3.5 bg-canvas">
+                  <div className="flex items-center gap-2 font-semibold text-xs text-ink">
+                    <Lock className="h-4 w-4 text-sky-link shrink-0" aria-hidden="true" />
+                    <span>Khóa Clipboard (BR-VIVA-01)</span>
+                  </div>
+                  <p className="mt-1.5 text-ink-secondary text-xs leading-relaxed">
+                    Mọi thao tác dán nội dung (Ctrl+V) bị vô hiệu hóa. Câu trả lời phải do
+                    thí sinh tự gõ trực tiếp.
+                  </p>
+                </div>
+
+                <div className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] p-3.5 bg-canvas">
+                  <div className="flex items-center gap-2 font-semibold text-xs text-ink">
+                    <Eye className="h-4 w-4 text-sky-link shrink-0" aria-hidden="true" />
+                    <span>Giám sát chuyển cửa sổ</span>
+                  </div>
+                  <p className="mt-1.5 text-ink-secondary text-xs leading-relaxed">
+                    Mọi hành vi chuyển tab hoặc rời phòng thi đều được ghi nhận chi tiết
+                    thời điểm vào nhật ký giám sát.
+                  </p>
+                </div>
+
+                <div className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] p-3.5 bg-canvas">
+                  <div className="flex items-center gap-2 font-semibold text-xs text-ink">
+                    <MessageSquare
+                      className="h-4 w-4 text-sky-link shrink-0"
+                      aria-hidden="true"
+                    />
+                    <span>Độ dài tối thiểu (&ge; 50 từ)</span>
+                  </div>
+                  <p className="mt-1.5 text-ink-secondary text-xs leading-relaxed">
+                    Mỗi câu trả lời cần đạt tối thiểu 50 từ để chứng minh chiều sâu tư duy
+                    và năng lực thực chất.
+                  </p>
+                </div>
+
+                <div className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] p-3.5 bg-canvas">
+                  <div className="flex items-center gap-2 font-semibold text-xs text-ink">
+                    <Clock className="h-4 w-4 text-sky-link shrink-0" aria-hidden="true" />
+                    <span>Quy trình 1 chiều cố định</span>
+                  </div>
+                  <p className="mt-1.5 text-ink-secondary text-xs leading-relaxed">
+                    Sau khi nộp câu trả lời, hệ thống chuyển sang câu tiếp theo và không thể
+                    quay lại sửa câu trước.
+                  </p>
+                </div>
+              </div>
+            </div>
           </div>
-        </div>
-      </MmModal>
+        </Modal>
+      </FocusSandboxShell>
     );
   }
 
   // Completion Screen (Niêm phong biên bản E-5)
   if (isCompleted) {
     return (
-      <div className="mx-auto max-w-2xl px-4 py-16 text-center">
-        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#ecfdf5] text-[#059669] border border-[#a7f3d0]">
-          <Award className="h-8 w-8" />
-        </div>
-        <h1 className="mt-5 font-mm-display text-2xl font-bold text-mm-dark">
-          Hoàn Thành Phiên Vấn Đáp Viva!
-        </h1>
-        <p className="mt-1 text-xs text-[#6b7280]">
-          Biên bản câu trả lời của bạn đã được niêm phong kỹ thuật số và chuyển tới hội đồng chấm điểm.
-        </p>
+      <FocusSandboxShell
+        title="Phòng Vấn Đáp Viva Sandbox"
+        subtitle="Biên bản đã niêm phong"
+        studentLabel={studentLabel}
+        statusNode={
+          <Badge variant="success" icon={<CheckCircle2 className="h-3.5 w-3.5" />}>
+            Đã niêm phong
+          </Badge>
+        }
+      >
+        <div className="mx-auto max-w-2xl px-4 py-12 text-center">
+          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-semantic-success-bg text-semantic-success border border-[var(--status-success-border)]">
+            <Award className="h-8 w-8" aria-hidden="true" />
+          </div>
+          <h2 className="mt-5 font-display text-2xl font-bold text-ink">
+            Hoàn Thành Phiên Vấn Đáp Viva!
+          </h2>
+          <p className="mt-2 text-sm text-ink-secondary leading-relaxed">
+            Biên bản câu trả lời của bạn đã được niêm phong kỹ thuật số và chuyển tới hội
+            đồng chấm điểm.
+          </p>
 
-        <div className="mt-8 rounded-2xl border border-[#e5e7eb] bg-white p-6 text-left shadow-xs">
-          <h3 className="font-semibold text-xs text-mm-dark border-b border-[#f3f4f6] pb-3 uppercase tracking-wider">
-            Biên bản kết thúc phiên Viva Sandbox
-          </h3>
-          <dl className="mt-4 grid grid-cols-2 gap-4 text-xs">
-            <div>
-              <dt className="text-[#6b7280]">Thí sinh thực hiện:</dt>
-              <dd className="mt-0.5 font-bold text-mm-dark">{me?.full_name || "Thí sinh"}</dd>
-            </div>
-            <div>
-              <dt className="text-[#6b7280]">Số câu hỏi đã hoàn tất:</dt>
-              <dd className="mt-0.5 font-mono font-bold text-[#059669]">
-                {sessionData?.total_questions || 3} / {sessionData?.total_questions || 3} câu
-              </dd>
-            </div>
-            <div>
-              <dt className="text-[#6b7280]">Tổng số sự kiện giám sát:</dt>
-              <dd className={clsx("mt-0.5 font-mono font-bold", violationLogs.length > 0 ? "text-amber-700" : "text-[#059669]")}>
-                {violationLogs.length} lần ghi nhận
-              </dd>
-            </div>
-            <div>
-              <dt className="text-[#6b7280]">Trạng thái phiên:</dt>
-              <dd className="mt-0.5 font-mono font-bold text-mm-blue-primary">
-                SEALED (Đã niêm phong)
-              </dd>
-            </div>
-          </dl>
-        </div>
+          <div className="mt-8 rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-canvas p-6 text-left shadow-xs">
+            <h3 className="font-display font-semibold text-xs text-ink border-b border-[var(--border-subtle)] pb-3 uppercase tracking-wider">
+              Biên bản kết thúc phiên Viva Sandbox
+            </h3>
+            <dl className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+              <div>
+                <dt className="text-xs text-ink-secondary">Thí sinh thực hiện:</dt>
+                <dd className="mt-0.5 font-semibold text-ink">
+                  {me?.full_name || "Thí sinh"}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs text-ink-secondary">Số câu hỏi đã hoàn tất:</dt>
+                <dd className="mt-0.5 font-mono tabular-nums font-semibold text-semantic-success">
+                  {sessionData?.total_questions || 3} / {sessionData?.total_questions || 3}{" "}
+                  câu
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs text-ink-secondary">Tổng số sự kiện giám sát:</dt>
+                <dd
+                  className={clsx(
+                    "mt-0.5 font-mono tabular-nums font-semibold",
+                    violationLogs.length > 0
+                      ? "text-semantic-warning"
+                      : "text-semantic-success"
+                  )}
+                >
+                  {violationLogs.length} lần ghi nhận
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs text-ink-secondary">Trạng thái phiên:</dt>
+                <dd
+                  className="mt-0.5 font-mono font-semibold text-sky-link"
+                  translate="no"
+                >
+                  SEALED (Đã niêm phong)
+                </dd>
+              </div>
+            </dl>
+          </div>
 
-        <div className="mt-8 flex justify-center gap-4">
-          <MmButton
-            variant="brand"
-            size="md"
-            onClick={() => navigate(-1)}
-            className="rounded-full shadow-sm"
-          >
-            Quay lại trang chi tiết bài nộp
-          </MmButton>
+          <div className="mt-8 flex justify-center">
+            <Button variant="primary" size="lg" onClick={() => navigate(-1)}>
+              Quay lại trang chi tiết bài nộp
+            </Button>
+          </div>
         </div>
-      </div>
+      </FocusSandboxShell>
     );
   }
 
   const currentIdx = currentQuestion?.question_index || 1;
   const totalQuestions = sessionData?.total_questions || 3;
-  const totalDurationMinutes = Math.round((sessionData?.total_duration_seconds || totalQuestions * 300) / 60);
+  const totalDurationMinutes = Math.round(
+    (sessionData?.total_duration_seconds || totalQuestions * 300) / 60
+  );
   const progressPercent = Math.round((currentIdx / totalQuestions) * 100);
 
   return (
-    <div className="min-h-screen bg-[#F5FBFD] text-[#0F2236]">
-      {/* Top Professional Security Bar */}
-      <header className="sticky top-0 z-30 border-b border-[#e5e7eb] bg-white/95 backdrop-blur shadow-xs">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
-          {/* Left: Security Tag & Candidate */}
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-mm-dark text-white">
-              <Shield className="h-4 w-4" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="font-mm-display text-sm font-bold text-mm-dark">
-                  Phòng Vấn Đáp Viva Sandbox
-                </span>
-                <span className="inline-flex items-center gap-1 rounded-full bg-[#ecfdf5] px-2 py-0.5 text-[10px] font-semibold text-[#047857] border border-[#a7f3d0]">
-                  <span className="h-1.5 w-1.5 rounded-full bg-[#10b981] animate-pulse" />
-                  Đang giám sát
-                </span>
-              </div>
-              <span className="text-[11px] text-[#6b7280]">
-                Thí sinh: {me?.full_name || "Học viên"} • MSSV: {me?.user_code || "SV2026"}
-              </span>
-            </div>
-          </div>
-
-          {/* Center: Countdown Timer */}
-          <div className="flex items-center gap-3">
-            <div
-              className={clsx(
-                "flex items-center gap-1.5 rounded-full px-4 py-1.5 font-mm-mono text-sm font-bold transition-all border motion-reduce:animate-none motion-reduce:transition-none",
-                remainingSeconds < 120
-                  ? "bg-rose-50 text-rose-600 border-rose-300 animate-pulse"
-                  : remainingSeconds < 300
-                  ? "bg-amber-50 text-amber-700 border-amber-300"
-                  : "bg-white text-mm-dark border-[#e5e7eb]"
-              )}
-            >
-              <Clock className="h-4 w-4 text-mm-blue-primary" />
-              <span role="timer" aria-label={`Thời gian còn lại ${formattedTime}`} aria-live="off">{formattedTime}</span>
-            </div>
-          </div>
-
-          {/* Right: Security Violation Detail Button & Progress */}
-          <div className="flex items-center gap-3">
-            {violationLogs.length > 0 ? (
-              <button
-                type="button"
-                onClick={() => setShowViolationsModal(true)}
-                className="flex items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-3 py-1 text-xs font-semibold text-rose-700 transition-colors hover:bg-rose-100"
-                title="Bấm để xem chi tiết các lần ghi nhận vi phạm"
-              >
-                <ShieldAlert className="h-3.5 w-3.5" />
-                <span>Vi phạm: {violationLogs.length} (Chi tiết)</span>
-              </button>
-            ) : (
-              <span className="text-xs text-[#059669] font-medium hidden sm:inline">
-                Chưa có vi phạm
-              </span>
-            )}
-            <div className="font-mm-mono text-xs font-semibold text-[#4b5563]">
-              Câu {currentIdx} / {totalQuestions}
-            </div>
-          </div>
-        </div>
-
-        {/* Progress Bar */}
-        <div
-          className="h-1 w-full bg-[#f3f4f6]"
-          role="progressbar"
-          aria-label="Tiến độ câu hỏi vấn đáp"
-          aria-valuemin={0}
-          aria-valuemax={totalQuestions}
-          aria-valuenow={currentIdx}
-          aria-valuetext={`Câu ${currentIdx} trên ${totalQuestions}`}
-        >
-          <div
-            className="h-1 bg-mm-blue-primary transition-all duration-300"
-            style={{ width: `${progressPercent}%` }}
-          />
-        </div>
-      </header>
-
-      {/* Main Examination Body */}
-      <main className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
-        {/* Window Blur Alert Banner (if user navigated away) */}
-        {windowBlurWarning && (
-          <div role="alert" aria-live="assertive" className="mb-6 flex items-start justify-between rounded-xl border border-amber-300 bg-amber-50/90 p-4 text-amber-900 shadow-xs motion-reduce:animate-none">
-            <div className="flex items-start gap-3">
-              <AlertTriangle className="h-5 w-5 text-amber-600 flex-shrink-0 mt-0.5" />
-              <div>
-                <p className="font-bold text-xs">Cảnh báo: Rời cửa sổ làm bài đã được ghi lại!</p>
-                <p className="mt-0.5 text-[11px] text-amber-800 leading-relaxed">
-                  Hệ thống vừa ghi nhận sự kiện chuyển tab/ứng dụng{lastBlurTimestamp ? ` lúc ${lastBlurTimestamp}` : ""}. Bạn có thể bấm nút &quot;Chi tiết vi phạm&quot; ở góc trên để xem toàn bộ lịch sử.
-                </p>
-              </div>
-            </div>
+    <FocusSandboxShell
+      title="Phòng Vấn Đáp Viva Sandbox"
+      subtitle={`Câu ${currentIdx} / ${totalQuestions}`}
+      studentLabel={studentLabel}
+      statusNode={
+        <div className="flex items-center gap-2">
+          <Badge variant="success" icon={<ShieldCheck className="h-3.5 w-3.5" />}>
+            Đang giám sát
+          </Badge>
+          {violationLogs.length > 0 ? (
             <button
               type="button"
-              onClick={() => setWindowBlurWarning(false)}
-              className="text-xs font-medium text-amber-900 hover:underline ml-4 flex-shrink-0"
+              onClick={() => setShowViolationsModal(true)}
+              className="inline-flex items-center gap-1.5 rounded-pill border border-[var(--status-danger-border)] bg-semantic-danger-bg px-3 py-1 text-xs font-semibold text-semantic-danger hover:opacity-90 transition-opacity focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-focus)]"
+              title="Bấm để xem chi tiết các lần ghi nhận vi phạm"
             >
-              Đã hiểu
+              <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="font-mono tabular-nums">
+                Vi phạm: {violationLogs.length} (Chi tiết)
+              </span>
             </button>
+          ) : (
+            <span className="text-xs text-semantic-success font-semibold hidden md:inline">
+              Chưa có vi phạm
+            </span>
+          )}
+        </div>
+      }
+      timerNode={
+        <div
+          className={clsx(
+            "inline-flex items-center gap-1.5 rounded-[var(--radius-md)] px-3.5 py-1.5 font-mono text-sm font-bold tabular-nums border",
+            remainingSeconds < 120
+              ? "bg-semantic-danger-bg text-semantic-danger border-[var(--status-danger-border)]"
+              : remainingSeconds < 300
+              ? "bg-semantic-warning-bg text-semantic-warning border-[var(--status-warning-border)]"
+              : "bg-sky-whisper text-ink border-[var(--border-default)]"
+          )}
+        >
+          <Clock className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span
+            role="timer"
+            aria-label={`Thời gian còn lại ${formattedTime}`}
+            aria-live="off"
+          >
+            {formattedTime}
+          </span>
+        </div>
+      }
+      actions={
+        <span className="font-mono tabular-nums text-xs font-semibold text-ink-secondary px-2.5 py-1 rounded-[var(--radius-sm)] bg-sky-whisper border border-[var(--border-subtle)]">
+          Câu {currentIdx} / {totalQuestions}
+        </span>
+      }
+      banner={
+        <div>
+          {/* Progress Bar */}
+          <div
+            className="h-1 w-full bg-sky-mist"
+            role="progressbar"
+            aria-label="Tiến độ câu hỏi vấn đáp"
+            aria-valuemin={0}
+            aria-valuemax={totalQuestions}
+            aria-valuenow={currentIdx}
+            aria-valuetext={`Câu ${currentIdx} trên ${totalQuestions}`}
+          >
+            <div
+              className="h-1 bg-solar transition-[width] duration-[var(--duration-progress)]"
+              style={{ width: `${progressPercent}%` }}
+            />
           </div>
-        )}
 
+          {/* Window Blur Alert Banner */}
+          {windowBlurWarning && (
+            <div className="mx-auto max-w-4xl px-4 pt-4 sm:px-6">
+              <div
+                role="alert"
+                aria-live="assertive"
+                className="flex items-start justify-between gap-4 rounded-[var(--radius-lg)] border border-[var(--status-warning-border)] bg-semantic-warning-bg p-4 text-semantic-warning"
+              >
+                <div className="flex items-start gap-3">
+                  <AlertTriangle
+                    className="h-5 w-5 shrink-0 mt-0.5"
+                    aria-hidden="true"
+                  />
+                  <div>
+                    <p className="font-semibold text-sm text-ink">
+                      Ghi nhận rời cửa sổ làm bài
+                    </p>
+                    <p className="mt-0.5 text-xs text-ink-secondary leading-relaxed">
+                      Hệ thống vừa ghi nhận sự kiện chuyển tab/ứng dụng
+                      {lastBlurTimestamp ? ` lúc ${lastBlurTimestamp}` : ""}. Bạn có thể
+                      bấm nút &ldquo;Vi phạm (Chi tiết)&rdquo; ở thanh trên để xem toàn bộ
+                      lịch sử.
+                    </p>
+                  </div>
+                </div>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setWindowBlurWarning(false)}
+                >
+                  Đã hiểu
+                </Button>
+              </div>
+            </div>
+          )}
+        </div>
+      }
+    >
+      {/* Main Centered Focus Column (60-75ch reading ergonomics) */}
+      <div className="mx-auto max-w-3xl space-y-6 py-2">
         {/* Question Card */}
         {currentQuestion && (
-          <div className="mb-6 rounded-2xl border border-[#e5e7eb] bg-white p-6 sm:p-8 shadow-xs">
-            <div className="flex items-center justify-between border-b border-[#f3f4f6] pb-3 mb-4">
-              <span className="inline-flex items-center gap-1.5 font-mm-ui text-xs font-semibold text-mm-blue-primary uppercase tracking-wider">
-                <Sparkles className="h-3.5 w-3.5" />
-                <span>Câu hỏi phản biện #{currentIdx}</span>
-              </span>
-              <span className="text-[11px] text-[#9ca3af] font-mm-mono">
+          <section className="rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-sky-whisper p-6 sm:p-7">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-3 mb-4">
+              <Badge variant="info">Câu hỏi phản biện #{currentIdx}</Badge>
+              <span className="text-xs text-ink-secondary font-mono tabular-nums">
                 Tổng thời lượng: {totalDurationMinutes} phút
               </span>
             </div>
 
-            <h2 className="font-mm-display text-lg font-semibold leading-relaxed text-mm-dark sm:text-xl">
+            <h2 className="font-display text-lg sm:text-xl font-semibold leading-relaxed text-ink max-w-[68ch]">
               {currentQuestion.question_text}
             </h2>
-          </div>
+          </section>
         )}
 
         {/* Answer Typing Workspace */}
-        <div className="rounded-2xl border border-[#e5e7eb] bg-white p-6 sm:p-8 shadow-xs">
-          <div className="mb-4 flex items-center justify-between">
-            <label className="block font-mm-display text-sm font-bold text-mm-dark">
-              Câu trả lời của bạn:
+        <section className="rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-canvas p-6 sm:p-7 shadow-xs">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <label
+              htmlFor="viva-answer-textarea"
+              className="block font-display text-sm font-bold text-ink"
+            >
+              Câu trả lời của bạn
             </label>
 
             {/* Word Count Indicator */}
-            <div className="flex items-center gap-2">
-              <span
-                className={clsx(
-                  "rounded-full px-3 py-1 font-mm-mono text-xs font-medium transition-colors border",
-                  wordCount >= 50
-                    ? "bg-[#ecfdf5] text-[#047857] border-[#a7f3d0]"
-                    : "bg-gray-50 text-[#6b7280] border-[#e5e7eb]"
-                )}
-              >
-                {wordCount} / 50 từ tối thiểu
-              </span>
-            </div>
+            <span
+              className={clsx(
+                "rounded-pill px-3 py-1 font-mono tabular-nums text-xs font-semibold border",
+                wordCount >= 50
+                  ? "bg-semantic-success-bg text-semantic-success border-[var(--status-success-border)]"
+                  : "bg-sky-whisper text-ink-secondary border-[var(--border-subtle)]"
+              )}
+            >
+              {wordCount} / 50 từ tối thiểu
+            </span>
           </div>
 
-          {/* Locked Textarea */}
-          <div className={clsx("relative", shakeInput && "animate-shake")}>
-            <textarea
-              ref={textareaRef}
-              rows={8}
-              value={answerText}
-              onChange={(e) => setAnswerText(e.target.value)}
-              onPaste={triggerPasteBlock}
-              onKeyDown={handleKeyDown}
-              onContextMenu={(e) => e.preventDefault()}
-              placeholder="Nhập câu trả lời trực tiếp của bạn tại đây... (Thao tác Paste bị khóa; cần tối thiểu 50 từ trước khi nộp)"
-              className={clsx(
-                "w-full rounded-xl border p-4 font-mm-ui text-sm text-mm-dark leading-relaxed transition-all focus:outline-none focus:ring-2",
-                shakeInput
-                  ? "border-rose-500 bg-rose-50/20 ring-2 ring-rose-500"
-                  : "border-[#e5e7eb] bg-white focus:border-mm-blue-primary focus:ring-mm-blue-primary/20"
-              )}
-            />
-          </div>
+          {/* Inline non-blaming paste-lock notice (EDUCATIONAL-UX.md §4) */}
+          {pasteBlockedNotice && (
+            <div
+              role="alert"
+              aria-live="polite"
+              className="mb-4 flex items-start gap-2.5 rounded-[var(--radius-md)] border border-[var(--status-warning-border)] bg-semantic-warning-bg px-3.5 py-2.5 text-xs text-ink"
+            >
+              <Lock
+                className="h-4 w-4 text-semantic-warning shrink-0 mt-0.5"
+                aria-hidden="true"
+              />
+              <p className="leading-relaxed">
+                Phòng vấn đáp áp dụng quy chế khóa dán (BR-VIVA-01) để xác thực năng lực
+                thực chất. Bạn hãy tự gõ trực tiếp câu trả lời của mình vào khung bên dưới.
+              </p>
+            </div>
+          )}
+
+          {/* Paste-Locked Textarea */}
+          <textarea
+            id="viva-answer-textarea"
+            ref={textareaRef}
+            rows={8}
+            value={answerText}
+            onChange={(e) => {
+              setAnswerText(e.target.value);
+              if (pasteBlockedNotice) setPasteBlockedNotice(false);
+            }}
+            onPaste={triggerPasteBlock}
+            onKeyDown={handleKeyDown}
+            onContextMenu={(e) => e.preventDefault()}
+            placeholder="Nhập câu trả lời trực tiếp của bạn tại đây… (Thao tác dán bị khóa; cần tối thiểu 50 từ trước khi nộp)"
+            className={clsx(
+              "w-full rounded-[var(--radius-md)] border p-4 text-base sm:text-sm text-ink placeholder:text-ink-muted leading-relaxed transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] focus-visible:outline-offset-2",
+              pasteBlockedNotice
+                ? "border-[var(--status-danger)] bg-semantic-danger-bg/30"
+                : "border-[var(--border-default)] bg-canvas hover:border-[var(--border-strong)]"
+            )}
+          />
 
           {/* Footer Validation & Submission */}
-          <div className="mt-5 flex flex-wrap items-center justify-between gap-4 border-t border-[#f3f4f6] pt-4">
-            <div className="text-xs text-[#6b7280]">
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-4 border-t border-[var(--border-subtle)] pt-4">
+            <div className="text-xs">
               {wordCount < 50 ? (
-                <span className="text-amber-700">
-                  Cần thêm ít nhất {50 - wordCount} từ nữa để gửi câu trả lời.
+                <span className="text-ink-secondary">
+                  Cần thêm ít nhất{" "}
+                  <strong className="font-mono tabular-nums text-ink">
+                    {50 - wordCount}
+                  </strong>{" "}
+                  từ nữa để gửi câu trả lời.
                 </span>
               ) : (
-                <span className="text-[#059669] font-medium flex items-center gap-1">
-                  <CheckCircle2 className="h-3.5 w-3.5" />
+                <span className="text-semantic-success font-semibold inline-flex items-center gap-1.5">
+                  <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                   Đã đạt độ dài quy định (&ge; 50 từ).
                 </span>
               )}
             </div>
 
-            <MmButton
-              variant="brand"
+            <Button
+              variant="primary"
               size="md"
               disabled={wordCount < 50 || submitting}
               loading={submitting}
+              rightIcon={<Send className="h-4 w-4" />}
               onClick={handleSubmitAnswer}
-              className="rounded-full shadow-sm"
             >
-              <span>{currentIdx < totalQuestions ? "Gửi câu trả lời & Tiếp tục" : "Hoàn tất buổi vấn đáp"}</span>
-              <Send className="h-4 w-4 ml-2" />
-            </MmButton>
+              {currentIdx < totalQuestions
+                ? "Gửi câu trả lời & Tiếp tục"
+                : "Hoàn tất buổi vấn đáp"}
+            </Button>
           </div>
-        </div>
-      </main>
+        </section>
+      </div>
 
-      {/* Violation Details Modal (Minh bạch toàn bộ vi phạm) */}
-      <MmModal
-        open={showViolationsModal}
+      {/* Violation Details Modal */}
+      <Modal
+        isOpen={showViolationsModal}
         onClose={() => setShowViolationsModal(false)}
         title="Nhật ký giám sát an ninh phòng thi"
-        maxWidthClass="max-w-lg"
+        maxWidth="lg"
+        footer={
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => setShowViolationsModal(false)}
+          >
+            Đóng
+          </Button>
+        }
       >
-        <div className="space-y-4 text-xs font-mm-ui text-mm-dark">
-          <p className="text-[#6b7280] leading-relaxed">
-            Hệ thống tự động lưu vết toàn bộ các sự kiện vi phạm an ninh phòng thi. Danh sách này được gửi kèm biên bản nộp bài để hội đồng khảo thí đối soát.
+        <div className="space-y-4 text-sm text-ink">
+          <p className="text-xs text-ink-secondary leading-relaxed">
+            Hệ thống tự động lưu vết toàn bộ các sự kiện giám sát trong phòng thi. Danh
+            sách này được gửi kèm biên bản nộp bài để hội đồng khảo thí đối soát.
           </p>
 
-          <div className="max-h-72 overflow-y-auto space-y-2 border border-[#e5e7eb] rounded-xl p-3 bg-[#fafbfc]">
+          <div className="max-h-72 overflow-y-auto space-y-2 border border-[var(--border-subtle)] rounded-[var(--radius-md)] p-3 bg-sky-whisper">
             {violationLogs.length > 0 ? (
               violationLogs.map((log, index) => (
                 <div
                   key={index}
-                  className="rounded-lg border border-[#e5e7eb] bg-white p-2.5 text-xs shadow-xs"
+                  className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-canvas p-3 text-xs"
                 >
-                  <div className="flex items-center justify-between">
-                    <span className="font-semibold text-rose-700">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-semantic-danger">
                       {log.type === "PASTE_ATTEMPT"
                         ? "Thao tác dán nội dung (Paste Lock)"
                         : log.type === "WINDOW_BLUR"
                         ? "Rời cửa sổ làm bài (Window Blur)"
                         : log.type}
                     </span>
-                    <span className="font-mm-mono text-[10px] text-[#9ca3af]">
+                    <span className="font-mono tabular-nums text-xs text-ink-muted">
                       {new Date(log.timestamp).toLocaleTimeString("vi-VN")}
                     </span>
                   </div>
-                  <p className="mt-1 text-[11px] text-[#6b7280]">
+                  <p className="mt-1 text-xs text-ink-secondary">
                     {log.type === "PASTE_ATTEMPT"
                       ? "Cố gắng dán dữ liệu từ Clipboard vào khung trả lời."
                       : "Trình duyệt bị mất tiêu điểm (chuyển sang tab hoặc phần mềm khác)."}
@@ -704,17 +848,13 @@ export const VivaSandboxPage: React.FC = () => {
                 </div>
               ))
             ) : (
-              <p className="py-4 text-center text-xs text-[#9ca3af]">Chưa có vi phạm nào được ghi nhận.</p>
+              <p className="py-4 text-center text-xs text-ink-muted">
+                Chưa có sự kiện giám sát nào được ghi nhận.
+              </p>
             )}
           </div>
-
-          <div className="flex justify-end pt-2">
-            <MmButton variant="secondary" size="sm" onClick={() => setShowViolationsModal(false)}>
-              Đóng
-            </MmButton>
-          </div>
         </div>
-      </MmModal>
-    </div>
+      </Modal>
+    </FocusSandboxShell>
   );
 };
