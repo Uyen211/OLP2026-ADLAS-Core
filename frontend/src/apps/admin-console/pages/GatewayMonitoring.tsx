@@ -503,7 +503,7 @@ export const GatewayMonitoring: React.FC = () => {
               <div className="flex justify-between items-center p-3 bg-sky-mist border border-[var(--border-sky)] rounded-[var(--radius-md)]">
                 <div>
                   <p className="text-xs font-semibold text-ink">
-                    Exam Room Guaranteed Limit (BR-GATEWAY-01)
+                    Exam Room Guaranteed Limit
                   </p>
                   <p className="text-xs text-ink-secondary">
                     Autosave throughput priority (&gt;= 300 req/min)
@@ -581,7 +581,7 @@ export const GatewayMonitoring: React.FC = () => {
                     No exam subnets registered
                   </p>
                   <p className="text-xs text-ink-secondary mt-0.5">
-                    Register laboratory CIDR blocks (Rule BR-SYS-04) to isolate
+                    Register laboratory CIDR blocks to isolate
                     high-stakes exams from outside traffic.
                   </p>
                 </div>

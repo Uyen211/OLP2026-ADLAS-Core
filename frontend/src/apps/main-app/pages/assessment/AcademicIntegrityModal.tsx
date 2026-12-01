@@ -201,7 +201,7 @@ export const AcademicIntegrityModal: React.FC<AcademicIntegrityModalProps> = ({
       setErrorMessage(
         resolveErrorMessage(
           "E-PLG-01",
-          "E-PLG-01: Bạn phải tích xác nhận cam kết liêm chính học thuật trước khi tiếp tục."
+          "Bạn phải tích xác nhận cam kết liêm chính học thuật trước khi tiếp tục."
         )
       );
       return;
@@ -272,7 +272,7 @@ export const AcademicIntegrityModal: React.FC<AcademicIntegrityModalProps> = ({
             <div
               title={
                 !accepted
-                  ? "E-PLG-01: Bạn phải tích chọn ô xác nhận 3 điều khoản cam kết liêm chính học thuật để tiếp tục."
+                  ? "Bạn phải tích chọn ô xác nhận 3 điều khoản cam kết liêm chính học thuật để tiếp tục."
                   : yellowDescriptionTooShort
                     ? "Vui lòng nhập mô tả giải trình sử dụng AI tối thiểu 20 ký tự."
                     : undefined
@@ -501,12 +501,12 @@ export const AcademicIntegrityModal: React.FC<AcademicIntegrityModalProps> = ({
               className="mt-0.5 h-4 w-4 rounded border-[var(--border-default)] accent-[var(--color-solar)] focus:ring-[var(--color-focus)]"
             />
             <span className="text-xs leading-relaxed text-[var(--ink-primary)]">
-              Tôi đã đọc kỹ 3 điều khoản nêu trên, xác nhận khai báo sử dụng AI là hoàn toàn trung thực và đồng ý lưu vết biên bản cam kết điện tử này (BR-11 / BR-PLG-02).
+              Tôi đã đọc kỹ 3 điều khoản nêu trên, xác nhận khai báo sử dụng AI là hoàn toàn trung thực và đồng ý lưu vết biên bản cam kết điện tử này.
             </span>
           </label>
           {!accepted && (
             <p className="pl-7 text-xs font-medium text-[var(--status-warning)]">
-              E-PLG-01: Vui lòng tích chọn xác nhận cam kết để kích hoạt nút tiếp tục nộp bài.
+              Vui lòng tích chọn xác nhận cam kết để kích hoạt nút tiếp tục nộp bài.
             </p>
           )}
         </div>

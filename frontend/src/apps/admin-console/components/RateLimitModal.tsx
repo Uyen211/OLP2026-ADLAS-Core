@@ -50,7 +50,7 @@ export const RateLimitModal: React.FC<RateLimitModalProps> = ({
 
     // Rule BR-GATEWAY-01
     if (examRpm < 300) {
-      setErrorMessage("Exam room rate limit must be at least 300 req/min to guarantee autosave throughput (Rule BR-GATEWAY-01).");
+      setErrorMessage("Exam room rate limit must be at least 300 req/min to guarantee autosave throughput.");
       return;
     }
 
@@ -124,7 +124,7 @@ export const RateLimitModal: React.FC<RateLimitModalProps> = ({
             className="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
           />
           <p className="text-[11px] text-slate-500 mt-1">
-            Minimum threshold: 300 req/min to protect autosave transactions from packet throttling (Rule BR-GATEWAY-01).
+            Minimum threshold: 300 req/min to protect autosave transactions from packet throttling.
           </p>
         </div>
 
@@ -142,7 +142,7 @@ export const RateLimitModal: React.FC<RateLimitModalProps> = ({
             <option value={15}>15 minutes (High security mode)</option>
           </select>
           <p className="text-[11px] text-slate-500 mt-1">
-            Duration for edge firewall ban when an IP triggers spam protection (Rule BR-GATEWAY-02).
+            Duration for edge firewall ban when an IP triggers spam protection.
           </p>
         </div>
 

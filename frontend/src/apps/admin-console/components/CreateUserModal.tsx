@@ -168,7 +168,7 @@ export const CreateUserModal: React.FC<CreateUserModalProps> = ({
         </div>
 
         <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 text-xs text-slate-500">
-          Note: If initial password is left blank, the system will auto-generate a secure 10-character password meeting Business Rule BR-02 (uppercase, lowercase, digits, and special characters).
+          Note: If initial password is left blank, the system will auto-generate a secure 10-character password (uppercase, lowercase, digits, and special characters).
         </div>
 
         <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">

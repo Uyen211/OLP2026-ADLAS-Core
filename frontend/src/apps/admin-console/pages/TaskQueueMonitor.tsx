@@ -185,7 +185,7 @@ export const TaskQueueMonitor: React.FC = () => {
                 No events currently isolated in DLQ
               </p>
               <p className="text-xs text-ink-secondary mt-0.5">
-                Failed messages exceeding 3 Exponential Backoff retries (Rule BR-SYS-09)
+                Failed messages exceeding 3 Exponential Backoff retries
                 will be routed here for technical inspection.
               </p>
             </div>

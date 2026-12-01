@@ -129,7 +129,7 @@ export const StorageConfiguration: React.FC = () => {
     if (!orphanedScan || orphanedScan.total_orphaned_files === 0) return;
     if (
       !window.confirm(
-        `Purge ${orphanedScan.total_orphaned_files} unreferenced temporary files (${orphanedScan.total_size_mb} MB)? Active student submissions are guaranteed protected (Rule BR-STORAGE-01).`
+        `Purge ${orphanedScan.total_orphaned_files} unreferenced temporary files (${orphanedScan.total_size_mb} MB)? Active student submissions are guaranteed protected.`
       )
     ) {
       return;
@@ -504,7 +504,7 @@ export const StorageConfiguration: React.FC = () => {
           <div className="mt-4 p-3 bg-semantic-warning-bg border border-[var(--status-warning-border)] rounded-[var(--radius-md)] text-xs text-semantic-warning flex items-start gap-2">
             <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
             <span>
-              Rule BR-STORAGE-01: Student submissions and official scorebooks are never
+              Student submissions and official scorebooks are never
               purged automatically. Orphaned cleanups only target temp unreferenced files
               older than 24 hours.
             </span>
@@ -520,7 +520,7 @@ export const StorageConfiguration: React.FC = () => {
         <div className="flex items-center gap-2 pb-3 border-b border-[var(--border-subtle)]">
           <FileText className="w-5 h-5 text-sky-link" aria-hidden="true" />
           <h2 className="font-display font-bold text-ink text-sm">
-            Global System Storage Quotas (Rule BR-STORAGE-02)
+            Global System Storage Quotas
           </h2>
         </div>
 

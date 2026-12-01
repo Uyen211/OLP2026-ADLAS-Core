@@ -204,7 +204,7 @@ export const HealthDashboard: React.FC = () => {
             />
             <div>
               <h2 className="font-display text-sm font-bold text-ink">
-                Immutable Audit Trail (Rule BR-SYS-11)
+                Immutable Audit Trail
               </h2>
               <p className="text-xs text-ink-secondary">
                 Append-only administrative operations log.

@@ -304,7 +304,7 @@ export const AssignmentFormModal: React.FC<AssignmentFormModalProps> = ({
       dueMs < availMs
     ) {
       availableError =
-        "E-ASN-01: Thời điểm mở nhận bài không được lớn hơn Hạn nộp chính thức (Due Date).";
+        "Thời điểm mở nhận bài không được lớn hơn Hạn nộp chính thức (Due Date).";
     }
 
     if (
@@ -315,7 +315,7 @@ export const AssignmentFormModal: React.FC<AssignmentFormModalProps> = ({
       untilMs < dueMs
     ) {
       untilError =
-        "E-ASN-01: Hạn đóng cổng nộp trễ (Until Date) phải lớn hơn hoặc bằng Hạn nộp chính thức (Due Date).";
+        "Hạn đóng cổng nộp trễ (Until Date) phải lớn hơn hoặc bằng Hạn nộp chính thức (Due Date).";
     }
 
     return {

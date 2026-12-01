@@ -354,7 +354,7 @@ export const GradeReportPage: React.FC = () => {
                 <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
                 <div className="space-y-1">
                   <p className="text-sm font-semibold text-ink">
-                    E-EXP-01: Hiện còn{" "}
+                    Hiện còn{" "}
                     <span className="font-mono tabular-nums">
                       {preview.missing_grade_students_count}
                     </span>{" "}

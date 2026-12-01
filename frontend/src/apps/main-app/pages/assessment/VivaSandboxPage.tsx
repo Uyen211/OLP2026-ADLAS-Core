@@ -436,7 +436,7 @@ export const VivaSandboxPage: React.FC = () => {
                 <div className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] p-3.5 bg-canvas">
                   <div className="flex items-center gap-2 font-semibold text-xs text-ink">
                     <Lock className="h-4 w-4 text-sky-link shrink-0" aria-hidden="true" />
-                    <span>Khóa Clipboard (BR-VIVA-01)</span>
+                    <span>Khóa Clipboard</span>
                   </div>
                   <p className="mt-1.5 text-ink-secondary text-xs leading-relaxed">
                     Mọi thao tác dán nội dung (Ctrl+V) bị vô hiệu hóa. Câu trả lời phải do
@@ -736,7 +736,7 @@ export const VivaSandboxPage: React.FC = () => {
                 aria-hidden="true"
               />
               <p className="leading-relaxed">
-                Phòng vấn đáp áp dụng quy chế khóa dán (BR-VIVA-01) để xác thực năng lực
+                Phòng vấn đáp áp dụng quy chế khóa dán để xác thực năng lực
                 thực chất. Bạn hãy tự gõ trực tiếp câu trả lời của mình vào khung bên dưới.
               </p>
             </div>

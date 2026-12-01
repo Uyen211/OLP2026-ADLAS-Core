@@ -207,7 +207,7 @@ export const GradeExportModal: React.FC<GradeExportModalProps> = ({
               <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" />
               <div className="space-y-1">
                 <p className="font-mm-mid text-sm font-semibold">
-                  Cảnh báo E-EXP-01: Còn {preview.missing_grade_students_count} sinh viên chưa đủ điểm thành phần
+                  Cảnh báo: Còn {preview.missing_grade_students_count} sinh viên chưa đủ điểm thành phần
                 </p>
                 <p className="font-mm-ui text-xs text-mm-heading">
                   Bảng điểm hiện tại chưa hoàn tất toàn bộ cột điểm theo Thông tư 08/2021/TT-BGDĐT. Bạn cần xác nhận bên dưới để tiếp tục xuất bản dự kiến.

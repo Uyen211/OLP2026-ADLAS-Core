@@ -56,7 +56,7 @@ export const CourseContextSwitcher: React.FC = () => {
       {open && (
         <div className="absolute left-0 top-full z-30 mt-2 w-80 overflow-hidden rounded-mm-card border border-mm-border bg-mm-bg p-2 shadow-mm-elevated">
           <div className="px-3 py-2 font-mm-ui text-xs font-medium text-mm-text-muted">
-            Ngữ cảnh môn học (BR-01)
+            Ngữ cảnh môn học
           </div>
           <div className="max-h-72 space-y-1 overflow-y-auto">
             {courseRoles.map((entry) => {

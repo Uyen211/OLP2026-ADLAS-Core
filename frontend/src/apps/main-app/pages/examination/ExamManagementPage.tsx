@@ -1077,7 +1077,7 @@ export const ExamManagementPage: React.FC = () => {
           <ConfirmModal
             open={Boolean(deletingQuestion)}
             title="Xóa câu hỏi khỏi ngân hàng?"
-            description="Nếu câu hỏi đã từng được chụp Snapshot vào đề thi, hệ thống sẽ thực hiện xóa mềm để bảo toàn lịch sử đề thi (BR-EXAM-01)."
+            description="Nếu câu hỏi đã từng được chụp Snapshot vào đề thi, hệ thống sẽ thực hiện xóa mềm để bảo toàn lịch sử đề thi."
             confirmLabel="Xác nhận xóa"
             danger
             loading={deletingQuestionLoading}

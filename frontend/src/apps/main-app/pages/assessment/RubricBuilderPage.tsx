@@ -283,7 +283,7 @@ export const RubricBuilderPage: React.FC = () => {
     if (isFrozen) {
       showToast(
         "error",
-        "E-RUB-02: Bảng Rubric đã bị đóng băng do đã có bài nộp của sinh viên."
+        "Bảng Rubric đã bị đóng băng do đã có bài nộp của sinh viên."
       );
       return;
     }
@@ -301,7 +301,7 @@ export const RubricBuilderPage: React.FC = () => {
 
     if (!isTotalExact) {
       setErrorBanner(
-        `E-RUB-01: Tổng điểm các tiêu chí phải đạt đúng 10.0 điểm (hiện tại ${totalPoints.toFixed(
+        `Tổng điểm các tiêu chí phải đạt đúng 10.0 điểm (hiện tại ${totalPoints.toFixed(
           1
         )} điểm).`
       );
@@ -487,7 +487,7 @@ export const RubricBuilderPage: React.FC = () => {
                   <span className="font-mono tabular-nums">{submissionCount}</span> bài nộp)
                 </p>
                 <p className="text-xs">
-                  Theo quy tắc nghiệp vụ BR-RUB-02 (E-RUB-02), bảng tiêu chí tự động chuyển sang chế độ chỉ đọc ngay khi có bài nộp đầu tiên nhằm đảm bảo công bằng đánh giá.
+                  Bảng tiêu chí tự động chuyển sang chế độ chỉ đọc ngay khi có bài nộp đầu tiên nhằm đảm bảo công bằng đánh giá.
                 </p>
               </div>
             </div>
@@ -525,7 +525,7 @@ export const RubricBuilderPage: React.FC = () => {
               ) : (
                 <div role="alert">
                   <Badge variant="danger" icon={<AlertCircle className="h-3.5 w-3.5" />}>
-                    E-RUB-01: Tổng điểm phải đúng 10.0 (
+                    Tổng điểm phải đúng 10.0 (
                     {totalPoints < 10
                       ? `còn thiếu ${(10 - totalPoints).toFixed(1)} điểm`
                       : `đang dư ${(totalPoints - 10).toFixed(1)} điểm`}

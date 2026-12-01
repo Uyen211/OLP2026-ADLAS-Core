@@ -250,7 +250,7 @@ export const ExamResultPage: React.FC = () => {
                       </>
                     ) : (
                       <p className="mt-1 text-xs">
-                        [E-REG-01] Đã hết thời hạn 48 giờ gửi đơn phúc khảo.
+                        Đã hết thời hạn 48 giờ gửi đơn phúc khảo.
                       </p>
                     )}
                   </div>
@@ -319,13 +319,13 @@ export const ExamResultPage: React.FC = () => {
                           title={
                             isRegradeOpen
                               ? "Gửi đơn phúc khảo câu hỏi này"
-                              : "Đã quá thời hạn 48 giờ phúc khảo (E-REG-01)"
+                              : "Đã quá thời hạn 48 giờ phúc khảo"
                           }
                           onClick={() => setRegradeTarget(q)}
                         >
                           {isRegradeOpen
                             ? "Gửi đơn phúc khảo"
-                            : "Quá hạn phúc khảo (E-REG-01)"}
+                            : "Quá hạn phúc khảo"}
                         </Button>
                       )}
                     </div>

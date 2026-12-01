@@ -33,7 +33,7 @@ export const RevokeSessionModal: React.FC<RevokeSessionModalProps> = ({
     setErrorMessage(null);
 
     if (!reason.trim()) {
-      setErrorMessage("Audit reason is required for security tracking (Rule BR-SYS-03).");
+      setErrorMessage("Audit reason is required for security tracking.");
       return;
     }
 
@@ -66,7 +66,7 @@ export const RevokeSessionModal: React.FC<RevokeSessionModalProps> = ({
           <div>
             <p className="font-semibold">Security Action Warning</p>
             <p className="text-xs text-amber-700 mt-1">
-              Revoking this session will invalidate the associated JWT token across all Kong Gateway edge proxies within 50ms (Rule BR-SYS-02). The user will be immediately logged out.
+              Revoking this session will invalidate the associated JWT token across all Kong Gateway edge proxies within 50ms. The user will be immediately logged out.
             </p>
           </div>
         </div>

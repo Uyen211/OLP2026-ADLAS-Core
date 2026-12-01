@@ -412,7 +412,7 @@ export const UserManagement: React.FC = () => {
           <div className="p-4 border-b border-[var(--border-subtle)] bg-sky-whisper">
             <p className="text-xs text-ink-secondary">
               Live token sessions issued by Auth Engine. Forced revocation sends instant
-              invalidation signal to Gateway edge proxies (Rule BR-SYS-02).
+              invalidation signal to Gateway edge proxies.
             </p>
           </div>
 

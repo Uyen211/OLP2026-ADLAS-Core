@@ -39,7 +39,7 @@ export const AddIpWhitelistModal: React.FC<AddIpWhitelistModalProps> = ({
 
     // Basic client validation (full validation on backend via ipaddress)
     if (!cleanCidr.includes("/")) {
-      setErrorMessage("Network block must include CIDR prefix length, e.g. 192.168.10.0/24 (Rule E-SYS-02).");
+      setErrorMessage("Network block must include CIDR prefix length, e.g. 192.168.10.0/24.");
       return;
     }
 
@@ -99,7 +99,7 @@ export const AddIpWhitelistModal: React.FC<AddIpWhitelistModalProps> = ({
             <Network className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
           </div>
           <p className="text-[11px] text-slate-500 mt-1">
-            Exam candidates will only be permitted to submit attempts from these verified hardware subnets (Rule BR-SYS-04).
+            Exam candidates will only be permitted to submit attempts from these verified hardware subnets.
           </p>
         </div>
 

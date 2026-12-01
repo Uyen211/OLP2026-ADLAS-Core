@@ -150,7 +150,7 @@ export const CreateQuizMatrixModal: React.FC<CreateQuizMatrixModalProps> = ({
     const diffMins = (untilDate.getTime() - fromDate.getTime()) / 60000;
     if (Number.isNaN(diffMins) || diffMins < timeLimitMins) {
       setBannerError(
-        "Khung giờ mở đề thi phải lớn hơn hoặc bằng thời lượng làm bài quy định (E-SEC-01)."
+        "Khung giờ mở đề thi phải lớn hơn hoặc bằng thời lượng làm bài quy định."
       );
       return;
     }
@@ -207,7 +207,7 @@ export const CreateQuizMatrixModal: React.FC<CreateQuizMatrixModalProps> = ({
     <MmModal
       open={open}
       title="Tạo đề thi theo Ma trận bốc đề Snapshot"
-      subtitle="Hệ thống sẽ đóng băng bản chụp câu hỏi bất biến ngay khi tạo đề (BR-EXAM-01)"
+      subtitle="Hệ thống sẽ đóng băng bản chụp câu hỏi bất biến ngay khi tạo đề"
       maxWidthClass="max-w-3xl"
       onClose={onClose}
       footer={

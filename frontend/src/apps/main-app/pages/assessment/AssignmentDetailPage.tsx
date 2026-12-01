@@ -1366,7 +1366,7 @@ export const AssignmentDetailPage: React.FC = () => {
                     )}
 
                     <div className="border-t border-[var(--border-subtle)] pt-3">
-                      <span className="text-[var(--ink-secondary)]">Quy định nộp trễ (BR-11):</span>
+                      <span className="text-[var(--ink-secondary)]">Quy định nộp trễ:</span>
                       <p className="mt-0.5 font-medium text-[var(--ink-primary)]">
                         Trừ{" "}
                         <span className="font-mono font-semibold tabular-nums">

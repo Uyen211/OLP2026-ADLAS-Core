@@ -115,7 +115,7 @@ export const QuizSecuritySettingsModal: React.FC<
     const diffMins = (untilDate.getTime() - fromDate.getTime()) / 60000;
     if (Number.isNaN(diffMins) || diffMins < timeLimitMins) {
       setBannerError(
-        "Khung giờ mở đề thi phải lớn hơn hoặc bằng thời lượng làm bài quy định (E-SEC-01)."
+        "Khung giờ mở đề thi phải lớn hơn hoặc bằng thời lượng làm bài quy định."
       );
       return;
     }
