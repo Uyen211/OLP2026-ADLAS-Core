@@ -117,7 +117,9 @@ export const MainApp: React.FC = () => {
     <div className="min-h-screen bg-[#F5FBFD] text-[#0F2236]">
       <ToastContainer />
       <TutorWidget />
+      <React.Suspense fallback={null}>
       <Routes>
+          <Route path="/register" element={<RegisterPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/mfa-verify" element={<MfaVerifyPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />

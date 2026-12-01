@@ -13,6 +13,9 @@ from app.modules.identity.schemas import (
     LoginRequest,
     LoginResponse,
     MeResponse,
+    MfaCodeRequest,
+    MfaSetupResponse,
+    MfaVerifyRequest,
     RefreshRequest,
     RegisterRequest,
     RegisterResponse,
@@ -147,3 +150,27 @@ async def first_password_change(
         current.user, payload.current_password, payload.new_password, payload.confirm_password
     )
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/mfa/verify", response_model=TokenResponse)
+async def verify_mfa(payload: MfaVerifyRequest, request: Request, db: AsyncSession = Depends(get_db)):
+    return await AuthService(db).verify_mfa(
+        payload.mfa_token, payload.code, _extract_client_ip(request), request.headers.get("user-agent"),
+    )
+
+
+@router.post("/mfa/setup", response_model=MfaSetupResponse)
+async def setup_mfa(current: CurrentUser = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    return await AuthService(db).setup_mfa(current.user)
+
+
+@router.post("/mfa/enable", status_code=204)
+async def enable_mfa(payload: MfaCodeRequest, current: CurrentUser = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    await AuthService(db).set_mfa(current.user, payload.code, enabled=True)
+    return Response(status_code=204)
+
+
+@router.post("/mfa/disable", status_code=204)
+async def disable_mfa(payload: MfaCodeRequest, current: CurrentUser = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    await AuthService(db).set_mfa(current.user, payload.code, enabled=False)
+    return Response(status_code=204)

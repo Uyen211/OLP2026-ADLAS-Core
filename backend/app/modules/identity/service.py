@@ -7,6 +7,7 @@ from collections import defaultdict, deque
 from datetime import datetime, timedelta, timezone
 from typing import Awaitable, Callable, Deque, Dict, List, Literal, Optional
 import uuid
+from fastapi import HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -30,11 +31,14 @@ from app.modules.identity.exceptions import (
     WeakPasswordException,
 )
 from app.modules.identity.repository import IdentityRepository
+from app.modules.identity.mfa_store import default_mfa_store
+from app.modules.identity.totp import build_otpauth_uri, generate_secret, verify_totp
 from app.modules.identity.schemas import (
     CourseRoleClaim,
     ForgotPasswordResponse,
     LoginResponse,
     MeResponse,
+    MfaSetupResponse,
     RegisterRequest,
     RegisterResponse,
     TokenResponse,
@@ -151,6 +155,7 @@ class AuthService:
             system_role=user.system_role,
             course_roles=course_roles,
             landing=resolve_landing(user.system_role, course_roles),
+            mfa_enabled=(await default_mfa_store.get_state(self.db, user.id)).enabled,
             force_password_change=bool(getattr(user, "force_password_change", False)),
         )
 
@@ -249,6 +254,9 @@ class AuthService:
         if not user.is_active:
             raise AccountDisabledException()
 
+        if user.locked_until and user.locked_until > datetime.now(timezone.utc):
+            raise HTTPException(status_code=423, detail="Account locked")
+
         if not verify_password(password, user.password_hash):
             self.ip_limiter.record_failure(client_ip)
             user.failed_login_count = (user.failed_login_count or 0) + 1
@@ -256,9 +264,21 @@ class AuthService:
             remaining = max(0, 5 - user.failed_login_count)
             raise InvalidCredentialsWithAttemptsException(remaining_attempts=remaining)
 
+
+
+        mfa = await default_mfa_store.get_state(self.db, user.id)
+        if mfa.enabled:
+            if not mfa.secret:
+                raise HTTPException(status_code=503, detail="MFA configuration unavailable")
+            pending = create_access_token(
+                subject=str(user.id),
+                claims={"type": "mfa_pending", "remember_me": remember_me},
+                expires_delta=timedelta(minutes=5),
+            )
+            return LoginResponse(requires_mfa=True, mfa_token=pending, expires_in=300)
+
         user.failed_login_count = 0
         await self.repo.record_login_attempt(user.id, success=True, client_ip=client_ip)
-
         tokens = await self._issue_token_pair(user, remember_me=remember_me, client_ip=client_ip, user_agent=user_agent)
         return LoginResponse(
             access_token=tokens.access_token,
@@ -409,3 +429,59 @@ class AuthService:
             raise UserCodeDuplicateException(user.user_code) from exc
         await self.db.refresh(user)
         return await self.get_me(user)
+
+
+    async def verify_mfa(
+        self, token: str, code: str, client_ip: Optional[str], user_agent: Optional[str],
+    ) -> TokenResponse:
+        claims = decode_access_token(token)
+        if not claims or claims.get("type") != "mfa_pending":
+            raise HTTPException(status_code=401, detail="Invalid MFA challenge")
+        user_id = uuid.UUID(claims["sub"])
+        jti = token_identifier(token, claims)
+        await self.db.execute(select(func.pg_advisory_xact_lock(
+            func.hashtextextended(f"identity-mfa:{user_id}", 0)
+        )))
+        user = await self.repo.get_by_id(user_id)
+        if user is None or not user.is_active or await self.repo.is_token_revoked(jti, token=token):
+            raise HTTPException(status_code=401, detail="Invalid MFA challenge")
+        now = datetime.now(timezone.utc)
+        if user.locked_until and user.locked_until > now:
+            raise HTTPException(status_code=423, detail="Account locked")
+        state = await default_mfa_store.get_state(self.db, user_id)
+        if not state.enabled or not state.secret or not verify_totp(state.secret, code):
+            user.failed_login_count = (user.failed_login_count or 0) + 1
+            if user.failed_login_count >= 5:
+                user.locked_until = now + timedelta(minutes=15)
+            await self.repo.record_login_attempt(user_id, success=False, client_ip=client_ip)
+            await self.db.commit()
+            raise HTTPException(status_code=401, detail="Invalid MFA code")
+        user.failed_login_count = 0
+        user.locked_until = None
+        await self.repo.persist_token_revocation(token, claims, reason="MFA challenge consumed")
+        return await self._issue_token_pair(
+            user, remember_me=bool(claims.get("remember_me")),
+            client_ip=client_ip, user_agent=user_agent,
+        )
+
+    async def setup_mfa(self, user: User) -> MfaSetupResponse:
+        if not await default_mfa_store.is_available(self.db):
+            raise HTTPException(status_code=503, detail="MFA storage unavailable")
+        if (await default_mfa_store.get_state(self.db, user.id)).enabled:
+            raise HTTPException(status_code=409, detail="MFA is already enabled")
+        secret = generate_secret()
+        await default_mfa_store.save_secret(self.db, user.id, secret=secret, enabled=False)
+        return MfaSetupResponse(
+            secret=secret, otpauth_uri=build_otpauth_uri(secret=secret, account_name=user.email, issuer="ADLAS"),
+        )
+
+    async def set_mfa(self, user: User, code: str, enabled: bool) -> None:
+        if not await default_mfa_store.is_available(self.db):
+            raise HTTPException(status_code=503, detail="MFA storage unavailable")
+        state = await default_mfa_store.get_state(self.db, user.id)
+        if not state.secret or not verify_totp(state.secret, code):
+            raise HTTPException(status_code=401, detail="Invalid MFA code")
+        if enabled:
+            await default_mfa_store.set_enabled(self.db, user.id, enabled=True)
+        else:
+            await default_mfa_store.clear_mfa(self.db, user.id)

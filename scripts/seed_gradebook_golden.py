@@ -12,6 +12,10 @@ import uuid
 from sqlalchemy import select
 
 from app.core.database import AsyncSessionLocal
+from app.core.security import hash_password
+from app.modules.assessment import models as _assessment_models  # noqa: F401
+from app.modules.examination import models as _examination_models  # noqa: F401
+from app.modules.identity.repository import IdentityRepository
 from app.modules.course.enums import ContextualRole, EnrollmentStatus
 from app.modules.course.models import Course, CourseEnrollment
 from app.modules.gradebook.models import (
@@ -19,6 +23,7 @@ from app.modules.gradebook.models import (
     Grade,
     GradebookColumn,
     GradebookGroup,
+    CourseGradebookCategory,
 )
 from app.modules.gradebook.service import GradebookService
 from app.modules.system.models import User
@@ -80,7 +85,7 @@ async def verify_gradebook_golden() -> dict[str, int | str]:
         return {"course": fixture["course_code"], "students": len(fixture["students"]), "columns": len(COLUMN_DEFS)}
 
 
-async def seed_gradebook_golden() -> dict[str, int | str]:
+async def seed_gradebook_golden(*, verify: bool = True) -> dict[str, int | str]:
     with open(FIXTURE_PATH, encoding="utf-8") as fixture_file:
         fixture = json.load(fixture_file)
 
@@ -105,6 +110,17 @@ async def seed_gradebook_golden() -> dict[str, int | str]:
             )
             db.add(course)
             await db.flush()
+
+        identity = IdentityRepository(db)
+        for number, case in enumerate(fixture["students"], start=1):
+            if await identity.get_by_email(case["email"]) is None:
+                await identity.create_user(
+                    email=case["email"],
+                    full_name=f"Demo Student {number}",
+                    password_hash=hash_password("StudentPass123!"),
+                    user_code=f"SV20260{number:02d}",
+                    system_role="USER",
+                )
 
         memberships = [(instructor, ContextualRole.INSTRUCTOR.value)]
         for case in fixture["students"]:
@@ -136,8 +152,18 @@ async def seed_gradebook_golden() -> dict[str, int | str]:
                 group = GradebookGroup(id=group_id, course_id=course_id, group_name=key)
                 db.add(group)
             group.group_name = key
-            group.category_scope = config["category_scope"]
-            group.weight_percent = config["weight_percent"]
+            group.category_scope = key
+            group.category_key = key
+            category = await db.get(CourseGradebookCategory, (course_id, key))
+            if category is None:
+                category = CourseGradebookCategory(
+                    course_id=course_id,
+                    category_key=key,
+                    display_order=("assignments", "attendance", "final", "midterm").index(key) + 1,
+                )
+                db.add(category)
+            category.weight_percent = config["weight_percent"]
+            group.weight_percent = 100
             group.distribution_mode = config["distribution_mode"]
             group.drop_lowest_count = config.get("drop_lowest_count", 0)
             group.is_hurdle = config.get("is_hurdle", False)
@@ -211,7 +237,7 @@ async def seed_gradebook_golden() -> dict[str, int | str]:
                 "is_provisional": breakdown.is_provisional,
                 "hurdle_status": "FAILED" if breakdown.hurdle_failed else "PASSED",
             }
-            if actual != expected:
+            if verify and actual != expected:
                 raise AssertionError(
                     f"Golden grade mismatch for {student.email}: expected={expected}, actual={actual}"
                 )

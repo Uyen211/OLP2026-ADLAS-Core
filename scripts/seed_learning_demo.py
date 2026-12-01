@@ -5,7 +5,6 @@
 
 import asyncio
 import os
-import subprocess
 import sys
 import uuid
 from datetime import UTC, date, datetime, timedelta
@@ -54,7 +53,7 @@ from app.modules.learning.models import (
     StudentCheckpointAttempt,
 )
 from scripts.synthetic_video import generate_synthetic_mp4
-from sqlalchemy import delete, select
+from sqlalchemy import select
 
 SEED_NS = uuid.UUID("a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d")
 
@@ -154,25 +153,6 @@ def _generate_real_docx(filepath: str, title: str, intro: str, steps: list[str])
     except ImportError:
         with open(filepath, "wb") as f:
             f.write(b"PK\x03\x04ADLAS Docx Placeholder - Run inside Docker to generate full DOCX")
-
-
-def _sync_to_docker_volume(materials_dir: str) -> None:
-    """Sync generated material files into running adlas-backend container volume if running on host."""
-    if os.path.exists("/app"):
-        return
-    try:
-        check = subprocess.run(
-            ["docker", "inspect", "-f", "{{.State.Running}}", "adlas-backend"],
-            capture_output=True,
-            text=True,
-            timeout=5,
-        )
-        if check.returncode == 0 and check.stdout.strip() == "true":
-            subprocess.run(["docker", "exec", "adlas-backend", "mkdir", "-p", "/app/uploads/materials"], check=True, timeout=5)
-            subprocess.run(["docker", "cp", f"{materials_dir}/.", "adlas-backend:/app/uploads/materials/"], check=True, timeout=15)
-            print("[SEED] Synced real material files to adlas-backend:/app/uploads/materials/")
-    except Exception as exc:
-        print(f"[SEED] Note: Could not auto-sync to Docker container ({exc}).")
 
 
 def _ensure_demo_files() -> dict[str, str]:
@@ -352,7 +332,6 @@ def _ensure_demo_files() -> dict[str, str]:
         generate_synthetic_mp4(fpath, title=v_title, duration_seconds=v_dur)
         paths[fname] = f"materials/{fname}"
 
-    _sync_to_docker_volume(materials_dir)
     return paths
 
 
@@ -383,24 +362,6 @@ async def _ensure_accounts(db) -> dict:
         "student1": student1,
         "student2": student2,
     }
-
-
-async def _cleanup_duplicate_template(db) -> None:
-    """Remove unused IT4409 TEMPLATE course so only unified active courses remain."""
-    tpl_stmt = select(Course).where(Course.course_code == "IT4409", Course.section_code == "TEMPLATE")
-    tpl = (await db.execute(tpl_stmt)).scalar_one_or_none()
-    if tpl is not None:
-        asg_count = (await db.execute(select(Assignment).where(Assignment.course_id == tpl.id))).scalars().first()
-        if asg_count is None:
-            await db.execute(delete(LearningMaterial).where(LearningMaterial.module_id.in_(
-                select(LearningModule.id).where(LearningModule.course_id == tpl.id)
-            )))
-            await db.execute(delete(LearningModule).where(LearningModule.course_id == tpl.id))
-            await db.execute(delete(LearningObjective).where(LearningObjective.course_id == tpl.id))
-            await db.execute(delete(CourseEnrollment).where(CourseEnrollment.course_id == tpl.id))
-            await db.delete(tpl)
-            await db.flush()
-            print("[SEED] Cleaned up duplicate IT4409 - TEMPLATE record.")
 
 
 async def _upsert_course_with_data(db, spec: dict, users: dict, file_paths: dict[str, str]) -> None:
@@ -1184,7 +1145,6 @@ async def seed_learning_demo() -> None:
 
     async with AsyncSessionLocal() as db:
         users = await _ensure_accounts(db)
-        await _cleanup_duplicate_template(db)
 
         print("[SEED] Synchronizing 3 unified courses (TV1 + TV2 + TV3 data)...")
         for spec in COURSE_SPECS:

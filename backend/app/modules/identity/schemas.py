@@ -59,6 +59,7 @@ class MeResponse(BaseModel):
     system_role: str
     course_roles: List[CourseRoleClaim] = Field(default_factory=list)
     landing: Literal["ADMIN_CONSOLE", "TEACHING", "LEARNING"]
+    mfa_enabled: bool = False
     force_password_change: bool = False
 
 
@@ -88,6 +89,9 @@ class LoginRequest(BaseModel):
 
 class LoginResponse(BaseModel):
     """Response from POST /api/v1/auth/login."""
+
+    requires_mfa: bool = False
+    mfa_token: Optional[str] = None
 
     access_token: Optional[str] = None
     refresh_token: Optional[str] = None
@@ -144,3 +148,17 @@ class FirstPasswordChangeRequest(BaseModel):
     current_password: str = Field(..., min_length=1, max_length=128)
     new_password: str = Field(..., min_length=8, max_length=128)
     confirm_password: str = Field(..., min_length=8, max_length=128)
+
+
+class MfaVerifyRequest(BaseModel):
+    mfa_token: str = Field(min_length=1, max_length=4096)
+    code: str = Field(pattern=r"^[0-9]{6}$")
+
+
+class MfaCodeRequest(BaseModel):
+    code: str = Field(pattern=r"^[0-9]{6}$")
+
+
+class MfaSetupResponse(BaseModel):
+    secret: str
+    otpauth_uri: str

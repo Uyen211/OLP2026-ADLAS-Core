@@ -46,7 +46,7 @@ async def seed_tv3_demo() -> None:
         print("Starting TV3 demo seed...")
 
         # 1. Fetch Course IT4409 and Users
-        course = (await db.execute(select(Course).where(Course.course_code == "IT4409").limit(1))).scalar_one_or_none()
+        course = (await db.execute(select(Course).where(Course.course_code == "IT4409", Course.section_code == "L01", Course.semester == "HK1-2026-2027"))).scalar_one_or_none()
         if not course:
             print("Error: Course IT4409 not found. Please run seed_course_demo.py first.")
             return

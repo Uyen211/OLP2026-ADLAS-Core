@@ -4,7 +4,7 @@
  */
 
 import React, { useCallback, useEffect, useState } from "react";
-import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import {
   Archive,
   ArrowDown,
@@ -19,7 +19,6 @@ import {
   FolderGit2,
   Lock,
   Plus,
-  Presentation,
   Save,
   Send,
   Target,
@@ -75,14 +74,11 @@ const STATUS_BADGE: Record<CourseStatus, { label: string; className: string }> =
   },
 };
 
-import { useSearchParams } from "react-router-dom";
 import { StudentDashboard } from "./StudentDashboard";
 
 export const CourseDetailPage: React.FC = () => {
   const { courseId = "" } = useParams<{ courseId: string }>();
   const [searchParams] = useSearchParams();
-  const location = useLocation();
-  const navigate = useNavigate();
   const me = useAuthStore((s) => s.me);
   const setActiveCourse = useCourseContextStore((s) => s.setActiveCourse);
 
@@ -96,7 +92,6 @@ export const CourseDetailPage: React.FC = () => {
   const [reviewingQuiz, setReviewingQuiz] = useState<QuizSummaryResponse | null>(null);
   const [securityQuiz, setSecurityQuiz] = useState<QuizSummaryResponse | null>(null);
   const [loading, setLoading] = useState(true);
-  const [searchParams, setSearchParams] = useSearchParams();
 
   // Syllabus state
   const [name, setName] = useState("");
@@ -280,56 +275,15 @@ export const CourseDetailPage: React.FC = () => {
     }
   };
 
-  const Layout = isInstructor ? TeacherLayout : StudentLayout;
-
-  const tabs: PillTabItem<DetailTab>[] = [
-    {
-      value: "syllabus",
-      label: "Đề cương",
-      icon: <BookOpen className="h-4 w-4" />,
-    },
-    {
-      value: "los",
-      label: "Chuẩn đầu ra",
-      count: course?.learning_objectives.length ?? 0,
-      icon: <Target className="h-4 w-4" />,
-    },
-    {
-      value: "materials",
-      label: "Học liệu & Bài giảng",
-      icon: <Presentation className="h-4 w-4" />,
-    },
-    {
-      value: "assignments",
-      label: "Bài tập & Đồ án",
-      count: assignments.length,
-      icon: <FileCheck2 className="h-4 w-4" />,
-    },
-    {
-      value: "roster",
-      label: "Danh sách lớp và Nhóm",
-      count: course?.student_count ?? 0,
-      icon: <Users className="h-4 w-4" />,
-    },
-  ];
-
+  const tabs: DetailTab[] = ["syllabus", "los", "materials", "assignments", "roster"];
   const showOverview = !isInstructor && course?.my_role === "STUDENT";
   if (showOverview) {
-    tabs.unshift({ value: "overview", label: "Tổng quan" });
+    tabs.unshift("overview");
   }
   const requestedTab = searchParams.get("tab");
   const activeTab = searchParams.has("tutorMaterial")
     ? "materials"
-    : tabs.find((tab) => tab.value === requestedTab)?.value ?? (showOverview ? "overview" : "syllabus");
-  const setActiveTab = (tab: DetailTab) => {
-    setSearchParams((params) => {
-      const next = new URLSearchParams(params);
-      next.delete("tutorMaterial");
-      next.set("tab", tab);
-      return next;
-    });
-  };
-
+    : tabs.find((tab) => tab === requestedTab) ?? (showOverview ? "overview" : "syllabus");
   const statusConfirmCopy: Record<CourseStatus, { title: string; desc: string }> = {
     PUBLISHED: {
       title: "Xuất bản môn học?",

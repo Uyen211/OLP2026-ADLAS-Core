@@ -1,0 +1,2 @@
+# Preserve the exact bytes recorded by the migration runner.
+infra/database/migrations/0020_tv2_learning_schema.sql -text

@@ -105,3 +105,14 @@ def build_error_payload(code: str, message: str, extra: Optional[Dict[str, Any]]
     if extra:
         payload.update(extra)
     return payload
+
+
+class MfaStoreUnavailableException(ADLASException):
+    """MFA storage is unavailable for this database."""
+
+    def __init__(self):
+        super().__init__(
+            code="E-MFA-UNAVAILABLE",
+            detail="Kho luu tru MFA chua duoc khoi tao trong co so du lieu.",
+            status_code=status.HTTP_409_CONFLICT,
+        )

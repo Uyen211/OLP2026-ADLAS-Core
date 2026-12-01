@@ -215,11 +215,7 @@ export async function httpRawRequest(
         method: options.method ?? "GET",
         headers,
         signal: options.signal,
-        body: options.formData
-          ? options.formData
-          : options.body !== undefined
-            ? JSON.stringify(options.body)
-            : undefined,
+        body: bodyPayload,
       });
     } catch (error) {
       if (options.signal?.aborted) throw error;
