@@ -6,7 +6,9 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   ArrowRight,
   BookOpen,
+  Compass,
   Copy,
+  Flame,
   KeyRound,
   Plus,
   Search,
@@ -43,6 +45,13 @@ const STATUS_LABELS: Record<CourseStatus, { label: string; variant: BadgeVariant
   ENROLLMENT_CLOSED: { label: "Đóng ghi danh", variant: "warning" },
   ARCHIVED: { label: "Đã lưu trữ", variant: "neutral" },
 };
+
+const CARD_ACCENTS = [
+  "bg-[var(--color-solar)]",
+  "bg-[var(--color-cerulean)]",
+  "bg-[var(--color-sunshine)]",
+  "bg-[var(--color-teal-accent)]",
+];
 
 export const CourseListPage: React.FC = () => {
   const navigate = useNavigate();
@@ -149,6 +158,17 @@ export const CourseListPage: React.FC = () => {
     };
   }, [courses]);
 
+  const studentPulse = useMemo(() => {
+    const activeLearning = courses.filter((c) => !c.is_template && c.status === "PUBLISHED");
+    const totalCredits = activeLearning.reduce((sum, c) => sum + (c.credits || 0), 0);
+    const totalLos = activeLearning.reduce((sum, c) => sum + (c.lo_count || 0), 0);
+    return {
+      courseCount: activeLearning.length,
+      totalCredits,
+      totalLos,
+    };
+  }, [courses]);
+
   const handleOpenCourse = (course: CourseSummary) => {
     setActiveCourse({
       courseId: course.id,
@@ -167,8 +187,17 @@ export const CourseListPage: React.FC = () => {
           title="Khóa học của tôi"
           description={
             canCreateCourse
-              ? "Quản lý lớp học phần, đề cương chuẩn đầu ra, khảo thí và sổ điểm."
-              : "Theo dõi tiến độ môn học, điểm danh, bài tập sắp hạn và bảng điểm cá nhân."
+              ? "Khởi tạo học phần, thiết kế chuẩn đầu ra và dẫn dắt hành trình học tập."
+              : "Khám phá bài học, theo dõi cột mốc chuẩn đầu ra và hoàn thành nhiệm vụ mỗi ngày."
+          }
+          badge={
+            !loading && !isFirstRun ? (
+              <Badge variant="sunshine" icon={<Flame className="w-3.5 h-3.5" />}>
+                {canCreateCourse
+                  ? `${teachingPulse.activeCount} lớp đang mở`
+                  : `${studentPulse.courseCount} môn đang học`}
+              </Badge>
+            ) : undefined
           }
           actions={
             canCreateCourse ? (
@@ -207,14 +236,19 @@ export const CourseListPage: React.FC = () => {
             {isFirstRun && (
               <section
                 aria-label="Khởi đầu cùng ADLAS"
-                className="relative rounded-[var(--radius-xl)] bg-[var(--color-sky-mist)] border border-[var(--border-sky)] p-5 sm:p-6 overflow-hidden"
+                className="relative rounded-[var(--radius-xl)] bg-[var(--color-sky-ice)]/65 border border-[var(--border-sky)] p-5 sm:p-6 overflow-hidden"
               >
-                <div className="relative rounded-[var(--radius-lg)] bg-[var(--color-canvas)] border border-[var(--border-default)] p-6 sm:p-7 shadow-[var(--shadow-xs)] flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+                {/* Playful geometric corner accent */}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -right-8 -top-8 w-36 h-36 rounded-full bg-[var(--color-sunshine)]/35"
+                />
+                <div className="relative rounded-[var(--radius-lg)] bg-[var(--color-canvas)] border border-[var(--border-default)] p-6 sm:p-7 shadow-[var(--shadow-sm)] flex flex-col sm:flex-row sm:items-center justify-between gap-6">
                   <div className="space-y-3 max-w-[60ch]">
                     <span className="hand-note -rotate-1">
                       {canCreateCourse
                         ? "Sẵn sàng mở lớp học kỳ mới!"
-                        : "Bắt đầu hành trình học tập mới!"}
+                        : "Bắt đầu hành trình khám phá!"}
                     </span>
                     <h2 className="font-display text-2xl sm:text-[26px] font-bold tracking-[-0.02em] leading-[1.2] text-[var(--ink-primary)]">
                       {canCreateCourse
@@ -224,7 +258,7 @@ export const CourseListPage: React.FC = () => {
                     <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
                       {canCreateCourse
                         ? "Tạo lớp học mới hoặc nhân bản từ môn học mẫu có sẵn đề cương chuẩn đầu ra (LO) và bộ tiêu chí chấm điểm."
-                        : "Nhập mã tham gia do giảng viên cung cấp để truy cập đề cương, lịch nộp bài tập, điểm danh và bảng điểm cá nhân."}
+                        : "Nhập mã tham gia do giảng viên cung cấp để mở khóa đề cương, bài tập tương tác và bảng điểm cá nhân."}
                     </p>
                     <div className="flex flex-wrap items-center gap-3 pt-1">
                       {canCreateCourse ? (
@@ -257,121 +291,169 @@ export const CourseListPage: React.FC = () => {
                   </div>
                   <div
                     aria-hidden="true"
-                    className="hidden sm:flex shrink-0 w-16 h-16 rounded-[var(--radius-full)] bg-[var(--color-sunshine)] text-[var(--ink-primary)] items-center justify-center shadow-[var(--shadow-xs)] -rotate-6"
+                    className="hidden sm:flex shrink-0 w-20 h-20 rounded-[var(--radius-full)] bg-[var(--color-sunshine)] text-[var(--ink-primary)] items-center justify-center shadow-[var(--shadow-xs)] -rotate-6 border-2 border-[var(--color-canvas)]"
                   >
-                    <Sun className="w-8 h-8" />
+                    <Sun className="w-9 h-9" />
                   </div>
                 </div>
               </section>
             )}
 
-            {/* Dominant Active Course Card (L3 Elevated White + Sky Whisper Metrics Strip) */}
+            {/* Color-Blocked Solar Pop Featured Journey Card */}
             {!loading && !error && leadCourse && (
               <section
                 aria-label={canCreateCourse ? "Nhịp lớp học" : "Tiếp tục học tập"}
-                className="rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--color-canvas)] shadow-[var(--shadow-xs)] overflow-hidden"
+                className="relative rounded-[var(--radius-xl)] bg-[var(--color-sky-ice)]/55 border border-[var(--border-sky)] p-3 sm:p-4 overflow-hidden"
               >
-                <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
-                  <div className="p-5 sm:p-6 space-y-4">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Badge
-                        variant="sunshine"
-                        icon={<Sparkles className="w-3.5 h-3.5" />}
-                      >
-                        {canCreateCourse ? "Nhịp lớp học" : "Tiếp tục học tập"}
-                      </Badge>
-                      <Badge variant={STATUS_LABELS[leadCourse.status].variant}>
-                        {STATUS_LABELS[leadCourse.status].label}
-                      </Badge>
+                {/* Restrained geometric sun stamp */}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none hidden sm:flex absolute right-6 top-5 w-11 h-11 rounded-full bg-[var(--color-sunshine)] text-[var(--ink-primary)] items-center justify-center shadow-[var(--shadow-xs)] rotate-6 z-10"
+                >
+                  <Compass className="w-5 h-5" />
+                </div>
+
+                <div className="rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--color-canvas)] shadow-[var(--shadow-sm)] overflow-hidden">
+                  <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
+                    <div className="p-5 sm:p-6 space-y-4">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge
+                          variant="sunshine"
+                          icon={<Sparkles className="w-3.5 h-3.5" />}
+                        >
+                          {canCreateCourse ? "Nhịp lớp học" : "Tiếp tục học tập"}
+                        </Badge>
+                        <Badge variant={STATUS_LABELS[leadCourse.status].variant}>
+                          {STATUS_LABELS[leadCourse.status].label}
+                        </Badge>
+                        <span className="hand-note text-lg -rotate-1 ml-1 hidden sm:inline-block">
+                          {canCreateCourse ? "Lớp học trọng tâm!" : "Giữ vững phong độ!"}
+                        </span>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <p
+                          translate="no"
+                          className="font-mono text-xs font-medium text-[var(--ink-secondary)] tabular-nums"
+                        >
+                          {leadCourse.course_code} · {leadCourse.section_code} · {leadCourse.semester}
+                        </p>
+                        <h2 className="font-display text-xl sm:text-2xl font-bold tracking-[-0.02em] text-[var(--ink-primary)] leading-snug">
+                          {leadCourse.name}
+                        </h2>
+                      </div>
+
+                      {/* Tangible Learning Journey / LO Milestone Strip */}
+                      <div className="rounded-[var(--radius-md)] bg-[var(--color-sky-whisper)] border border-[var(--border-subtle)] p-3 space-y-2">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="font-semibold text-[var(--ink-primary)] inline-flex items-center gap-1.5">
+                            <Target className="w-3.5 h-3.5 text-[var(--ink-solar-text)]" aria-hidden="true" />
+                            Lộ trình chuẩn đầu ra (LO)
+                          </span>
+                          <span className="font-mono font-semibold text-[var(--ink-primary)] tabular-nums">
+                            {leadCourse.lo_count} cột mốc
+                          </span>
+                        </div>
+                        <div
+                          className="grid gap-1.5"
+                          style={{
+                            gridTemplateColumns: `repeat(${Math.min(Math.max(leadCourse.lo_count, 3), 6)}, minmax(0, 1fr))`,
+                          }}
+                          aria-hidden="true"
+                        >
+                          {Array.from({
+                            length: Math.min(Math.max(leadCourse.lo_count, 3), 6),
+                          }).map((_, idx) => (
+                            <span
+                              key={idx}
+                              className={`h-2 rounded-[var(--radius-pill)] ${
+                                idx === 0
+                                  ? "bg-[var(--color-solar)]"
+                                  : idx === 1
+                                  ? "bg-[var(--color-sunshine)]"
+                                  : "bg-[var(--color-sky-ice)]"
+                              }`}
+                            />
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                        <Button
+                          variant="primary"
+                          rightIcon={<ArrowRight className="w-4 h-4" />}
+                          onClick={() => handleOpenCourse(leadCourse)}
+                        >
+                          {canCreateCourse ? "Mở không gian giảng dạy" : "Tiếp tục học"}
+                        </Button>
+                        <Button
+                          variant="secondary"
+                          onClick={() => navigate(`/courses/${leadCourse.id}/assignments`)}
+                        >
+                          {canCreateCourse ? "Xem bài tập & chấm điểm" : "Xem bài tập sắp hạn"}
+                        </Button>
+                      </div>
                     </div>
 
-                    <div className="space-y-1.5">
-                      <p
-                        translate="no"
-                        className="font-mono text-xs font-medium text-[var(--ink-secondary)] tabular-nums"
-                      >
-                        {leadCourse.course_code} · {leadCourse.section_code} · {leadCourse.semester}
-                      </p>
-                      <h2 className="font-display text-xl sm:text-2xl font-bold tracking-[-0.02em] text-[var(--ink-primary)] leading-snug">
-                        {leadCourse.name}
-                      </h2>
+                    {/* Secondary Context Strip (Sky Mist L2) */}
+                    <div className="border-t lg:border-t-0 lg:border-l border-[var(--border-sky)] bg-[var(--color-sky-mist)]/65 p-5 sm:p-6 flex flex-col justify-between gap-4">
+                      {canCreateCourse ? (
+                        <>
+                          <p className="text-xs font-semibold uppercase tracking-wider text-[var(--ink-secondary)]">
+                            Tổng quan giảng dạy hiện tại
+                          </p>
+                          <dl className="grid grid-cols-2 gap-3">
+                            <div className="rounded-[var(--radius-md)] bg-[var(--color-canvas)] border border-[var(--border-sky)] p-3">
+                              <dt className="text-xs text-[var(--ink-secondary)]">Lớp đang mở</dt>
+                              <dd className="mt-1 font-display text-2xl font-bold text-[var(--ink-primary)] tabular-nums">
+                                {teachingPulse.activeCount}
+                              </dd>
+                            </div>
+                            <div className="rounded-[var(--radius-md)] bg-[var(--color-canvas)] border border-[var(--border-sky)] p-3">
+                              <dt className="text-xs text-[var(--ink-secondary)]">Sinh viên</dt>
+                              <dd className="mt-1 font-display text-2xl font-bold text-[var(--ink-primary)] tabular-nums">
+                                {teachingPulse.totalStudents}
+                              </dd>
+                            </div>
+                            <div className="rounded-[var(--radius-md)] bg-[var(--color-canvas)] border border-[var(--border-subtle)] p-3">
+                              <dt className="text-xs text-[var(--ink-secondary)]">Chuẩn đầu ra</dt>
+                              <dd className="mt-1 font-mono text-lg font-semibold text-[var(--ink-primary)] tabular-nums">
+                                {teachingPulse.totalLos} LO
+                              </dd>
+                            </div>
+                            <div className="rounded-[var(--radius-md)] bg-[var(--color-canvas)] border border-[var(--border-subtle)] p-3">
+                              <dt className="text-xs text-[var(--ink-secondary)]">Lớp bản nháp</dt>
+                              <dd className="mt-1 font-mono text-lg font-semibold text-[var(--ink-primary)] tabular-nums">
+                                {teachingPulse.draftCount}
+                              </dd>
+                            </div>
+                          </dl>
+                        </>
+                      ) : (
+                        <>
+                          <p className="text-xs font-semibold uppercase tracking-wider text-[var(--ink-secondary)]">
+                            Hành trình học kỳ này
+                          </p>
+                          <dl className="grid grid-cols-2 gap-3">
+                            <div className="rounded-[var(--radius-md)] bg-[var(--color-canvas)] border border-[var(--border-sky)] p-3">
+                              <dt className="text-xs text-[var(--ink-secondary)]">Tín chỉ môn này</dt>
+                              <dd className="mt-1 font-display text-2xl font-bold text-[var(--ink-primary)] tabular-nums">
+                                {leadCourse.credits}
+                              </dd>
+                            </div>
+                            <div className="rounded-[var(--radius-md)] bg-[var(--color-canvas)] border border-[var(--border-sky)] p-3">
+                              <dt className="text-xs text-[var(--ink-secondary)]">Tổng LO đang học</dt>
+                              <dd className="mt-1 font-display text-2xl font-bold text-[var(--ink-primary)] tabular-nums">
+                                {studentPulse.totalLos} LO
+                              </dd>
+                            </div>
+                          </dl>
+                          <p className="text-xs leading-5 text-[var(--ink-secondary)]">
+                            Mở không gian môn học để khám phá đề cương, bài tập tương tác và phản hồi từ giảng viên.
+                          </p>
+                        </>
+                      )}
                     </div>
-
-                    <div className="flex flex-wrap items-center gap-2.5 pt-1">
-                      <Button
-                        variant="primary"
-                        rightIcon={<ArrowRight className="w-4 h-4" />}
-                        onClick={() => handleOpenCourse(leadCourse)}
-                      >
-                        {canCreateCourse ? "Mở không gian giảng dạy" : "Tiếp tục học"}
-                      </Button>
-                      <Button
-                        variant="secondary"
-                        onClick={() => navigate(`/courses/${leadCourse.id}/assignments`)}
-                      >
-                        {canCreateCourse ? "Xem bài tập & chấm điểm" : "Xem bài tập sắp hạn"}
-                      </Button>
-                    </div>
-                  </div>
-
-                  {/* Secondary Context Strip (Sky Whisper L1) */}
-                  <div className="border-t lg:border-t-0 lg:border-l border-[var(--border-sky)] bg-[var(--color-sky-whisper)] p-5 sm:p-6 flex flex-col justify-between gap-4">
-                    {canCreateCourse ? (
-                      <>
-                        <p className="text-xs font-semibold uppercase tracking-wider text-[var(--ink-secondary)]">
-                          Tổng quan giảng dạy hiện tại
-                        </p>
-                        <dl className="grid grid-cols-2 gap-4">
-                          <div>
-                            <dt className="text-xs text-[var(--ink-secondary)]">Lớp đang mở</dt>
-                            <dd className="mt-1 font-display text-2xl font-bold text-[var(--ink-primary)] tabular-nums">
-                              {teachingPulse.activeCount}
-                            </dd>
-                          </div>
-                          <div>
-                            <dt className="text-xs text-[var(--ink-secondary)]">Sinh viên theo học</dt>
-                            <dd className="mt-1 font-display text-2xl font-bold text-[var(--ink-primary)] tabular-nums">
-                              {teachingPulse.totalStudents}
-                            </dd>
-                          </div>
-                          <div>
-                            <dt className="text-xs text-[var(--ink-secondary)]">Chuẩn đầu ra (LO)</dt>
-                            <dd className="mt-1 font-mono text-lg font-semibold text-[var(--ink-primary)] tabular-nums">
-                              {teachingPulse.totalLos}
-                            </dd>
-                          </div>
-                          <div>
-                            <dt className="text-xs text-[var(--ink-secondary)]">Lớp bản nháp</dt>
-                            <dd className="mt-1 font-mono text-lg font-semibold text-[var(--ink-primary)] tabular-nums">
-                              {teachingPulse.draftCount}
-                            </dd>
-                          </div>
-                        </dl>
-                      </>
-                    ) : (
-                      <>
-                        <p className="text-xs font-semibold uppercase tracking-wider text-[var(--ink-secondary)]">
-                          Thông tin học phần trọng tâm
-                        </p>
-                        <dl className="grid grid-cols-2 gap-4">
-                          <div>
-                            <dt className="text-xs text-[var(--ink-secondary)]">Tín chỉ</dt>
-                            <dd className="mt-1 font-display text-2xl font-bold text-[var(--ink-primary)] tabular-nums">
-                              {leadCourse.credits}
-                            </dd>
-                          </div>
-                          <div>
-                            <dt className="text-xs text-[var(--ink-secondary)]">Chuẩn đầu ra</dt>
-                            <dd className="mt-1 font-display text-2xl font-bold text-[var(--ink-primary)] tabular-nums">
-                              {leadCourse.lo_count} LO
-                            </dd>
-                          </div>
-                        </dl>
-                        <p className="text-xs leading-5 text-[var(--ink-secondary)]">
-                          Theo dõi đề cương, lịch nộp bài và phản hồi giảng viên ngay trong không gian môn học.
-                        </p>
-                      </>
-                    )}
                   </div>
                 </div>
               </section>
@@ -435,7 +517,7 @@ export const CourseListPage: React.FC = () => {
               </div>
             )}
 
-            {/* Course Directory Grid */}
+            {/* Interactive Course Directory Grid */}
             <section aria-label="Danh sách môn học" className="min-w-0">
               {loading ? (
                 <LoadingState label="Đang tải danh sách môn học…" rows={4} />
@@ -458,8 +540,11 @@ export const CourseListPage: React.FC = () => {
                 )
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {filteredCourses.map((course) => {
+                  {filteredCourses.map((course, idx) => {
                     const statusMeta = STATUS_LABELS[course.status];
+                    const accentBar = course.is_template
+                      ? "bg-[var(--color-sunshine)]"
+                      : CARD_ACCENTS[idx % CARD_ACCENTS.length];
                     return (
                       <article
                         key={course.id}
@@ -472,53 +557,67 @@ export const CourseListPage: React.FC = () => {
                         }}
                         tabIndex={0}
                         role="button"
-                        className={`group flex flex-col justify-between min-h-[184px] rounded-[var(--radius-lg)] border p-5 text-left shadow-[var(--shadow-xs)] transition-[border-color,box-shadow,transform] duration-[var(--duration-button)] ease-[var(--ease-out)] cursor-pointer hover:shadow-[var(--shadow-sm)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] focus-visible:outline-offset-2 ${
+                        className={`group relative flex flex-col justify-between min-h-[196px] rounded-[var(--radius-lg)] border overflow-hidden text-left shadow-[var(--shadow-xs)] transition-[transform,border-color,box-shadow] duration-[var(--duration-button)] ease-[var(--ease-out)] cursor-pointer hover:-translate-y-0.5 hover:shadow-[var(--shadow-md)] active:scale-[0.985] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] focus-visible:outline-offset-2 ${
                           course.is_template
                             ? "bg-[var(--color-sky-mist)]/60 border-[var(--border-sky)] hover:border-[var(--color-cerulean)]"
                             : "bg-[var(--color-canvas)] border-[var(--border-subtle)] hover:border-[var(--color-cerulean)]"
                         }`}
                       >
-                        <div className="space-y-3">
-                          <div className="flex items-start justify-between gap-2">
-                            <span
-                              translate="no"
-                              className="inline-flex items-center px-2.5 py-0.5 rounded-[var(--radius-sm)] bg-[var(--color-sky-whisper)] border border-[var(--border-sky)] font-mono text-xs font-medium text-[var(--ink-primary)] tabular-nums"
-                            >
-                              {course.course_code} · {course.section_code}
-                            </span>
-                            <div className="flex items-center gap-1.5">
-                              {course.is_template && (
-                                <Badge variant="sunshine">Môn mẫu</Badge>
-                              )}
-                              <Badge variant={statusMeta.variant}>{statusMeta.label}</Badge>
+                        {/* Colorful top ribbon */}
+                        <div className={`h-1.5 w-full ${accentBar}`} aria-hidden="true" />
+
+                        <div className="p-5 flex-1 flex flex-col justify-between gap-4">
+                          <div className="space-y-3">
+                            <div className="flex items-start justify-between gap-2">
+                              <span
+                                translate="no"
+                                className="inline-flex items-center px-2.5 py-0.5 rounded-[var(--radius-sm)] bg-[var(--color-sky-whisper)] border border-[var(--border-sky)] font-mono text-xs font-medium text-[var(--ink-primary)] tabular-nums"
+                              >
+                                {course.course_code} · {course.section_code}
+                              </span>
+                              <div className="flex items-center gap-1.5">
+                                {course.is_template && (
+                                  <Badge variant="sunshine">Môn mẫu</Badge>
+                                )}
+                                <Badge variant={statusMeta.variant}>{statusMeta.label}</Badge>
+                              </div>
+                            </div>
+
+                            <div>
+                              <h3 className="font-display text-base sm:text-lg font-semibold text-[var(--ink-primary)] group-hover:text-[var(--color-sky-link)] line-clamp-2 transition-colors duration-[var(--duration-hover)]">
+                                {course.name}
+                              </h3>
+                              <p className="text-xs text-[var(--ink-secondary)] mt-1 font-mono tabular-nums">
+                                {course.semester} · {course.credits} tín chỉ
+                              </p>
                             </div>
                           </div>
 
-                          <div>
-                            <h3 className="font-display text-base sm:text-lg font-semibold text-[var(--ink-primary)] group-hover:text-[var(--color-sky-link)] line-clamp-2 transition-colors duration-[var(--duration-hover)]">
-                              {course.name}
-                            </h3>
-                            <p className="text-xs text-[var(--ink-secondary)] mt-1 font-mono tabular-nums">
-                              {course.semester} · {course.credits} tín chỉ
-                            </p>
+                          <div className="pt-3 border-t border-[var(--border-subtle)] flex items-center justify-between text-xs font-medium text-[var(--ink-secondary)]">
+                            <div className="flex items-center gap-3.5">
+                              <span className="inline-flex items-center gap-1.5 font-mono tabular-nums">
+                                <Users
+                                  className="w-3.5 h-3.5 text-[var(--color-sky-link)]"
+                                  aria-hidden="true"
+                                />
+                                {course.student_count} SV
+                              </span>
+                              <span className="inline-flex items-center gap-1.5 font-mono tabular-nums">
+                                <Target
+                                  className="w-3.5 h-3.5 text-[var(--ink-solar-text)]"
+                                  aria-hidden="true"
+                                />
+                                {course.lo_count} LO
+                              </span>
+                            </div>
+                            <span className="inline-flex items-center gap-1 font-semibold text-[var(--ink-primary)] group-hover:text-[var(--color-sky-link)] transition-colors">
+                              <span>Vào lớp</span>
+                              <ArrowRight
+                                className="w-3.5 h-3.5 transition-transform duration-[var(--duration-hover)] group-hover:translate-x-0.5"
+                                aria-hidden="true"
+                              />
+                            </span>
                           </div>
-                        </div>
-
-                        <div className="mt-4 pt-3 border-t border-[var(--border-subtle)] flex items-center justify-between text-xs font-medium text-[var(--ink-secondary)]">
-                          <span className="inline-flex items-center gap-1.5 font-mono tabular-nums">
-                            <Users
-                              className="w-3.5 h-3.5 text-[var(--color-sky-link)]"
-                              aria-hidden="true"
-                            />
-                            {course.student_count} SV
-                          </span>
-                          <span className="inline-flex items-center gap-1.5 font-mono tabular-nums">
-                            <Target
-                              className="w-3.5 h-3.5 text-[var(--ink-solar-text)]"
-                              aria-hidden="true"
-                            />
-                            {course.lo_count} LO
-                          </span>
                         </div>
                       </article>
                     );
