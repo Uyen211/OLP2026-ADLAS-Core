@@ -13,6 +13,16 @@ export const NotificationsButton: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [feedError, setFeedError] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
+  const closeTimerRef = useRef<number | null>(null);
+
+  const clearCloseTimer = useCallback(() => {
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => clearCloseTimer, [clearCloseTimer]);
 
   const refresh = useCallback(async () => {
     setFeedError(false);
@@ -74,13 +84,34 @@ export const NotificationsButton: React.FC = () => {
     }
   };
 
+  const handleMouseEnter = () => {
+    clearCloseTimer();
+    if (!open) {
+      setOpen(true);
+      void refresh();
+    }
+  };
+
+  const handleMouseLeave = () => {
+    clearCloseTimer();
+    closeTimerRef.current = window.setTimeout(() => {
+      setOpen(false);
+    }, 180);
+  };
+
   return (
-    <div ref={containerRef} className="relative">
+    <div
+      ref={containerRef}
+      className="relative"
+      onMouseEnter={handleMouseEnter}
+      onMouseLeave={handleMouseLeave}
+    >
       <button
         type="button"
         aria-label={`Thông báo${unreadCount ? `, ${unreadCount} chưa đọc` : ""}`}
         aria-expanded={open}
         onClick={() => {
+          clearCloseTimer();
           setOpen((value) => !value);
           if (!open) void refresh();
         }}

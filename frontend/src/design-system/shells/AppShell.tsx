@@ -25,6 +25,7 @@ import { useAuthStore } from "../../stores/authStore";
 import { useCourseContextStore } from "../../stores/courseContextStore";
 import { authService } from "../../services/authService";
 import { NotificationsButton } from "../../apps/main-app/layouts/NotificationsButton";
+import { Button, Dialog } from "../../components/ui";
 
 export interface BreadcrumbItem {
   label: string;
@@ -60,6 +61,8 @@ export const AppShell: React.FC<AppShellProps> = ({
   const location = useLocation();
   const navigate = useNavigate();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [logoutModalOpen, setLogoutModalOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
 
   const me = useAuthStore((s) => s.me);
   const clearSession = useAuthStore((s) => s.clearSession);
@@ -358,7 +361,7 @@ export const AppShell: React.FC<AppShellProps> = ({
         </Link>
         <button
           type="button"
-          onClick={handleLogout}
+          onClick={() => setLogoutModalOpen(true)}
           className="btn-tactile w-full flex items-center justify-center gap-2 px-3 py-2 rounded-[var(--radius-md)] text-xs font-semibold text-[var(--status-danger)] bg-[var(--status-danger-bg)] border border-[var(--status-danger-border)] hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] focus-visible:outline-offset-2"
         >
           <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
@@ -493,6 +496,50 @@ export const AppShell: React.FC<AppShellProps> = ({
           </button>
         </nav>
       </div>
+
+      <Dialog
+        isOpen={logoutModalOpen}
+        onClose={() => !loggingOut && setLogoutModalOpen(false)}
+        title="Xác nhận đăng xuất"
+        subtitle="Phiên làm việc hiện tại của bạn sẽ kết thúc."
+        maxWidth="sm"
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={loggingOut}
+              onClick={() => setLogoutModalOpen(false)}
+            >
+              Hủy bỏ
+            </Button>
+            <Button
+              variant="danger"
+              size="sm"
+              loading={loggingOut}
+              onClick={async () => {
+                setLoggingOut(true);
+                try {
+                  await handleLogout();
+                } finally {
+                  setLoggingOut(false);
+                  setLogoutModalOpen(false);
+                }
+              }}
+            >
+              Đăng xuất
+            </Button>
+          </>
+        }
+      >
+        <p className="text-sm text-[var(--ink-secondary)]">
+          Bạn có chắc chắn muốn đăng xuất khỏi tài khoản{" "}
+          <strong className="text-[var(--ink-primary)]">
+            {me?.full_name || "hiện tại"}
+          </strong>{" "}
+          không?
+        </p>
+      </Dialog>
     </div>
   );
 };

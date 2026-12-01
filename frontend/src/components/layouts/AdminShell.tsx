@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import { useAuthStore } from "../../stores/authStore";
 import { authService } from "../../services/authService";
-import { Badge } from "../ui";
+import { Badge, Button, Dialog } from "../ui";
 
 export interface AdminShellProps {
   children: React.ReactNode;
@@ -67,6 +67,8 @@ export const AdminShell: React.FC<AdminShellProps> = ({ children }) => {
   const location = useLocation();
   const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [logoutModalOpen, setLogoutModalOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
 
   const me = useAuthStore((s) => s.me);
   const clearSession = useAuthStore((s) => s.clearSession);
@@ -163,7 +165,7 @@ export const AdminShell: React.FC<AdminShellProps> = ({ children }) => {
         </Link>
         <button
           type="button"
-          onClick={handleLogout}
+          onClick={() => setLogoutModalOpen(true)}
           className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-[var(--radius-md)] text-xs font-semibold text-semantic-danger bg-semantic-danger-bg border border-[var(--status-danger-border)] hover:opacity-90 transition-opacity"
         >
           <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
@@ -226,6 +228,46 @@ export const AdminShell: React.FC<AdminShellProps> = ({ children }) => {
           {children}
         </main>
       </div>
+
+      <Dialog
+        isOpen={logoutModalOpen}
+        onClose={() => !loggingOut && setLogoutModalOpen(false)}
+        title="Xác nhận đăng xuất quản trị"
+        subtitle="Phiên quản trị hệ thống hiện tại sẽ kết thúc."
+        maxWidth="sm"
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={loggingOut}
+              onClick={() => setLogoutModalOpen(false)}
+            >
+              Hủy bỏ
+            </Button>
+            <Button
+              variant="danger"
+              size="sm"
+              loading={loggingOut}
+              onClick={async () => {
+                setLoggingOut(true);
+                try {
+                  await handleLogout();
+                } finally {
+                  setLoggingOut(false);
+                  setLogoutModalOpen(false);
+                }
+              }}
+            >
+              Đăng xuất
+            </Button>
+          </>
+        }
+      >
+        <p className="text-sm text-[var(--ink-secondary)]">
+          Bạn có chắc chắn muốn đăng xuất khỏi cổng quản trị ADLAS không?
+        </p>
+      </Dialog>
     </div>
   );
 };

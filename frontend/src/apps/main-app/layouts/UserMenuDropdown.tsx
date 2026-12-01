@@ -16,12 +16,15 @@ import { authService } from "../../../services/authService";
 import { useAuthStore } from "../../../stores/authStore";
 import { useCourseContextStore } from "../../../stores/courseContextStore";
 import { showToast } from "../components/Toast";
+import { Button, Dialog } from "../../../components/ui";
 
 export const UserMenuDropdown: React.FC = () => {
   const navigate = useNavigate();
   const { me, clearSession } = useAuthStore();
   const clearActiveCourse = useCourseContextStore((s) => s.clearActiveCourse);
   const [open, setOpen] = useState(false);
+  const [logoutModalOpen, setLogoutModalOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -139,7 +142,10 @@ export const UserMenuDropdown: React.FC = () => {
           <div className="mt-2 pt-2 border-t border-[rgba(15,34,54,0.1)]">
             <button
               type="button"
-              onClick={handleLogout}
+              onClick={() => {
+                setOpen(false);
+                setLogoutModalOpen(true);
+              }}
               className="btn-tactile w-full flex items-center justify-center gap-2 rounded-xl py-2 font-mm-ui text-xs font-bold text-[#B91C1C] hover:bg-[#FEF2F2] transition-colors"
             >
               <LogOut className="h-4 w-4" />
@@ -148,6 +154,47 @@ export const UserMenuDropdown: React.FC = () => {
           </div>
         </div>
       )}
+
+      <Dialog
+        isOpen={logoutModalOpen}
+        onClose={() => !loggingOut && setLogoutModalOpen(false)}
+        title="Xác nhận đăng xuất"
+        subtitle="Phiên làm việc hiện tại của bạn sẽ kết thúc."
+        maxWidth="sm"
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={loggingOut}
+              onClick={() => setLogoutModalOpen(false)}
+            >
+              Hủy bỏ
+            </Button>
+            <Button
+              variant="danger"
+              size="sm"
+              loading={loggingOut}
+              onClick={async () => {
+                setLoggingOut(true);
+                try {
+                  await handleLogout();
+                } finally {
+                  setLoggingOut(false);
+                  setLogoutModalOpen(false);
+                }
+              }}
+            >
+              Đăng xuất
+            </Button>
+          </>
+        }
+      >
+        <p className="text-sm text-[var(--ink-secondary)]">
+          Bạn có chắc chắn muốn đăng xuất khỏi tài khoản{" "}
+          <strong className="text-[var(--ink-primary)]">{me.full_name}</strong> không?
+        </p>
+      </Dialog>
     </div>
   );
 };

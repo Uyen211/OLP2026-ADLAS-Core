@@ -12,6 +12,7 @@ import { showToast } from "../components/Toast";
 import { CourseContextSwitcher } from "./CourseContextSwitcher";
 import { UserMenuDropdown } from "./UserMenuDropdown";
 import { NotificationsButton } from "./NotificationsButton";
+import { Button, Dialog } from "../../../components/ui";
 
 export const AppTopNav: React.FC = () => {
   const navigate = useNavigate();
@@ -19,6 +20,8 @@ export const AppTopNav: React.FC = () => {
   const { me, clearSession } = useAuthStore();
   const clearActiveCourse = useCourseContextStore((s) => s.clearActiveCourse);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [logoutModalOpen, setLogoutModalOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
 
   const isCourses = location.pathname.startsWith("/courses");
   const isAdminRoute = location.pathname.startsWith("/admin");
@@ -153,7 +156,10 @@ export const AppTopNav: React.FC = () => {
               )}
               <button
                 type="button"
-                onClick={handleLogout}
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  setLogoutModalOpen(true);
+                }}
                 className="flex items-center gap-2 rounded-[var(--radius-md)] px-3 py-2 text-left text-sm font-medium text-[var(--color-danger)] hover:bg-[var(--color-danger-bg)]"
               >
                 <LogOut className="h-4 w-4" aria-hidden="true" />
@@ -163,6 +169,46 @@ export const AppTopNav: React.FC = () => {
           </div>
         </div>
       )}
+
+      <Dialog
+        isOpen={logoutModalOpen}
+        onClose={() => !loggingOut && setLogoutModalOpen(false)}
+        title="Xác nhận đăng xuất"
+        subtitle="Phiên làm việc hiện tại của bạn sẽ kết thúc."
+        maxWidth="sm"
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={loggingOut}
+              onClick={() => setLogoutModalOpen(false)}
+            >
+              Hủy bỏ
+            </Button>
+            <Button
+              variant="danger"
+              size="sm"
+              loading={loggingOut}
+              onClick={async () => {
+                setLoggingOut(true);
+                try {
+                  await handleLogout();
+                } finally {
+                  setLoggingOut(false);
+                  setLogoutModalOpen(false);
+                }
+              }}
+            >
+              Đăng xuất
+            </Button>
+          </>
+        }
+      >
+        <p className="text-sm text-[var(--ink-secondary)]">
+          Bạn có chắc chắn muốn đăng xuất khỏi ADLAS không?
+        </p>
+      </Dialog>
     </header>
   );
 };
