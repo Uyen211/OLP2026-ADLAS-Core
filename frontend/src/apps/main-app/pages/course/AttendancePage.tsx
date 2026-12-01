@@ -15,6 +15,8 @@ import {
   CheckCircle2,
   AlertCircle,
 } from "lucide-react";
+import { DoodleIcon } from "@oreo-design/doodle-icons";
+import { RoughDoodle } from "../../../../design-system/primitives/RoughDoodle";
 import {
   attendanceService,
   type AttendanceCredential,
@@ -321,10 +323,11 @@ export const AttendancePage: React.FC = () => {
               {/* KPI Cards Row */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
                 {/* Large PIN Card */}
-                <div className="flex flex-col items-center justify-center rounded-[var(--radius-xl)] border border-[var(--border-default)] bg-[var(--color-navy)] p-6 text-center text-[var(--ink-on-navy)] shadow-[var(--shadow-xs)]">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-[var(--color-sky-ice)]">
-                    MÃ PIN ĐIỂM DANH
-                  </span>
+                <div className="relative overflow-hidden flex flex-col items-center justify-center rounded-[var(--radius-xl)] border border-[var(--border-default)] bg-[var(--color-navy)] p-6 text-center text-[var(--ink-on-navy)] shadow-[var(--shadow-xs)]">
+                  <div className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[var(--color-sky-ice)]">
+                    <DoodleIcon name="stars" size={16} className="text-[var(--color-sunshine)]" />
+                    <span>MÃ PIN ĐIỂM DANH</span>
+                  </div>
                   <div
                     translate="no"
                     className="my-3 font-mono text-5xl font-extrabold tracking-widest tabular-nums text-[var(--color-sunshine)]"
@@ -968,8 +971,17 @@ export const AttendancePage: React.FC = () => {
         ) : (
           /* STUDENT VIEW (Assessment Workspace — Focused Check-in & History) */
           <div className="mx-auto max-w-2xl space-y-6">
-            <div className="space-y-4 rounded-[var(--radius-xl)] border border-[var(--border-sky)] bg-[var(--color-canvas)] p-6 text-center shadow-[var(--shadow-xs)]">
-              <h1 className="font-display text-xl font-bold text-[var(--ink-primary)]">
+            <div className="relative overflow-hidden space-y-4 rounded-[var(--radius-xl)] border border-[var(--border-sky)] bg-gradient-to-b from-[var(--color-sky-ice)]/65 via-[var(--color-canvas)] to-[var(--color-canvas)] p-6 sm:p-7 text-center shadow-[var(--shadow-sm)]">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute right-5 top-4 hidden opacity-80 sm:block"
+              >
+                <RoughDoodle variant="sparkle" size={34} className="text-[var(--color-solar)]" />
+              </div>
+              <div className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-[var(--radius-lg)] border border-[var(--border-sky)] bg-[var(--color-canvas)] text-[var(--color-cerulean)] shadow-xs">
+                <DoodleIcon name="clipboard-check" size={26} />
+              </div>
+              <h1 className="font-display text-xl sm:text-2xl font-bold text-[var(--ink-primary)]">
                 Điểm Danh Buổi Học
               </h1>
               <p className="text-xs text-[var(--ink-secondary)]">
@@ -989,6 +1001,22 @@ export const AttendancePage: React.FC = () => {
                   placeholder="Nhập PIN 6 số"
                   className="w-full rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--color-sky-whisper)] p-3 text-center font-mono text-3xl font-bold tracking-widest tabular-nums text-[var(--ink-primary)] placeholder:text-base placeholder:font-normal placeholder:tracking-normal placeholder:text-[var(--ink-muted)] focus:border-[var(--color-focus)] focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]/20"
                 />
+
+                {/* Interactive 6-digit PIN progress dots */}
+                <div aria-hidden="true" className="flex items-center justify-center gap-2 py-0.5">
+                  {[0, 1, 2, 3, 4, 5].map((idx) => (
+                    <span
+                      key={idx}
+                      className={`h-2 w-2 rounded-full transition-all duration-150 ${
+                        idx < studentPin.length
+                          ? studentPin.length === 6
+                            ? "scale-110 bg-[var(--color-solar)]"
+                            : "scale-110 bg-[var(--color-cerulean)]"
+                          : "bg-[var(--border-default)]"
+                      }`}
+                    />
+                  ))}
+                </div>
 
                 <Button
                   type="button"

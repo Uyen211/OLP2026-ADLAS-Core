@@ -23,6 +23,8 @@ import {
   Sparkles,
   Trash2,
 } from "lucide-react";
+import { DoodleIcon } from "@oreo-design/doodle-icons";
+import { RoughDoodle } from "../../../../design-system/primitives/RoughDoodle";
 import { courseService } from "../../../../services/courseService";
 import { examinationService } from "../../../../services/examinationService";
 import { ApiError } from "../../../../services/httpClient";
@@ -359,8 +361,16 @@ export const ExamManagementPage: React.FC = () => {
         </Card>
       ) : (
         <div className="space-y-6">
-          <div className="border-b border-[var(--border-subtle)] pb-5">
-            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+          <div className="relative overflow-hidden rounded-[var(--radius-xl)] border border-[var(--border-sky)] bg-[var(--color-sky-ice)] px-6 py-5 sm:px-8">
+            {!isInstructor && (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute right-6 top-4 hidden opacity-80 sm:block"
+              >
+                <RoughDoodle variant="compass" size={38} className="text-[var(--color-cerulean)]" />
+              </div>
+            )}
+            <div className="relative flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
               <div>
                 <p
                   translate="no"
@@ -368,9 +378,14 @@ export const ExamManagementPage: React.FC = () => {
                 >
                   {course.course_code} · {course.section_code} · {course.semester}
                 </p>
-                <h1 className="mt-1 font-display text-2xl sm:text-3xl font-bold tracking-tight text-[var(--ink-primary)]">
-                  Ngân hàng đề &amp; Khảo thí
-                </h1>
+                <div className="mt-1.5 flex items-center gap-2.5">
+                  <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-md)] border border-[var(--border-sky)] bg-[var(--color-canvas)] text-[var(--color-cerulean)]">
+                    <DoodleIcon name="shield-check" size={18} />
+                  </span>
+                  <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[var(--ink-primary)]">
+                    Ngân hàng đề &amp; Khảo thí
+                  </h1>
+                </div>
               </div>
 
               {isInstructor && (
@@ -923,8 +938,10 @@ export const ExamManagementPage: React.FC = () => {
             /* STUDENT VIEW (Assessment Entry) */
             <div className="space-y-4">
               {quizzes.length === 0 ? (
-                <Card className="py-12 text-center">
-                  <ClipboardCheck className="mx-auto mb-3 h-10 w-10 text-[var(--ink-muted)]" />
+                <Card className="border-[var(--border-sky)] bg-[var(--color-sky-whisper)] py-12 text-center">
+                  <div className="mx-auto mb-3 inline-flex h-12 w-12 items-center justify-center rounded-[var(--radius-lg)] border border-[var(--border-sky)] bg-[var(--color-canvas)] text-[var(--color-cerulean)]">
+                    <DoodleIcon name="list-checks" size={26} />
+                  </div>
                   <p className="text-base font-medium text-[var(--ink-primary)]">
                     Hiện chưa có kỳ thi nào được xuất bản trong môn học này.
                   </p>
@@ -936,7 +953,10 @@ export const ExamManagementPage: React.FC = () => {
                     getLastSubmissionStorageKey(quiz.id)
                   );
                   return (
-                    <Card key={quiz.id} className="transition-colors hover:border-[var(--color-cerulean)]">
+                    <Card
+                      key={quiz.id}
+                      className="border-[var(--border-sky)]/80 transition-all hover:-translate-y-0.5 hover:border-[var(--color-cerulean)] hover:shadow-[var(--shadow-sm)]"
+                    >
                       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                         <div className="space-y-2">
                           <div className="flex flex-wrap items-center gap-2">
@@ -957,9 +977,14 @@ export const ExamManagementPage: React.FC = () => {
                             )}
                           </div>
 
-                          <h2 className="font-display text-xl font-semibold text-[var(--ink-primary)]">
-                            {quiz.title}
-                          </h2>
+                          <div className="flex items-center gap-2">
+                            <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[var(--radius-sm)] bg-[var(--color-sky-ice)] text-[var(--color-cerulean)]">
+                              <DoodleIcon name="list-checks" size={16} />
+                            </span>
+                            <h2 className="font-display text-xl font-semibold text-[var(--ink-primary)]">
+                              {quiz.title}
+                            </h2>
+                          </div>
 
                           <p className="font-mono text-xs tabular-nums text-[var(--ink-secondary)]">
                             Khung giờ mở đề: {formatDateTime(quiz.available_from)} —{" "}

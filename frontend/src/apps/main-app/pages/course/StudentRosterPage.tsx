@@ -12,6 +12,8 @@ import {
   Trash2,
   Users,
 } from "lucide-react";
+import { DoodleIcon } from "@oreo-design/doodle-icons";
+import { RoughDoodle } from "../../../../design-system/primitives/RoughDoodle";
 import { courseService } from "../../../../services/courseService";
 import { ApiError } from "../../../../services/httpClient";
 import { useAuthStore } from "../../../../stores/authStore";
@@ -264,7 +266,8 @@ export const StudentRosterPage: React.FC<StudentRosterPageProps> = ({
               Sinh viên tự nhập mã 6 ký tự để ghi danh và đồng bộ kết quả học vụ.
             </p>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-2.5 shrink-0">
+            <RoughDoodle variant="sparkle" size={32} className="hidden text-[var(--color-solar)] sm:block" />
             <span className="rounded-[var(--radius-md)] border border-[var(--border-sky)] bg-[var(--color-canvas)] px-4 py-2 font-mono text-sm font-bold tabular-nums text-[var(--ink-primary)] shadow-[var(--shadow-xs)]">
               Sĩ số: {totalStudents} sinh viên
             </span>
@@ -275,16 +278,17 @@ export const StudentRosterPage: React.FC<StudentRosterPageProps> = ({
       {isInstructor && (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           {/* Join Code Card */}
-          <Card className="lg:col-span-7 space-y-5">
+          <Card className="lg:col-span-7 space-y-5 border-[var(--border-sky)]">
             <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-[var(--ink-secondary)]">
-                  Mã vào lớp chính thức (Join Code)
+                <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[var(--ink-secondary)]">
+                  <DoodleIcon name="stars" size={15} className="text-[var(--color-solar)]" />
+                  <span>Mã vào lớp chính thức (Join Code)</span>
                 </p>
                 <div className="mt-2 flex flex-wrap items-center gap-3">
                   <span
                     translate="no"
-                    className="font-mono text-3xl sm:text-4xl font-bold leading-none tracking-[0.22em] tabular-nums text-[var(--ink-primary)] bg-[var(--color-sky-whisper)] px-4 py-2.5 rounded-[var(--radius-lg)] border border-[var(--border-sky)]"
+                    className="font-mono text-3xl sm:text-4xl font-bold leading-none tracking-[0.22em] tabular-nums text-[var(--ink-primary)] bg-[var(--color-sky-ice)]/65 px-4 py-2.5 rounded-[var(--radius-lg)] border border-dashed border-[var(--color-cerulean)]/50"
                   >
                     {joinCode || "------"}
                   </span>
@@ -345,10 +349,11 @@ export const StudentRosterPage: React.FC<StudentRosterPageProps> = ({
           </Card>
 
           {/* Quick Operations Card */}
-          <Card variant="tint" className="flex flex-col justify-between lg:col-span-5">
+          <Card variant="tint" className="flex flex-col justify-between lg:col-span-5 border-[var(--border-sky)] bg-[var(--color-sky-ice)]/45">
             <div>
-              <h2 className="font-display text-base font-bold text-[var(--ink-primary)]">
-                Quản trị Sĩ số &amp; Dữ liệu lớp
+              <h2 className="inline-flex items-center gap-2 font-display text-base font-bold text-[var(--ink-primary)]">
+                <DoodleIcon name="book-open" size={18} className="text-[var(--color-cerulean)]" />
+                <span>Quản trị Sĩ số &amp; Dữ liệu lớp</span>
               </h2>
               <p className="mt-1 text-sm text-[var(--ink-secondary)]">
                 Sinh viên tự đăng ký tài khoản và nhập mã Join Code để vào lớp.

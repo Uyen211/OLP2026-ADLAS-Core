@@ -4,6 +4,8 @@
 import React, { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { BookOpenCheck, LockKeyhole } from "lucide-react";
+import { DoodleIcon } from "@oreo-design/doodle-icons";
+import { RoughDoodle } from "../../../../design-system/primitives/RoughDoodle";
 import {
   gradebookService,
   type StudentPublishedGradebook,
@@ -56,13 +58,25 @@ export const MyGradesPage: React.FC = () => {
         {/* Color-Blocked Editorial Hero + Tonal Layering (VISUAL-COMPOSITION.md §1.5) */}
         <section
           aria-label="Tổng quan bảng điểm học phần"
-          className="rounded-[var(--radius-xl)] bg-[var(--color-sky-ice)] border border-[var(--border-sky)] px-6 pt-6 pb-12 sm:px-8 sm:pt-7"
+          className="relative overflow-hidden rounded-[var(--radius-xl)] bg-[var(--color-sky-ice)] border border-[var(--border-sky)] px-6 pt-6 pb-12 sm:px-8 sm:pt-7"
         >
-          <div className="flex flex-wrap items-start justify-between gap-4">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute right-6 top-5 hidden items-center gap-2 opacity-80 sm:flex"
+          >
+            <DoodleIcon name="star-medal" size={22} className="text-[var(--color-cerulean)]" />
+            <RoughDoodle variant="star" size={38} className="text-[var(--color-solar)]" />
+          </div>
+          <div className="relative flex flex-wrap items-start justify-between gap-4">
             <div className="space-y-1.5 min-w-0">
-              <p className="font-mono text-xs font-semibold uppercase tracking-wider text-[var(--ink-secondary)]">
-                Bảng điểm học phần
-              </p>
+              <div className="flex items-center gap-2">
+                <span className="inline-flex h-6 w-6 items-center justify-center rounded-[var(--radius-sm)] border border-[var(--border-sky)] bg-[var(--color-canvas)] text-[var(--color-solar)]">
+                  <DoodleIcon name="star-medal" size={14} />
+                </span>
+                <p className="font-mono text-xs font-semibold uppercase tracking-wider text-[var(--ink-secondary)]">
+                  Bảng điểm học phần
+                </p>
+              </div>
               <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[var(--ink-primary)]">
                 {data?.course_name ?? "Bảng điểm của tôi"}
               </h1>
@@ -74,7 +88,7 @@ export const MyGradesPage: React.FC = () => {
               <Badge
                 variant="sunshine"
                 icon={<LockKeyhole className="w-3.5 h-3.5" />}
-                className="shrink-0"
+                className="shrink-0 sm:mr-20"
               >
                 Sổ điểm đã niêm phong chính thức.
               </Badge>
@@ -94,33 +108,57 @@ export const MyGradesPage: React.FC = () => {
               {/* Overlapping Summary Card (-mt-6) on Pure White L3 Surface */}
               <section
                 aria-label="Điểm tổng kết học phần"
-                className="-mt-6 relative z-10 mx-2 sm:mx-4 flex flex-wrap items-center justify-between gap-4 rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--color-canvas)] p-5 sm:p-6 shadow-[var(--shadow-sm)]"
+                className="-mt-6 relative z-10 mx-2 sm:mx-4 rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--color-canvas)] p-5 sm:p-6 shadow-[var(--shadow-sm)] space-y-4"
               >
-                <div className="space-y-1">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-[var(--ink-solar-text)]">
-                    Tổng kết học phần
-                  </p>
-                  <h2 className="font-display text-xl font-semibold text-[var(--ink-primary)]">
-                    Điểm tổng kết học phần
-                  </h2>
-                  <p className="text-xs text-[var(--ink-secondary)]">
-                    Chỉ hiển thị khi tất cả cột điểm thành phần đã được công bố và hoàn tất.
-                  </p>
-                </div>
-                <div className="flex items-baseline gap-3 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--color-sky-whisper)] px-5 py-3 text-right">
-                  <div>
-                    <strong className="block font-mono text-3xl font-bold tabular-nums text-[var(--ink-primary)]">
-                      {data.final_grade_visible && data.total_score_10 !== null
-                        ? data.total_score_10.toFixed(1)
-                        : "—"}
-                    </strong>
-                    <span className="mt-0.5 inline-block text-xs font-semibold text-[var(--ink-secondary)]">
-                      {data.final_grade_visible
-                        ? data.letter_grade ?? "Đã tính"
-                        : "Chưa công bố"}
-                    </span>
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <div className="space-y-1">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-[var(--ink-solar-text)]">
+                      Tổng kết học phần
+                    </p>
+                    <h2 className="font-display text-xl font-semibold text-[var(--ink-primary)]">
+                      Điểm tổng kết học phần
+                    </h2>
+                    <p className="text-xs text-[var(--ink-secondary)]">
+                      Chỉ hiển thị khi tất cả cột điểm thành phần đã được công bố và hoàn tất.
+                    </p>
+                  </div>
+                  <div className="flex items-baseline gap-3 rounded-[var(--radius-md)] border border-[var(--border-sky)] bg-[var(--color-sky-ice)]/65 px-5 py-3 text-right">
+                    <div>
+                      <strong className="block font-mono text-3xl font-bold tabular-nums text-[var(--ink-primary)]">
+                        {data.final_grade_visible && data.total_score_10 !== null
+                          ? data.total_score_10.toFixed(1)
+                          : "—"}
+                      </strong>
+                      <span className="mt-0.5 inline-block text-xs font-semibold text-[var(--ink-secondary)]">
+                        {data.final_grade_visible
+                          ? data.letter_grade ?? "Đã tính"
+                          : "Chưa công bố"}
+                      </span>
+                    </div>
                   </div>
                 </div>
+                {data.columns.length > 0 && (() => {
+                  const scoredCount = data.columns.filter((c) => c.official_score !== null).length;
+                  const pct = Math.round((scoredCount / data.columns.length) * 100);
+                  return (
+                    <div className="border-t border-[var(--border-subtle)] pt-3">
+                      <div className="mb-1.5 flex items-center justify-between text-xs">
+                        <span className="font-medium text-[var(--ink-secondary)]">
+                          Tiến độ công bố cột điểm
+                        </span>
+                        <span className="font-mono font-semibold tabular-nums text-[var(--ink-primary)]">
+                          {scoredCount} / {data.columns.length} cột ({pct}%)
+                        </span>
+                      </div>
+                      <div className="h-2 w-full overflow-hidden rounded-[var(--radius-pill)] bg-[var(--color-sky-mist)]">
+                        <div
+                          className="h-full rounded-[var(--radius-pill)] bg-[var(--color-cerulean)] transition-all duration-300"
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })()}
               </section>
 
               {data.message && (

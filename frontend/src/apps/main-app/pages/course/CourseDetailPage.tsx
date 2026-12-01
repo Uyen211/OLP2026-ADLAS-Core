@@ -12,10 +12,8 @@ import {
   CheckCircle2,
   ClipboardCheck,
   ClipboardList,
-  Clock,
   Copy,
   Edit3,
-  FileCheck,
   FolderGit2,
   ListTree,
   Lock,
@@ -32,8 +30,8 @@ import {
   Users,
 } from "lucide-react";
 import { DoodleIcon } from "@oreo-design/doodle-icons";
-import { RoughNotation } from "react-rough-notation";
 import rough from "roughjs";
+import { RoughDoodle } from "../../../../design-system/primitives/RoughDoodle";
 import { RichTextEditor } from "../../../../components/editors/RichTextEditor";
 import {
   AISurface,
@@ -401,11 +399,21 @@ export const CourseDetailPage: React.FC = () => {
           {/* Color-Blocked Editorial Hero (VISUAL-COMPOSITION.md §1.5) */}
           <section
             aria-label="Thông tin tổng quan học phần"
-            className="rounded-[var(--radius-xl)] border border-[var(--border-sky)] bg-[var(--color-sky-ice)] px-6 pt-6 pb-12 sm:px-8 sm:pt-7"
+            className="relative overflow-hidden rounded-[var(--radius-xl)] border border-[var(--border-sky)] bg-[var(--color-sky-ice)] px-6 pt-6 pb-12 sm:px-8 sm:pt-7"
           >
-            <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-end">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute right-6 top-5 hidden items-center gap-2 opacity-80 sm:flex"
+            >
+              <DoodleIcon name="stars" size={20} className="text-[var(--color-solar)]" />
+              <RoughDoodle variant="compass" size={40} className="text-[var(--color-cerulean)]" />
+            </div>
+            <div className="relative flex flex-col justify-between gap-5 lg:flex-row lg:items-end">
               <div className="space-y-3 min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex h-7 w-7 items-center justify-center rounded-[var(--radius-sm)] border border-[var(--border-sky)] bg-[var(--color-canvas)] text-[var(--color-cerulean)] shadow-xs">
+                    <DoodleIcon name="book-open" size={16} />
+                  </span>
                   <span
                     translate="no"
                     className="rounded-[var(--radius-sm)] border border-[var(--border-sky)] bg-[var(--color-canvas)] px-2.5 py-0.5 font-mono text-xs font-semibold text-[var(--ink-primary)] tabular-nums"
@@ -791,25 +799,56 @@ export const CourseDetailPage: React.FC = () => {
                           <div>
                             <span className="hand-note text-base">Lộ trình chinh phục học phần</span>
                             <h2 className="font-display text-xl font-semibold text-[var(--ink-primary)]">
-                              <RoughNotation
-                                type="underline"
-                                show
-                                color="#F58B05"
-                                strokeWidth={2}
-                                padding={2}
-                                iterations={1}
-                              >
+                              <span className="relative inline-block pb-2">
                                 Bản đồ học tập &amp; Chuẩn đầu ra
-                              </RoughNotation>
+                                <svg
+                                  aria-hidden="true"
+                                  viewBox="0 0 240 10"
+                                  preserveAspectRatio="none"
+                                  className="pointer-events-none absolute left-0 bottom-0 h-[7px] w-full text-[var(--color-solar)]"
+                                >
+                                  <path
+                                    d="M2 6.5 Q 60 1.5, 120 5.5 T 238 4.5"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    strokeWidth="2.8"
+                                    strokeLinecap="round"
+                                  />
+                                </svg>
+                              </span>
                             </h2>
                           </div>
                         </div>
-                        <Badge variant="sunshine">
-                          <span className="font-mono tabular-nums">
-                            Chặng {Math.min(activeLoIndex + 1, course.learning_objectives.length)} /{" "}
-                            {course.learning_objectives.length}
-                          </span>
-                        </Badge>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <div className="inline-flex items-center gap-1 rounded-[var(--radius-md)] border border-[var(--border-sky)] bg-[var(--color-canvas)] p-0.5">
+                            <button
+                              type="button"
+                              disabled={activeLoIndex <= 0}
+                              onClick={() => setActiveLoIndex((i) => Math.max(0, i - 1))}
+                              className="rounded-[var(--radius-sm)] px-2.5 py-1 text-xs font-semibold text-[var(--ink-primary)] hover:bg-[var(--color-sky-mist)] disabled:opacity-40 transition-colors"
+                            >
+                              Chặng trước
+                            </button>
+                            <button
+                              type="button"
+                              disabled={activeLoIndex >= course.learning_objectives.length - 1}
+                              onClick={() =>
+                                setActiveLoIndex((i) =>
+                                  Math.min(course.learning_objectives.length - 1, i + 1)
+                                )
+                              }
+                              className="rounded-[var(--radius-sm)] px-2.5 py-1 text-xs font-semibold text-[var(--ink-primary)] hover:bg-[var(--color-sky-mist)] disabled:opacity-40 transition-colors"
+                            >
+                              Chặng tiếp
+                            </button>
+                          </div>
+                          <Badge variant="sunshine">
+                            <span className="font-mono tabular-nums">
+                              Chặng {Math.min(activeLoIndex + 1, course.learning_objectives.length)} /{" "}
+                              {course.learning_objectives.length}
+                            </span>
+                          </Badge>
+                        </div>
                       </div>
 
                       <ol className="space-y-1">
@@ -889,29 +928,17 @@ export const CourseDetailPage: React.FC = () => {
                                   </p>
 
                                   {isSelected && lo.detail_description && (
-                                    <div className="mt-4 pl-2">
-                                      <RoughNotation
-                                        type="bracket"
-                                        brackets={["left"]}
-                                        show
-                                        color="#7FBBDD"
-                                        strokeWidth={2.5}
-                                        padding={6}
-                                        iterations={1}
-                                      >
-                                        <div className="rounded-[var(--radius-md)] bg-[var(--color-sky-whisper)] px-4 py-3 text-xs leading-relaxed text-[var(--ink-secondary)]">
-                                          <p className="mb-1 flex items-center gap-1.5 font-semibold text-[var(--ink-primary)]">
-                                            <DoodleIcon
-                                              name="bulb"
-                                              size={16}
-                                              strokeWidth={2}
-                                              aria-hidden="true"
-                                            />
-                                            <span>Ghi chú giảng viên</span>
-                                          </p>
-                                          <p>{lo.detail_description}</p>
-                                        </div>
-                                      </RoughNotation>
+                                    <div className="mt-4 rounded-[var(--radius-md)] border-l-[3px] border-[var(--color-cerulean)] bg-[var(--color-sky-whisper)] px-4 py-3 text-xs leading-relaxed text-[var(--ink-secondary)]">
+                                      <p className="mb-1 flex items-center gap-1.5 font-semibold text-[var(--ink-primary)]">
+                                        <DoodleIcon
+                                          name="bulb"
+                                          size={16}
+                                          strokeWidth={2}
+                                          aria-hidden="true"
+                                        />
+                                        <span>Ghi chú giảng viên</span>
+                                      </p>
+                                      <p>{lo.detail_description}</p>
                                     </div>
                                   )}
                                 </div>
@@ -1114,13 +1141,13 @@ export const CourseDetailPage: React.FC = () => {
             >
               {/* Summary Strip */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <div className="rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--color-sky-whisper)] p-5">
+                <div className="rounded-[var(--radius-lg)] border border-[var(--border-sky)] bg-[var(--color-sky-ice)]/55 p-5 transition-transform hover:-translate-y-0.5">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-semibold text-[var(--ink-secondary)] uppercase tracking-wider">
                       Tổng số mục
                     </span>
-                    <span className="p-2 rounded-[var(--radius-sm)] bg-[var(--color-sky-mist)] text-[var(--ink-primary)]">
-                      <FolderGit2 className="h-4 w-4" />
+                    <span className="p-2 rounded-[var(--radius-sm)] bg-[var(--color-canvas)] text-[var(--color-cerulean)] border border-[var(--border-sky)]">
+                      <DoodleIcon name="folder-open" size={18} />
                     </span>
                   </div>
                   <div className="mt-2 text-2xl font-bold font-mono text-[var(--ink-primary)] tabular-nums">
@@ -1131,13 +1158,13 @@ export const CourseDetailPage: React.FC = () => {
                   </p>
                 </div>
 
-                <div className="rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--color-sky-whisper)] p-5">
+                <div className="rounded-[var(--radius-lg)] border border-[var(--color-sunshine)]/60 bg-[var(--status-warning-bg)]/65 p-5 transition-transform hover:-translate-y-0.5">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-semibold text-[var(--ink-solar-text)] uppercase tracking-wider">
                       Đang mở (Active)
                     </span>
-                    <span className="p-2 rounded-[var(--radius-sm)] bg-[var(--status-warning-bg)] text-[var(--status-warning)]">
-                      <Clock className="h-4 w-4" />
+                    <span className="p-2 rounded-[var(--radius-sm)] bg-[var(--color-canvas)] text-[var(--color-solar)] border border-[var(--color-sunshine)]/60">
+                      <DoodleIcon name="sun" size={18} />
                     </span>
                   </div>
                   <div className="mt-2 text-2xl font-bold font-mono text-[var(--ink-primary)] tabular-nums">
@@ -1152,13 +1179,13 @@ export const CourseDetailPage: React.FC = () => {
                   </p>
                 </div>
 
-                <div className="rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--color-sky-whisper)] p-5">
+                <div className="rounded-[var(--radius-lg)] border border-[var(--border-sky)] bg-[var(--color-sky-mist)]/75 p-5 transition-transform hover:-translate-y-0.5">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-semibold text-[var(--color-ai)] uppercase tracking-wider">
                       Vấn đáp Viva AI
                     </span>
-                    <span className="p-2 rounded-[var(--radius-sm)] bg-[var(--color-sky-mist)] text-[var(--color-ai)]">
-                      <ShieldCheck className="h-4 w-4" />
+                    <span className="p-2 rounded-[var(--radius-sm)] bg-[var(--color-canvas)] text-[var(--color-ai)] border border-[var(--border-sky)]">
+                      <DoodleIcon name="shield-check" size={18} />
                     </span>
                   </div>
                   <div className="mt-2 text-2xl font-bold font-mono text-[var(--ink-primary)] tabular-nums">
@@ -1169,13 +1196,13 @@ export const CourseDetailPage: React.FC = () => {
                   </p>
                 </div>
 
-                <div className="rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--color-sky-whisper)] p-5">
+                <div className="rounded-[var(--radius-lg)] border border-[var(--status-success)]/25 bg-[var(--status-success-bg)]/55 p-5 transition-transform hover:-translate-y-0.5">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-semibold text-[var(--ink-secondary)] uppercase tracking-wider">
                       Phiên bản bài nộp
                     </span>
-                    <span className="p-2 rounded-[var(--radius-sm)] bg-[var(--status-info-bg)] text-[var(--status-info)]">
-                      <FileCheck className="h-4 w-4" />
+                    <span className="p-2 rounded-[var(--radius-sm)] bg-[var(--color-canvas)] text-[var(--status-success)] border border-[var(--status-success)]/25">
+                      <DoodleIcon name="file-check" size={18} />
                     </span>
                   </div>
                   <div className="mt-2 text-2xl font-bold font-mono text-[var(--ink-primary)] tabular-nums">
@@ -1190,13 +1217,18 @@ export const CourseDetailPage: React.FC = () => {
               {/* Main Content Panel */}
               <div className="rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--color-canvas)] p-6 sm:p-7 space-y-6">
                 <div className="flex flex-col justify-between gap-4 border-b border-[var(--color-border)] pb-5 sm:flex-row sm:items-center">
-                  <div>
-                    <h2 className="font-display text-xl font-semibold text-[var(--color-ink)]">
-                      Bảng Điều Khiển Bài Tập &amp; Đồ Án Lớn
-                    </h2>
-                    <p className="text-sm text-[var(--color-muted-ink)] mt-1">
-                      Phân chia bài tập cá nhân, đồ án môn học nhóm có mốc tiến độ và bài kiểm tra trắc nghiệm
-                    </p>
+                  <div className="flex items-start gap-3">
+                    <span className="mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius-md)] border border-[var(--color-solar)]/35 bg-[var(--color-solar)]/10 text-[var(--color-solar)]">
+                      <DoodleIcon name="list-checks" size={20} />
+                    </span>
+                    <div>
+                      <h2 className="font-display text-xl font-semibold text-[var(--color-ink)]">
+                        Bảng Điều Khiển Bài Tập &amp; Đồ Án Lớn
+                      </h2>
+                      <p className="text-sm text-[var(--color-muted-ink)] mt-1">
+                        Phân chia bài tập cá nhân, đồ án môn học nhóm có mốc tiến độ và bài kiểm tra trắc nghiệm
+                      </p>
+                    </div>
                   </div>
                   {canEdit && (
                     <div className="flex flex-wrap items-center gap-2.5">
