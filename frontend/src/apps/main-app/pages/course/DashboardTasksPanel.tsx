@@ -4,8 +4,8 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowUpRight, CheckCheck, Clock3, RefreshCw, Sparkles } from "lucide-react";
-import { Coolshape } from "coolshapes-react";
 import { RoughNotation } from "react-rough-notation";
+import { RoughDoodle } from "../../../../design-system/primitives/RoughDoodle";
 import { notificationService, type DashboardTask } from "../../../../services/notificationService";
 import { Badge, Button, EmptyState, ErrorState, Skeleton } from "../../../../components/ui";
 
@@ -101,7 +101,7 @@ export const DashboardTasksPanel: React.FC = () => {
         ) : items.length === 0 ? (
           <div className="mt-4 rounded-[var(--radius-md)] bg-[var(--color-sky-whisper)] border border-[var(--border-sky)] p-4 text-center space-y-2">
             <div className="flex justify-center" aria-hidden="true">
-              <Coolshape type="star" index={1} size={32} noise={false} />
+              <RoughDoodle variant="star" size={36} />
             </div>
             <EmptyState
               icon={<CheckCheck className="h-5 w-5 text-[var(--status-success)]" />}

@@ -15,8 +15,8 @@ import {
   Target,
   Users,
 } from "lucide-react";
-import { Coolshape } from "coolshapes-react";
 import { RoughNotation } from "react-rough-notation";
+import { RoughDoodle } from "../../../../design-system/primitives/RoughDoodle";
 import { courseService } from "../../../../services/courseService";
 import { ApiError } from "../../../../services/httpClient";
 import { useAuthStore } from "../../../../stores/authStore";
@@ -293,7 +293,7 @@ export const CourseListPage: React.FC = () => {
                     aria-hidden="true"
                     className="hidden sm:flex shrink-0 w-20 h-20 rounded-[var(--radius-full)] bg-[var(--color-sky-whisper)] border-2 border-[var(--color-canvas)] items-center justify-center shadow-[var(--shadow-xs)] -rotate-6"
                   >
-                    <Coolshape type="star" index={3} size={52} noise={false} />
+                    <RoughDoodle variant="sun" size={56} />
                   </div>
                 </div>
               </section>
@@ -305,12 +305,12 @@ export const CourseListPage: React.FC = () => {
                 aria-label={canCreateCourse ? "Nhịp lớp học" : "Tiếp tục học tập"}
                 className="relative rounded-[var(--radius-xl)] bg-[var(--color-sky-ice)]/55 border border-[var(--border-sky)] p-3 sm:p-4 overflow-hidden"
               >
-                {/* Playful geometric Coolshape sticker */}
+                {/* Hand-drawn roughjs Crisp Sky & Solar Academy doodle */}
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none hidden sm:flex absolute right-6 top-5 w-11 h-11 rounded-full bg-[var(--color-canvas)] border border-[var(--border-sky)] items-center justify-center shadow-[var(--shadow-xs)] rotate-6 z-10"
+                  className="pointer-events-none hidden sm:flex absolute right-6 top-5 w-12 h-12 rounded-full bg-[var(--color-canvas)] border border-[var(--border-sky)] items-center justify-center shadow-[var(--shadow-xs)] rotate-6 z-10"
                 >
-                  <Coolshape type="flower" index={2} size={30} noise={false} />
+                  <RoughDoodle variant="compass" size={34} />
                 </div>
 
                 <div className="rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--color-canvas)] shadow-[var(--shadow-sm)] overflow-hidden">

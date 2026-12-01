@@ -30,7 +30,6 @@
     "@tiptap/react": "^2.11.5",
     "@tiptap/starter-kit": "^2.11.5",
     "clsx": "^2.1.1",
-    "coolshapes-react": "^1.0.1",
     "katex": "^0.19.1",
     "lucide-react": "^0.383.0",
     "qr-scanner": "^1.4.2",
@@ -39,6 +38,7 @@
     "react-dom": "^18.3.1",
     "react-rough-notation": "^1.0.8",
     "react-router-dom": "^6.28.0",
+    "roughjs": "^4.6.6",
     "tailwind-merge": "^2.3.0",
     "zustand": "^5.0.2"
   },
