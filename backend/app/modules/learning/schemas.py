@@ -327,6 +327,8 @@ class SocraticCriterion(SocraticInput):
 class SocraticExerciseInput(SocraticInput):
     section_index: int = Field(ge=1)
     lo_id: uuid.UUID
+    bloom_level: BloomLevel = Field(default=BloomLevel.APPLY)
+    is_required: bool = False
     question_text: str = Field(min_length=1, max_length=2000)
     criteria: list[SocraticCriterion] = Field(min_length=2, max_length=3)
 
@@ -341,6 +343,8 @@ class SocraticExerciseInput(SocraticInput):
 class SocraticExercisePatch(SocraticInput):
     section_index: int | None = Field(default=None, ge=1)
     lo_id: uuid.UUID | None = None
+    bloom_level: BloomLevel | None = None
+    is_required: bool | None = None
     question_text: str | None = Field(default=None, min_length=1, max_length=2000)
     criteria: list[SocraticCriterion] | None = Field(default=None, min_length=2, max_length=3)
 
@@ -360,14 +364,9 @@ class SocraticAssignedStart(SocraticInput):
     exercise_id: uuid.UUID
 
 
-class SocraticSelectedStart(SocraticInput):
-    section_index: int = Field(ge=1)
-    selected_text: str = Field(min_length=1, max_length=600)
-
-
 class SocraticTurnInput(SocraticInput):
     request_id: uuid.UUID
-    turn_index: int = Field(ge=1, le=2)
+    turn_index: int = Field(ge=1, le=3)
     message: str = Field(min_length=1, max_length=1500)
     exercise_revision: int | None = Field(default=None, ge=1)
     source_revision: str = Field(pattern=r"^[a-f0-9]{64}$")
@@ -377,7 +376,7 @@ ConfidenceLevel = Literal["GUESSING", "FAIRLY_CONFIDENT", "VERY_CONFIDENT"]
 
 
 class SocraticSessionPatch(SocraticInput):
-    action: Literal["finish", "discard", "set_confidence"]
+    action: Literal["finish", "set_confidence"]
     confidence_level: ConfidenceLevel | None = None
 
     @model_validator(mode="after")

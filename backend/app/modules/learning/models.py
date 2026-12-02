@@ -214,6 +214,8 @@ class SocraticExercise(Base):
     )
     section_index = Column(Integer, nullable=False)
     lo_id = Column(UUID(as_uuid=True), ForeignKey("course.learning_objectives.id", ondelete="SET NULL"))
+    bloom_level = Column(String(20), nullable=False, default="APPLY", server_default=text("'APPLY'"))
+    is_required = Column(Boolean, nullable=False, default=False, server_default=text("false"))
     revision = Column(Integer, nullable=False, default=1, server_default=text("1"))
     question_text = Column(Text, nullable=False)
     criteria = Column(JSONB, nullable=False)
@@ -292,7 +294,7 @@ class SocraticTurn(Base):
 
     __tablename__ = "socratic_turns"
     __table_args__ = (
-        CheckConstraint("turn_index BETWEEN 1 AND 2"),
+        CheckConstraint("turn_index BETWEEN 1 AND 3"),
         CheckConstraint("length(btrim(student_message)) >= 1 AND length(student_message) <= 1500"),
         UniqueConstraint("session_id", "turn_index", name="uq_socratic_turn_position"),
         UniqueConstraint("session_id", "request_id", name="uq_socratic_turn_request"),

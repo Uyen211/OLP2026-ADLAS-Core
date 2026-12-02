@@ -8,6 +8,8 @@ CREATE TABLE IF NOT EXISTS learning.socratic_exercises (
     material_id UUID NOT NULL REFERENCES learning.learning_materials(id) ON DELETE CASCADE,
     section_index INTEGER NOT NULL CHECK (section_index >= 1),
     lo_id UUID REFERENCES course.learning_objectives(id) ON DELETE SET NULL,
+    bloom_level VARCHAR(20) NOT NULL DEFAULT 'APPLY',
+    is_required BOOLEAN NOT NULL DEFAULT FALSE,
     revision INTEGER NOT NULL DEFAULT 1 CHECK (revision >= 1),
     question_text TEXT NOT NULL,
     criteria JSONB NOT NULL,
@@ -76,7 +78,7 @@ CREATE INDEX IF NOT EXISTS ix_socratic_session_exercise
 CREATE TABLE IF NOT EXISTS learning.socratic_turns (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     session_id UUID NOT NULL REFERENCES learning.socratic_sessions(id) ON DELETE RESTRICT,
-    turn_index INTEGER NOT NULL CHECK (turn_index BETWEEN 1 AND 2),
+    turn_index INTEGER NOT NULL CHECK (turn_index BETWEEN 1 AND 3),
     request_id UUID NOT NULL,
     student_message TEXT NOT NULL CHECK (length(btrim(student_message)) >= 1 AND length(student_message) <= 1500),
     submitted_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
