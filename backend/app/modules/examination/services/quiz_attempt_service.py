@@ -390,7 +390,6 @@ class QuizAttemptServiceMixin:
 
         return ActiveSessionResponse(
             has_active_session=True,
-            is_ai_locked=attempt_mode != SecurityMode.PRACTICE.value,
             quiz_id=quiz.id,
             submission_id=sub.id,
             expires_at=exp_utc,

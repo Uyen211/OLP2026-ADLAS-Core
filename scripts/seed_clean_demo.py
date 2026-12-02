@@ -59,6 +59,7 @@ from app.modules.gradebook.public_api import GradebookPublicService
 from app.modules.gradebook.service import GradebookService
 from app.modules.identity.repository import IdentityRepository
 from app.modules.system.models import User
+from seed_tv2_extension import persist_tv2_diagnostics, seed_tv2_demo_data
 
 
 async def wipe_all_data(db) -> None:
@@ -771,6 +772,15 @@ async def seed_clean_demo() -> None:
         await seed_quiz_with_scores("Kiểm tra Giữa kỳ", "midterm", [Decimal("8.5"), Decimal("8.0"), Decimal("7.0"), Decimal("7.5")], days_ago=10)
         await seed_quiz_with_scores("Thi Cuối kỳ", "final", [Decimal("9.0"), Decimal("8.5"), Decimal("6.5"), Decimal("7.5")], days_ago=2)
 
+        await seed_tv2_demo_data(
+            db,
+            course=course,
+            teacher=teacher,
+            students=students,
+            los=[lo1, lo2, lo3],
+            now=now,
+        )
+
         await db.commit()
 
         # 6. Recalculate Gradebook Final Grades for all 5 students
@@ -778,6 +788,12 @@ async def seed_clean_demo() -> None:
             res = await GradebookService(calc_db).recalculate(course.id, teacher)
             await calc_db.commit()
             print(f"Recalculated Gradebook: {res.students_calculated} students")
+
+        # 7. Compute and persist TV2 Heatmap diagnostics snapshot
+        async with AsyncSessionLocal() as diag_db:
+            await persist_tv2_diagnostics(diag_db, course.id)
+            await diag_db.commit()
+            print("Persisted TV2 Heatmap diagnostics snapshot.")
 
         print("Clean seed complete!")
         print("Accounts:")
