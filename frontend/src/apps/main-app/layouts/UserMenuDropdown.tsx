@@ -56,7 +56,11 @@ export const UserMenuDropdown: React.FC = () => {
     }
   };
 
-  const isStudent = me.system_role === "STUDENT" || me.system_role === "USER";
+  const isAdmin = me.system_role === "ADMIN" || me.system_role === "SUPER_ADMIN";
+  const isInstructor =
+    me.system_role === "TEACHER" ||
+    Boolean(me.course_roles?.some((c) => c.role === "INSTRUCTOR"));
+  const isStudent = !isAdmin && !isInstructor;
 
   return (
     <div className="relative" ref={menuRef}>
@@ -103,7 +107,7 @@ export const UserMenuDropdown: React.FC = () => {
                     {me.user_code ? `${me.user_code}` : "Chưa cập nhật mã"}
                   </span>
                   <span className="rounded-full bg-[#C4E9F2] px-2 py-0.5 text-[10px] font-bold text-[#0F2236] uppercase">
-                    {me.system_role === "TEACHER" ? "Giảng viên" : me.system_role === "ADMIN" ? "Quản trị" : "Sinh viên"}
+                    {isAdmin ? "Quản trị" : isInstructor ? "Giảng viên" : "Sinh viên"}
                   </span>
                 </div>
               </div>
