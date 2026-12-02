@@ -208,7 +208,7 @@ class WorkflowAdminService:
         auth_url = os.getenv("SUPABASE_AUTH_HEALTH_URL", "http://auth:9999/health")
         kong_url = os.getenv("KONG_HEALTH_URL", "http://kong:8000/")
         from app.core.config import settings
-        default_storage_url = f"{settings.MINIO_ENDPOINT.rstrip('/')}/minio/health/live"
+        default_storage_url = f"{settings.MINIO_ENDPOINT.rstrip('/')}/_/healthcheck"
         storage_url = os.getenv("OBJECT_STORAGE_HEALTH_URL", default_storage_url)
         backend_url = os.getenv("BACKEND_HEALTH_URL", "http://backend:8080/health")
         ai_url = os.getenv("AI_PROVIDER_HEALTH_URL", "https://generativelanguage.googleapis.com")

@@ -12,7 +12,7 @@
 services:
   # Tier 1: Kong API Gateway
   kong:
-    image: kong:latest
+    image: kong:3.9
     container_name: adlas-gateway
     restart: unless-stopped
     environment:
@@ -74,11 +74,11 @@ services:
     environment:
       GOTRUE_API_HOST: "0.0.0.0"
       GOTRUE_API_PORT: 9999
-      API_EXTERNAL_URL: "http://localhost:8002/auth/v1"
+      API_EXTERNAL_URL: "http://localhost:${KONG_HTTP_PORT:-8002}/auth/v1"
       GOTRUE_DB_DRIVER: postgres
       GOTRUE_DB_NAMESPACE: "auth"
       GOTRUE_DB_DATABASE_URL: "postgres://${POSTGRES_USER:-adlas_admin}:${POSTGRES_PASSWORD:-adlas_secure_password}@postgres:5432/${POSTGRES_DB:-adlas_db}?sslmode=disable&search_path=auth"
-      GOTRUE_SITE_URL: "http://localhost:5174"
+      GOTRUE_SITE_URL: "http://localhost:${FRONTEND_PORT:-5174}"
       GOTRUE_JWT_SECRET: "${JWT_SECRET:-adlas-default-jwt-secret-key-super-secure-32bytes}"
       GOTRUE_JWT_EXP: 3600
       GOTRUE_DISABLE_SIGNUP: "false"
@@ -91,7 +91,7 @@ services:
 
   # Tier 1: Supabase Studio Management Web UI (Port 54323)
   studio:
-    image: supabase/studio:latest
+    image: supabase/studio:20250217-d77d0a6
     container_name: adlas-studio
     restart: unless-stopped
     depends_on:
@@ -103,7 +103,7 @@ services:
       SUPABASE_URL: "http://backend:8080"
       SUPABASE_REST_URL: "http://backend:8080/api/v1"
     ports:
-      - "54323:3000"
+      - "${STUDIO_PORT:-54323}:3000"
     networks:
       - adlas-network
     deploy:
@@ -111,20 +111,20 @@ services:
         limits:
           memory: 256M
 
-  # Tier 1: S3-Compatible Object Storage
-  minio:
-    image: zenko/cloudserver:latest
+  # Tier 1: S3-Compatible Object Storage (Zenko CloudServer - Apache-2.0)
+  storage:
+    image: zenko/cloudserver:8.7.0
     container_name: adlas-storage
     restart: unless-stopped
     environment:
       SCALITY_ACCESS_KEY_ID: ${MINIO_ROOT_USER:-minio_admin}
       SCALITY_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:-minio_secure_password}
       S3DATAPATH: /data
-      ENDPOINT: "localhost,minio,adlas-storage"
+      ENDPOINT: "localhost,storage,adlas-storage"
     volumes:
-      - minio_data:/data
+      - storage_data:/data
     ports:
-      - "9000:8000"
+      - "${STORAGE_PORT:-9000}:8000"
     networks:
       - adlas-network
     deploy:
@@ -143,7 +143,7 @@ services:
       - .env
     environment:
       REPOMIX_SERVICE_URL: "http://repomix:3000"
-      MINIO_ENDPOINT: "http://minio:8000"
+      MINIO_ENDPOINT: "http://storage:8000"
       MINIO_PUBLIC_ENDPOINT: "${MINIO_PUBLIC_ENDPOINT:-http://localhost:9000}"
     volumes:
       - uploads_data:/app/uploads
@@ -201,5 +201,5 @@ networks:
 
 volumes:
   postgres_data:
-  minio_data:
+  storage_data:
   uploads_data:
