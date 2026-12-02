@@ -47,7 +47,6 @@ function isRevisionConflict(problem: unknown): boolean {
 interface SocraticExerciseCardProps extends MaterialScope {
   exercise?: SocraticExercise;
   sessionId?: string;
-  onDiscard?: () => void;
 }
 
 export function SocraticExerciseCard({
@@ -55,7 +54,6 @@ export function SocraticExerciseCard({
   materialId,
   exercise,
   sessionId,
-  onDiscard,
 }: SocraticExerciseCardProps) {
   const [session, setSession] = useState<SocraticSession | null>(null);
   const [draft, setDraft] = useState("");
@@ -237,7 +235,7 @@ export function SocraticExerciseCard({
     }
   }
 
-  async function update(action: "finish" | "discard" | "refresh" | "confidence", level?: SocraticConfidence) {
+  async function update(action: "finish" | "refresh" | "confidence", level?: SocraticConfidence) {
     const id = session?.id ?? existingSessionId;
     if ((!id && (action !== "refresh" || !exerciseId)) || posting.current) return;
     const controller = new AbortController();
@@ -261,12 +259,11 @@ export function SocraticExerciseCard({
           courseId, materialId, id,
           action === "confidence" && level
             ? { action: "set_confidence", confidence_level: level }
-            : { action: action === "discard" ? "discard" : "finish" },
+            : { action: "finish" },
           controller.signal
         );
         if (controller.signal.aborted) return;
         setSession(result);
-        if (action === "discard") onDiscard?.();
       }
     } catch (problem) {
       if (!controller.signal.aborted) reportError(problem);
@@ -276,13 +273,23 @@ export function SocraticExerciseCard({
     }
   }
 
+  const currentTurnNumber = session?.state === "CLOSED"
+    ? Math.max(session.turns.length, 1)
+    : Math.min((session?.turns.length ?? 0) + 1, 3);
+
   return (
     <section className="space-y-3 rounded-xl border border-indigo-200 bg-white p-4 text-sm">
       <div className="flex items-center justify-between gap-2">
-        <h4 className="font-bold text-slate-900">
-          {exercise ? "Câu hỏi vận dụng" : "Hỏi về đoạn này"}
-        </h4>
-        {exercise && <span className="text-xs font-medium text-indigo-800">{submitted ? "Đã nộp" : "Cần nộp"}</span>}
+        <div className="flex flex-wrap items-center gap-2">
+          <h4 className="font-bold text-slate-900">Câu hỏi Socratic</h4>
+          {exercise?.is_required && (
+            <span className="rounded bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800">Bắt buộc</span>
+          )}
+        </div>
+        <div className="flex items-center gap-2 text-xs font-medium text-indigo-800">
+          <span>Lượt {currentTurnNumber}/3</span>
+          {exercise && <span>· {submitted ? "Đã nộp" : "Cần nộp"}</span>}
+        </div>
       </div>
       {error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
       {locked ? (
@@ -336,11 +343,6 @@ export function SocraticExerciseCard({
                     Tiếp tục đọc
                   </MmButton>
                 )}
-                {!exercise && session?.state === "AWAITING_INITIAL" && (
-                  <MmButton type="button" size="sm" variant="secondary" disabled={busy} onClick={() => void update("discard")}>
-                    Bỏ đoạn này
-                  </MmButton>
-                )}
               </div>
             </form>
           )}
@@ -364,111 +366,6 @@ export function SocraticExerciseCard({
                 </div>
               )}
             </div>
-          )}
-        </>
-      )}
-    </section>
-  );
-}
-
-interface SocraticSelectionProps extends MaterialScope {
-  sectionIndex: number;
-  onSession: (sessionId: string) => void;
-}
-
-function conflictSessionId(problem: unknown): string | null {
-  if (!(problem instanceof ApiError) || problem.status !== 409) return null;
-  const detail = problem.rawDetail;
-  if (!detail || typeof detail !== "object") return null;
-  const found = "session_id" in detail ? detail.session_id :
-    "current_session_id" in detail ? detail.current_session_id : null;
-  return typeof found === "string" ? found : null;
-}
-
-export function SocraticSelection({ courseId, materialId, sectionIndex, onSession }: SocraticSelectionProps) {
-  const [expanded, setExpanded] = useState(false);
-  const [text, setText] = useState<string | null>(null);
-  const [selection, setSelection] = useState("");
-  const [starting, setStarting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const request = useRef<AbortController | null>(null);
-
-  useEffect(() => () => request.current?.abort(), []);
-
-  async function loadText() {
-    setExpanded(true);
-    setError(null);
-    const controller = new AbortController();
-    request.current = controller;
-    try {
-      const result = await socraticService.getSelectableText(courseId, materialId, sectionIndex, controller.signal);
-      if (!controller.signal.aborted) setText(result.text);
-    } catch (problem) {
-      if (!controller.signal.aborted) setError(getErrorMessage(problem));
-    }
-  }
-
-  async function start() {
-    if (starting || !selection.trim() || selection.length > 600) return;
-    setStarting(true);
-    setError(null);
-    const controller = new AbortController();
-    request.current = controller;
-    try {
-      const session = await socraticService.startSession(courseId, materialId, {
-        section_index: sectionIndex,
-        selected_text: selection.trim(),
-      }, controller.signal);
-      if (!controller.signal.aborted) onSession(session.id);
-    } catch (problem) {
-      if (controller.signal.aborted) return;
-      const existingId = conflictSessionId(problem);
-      if (existingId) onSession(existingId);
-      setError(getErrorMessage(problem));
-    } finally {
-      if (!controller.signal.aborted) setStarting(false);
-    }
-  }
-
-  return (
-    <section className="space-y-2 rounded-xl border border-slate-200 bg-white p-3 text-sm">
-      <MmButton
-        size="sm" variant="secondary" aria-expanded={expanded}
-        onClick={() => {
-          if (expanded) {
-            request.current?.abort();
-            setStarting(false);
-            setExpanded(false);
-          } else {
-            void loadText();
-          }
-        }}
-      >
-        {expanded ? "Thu gọn đoạn văn" : "Luyện tập từ đoạn đang đọc"}
-      </MmButton>
-      {expanded && (
-        <>
-          {error && <p role="alert" className="text-rose-700">{error}</p>}
-          {text === null && !error && <p role="status" className="text-slate-600">Đang tải văn bản…</p>}
-          {text === "" && <p className="text-slate-600">Vị trí này chưa có lớp văn bản để chọn.</p>}
-          {text && (
-            <>
-              <label className="block text-slate-800">
-                Bôi đen đoạn bạn muốn luyện tập
-                <textarea
-                  readOnly value={text} rows={5}
-                  onSelect={(event) => {
-                    const field = event.currentTarget;
-                    setSelection(field.value.slice(field.selectionStart, field.selectionEnd).trim());
-                  }}
-                  className="mt-1 w-full rounded-md border border-slate-200 p-2"
-                />
-              </label>
-              {selection.length > 600 && <p className="text-rose-700">Chọn đoạn có tối đa 600 ký tự.</p>}
-              <MmButton size="sm" disabled={!selection || selection.length > 600 || starting} onClick={() => void start()}>
-                Hỏi về đoạn này
-              </MmButton>
-            </>
           )}
         </>
       )}

@@ -34,7 +34,7 @@ import { DocumentFilmstripTrack } from "./DocumentFilmstripTrack";
 import { DocumentSectionsStage } from "./DocumentSectionsStage";
 import { InteractiveVideoPlayer } from "./InteractiveVideoPlayer";
 import { SlidePdfStage } from "./SlidePdfStage";
-import { SocraticExerciseCard, SocraticSelection } from "./SocraticExerciseCard";
+import { SocraticExerciseCard } from "./SocraticExerciseCard";
 
 import { useExamGuard } from "../../../../stores/examGuard";
 
@@ -109,7 +109,6 @@ export const MaterialViewerModal: React.FC<MaterialViewerModalProps> = ({
   const [socraticExercises, setSocraticExercises] = useState<SocraticExercise[]>([]);
   const [socraticError, setSocraticError] = useState<string | null>(null);
   const [socraticReload, setSocraticReload] = useState(0);
-  const [selectedSession, setSelectedSession] = useState<{ key: string; id: string } | null>(null);
   const userId = useAuthStore((state) => state.me?.id);
 
   const isExternalUrl = Boolean(
@@ -126,10 +125,6 @@ export const MaterialViewerModal: React.FC<MaterialViewerModalProps> = ({
   const hasSocratic = Boolean(
     enableSocratic && !examLocked && !isExternalUrl && /\.(pdf|pptx|docx|md)$/i.test(material?.file_url ?? "")
   );
-  const selectionKey = userId && materialId
-    ? `adlas:socratic:${userId}:${courseId}:${materialId}:${currentPageIndex}`
-    : "";
-  const selectedId = selectedSession?.key === selectionKey ? selectedSession.id : null;
 
   useEffect(() => {
     if (!open || !hasSocratic || !materialId) return;
@@ -147,27 +142,6 @@ export const MaterialViewerModal: React.FC<MaterialViewerModalProps> = ({
       });
     return () => controller.abort();
   }, [open, hasSocratic, materialId, courseId, socraticReload, checkpoints]);
-
-  useEffect(() => {
-    if (!open || !hasSocratic || !selectionKey) return;
-    try {
-      const id = sessionStorage.getItem(selectionKey);
-      if (id) setSelectedSession({ key: selectionKey, id });
-    } catch {
-      // A blocked browser storage policy does not prevent a new session.
-    }
-  }, [open, hasSocratic, selectionKey]);
-
-  function setReaderSession(id: string | null) {
-    setSelectedSession(id ? { key: selectionKey, id } : null);
-    if (!selectionKey) return;
-    try {
-      if (id) sessionStorage.setItem(selectionKey, id);
-      else sessionStorage.removeItem(selectionKey);
-    } catch {
-      // Keep the current in-memory session if browser storage is unavailable.
-    }
-  }
 
   const handleCheckpointPassed = useCallback((checkpointId: string) => {
     setCheckpoints((prev) =>
@@ -529,24 +503,17 @@ export const MaterialViewerModal: React.FC<MaterialViewerModalProps> = ({
                     </MmButton>
                   </div>
                 )}
-                {canUseSocratic && !socraticError && (
-                  <SocraticSelection
-                    key={`${material.id}/${currentPageIndex}`}
-                    courseId={courseId} materialId={material.id} sectionIndex={currentPageIndex}
-                    onSession={setReaderSession}
-                  />
-                )}
               </div>
 
               <div className="lg:col-span-5">
                 <div className="space-y-3 lg:max-h-[65vh] lg:overflow-y-auto">
-                  {canUseSocratic && (
+                  {canUseSocratic && assignedExercise && (
                     <div className="rounded-lg border border-slate-200 bg-white p-3">
-                      <h4 className="font-semibold text-slate-900">Luyện tập tại trang {currentPageIndex}</h4>
+                      <h4 className="font-semibold text-slate-900">Đối thoại Socratic tại mục {currentPageIndex}</h4>
                       <p className="mt-1 text-sm text-slate-700">
-                        {assignedExercise
-                          ? "Trả lời câu hỏi giảng viên giao để nhận gợi ý."
-                          : "Chọn một đoạn ở trang đang đọc để bắt đầu."}
+                        {assignedExercise.is_required
+                          ? "Hoàn thành đối thoại Socratic (tối đa 3 lượt) để mở khóa nội dung tiếp theo."
+                          : "Trả lời câu hỏi giảng viên giao để nhận gợi ý (tối đa 3 lượt)."}
                       </p>
                     </div>
                   )}
@@ -575,10 +542,6 @@ export const MaterialViewerModal: React.FC<MaterialViewerModalProps> = ({
                   {canUseSocratic && assignedExercise && (
                     <SocraticExerciseCard key={assignedExercise.id} courseId={courseId}
                       materialId={material.id} exercise={assignedExercise} />
-                  )}
-                  {canUseSocratic && !socraticError && selectedId && (
-                    <SocraticExerciseCard key={selectedId} courseId={courseId}
-                      materialId={material.id} sessionId={selectedId} onDiscard={() => setReaderSession(null)} />
                   )}
                 </div>
               </div>

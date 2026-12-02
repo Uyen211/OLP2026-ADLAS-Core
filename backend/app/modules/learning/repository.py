@@ -362,3 +362,29 @@ class LearningRepository:
         passed_ids = set(row[0] for row in pass_res.fetchall())
 
         return [cid for cid in blocking_ids if cid not in passed_ids]
+
+    async def get_unpassed_required_socratic_sections(
+        self,
+        material_id: uuid.UUID,
+        user_id: uuid.UUID,
+    ) -> List[int]:
+        """Return section indices of active required Socratic exercises not yet CLOSED by user."""
+        from app.modules.learning.models import SocraticExercise, SocraticSession
+
+        ex_stmt = select(SocraticExercise.id, SocraticExercise.section_index).where(
+            SocraticExercise.material_id == material_id,
+            SocraticExercise.archived_at.is_(None),
+            SocraticExercise.is_required.is_(True),
+        )
+        exercises = (await self.db.execute(ex_stmt)).all()
+        if not exercises:
+            return []
+
+        ex_ids = [row[0] for row in exercises]
+        closed_stmt = select(SocraticSession.exercise_id).where(
+            SocraticSession.user_id == user_id,
+            SocraticSession.exercise_id.in_(ex_ids),
+            SocraticSession.state == "CLOSED",
+        )
+        closed_ids = set(row[0] for row in (await self.db.execute(closed_stmt)).fetchall())
+        return [section_idx for ex_id, section_idx in exercises if ex_id not in closed_ids]

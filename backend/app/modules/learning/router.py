@@ -44,7 +44,6 @@ from app.modules.learning.schemas import (
     SocraticAssignedStart,
     SocraticExerciseInput,
     SocraticExercisePatch,
-    SocraticSelectedStart,
     SocraticSessionPatch,
     SocraticTurnInput,
     SuggestPageCheckpointRequest,
@@ -111,16 +110,9 @@ async def get_socratic_submissions(
     return await service.submissions(exercise_id, limit, cursor)
 
 
-@router.get(_SOCRATIC_PATH + "/sections/{section_index}/selectable-text")
-async def get_socratic_selectable_text(
-    section_index: int, service: SocraticService = Depends(_socratic_request),
-):
-    return await service.selectable_text(section_index)
-
-
 @router.post(_SOCRATIC_PATH + "/sessions")
 async def start_socratic_session(
-    payload: SocraticAssignedStart | SocraticSelectedStart,
+    payload: SocraticAssignedStart,
     service: SocraticService = Depends(_socratic_request),
 ):
     return await service.start(payload)

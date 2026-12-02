@@ -17,7 +17,6 @@ from app.modules.learning.exceptions import (
     LearningMaterialNotFoundException,
     ModuleLockedException,
     SocraticConflict,
-    SocraticRateLimit,
 )
 from app.modules.learning.models import (
     LearningMaterial,
@@ -30,7 +29,6 @@ from app.modules.learning.schemas import (
     SocraticAssignedStart,
     SocraticExerciseInput,
     SocraticExercisePatch,
-    SocraticSelectedStart,
     SocraticSessionPatch,
     SocraticTurnInput,
 )
@@ -42,21 +40,8 @@ AWAITING_INITIAL = "AWAITING_INITIAL"
 FEEDBACK_PENDING = "FEEDBACK_PENDING"
 AWAITING_FOLLOW_UP = "AWAITING_FOLLOW_UP"
 CLOSED = "CLOSED"
+MAX_TURNS = 3
 PENDING_TIMEOUT = timedelta(seconds=30)
-SELECTION_TTL = timedelta(minutes=30)
-SELECTION_OPENING = "Theo em, ý chính của đoạn này áp dụng được trong tình huống nào? Hãy nêu một lý do."
-SELECTION_CRITERIA = [
-    {
-        "id": "application", "label": "Vận dụng",
-        "description": "Nêu một tình huống phù hợp với ý chính của đoạn đọc.",
-        "hint": "Em thử chọn một tình huống gần gũi có đặc điểm giống đoạn đang đọc được không?",
-    },
-    {
-        "id": "reasoning", "label": "Lập luận",
-        "description": "Giải thích điểm tương đồng giữa tình huống và khái niệm.",
-        "hint": "Chi tiết nào trong đoạn đọc giúp em giải thích lựa chọn của mình?",
-    },
-]
 FALLBACK = "Em thử chỉ ra một chi tiết trong tài liệu và dùng chi tiết đó để giải thích lựa chọn của mình nhé."
 REFUSAL = "Mình có thể giúp em tự phân tích. Em đã xác định được dữ kiện nào và vì sao dữ kiện đó liên quan?"
 WRAP_UP = "Em hãy đối chiếu lập luận vừa viết với dữ kiện trong đề và tự kiểm tra xem còn giả định nào cần làm rõ."
@@ -73,12 +58,12 @@ def normalize_socratic_text(value: str) -> str:
 
 
 def select_socratic_feedback(result, criteria, message: str, turn_index: int):
-    """Select authored guidance and accept observations grounded in the answer only."""
-    fallback = (WRAP_UP if turn_index == 2 else FALLBACK, None, "unavailable", turn_index == 1)
+    """Select grounded dynamic feedback when valid, otherwise fall back safely."""
+    fallback = (WRAP_UP if turn_index >= MAX_TURNS else FALLBACK, None, "unavailable", turn_index < MAX_TURNS)
     if not isinstance(result, dict) or type(result.get("asks_for_solution")) is not bool:
         return fallback
     if result["asks_for_solution"]:
-        return (REFUSAL, None, "ready", turn_index == 1)
+        return (REFUSAL, None, "ready", turn_index < MAX_TURNS)
     entries = result.get("observations")
     if not isinstance(entries, list) or len(entries) != len(criteria):
         return fallback
@@ -108,11 +93,21 @@ def select_socratic_feedback(result, criteria, message: str, turn_index: int):
 
     ordered = [observations[item["id"]] for item in criteria]
     incomplete = next((item for item in ordered if item["status"] != "demonstrated"), None)
-    if turn_index == 2:
-        return (WRAP_UP, ordered, "ready", False)
-    if incomplete:
-        return (expected[incomplete["criterion_id"]]["hint"], ordered, "ready", True)
-    return (ACKNOWLEDGEMENT, ordered, "ready", False)
+    raw_feedback = result.get("feedback")
+    feedback_text = raw_feedback.strip() if isinstance(raw_feedback, str) else ""
+    raw_follow_up = result.get("follow_up_question")
+    follow_up_text = raw_follow_up.strip() if isinstance(raw_follow_up, str) else ""
+
+    if turn_index >= MAX_TURNS or not incomplete:
+        if feedback_text:
+            return (feedback_text, ordered, "ready", False)
+        return (WRAP_UP if turn_index >= MAX_TURNS else ACKNOWLEDGEMENT, ordered, "ready", False)
+
+    if feedback_text:
+        next_prompt = follow_up_text or expected[incomplete["criterion_id"]]["hint"]
+        combined = f"{feedback_text}\n\n{next_prompt}" if next_prompt and next_prompt not in feedback_text else feedback_text
+        return (combined, ordered, "ready", True)
+    return (expected[incomplete["criterion_id"]]["hint"], ordered, "ready", True)
 
 
 def serialize_socratic_turn(turn: SocraticTurn, *, instructor: bool = False) -> dict:
@@ -159,12 +154,16 @@ class SocraticService:
         await ExaminationPublicService(self.db).assert_socratic_allowed(self.user_id)
 
     async def _cutoff(self) -> int | None:
+        positions: list[int] = []
         blocked = await self.repo.get_unpassed_blocking_checkpoints(self.material_id, self.user_id)
-        if not blocked:
-            return None
-        checkpoints = await self.repo.list_checkpoints(self.material_id)
-        blocked_ids = set(blocked)
-        return min((item.section_index or 1 for item in checkpoints if item.id in blocked_ids), default=None)
+        if blocked:
+            checkpoints = await self.repo.list_checkpoints(self.material_id)
+            blocked_ids = set(blocked)
+            positions.extend(item.section_index or 1 for item in checkpoints if item.id in blocked_ids)
+        required_socratic = await self.repo.get_unpassed_required_socratic_sections(self.material_id, self.user_id)
+        if required_socratic:
+            positions.extend(required_socratic)
+        return min(positions, default=None)
 
     async def _assert_position(self, section_index: int):
         cutoff = await self._cutoff()
@@ -216,7 +215,7 @@ class SocraticService:
     @staticmethod
     def _exercise_view(exercise: SocraticExercise, *, instructor: bool) -> dict:
         data = {key: getattr(exercise, key) for key in (
-            "id", "section_index", "lo_id", "question_text", "revision",
+            "id", "section_index", "lo_id", "bloom_level", "is_required", "question_text", "revision",
         )}
         if instructor:
             data.update(criteria=exercise.criteria, archived_at=exercise.archived_at)
@@ -283,20 +282,24 @@ class SocraticService:
             if exercise.archived_at or submitted:
                 raise SocraticConflict("Câu hỏi đã lưu trữ hoặc đã có bài nộp. Hãy lưu trữ và tạo câu mới.")
             values = {
-                **{key: getattr(exercise, key) for key in ("section_index", "lo_id", "question_text", "criteria")},
+                **{key: getattr(exercise, key) for key in (
+                    "section_index", "lo_id", "bloom_level", "is_required", "question_text", "criteria",
+                )},
                 **values,
             }
         checked = SocraticExerciseInput.model_validate(values)
         await self._assert_free_section(checked.section_index, exercise_id=exercise_id)
         await self._objective(checked.lo_id)
         await self._source(material, checked.section_index)
+        dumped = checked.model_dump()
+        dumped["bloom_level"] = checked.bloom_level.value
         if exercise:
-            for field, value in checked.model_dump().items():
+            for field, value in dumped.items():
                 setattr(exercise, field, value)
             exercise.revision += 1
             exercise.updated_at = _now()
         else:
-            exercise = SocraticExercise(material_id=self.material_id, created_by=self.user_id, **checked.model_dump())
+            exercise = SocraticExercise(material_id=self.material_id, created_by=self.user_id, **dumped)
             self.db.add(exercise)
         await self.db.flush()
         return self._exercise_view(exercise, instructor=True)
@@ -362,12 +365,6 @@ class SocraticService:
         return {"items": items, "total_submissions": total, "active_students": len(people),
                 "active_submissions": active, "next_cursor": next_cursor}
 
-    async def selectable_text(self, section_index: int) -> dict:
-        material, _ = await self._material([ContextualRole.STUDENT])
-        await self._assert_position(section_index)
-        _, text, _ = await self._source(material, section_index)
-        return {"text": text}
-
     async def snapshot(self, session: SocraticSession) -> dict:
         prompt = session.prompt_snapshot
         return {
@@ -384,13 +381,10 @@ class SocraticService:
         await self._assert_position(session.section_index)
         return await self.snapshot(session)
 
-    async def start(self, data: SocraticAssignedStart | SocraticSelectedStart) -> dict:
+    async def start(self, data: SocraticAssignedStart) -> dict:
         await self._user_lock()
         material, _ = await self._material([ContextualRole.STUDENT], lock=True)
-        if isinstance(data, SocraticAssignedStart):
-            session = await self._start_assigned(material, data.exercise_id)
-        else:
-            session = await self._start_selection(material, data)
+        session = await self._start_assigned(material, data.exercise_id)
         await self.db.flush()
         return await self.snapshot(session)
 
@@ -423,43 +417,6 @@ class SocraticService:
             self.db.add(session)
         return session
 
-    async def _start_selection(self, material: LearningMaterial, data: SocraticSelectedStart) -> SocraticSession:
-        await self._assert_position(data.section_index)
-        title, text, source_revision = await self._source(material, data.section_index)
-        selected = normalize_socratic_text(data.selected_text)
-        if not selected or selected not in normalize_socratic_text(text):
-            raise ValidationFormatException("Đoạn được chọn không khớp với văn bản của trang hoặc mục này.")
-        now = _now()
-        existing = await self.db.scalar(select(SocraticSession).where(
-            SocraticSession.user_id == self.user_id, SocraticSession.material_id == self.material_id,
-            SocraticSession.section_index == data.section_index, SocraticSession.mode == "SELECTED_TEXT",
-            SocraticSession.state != CLOSED,
-        ).with_for_update())
-        if existing:
-            if existing.state == AWAITING_INITIAL and existing.created_at <= now - SELECTION_TTL:
-                self._close(existing)
-                await self.db.flush()
-            elif existing.prompt_snapshot.get("selected_text") == selected and (
-                existing.state != AWAITING_INITIAL or existing.source_revision == source_revision
-            ):
-                return existing
-            else:
-                raise SocraticConflict("Hãy kết thúc hoặc bỏ phiên của đoạn trước.", session_id=str(existing.id))
-        recent = await self.db.scalar(select(func.count()).select_from(SocraticSession).where(
-            SocraticSession.user_id == self.user_id, SocraticSession.mode == "SELECTED_TEXT",
-            SocraticSession.created_at > now - timedelta(hours=1),
-        ))
-        if recent >= 5:
-            raise SocraticRateLimit()
-        session = SocraticSession(
-            user_id=self.user_id, material_id=self.material_id, section_index=data.section_index,
-            mode="SELECTED_TEXT", source_revision=source_revision,
-            prompt_snapshot={"opening_text": SELECTION_OPENING, "selected_text": selected,
-                             "source_title": title, "context": selected, "criteria": SELECTION_CRITERIA},
-        )
-        self.db.add(session)
-        return session
-
     async def accept_turn(self, session_id: UUID, data: SocraticTurnInput) -> tuple[UUID, bool]:
         await self._user_lock()
         material, _ = await self._material([ContextualRole.STUDENT], lock=True)
@@ -488,8 +445,6 @@ class SocraticService:
         ):
             raise SocraticConflict("Câu hỏi đã thay đổi. Hãy tải lại trước khi gửi.", reason="revision_changed")
         if data.turn_index == 1:
-            if session.mode == "SELECTED_TEXT" and session.created_at <= _now() - SELECTION_TTL:
-                raise SocraticConflict("Phiên đoạn trích đã hết hạn. Hãy chọn lại đoạn.", reason="revision_changed")
             _, _, revision = await self._source(material, session.section_index)
             if revision != session.source_revision:
                 raise SocraticConflict("Nguồn học liệu đã thay đổi. Hãy xem lại trước khi gửi.", reason="revision_changed")
@@ -556,11 +511,6 @@ class SocraticService:
             if session.confidence_level is not None and session.confidence_level != data.confidence_level:
                 raise SocraticConflict("Mức tự tin của phiên này đã được lưu.")
             session.confidence_level = data.confidence_level
-        elif data.action == "discard":
-            if session.mode != "SELECTED_TEXT" or turns or session.state not in (AWAITING_INITIAL, CLOSED):
-                raise SocraticConflict("Chỉ có thể bỏ phiên đoạn trích chưa nộp bài.")
-            if session.state != CLOSED:
-                self._close(session)
         elif session.state == AWAITING_FOLLOW_UP:
             self._close(session)
         elif session.state != CLOSED or not turns:
@@ -612,11 +562,20 @@ class SocraticService:
                 "criteria": [{key: item[key] for key in ("id", "label", "description")} for item in prompt["criteria"]],
                 "source": prompt["context"],
                 "answer": turn.student_message,
+                "turn_index": turn.turn_index,
+                "max_turns": MAX_TURNS,
             }
-            if turn.turn_index == 2:
+            if turn.turn_index > 1:
                 payload["source"] = payload["source"][:1900]
-                payload["previous_answer"] = turns[0].student_message
-                payload["previous_hint"] = turns[0].response_text
+                previous_turns = [item for item in turns if item.turn_index < turn.turn_index]
+                payload["previous_turns"] = [
+                    {
+                        "turn_index": item.turn_index,
+                        "student_message": item.student_message,
+                        "response_text": item.response_text,
+                    }
+                    for item in previous_turns
+                ]
         return serialize_socratic_turn(turn), payload
 
     async def complete_feedback(self, session_id: UUID, turn_id: UUID, result: dict | None) -> tuple[dict, str]:

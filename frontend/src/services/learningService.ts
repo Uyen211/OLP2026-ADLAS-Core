@@ -271,12 +271,10 @@ export const learningService = {
 const socraticPath = (courseId: string, materialId: string) =>
   `/courses/${courseId}/learning/materials/${materialId}/socratic`;
 
-type SocraticStart =
-  | { exercise_id: string }
-  | { section_index: number; selected_text: string };
+type SocraticStart = { exercise_id: string };
 
 type SocraticAction =
-  | { action: "finish" | "discard" }
+  | { action: "finish" }
   | { action: "set_confidence"; confidence_level: SocraticConfidence };
 
 async function readSocraticStream(
@@ -357,12 +355,6 @@ export const socraticService = {
     if (cursor) query.set("cursor", cursor);
     const url = `${socraticPath(courseId, materialId)}/exercises/${exerciseId}/submissions`;
     return httpRequest<SocraticSubmissionPage>(cursor ? `${url}?${query}` : url);
-  },
-  getSelectableText(courseId: string, materialId: string, section: number, signal?: AbortSignal) {
-    return httpRequest<{ text: string }>(
-      `${socraticPath(courseId, materialId)}/sections/${section}/selectable-text`,
-      { signal }
-    );
   },
   startSession(courseId: string, materialId: string, payload: SocraticStart, signal?: AbortSignal) {
     return httpRequest<SocraticSession>(`${socraticPath(courseId, materialId)}/sessions`, {

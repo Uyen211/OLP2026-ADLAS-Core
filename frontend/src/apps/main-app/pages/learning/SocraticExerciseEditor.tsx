@@ -7,7 +7,12 @@ import { useCallback, useEffect, useState } from "react";
 import { Plus } from "lucide-react";
 import { socraticService } from "../../../../services/learningService";
 import type { LOResponse } from "../../../../types/course";
-import type { SocraticCriterion, SocraticExercise, SocraticSubmissionPage } from "../../../../types/learning";
+import type {
+  SocraticBloomLevel,
+  SocraticCriterion,
+  SocraticExercise,
+  SocraticSubmissionPage,
+} from "../../../../types/learning";
 import { MathCodeContent } from "../../components/MathCodeContent";
 import { MmButton } from "../../components/MmButton";
 
@@ -23,8 +28,18 @@ interface ExerciseDraft {
   id?: string;
   questionText: string;
   loId: string;
+  bloomLevel: SocraticBloomLevel;
+  isRequired: boolean;
   criteria: SocraticCriterion[];
 }
+
+const bloomOptions: { value: SocraticBloomLevel; label: string }[] = [
+  { value: "UNDERSTAND", label: "Hiểu bản chất (Understand)" },
+  { value: "APPLY", label: "Vận dụng (Apply)" },
+  { value: "ANALYZE", label: "Phân tích (Analyze)" },
+  { value: "EVALUATE", label: "Đánh giá (Evaluate)" },
+  { value: "CREATE", label: "Sáng tạo (Create)" },
+];
 
 function emptyCriterion(id: string): SocraticCriterion {
   return { id, label: "", description: "", hint: "" };
@@ -89,6 +104,8 @@ export function SocraticExerciseEditor({
       id: exercise?.id,
       questionText: exercise?.question_text ?? "",
       loId: exercise?.lo_id ?? defaultLoId ?? "",
+      bloomLevel: exercise?.bloom_level ?? "APPLY",
+      isRequired: exercise?.is_required ?? false,
       criteria: exercise?.criteria?.map((criterion) => ({ ...criterion })) ??
         [emptyCriterion("c1"), emptyCriterion("c2")],
     });
@@ -109,6 +126,8 @@ export function SocraticExerciseEditor({
       const saved = await socraticService.saveExercise(courseId, materialId, {
         section_index: sectionIndex,
         lo_id: draft.loId,
+        bloom_level: draft.bloomLevel,
+        is_required: draft.isRequired,
         question_text: draft.questionText.trim(),
         criteria: draft.criteria.map((criterion) => ({
           id: criterion.id,
@@ -181,6 +200,16 @@ export function SocraticExerciseEditor({
       {!draft && !reviewExercise && itemsHere.map((exercise) => (
         <article key={exercise.id} className="space-y-2 rounded-lg border border-slate-200 p-3">
           {exercise.archived_at && <p className="text-xs font-semibold text-slate-600">Đã lưu trữ</p>}
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span className="rounded bg-indigo-50 px-2 py-0.5 font-medium text-indigo-800">
+              Bloom: {exercise.bloom_level}
+            </span>
+            {exercise.is_required && (
+              <span className="rounded bg-amber-50 px-2 py-0.5 font-medium text-amber-800">
+                Bắt buộc hoàn thành
+              </span>
+            )}
+          </div>
           <MathCodeContent content={exercise.question_text} />
           <div className="flex flex-wrap gap-2">
             <MmButton size="sm" variant="secondary" disabled={busy} onClick={() => void review(exercise)}>
@@ -219,6 +248,25 @@ export function SocraticExerciseEditor({
               {availableLos.map((lo) => <option key={lo.id} value={lo.id}>{lo.code} · {lo.description}</option>)}
             </select>
           </label>
+          <label className="block font-medium">
+            Mức độ nhận thức Bloom
+            <select value={draft.bloomLevel} className={fieldClass}
+              onChange={(event) => setDraft({ ...draft, bloomLevel: event.target.value as SocraticBloomLevel })}>
+              {bloomOptions.map((opt) => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
+            </select>
+          </label>
+          <label className="flex items-center gap-2 font-medium text-slate-800">
+            <input
+              type="checkbox"
+              checked={draft.isRequired}
+              onChange={(event) => setDraft({ ...draft, isRequired: event.target.checked })}
+              className="h-4 w-4 rounded border-slate-300"
+            />
+            <span>Bắt buộc sinh viên hoàn thành đối thoại Socratic trước khi sang nội dung tiếp theo</span>
+          </label>
+          <p className="text-xs text-slate-500">
+            Lưu ý: Hiện tại mỗi mục/bài hỗ trợ 1 câu hỏi Socratic active (tối đa 3 lượt đối thoại).
+          </p>
           <p className="text-slate-600">Nhập 2–3 tiêu chí và duyệt lời gợi mở cho từng tiêu chí trước khi lưu.</p>
           {draft.criteria.map((criterion, index) => (
             <fieldset key={criterion.id} className="space-y-2 rounded-lg border border-slate-200 p-3">

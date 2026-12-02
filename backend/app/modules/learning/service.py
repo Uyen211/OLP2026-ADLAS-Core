@@ -1094,6 +1094,11 @@ class LearningMaterialService:
                 raise UncompletedCheckpointsException(
                     f"Cần vượt qua {len(unpassed_ids)} mốc kiểm tra bắt buộc trước khi hoàn thành học liệu."
                 )
+            unpassed_socratic = await self.repo.get_unpassed_required_socratic_sections(material_id, user_id)
+            if unpassed_socratic:
+                raise UncompletedCheckpointsException(
+                    "Cần hoàn thành câu hỏi đối thoại Socratic bắt buộc trước khi hoàn thành học liệu."
+                )
 
         await self.repo.mark_material_completed(user_id, material_id)
 
