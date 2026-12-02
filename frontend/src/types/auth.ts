@@ -31,18 +31,12 @@ export interface LoginRequest {
 }
 
 export interface LoginResponse {
-  requires_mfa: boolean;
-  mfa_token?: string | null;
+  requires_mfa?: boolean;
   access_token?: string | null;
   refresh_token?: string | null;
   token_type: string;
   expires_in: number;
   user?: MeResponse | null;
-}
-
-export interface MfaVerifyRequest {
-  mfa_token: string;
-  code: string;
 }
 
 export interface TokenResponse {
@@ -51,11 +45,6 @@ export interface TokenResponse {
   token_type: string;
   expires_in: number;
   user: MeResponse;
-}
-
-export interface MfaSetupResponse {
-  secret: string;
-  otpauth_uri: string;
 }
 
 export interface ForgotPasswordResponse {
@@ -72,6 +61,7 @@ export interface RegisterRequest {
   email: string;
   password: string;
   full_name: string;
+  user_code?: string;
   role?: "STUDENT" | "INSTRUCTOR";
 }
 

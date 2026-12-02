@@ -50,7 +50,7 @@ export const AuthLayout: React.FC<AuthLayoutProps> = ({ title, subtitle, childre
 
           <h2 className="font-mm-display text-3xl xl:text-4xl font-black leading-tight text-white">
             Chuẩn hóa <span className="text-[#FFC22F]">Khảo thí</span>,{" "}
-            <span className="text-[#C4E9F2]">Đồ án Nhóm</span> &amp;{" "}
+            <span className="text-[#C4E9F2]">Bài tập nhóm</span> &amp;{" "}
             <span className="text-[#F58B05]">Chuẩn Đầu Ra</span>
           </h2>
 
@@ -79,7 +79,7 @@ export const AuthLayout: React.FC<AuthLayoutProps> = ({ title, subtitle, childre
               </div>
               <div>
                 <h3 className="font-mm-display text-sm font-bold text-white">
-                  Quản lý Lớp học &amp; Đồ án Nhóm
+                  Quản lý Lớp học &amp; Bài tập nhóm
                 </h3>
                 <p className="text-xs text-[#C4E9F2]/90 mt-0.5">
                   Tự ghi danh bằng mã Join Code 6 ký tự, lập nhóm, đăng ký đề tài và đánh giá chéo minh bạch.

@@ -45,9 +45,9 @@ export const attendanceService = {
     return httpRequest<any[]>(`/attendance/courses/${courseId}/leave-requests`);
   },
   submitLeaveRequest(sessionId: string, reason: string, fileUrl?: string) {
-    return httpRequest(`/attendance/sessions/${sessionId}/leave-request`, {
+    return httpRequest(`/attendance/sessions/${sessionId}/leave-requests`, {
       method: "POST",
-      body: { reason, file_url: fileUrl },
+      body: { reason, evidence_object_key: fileUrl },
     });
   },
   reviewLeaveRequest(
@@ -56,12 +56,12 @@ export const attendanceService = {
     action: "APPROVE" | "REJECT",
     note?: string
   ) {
+    const status = action === "APPROVE" ? "APPROVED" : "REJECTED";
+    const qs = new URLSearchParams({ status });
+    if (note) qs.set("note", note);
     return httpRequest(
-      `/attendance/sessions/${sessionId}/leave-requests/${studentId}/review`,
-      {
-        method: "POST",
-        body: { action, note },
-      }
+      `/attendance/sessions/${sessionId}/leave-requests/${studentId}?${qs.toString()}`,
+      { method: "PATCH" }
     );
   },
   credential(sessionId: string) {
@@ -101,5 +101,8 @@ export const attendanceService = {
   },
   exportUrl(courseId: string) {
     return `/api/v1/attendance/courses/${courseId}/export.xlsx`;
+  },
+  exportCsvUrl(courseId: string) {
+    return `/api/v1/attendance/courses/${courseId}/export.csv`;
   },
 };

@@ -8,8 +8,6 @@ import type {
   LoginRequest,
   LoginResponse,
   MeResponse,
-  MfaSetupResponse,
-  MfaVerifyRequest,
   RegisterRequest,
   RegisterResponse,
   ResetPasswordRequest,
@@ -29,15 +27,6 @@ export const authService = {
 
   login(payload: LoginRequest): Promise<LoginResponse> {
     return httpRequest<LoginResponse>("/auth/login", {
-      method: "POST",
-      body: payload,
-      skipAuth: true,
-      skipAuthRefresh: true,
-    });
-  },
-
-  verifyMfa(payload: MfaVerifyRequest): Promise<TokenResponse> {
-    return httpRequest<TokenResponse>("/auth/mfa/verify", {
       method: "POST",
       body: payload,
       skipAuth: true,
@@ -69,24 +58,6 @@ export const authService = {
     return httpRequest<void>("/auth/logout", {
       method: "POST",
       skipAuthRefresh: true,
-    });
-  },
-
-  setupMfa(): Promise<MfaSetupResponse> {
-    return httpRequest<MfaSetupResponse>("/auth/mfa/setup", { method: "POST" });
-  },
-
-  enableMfa(code: string): Promise<void> {
-    return httpRequest<void>("/auth/mfa/enable", {
-      method: "POST",
-      body: { code },
-    });
-  },
-
-  disableMfa(code: string): Promise<void> {
-    return httpRequest<void>("/auth/mfa/disable", {
-      method: "POST",
-      body: { code },
     });
   },
 

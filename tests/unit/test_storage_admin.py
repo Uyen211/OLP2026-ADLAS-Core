@@ -170,7 +170,7 @@ async def test_global_quotas_validation_rejections_ac02(mock_db_session, mock_ad
     with pytest.raises(HTTPException) as exc_info:
         await service.update_global_quotas(invalid_slide, mock_admin_user)
     assert exc_info.value.status_code == 422
-    assert "AC-02" in exc_info.value.detail
+    assert exc_info.value.detail["code"] == "E-STORAGE-01"
 
     # Submission size > 50 MB
     invalid_submission = GlobalQuotaUpdateRequest(
@@ -183,7 +183,7 @@ async def test_global_quotas_validation_rejections_ac02(mock_db_session, mock_ad
     with pytest.raises(HTTPException) as exc_info:
         await service.update_global_quotas(invalid_submission, mock_admin_user)
     assert exc_info.value.status_code == 422
-    assert "AC-01" in exc_info.value.detail
+    assert exc_info.value.detail["code"] == "E-STORAGE-01"
 
 
 @pytest.mark.asyncio

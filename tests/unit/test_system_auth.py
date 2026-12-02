@@ -148,7 +148,7 @@ async def test_create_user_duplicate_email_rejection():
         await service.create_user(payload)
 
     assert exc_info.value.status_code == 400
-    assert exc_info.value.detail["error_code"] == "E-4"
+    assert exc_info.value.detail["code"] == "E-4"
     assert "email" in exc_info.value.detail["field"]
 
 
@@ -179,7 +179,7 @@ async def test_prevent_admin_self_deactivation():
         )
 
     assert exc_info.value.status_code == 400
-    assert exc_info.value.detail["error_code"] == "E-SYS-01"
+    assert exc_info.value.detail["code"] == "E-SYS-01"
 
 
 @pytest.mark.asyncio
@@ -222,4 +222,4 @@ async def test_prevent_last_admin_deactivation_br03():
         )
 
     assert exc_info.value.status_code == 400
-    assert exc_info.value.detail["error_code"] == "BR-03"
+    assert exc_info.value.detail["code"] == "BR-03"

@@ -3,20 +3,14 @@
  * SPDX-License-Identifier: MIT
  */
 
-import React, { useCallback, useEffect, useState } from "react";
-import { Eye, ShieldAlert, XCircle } from "lucide-react";
-import { examinationService } from "../../../../services/examinationService";
-import { ApiError } from "../../../../services/httpClient";
-import type {
-  AttemptReviewSummaryResponse,
-  QuizSummaryResponse,
-  ResultQuestionAnalysis,
-} from "../../../../types/examination";
-import { AlertTimelineDrawer } from "../../../../features/tv3/examination/components/AlertTimelineDrawer";
-import type { StrictViolationEvent } from "../../../../features/tv3/examination/hooks/useStrictExamGuard";
+import React from "react";
+import { CheckCircle2, Eye, ShieldAlert, XCircle } from "lucide-react";
+import type { QuizSummaryResponse } from "../../../../types/examination";
+import { AlertTimelineDrawer } from "./components/AlertTimelineDrawer";
 import { MmButton } from "../../components/MmButton";
 import { MmModal } from "../../components/MmModal";
-import { showToast } from "../../components/Toast";
+import { ForceStopAttemptModal, ManualScoreModal } from "./components/QuizAttemptModals";
+import { useQuizAttemptReview } from "./hooks/useQuizAttemptReview";
 
 export interface QuizAttemptReviewModalProps {
   open: boolean;
@@ -25,152 +19,16 @@ export interface QuizAttemptReviewModalProps {
 }
 
 export const QuizAttemptReviewModal: React.FC<QuizAttemptReviewModalProps> = ({
-  open,
-  quiz,
-  onClose,
+  open, quiz, onClose,
 }) => {
-  const [attempts, setAttempts] = useState<AttemptReviewSummaryResponse[]>([]);
-  const [flaggedOnly, setFlaggedOnly] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [submittingId, setSubmittingId] = useState<string | null>(null);
-  const [timelineAttempt, setTimelineAttempt] = useState<AttemptReviewSummaryResponse | null>(null);
-  const [gradingAttemptId, setGradingAttemptId] = useState<string | null>(null);
-  const [essayQuestions, setEssayQuestions] = useState<ResultQuestionAnalysis[]>([]);
-  const [essayScores, setEssayScores] = useState<Record<string, number>>({});
-  const [manualAttempt, setManualAttempt] = useState<AttemptReviewSummaryResponse | null>(null);
-  const [manualScore, setManualScore] = useState("");
-  const [manualReason, setManualReason] = useState("");
-  const [manualFeedback, setManualFeedback] = useState("");
-  const [savingManual, setSavingManual] = useState(false);
-  const [stopAttempt, setStopAttempt] = useState<AttemptReviewSummaryResponse | null>(null);
-  const [stopReason, setStopReason] = useState("");
-  const [stoppingAttempt, setStoppingAttempt] = useState(false);
-
-  const loadAttempts = useCallback(async () => {
-    if (!open || !quiz) return;
-    setLoading(true);
-    try {
-      const list = await examinationService.listQuizAttempts(quiz.id, flaggedOnly);
-      setAttempts(list);
-    } catch (err) {
-      showToast(
-        "error",
-        err instanceof ApiError ? err.message : "Không thể tải danh sách bài làm."
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, [open, quiz, flaggedOnly]);
-
-  useEffect(() => {
-    void loadAttempts();
-  }, [loadAttempts]);
-
-  const handleDecision = async (
-    attempt: AttemptReviewSummaryResponse,
-    decision: "ACCEPTED" | "INVALIDATED",
-    scores: Record<string, number> = {}
-  ) => {
-    setSubmittingId(attempt.id);
-    try {
-      await examinationService.finalizeAttemptReview(attempt.id, {
-        review_decision: decision,
-        essay_scores: scores,
-        instructor_note:
-          decision === "INVALIDATED"
-            ? "Hủy kết quả do vi phạm quy chế phòng thi."
-            : "Đã đối soát nhật ký giám sát và chấp nhận kết quả.",
-      });
-      showToast(
-        "success",
-        decision === "ACCEPTED"
-          ? `Đã phê duyệt bài làm của ${attempt.student_name}.`
-          : `Đã hủy kết quả bài làm của ${attempt.student_name}.`
-      );
-      await loadAttempts();
-    } catch (err) {
-      showToast(
-        "error",
-        err instanceof ApiError ? err.message : "Không thể lưu phán quyết."
-      );
-    } finally {
-      setSubmittingId(null);
-    }
-  };
-
-  const openEssayGrading = async (attempt: AttemptReviewSummaryResponse) => {
-    setSubmittingId(attempt.id);
-    try {
-      const result = await examinationService.getAttemptResult(attempt.id);
-      const essays = result.questions.filter((question) => question.question_type === "ESSAY");
-      setEssayQuestions(essays);
-      setEssayScores(Object.fromEntries(essays.map((question) => [
-        question.attempt_question_id,
-        Number(question.earned_points ?? 0),
-      ])));
-      setGradingAttemptId(attempt.id);
-    } catch (err) {
-      showToast("error", err instanceof ApiError ? err.message : "Không thể tải bài tự luận.");
-    } finally {
-      setSubmittingId(null);
-    }
-  };
-
-  const openManualAdjustment = (attempt: AttemptReviewSummaryResponse) => {
-    setManualAttempt(attempt);
-    setManualScore(String(attempt.final_score ?? attempt.auto_score ?? 0));
-    setManualReason("");
-    setManualFeedback("");
-  };
-
-  const submitManualAdjustment = async (event: React.FormEvent) => {
-    event.preventDefault();
-    if (!manualAttempt) return;
-    const score = Number(manualScore);
-    if (!Number.isFinite(score) || score < 0 || score > 10 || manualReason.trim().length < 30) return;
-    setSavingManual(true);
-    try {
-      const result = await examinationService.manuallyAdjustScore(manualAttempt.id, {
-        new_score: score,
-        reason: manualReason.trim(),
-        feedback: manualFeedback.trim() || null,
-      });
-      showToast("success", `Đã ghi nhận điều chỉnh điểm riêng cho ${manualAttempt.student_name}.`);
-      setAttempts((rows) => rows.map((row) => row.id === result.quiz_submission_id ? { ...row, final_score: result.new_score } : row));
-      setManualAttempt(null);
-      await loadAttempts();
-    } catch (err) {
-      showToast("error", err instanceof ApiError ? err.message : "Không thể điều chỉnh điểm bài thi.");
-    } finally {
-      setSavingManual(false);
-    }
-  };
-
-  const submitForceStop = async (event: React.FormEvent) => {
-    event.preventDefault();
-    if (!stopAttempt || stopReason.trim().length < 10) return;
-    setStoppingAttempt(true);
-    try {
-      await examinationService.forceStopAttempt(stopAttempt.id, stopReason.trim());
-      showToast("success", `Đã dừng phiên thi của ${stopAttempt.student_name}; điểm lấy từ lần lưu gần nhất.`);
-      setStopAttempt(null);
-      setStopReason("");
-      await loadAttempts();
-    } catch (err) {
-      showToast("error", err instanceof ApiError ? err.message : "Không thể dừng phiên thi.");
-    } finally {
-      setStoppingAttempt(false);
-    }
-  };
-
-  const toViolations = (rawLogs: Array<Record<string, unknown>>): StrictViolationEvent[] =>
-    rawLogs.map((item, idx) => ({
-      id: String(item.id || `v-${idx}`),
-      type: String(item.type || item.violation_type || "TAB_SWITCH") as StrictViolationEvent["type"],
-      timestamp: String(item.timestamp || item.recorded_at || new Date().toISOString()),
-      strikeNumber: Number(item.strike_number ?? item.strikeNumber ?? idx + 1),
-      message: String(item.message || item.detail || "Cảnh báo vi phạm quy chế phòng thi."),
-    }));
+  const {
+    attempts, flaggedOnly, setFlaggedOnly, loading, submittingId, timelineAttempt, setTimelineAttempt,
+    gradingAttemptId, setGradingAttemptId, essayQuestions, essayScores, setEssayScores,
+    manualAttempt, setManualAttempt, manualAttemptDetail, manualScore, setManualScore, manualReason, setManualReason,
+    manualFeedback, setManualFeedback, savingManual, stopAttempt, setStopAttempt, stopReason,
+    setStopReason, stoppingAttempt, handleDecision, openEssayGrading, openManualAdjustment,
+    submitManualAdjustment, submitForceStop, toViolations,
+  } = useQuizAttemptReview(open, quiz);
 
   return (
     <>
@@ -259,7 +117,7 @@ export const QuizAttemptReviewModal: React.FC<QuizAttemptReviewModalProps> = ({
                         Dừng phiên thi
                       </MmButton>
                     )}
-                    {a.status !== "FINALIZED" && (
+                    {quiz?.has_essay && a.status !== "IN_PROGRESS" && a.status !== "FINALIZED" && (
                       <MmButton
                         variant="secondary"
                         size="sm"
@@ -280,17 +138,30 @@ export const QuizAttemptReviewModal: React.FC<QuizAttemptReviewModalProps> = ({
                       onClick={() => setTimelineAttempt(a)}
                     >
                       <Eye className="h-3.5 w-3.5" />
-                      <span>Alert Timeline ({(a.violation_logs ?? []).length})</span>
+                      <span>Nhật ký vi phạm ({(a.violation_logs ?? []).length})</span>
                     </MmButton>
-                    {a.is_flagged && a.status !== "FINALIZED" && <MmButton
-                      variant="danger"
-                      size="sm"
-                      loading={submittingId === a.id}
-                      onClick={() => void handleDecision(a, "INVALIDATED")}
-                    >
-                      <XCircle className="h-3.5 w-3.5" />
-                      <span>Hủy bài</span>
-                    </MmButton>}
+                    {a.is_flagged && a.status !== "FINALIZED" && (
+                      <>
+                        <MmButton
+                          variant="primary"
+                          size="sm"
+                          loading={submittingId === a.id}
+                          onClick={() => void handleDecision(a, "ACCEPTED")}
+                        >
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          <span>Chấp nhận bài hợp lệ</span>
+                        </MmButton>
+                        <MmButton
+                          variant="danger"
+                          size="sm"
+                          loading={submittingId === a.id}
+                          onClick={() => void handleDecision(a, "INVALIDATED")}
+                        >
+                          <XCircle className="h-3.5 w-3.5" />
+                          <span>Hủy bài</span>
+                        </MmButton>
+                      </>
+                    )}
                   </div>
                   {gradingAttemptId === a.id && (
                     <div className="basis-full space-y-4 rounded-mm-panel border border-mm-border bg-mm-bg p-4">
@@ -311,7 +182,7 @@ export const QuizAttemptReviewModal: React.FC<QuizAttemptReviewModalProps> = ({
                               type="number"
                               min={0}
                               max={Number(question.default_points)}
-                              step="0.1"
+                              step="0.01"
                               value={essayScores[question.attempt_question_id] ?? 0}
                               onChange={(event) => setEssayScores((current) => ({
                                 ...current,
@@ -343,35 +214,30 @@ export const QuizAttemptReviewModal: React.FC<QuizAttemptReviewModalProps> = ({
         </div>
       </MmModal>
 
-      <MmModal
-        open={Boolean(manualAttempt)}
-        title="Điều chỉnh điểm thủ công"
-        subtitle={manualAttempt ? `${manualAttempt.student_name} · ${quiz?.title}` : undefined}
-        onClose={() => { if (!savingManual) setManualAttempt(null); }}
-        closeOnBackdrop={false}
-        footer={<><MmButton variant="secondary" disabled={savingManual} onClick={() => setManualAttempt(null)}>Hủy</MmButton><MmButton variant="primary" loading={savingManual} disabled={!manualReason.trim() || manualReason.trim().length < 30} onClick={() => (document.getElementById("manual-score-adjustment-form") as HTMLFormElement | null)?.requestSubmit()}>Lưu điều chỉnh</MmButton></>}
-      >
-        <form id="manual-score-adjustment-form" onSubmit={(event) => void submitManualAdjustment(event)} className="space-y-4">
-          <label className="block text-sm font-semibold text-mm-heading">Điểm mới / 10<input type="number" min="0" max="10" step="0.1" value={manualScore} onChange={(event) => setManualScore(event.target.value)} className="mt-1 min-h-11 w-full rounded border border-mm-border px-3 font-mm-data" /></label>
-          <label className="block text-sm font-semibold text-mm-heading">Lý do bắt buộc (ít nhất 30 ký tự)<textarea required minLength={30} maxLength={4000} rows={4} value={manualReason} onChange={(event) => setManualReason(event.target.value)} className="mt-1 w-full rounded border border-mm-border p-3 font-normal" /></label>
-          <label className="block text-sm font-semibold text-mm-heading">Phản hồi gửi sinh viên (không bắt buộc)<textarea maxLength={1000} rows={3} value={manualFeedback} onChange={(event) => setManualFeedback(event.target.value)} className="mt-1 w-full rounded border border-mm-border p-3 font-normal" /></label>
-          <p className="rounded border border-blue-200 bg-blue-50 p-3 text-xs leading-relaxed text-blue-900">Điều chỉnh này chỉ áp dụng cho bài thi đang chọn, lưu thành lịch sử riêng và không tạo đơn phúc khảo hay thay đổi đáp án của bài thi khác.</p>
-        </form>
-      </MmModal>
+      <ManualScoreModal
+        attempt={manualAttempt}
+        attemptDetail={manualAttemptDetail}
+        quizTitle={quiz?.title}
+        score={manualScore}
+        setScore={setManualScore}
+        reason={manualReason}
+        setReason={setManualReason}
+        feedback={manualFeedback}
+        setFeedback={setManualFeedback}
+        saving={savingManual}
+        onClose={() => setManualAttempt(null)}
+        onSubmit={(event) => void submitManualAdjustment(event)}
+      />
 
-      <MmModal
-        open={Boolean(stopAttempt)}
-        title="Dừng phiên thi"
-        subtitle={stopAttempt ? `${stopAttempt.student_name} · ${quiz?.title}` : undefined}
-        closeOnBackdrop={false}
-        onClose={() => { if (!stoppingAttempt) setStopAttempt(null); }}
-        footer={<><MmButton variant="secondary" disabled={stoppingAttempt} onClick={() => setStopAttempt(null)}>Quay lại</MmButton><MmButton variant="danger" loading={stoppingAttempt} disabled={stopReason.trim().length < 10} onClick={() => (document.getElementById("force-stop-attempt-form") as HTMLFormElement | null)?.requestSubmit()}>Dừng phiên và chấm lần lưu cuối</MmButton></>}
-      >
-        <form id="force-stop-attempt-form" onSubmit={(event) => void submitForceStop(event)} className="space-y-3">
-          <p className="rounded border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">Máy chủ sẽ khóa attempt, giữ câu trả lời đã lưu gần nhất và tính điểm từ dữ liệu đó. Sinh viên không thể tiếp tục phiên sau thao tác này.</p>
-          <label className="block text-sm font-semibold text-mm-heading">Lý do dừng (ít nhất 10 ký tự)<textarea required minLength={10} maxLength={2000} rows={4} value={stopReason} onChange={(event) => setStopReason(event.target.value)} className="mt-1 w-full rounded border border-mm-border p-3 font-normal" /></label>
-        </form>
-      </MmModal>
+      <ForceStopAttemptModal
+        attempt={stopAttempt}
+        quizTitle={quiz?.title}
+        reason={stopReason}
+        setReason={setStopReason}
+        stopping={stoppingAttempt}
+        onClose={() => setStopAttempt(null)}
+        onSubmit={(event) => void submitForceStop(event)}
+      />
 
       <AlertTimelineDrawer
         isOpen={Boolean(timelineAttempt)}

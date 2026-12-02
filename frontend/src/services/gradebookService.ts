@@ -1,4 +1,7 @@
-import { httpRequest } from "./httpClient";
+/* Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track */
+/* SPDX-License-Identifier: MIT */
+
+import { httpDownloadBlob, httpRequest } from "./httpClient";
 import type { CalculationBreakdown, GradebookPageData } from "../types/gradebook";
 import type { GradeCategoryKey } from "../types/gradebook";
 
@@ -148,9 +151,10 @@ export const gradebookService = {
   muteColumn(courseId:string,columnId:string,expected_version:number) {
     return httpRequest(`/gradebook/courses/${courseId}/columns/${columnId}/mute`,{method:"POST",body:{expected_version,notify_students:false}});
   },
-  lock(courseId:string,confirmation_text:string,expected_version:number) {
-    return httpRequest<{total_students:number;pass_count:number;fail_count:number;average_score_10:number|null;locked_at:string;lock_version:number}>(
+  async lock(courseId:string,confirmation_text:string,expected_version:number) {
+    const res = await httpRequest<{total_students:number;pass_count:number;fail_count:number;average_score_10:number|null;locked_at:string;lock_version:number}>(
       `/gradebook/courses/${courseId}/lock`,{method:"POST",body:{confirmation_text,expected_version}});
+    return { ...res, average_score_10: asNumber((res as any).average_score_10) };
   },
   requestUnlock(courseId:string,reference_code:string,request_reason:string) {
     return httpRequest(`/gradebook/courses/${courseId}/unlock-requests`,{method:"POST",body:{reference_code,request_reason}});
@@ -168,9 +172,126 @@ export const gradebookService = {
   updateColumn(courseId:string,columnId:string,body:{expected_version:number;weight_within_group?:number;multiplier?:number}) {
     return httpRequest(`/gradebook/courses/${courseId}/columns/${columnId}`,{method:"PATCH",body});
   },
-  updateScore(courseId: string, body: {column_id:string;user_id:string;official_score:number|null;expected_version:number;reason?:string}) {
-    return httpRequest<{grade_id:string;version:number;total_score_10:number|null}>(`/gradebook/courses/${courseId}/cells`, { method: "PATCH", body });
+  async updateScore(courseId: string, body: {column_id:string;user_id:string;official_score:number|null;expected_version:number;reason?:string}) {
+    const res = await httpRequest<{
+      grade_id: string;
+      version: number;
+      total_score_10: number | null;
+      category_scores?: Record<GradeCategoryKey, number | null> | null;
+      letter_grade?: string | null;
+      gpa_4?: number | null;
+    }>(`/gradebook/courses/${courseId}/cells`, { method: "PATCH", body });
+    return {
+      ...res,
+      total_score_10: asNumber((res as any).total_score_10),
+      gpa_4: asNumber((res as any).gpa_4),
+      category_scores: res.category_scores
+        ? (Object.fromEntries(
+            Object.entries(res.category_scores).map(([k, v]) => [k, asNumber(v)])
+          ) as Record<GradeCategoryKey, number | null>)
+        : res.category_scores,
+    };
   },
   recalculate(courseId: string) { return httpRequest<{students_calculated:number;is_provisional_count:number;calculated_at:string}>(`/gradebook/courses/${courseId}/recalculate`, { method: "POST" }); },
   async breakdown(courseId: string, userId: string) { return normalizeBreakdown(await httpRequest<CalculationBreakdown>(`/gradebook/courses/${courseId}/students/${userId}/breakdown`)); },
+  downloadImportTemplate(courseId: string, filename?: string) {
+    return httpDownloadBlob(
+      `/gradebook/courses/${courseId}/import-template`,
+      filename || `mau-nhap-diem-${courseId}.xlsx`
+    );
+  },
+  previewImport(courseId: string, file: File) {
+    const form = new FormData();
+    form.append("file", file);
+    return httpRequest<{
+      total_rows: number;
+      valid_count: number;
+      error_count: number;
+      items: Array<{
+        row: number;
+        user_id: string;
+        user_code: string;
+        full_name: string;
+        column_id: string | null;
+        category_key: string | null;
+        column_title: string;
+        score: number;
+      }>;
+      errors: Array<{ row: number; message: string }>;
+    }>(`/gradebook/courses/${courseId}/import-preview`, {
+      method: "POST",
+      formData: form,
+    });
+  },
+  confirmImport(
+    courseId: string,
+    items: Array<Record<string, unknown>>,
+    sourceType: string
+  ) {
+    return httpRequest<{ updated_count: number; source_type: string }>(
+      `/gradebook/courses/${courseId}/import-confirm`,
+      { method: "POST", body: { items, source_type: sourceType } }
+    );
+  },
+  upsertManualCategoryScore(
+    courseId: string,
+    body: {
+      category_key: GradeCategoryKey;
+      user_id: string;
+      score: number;
+      source_type?: string;
+    }
+  ) {
+    return httpRequest<{ grade_id: string; column_id: string; score: number }>(
+      `/gradebook/courses/${courseId}/manual-category-score`,
+      { method: "POST", body }
+    );
+  },
+  async listAuditLogs(
+    courseId: string,
+    params: {
+      page?: number;
+      page_size?: number;
+      search?: string;
+      category_key?: string;
+      action_type?: string;
+    }
+  ) {
+    const qs = new URLSearchParams();
+    if (params.page) qs.set("page", String(params.page));
+    if (params.page_size) qs.set("page_size", String(params.page_size));
+    if (params.search) qs.set("search", params.search);
+    if (params.category_key) qs.set("category_key", params.category_key);
+    if (params.action_type) qs.set("action_type", params.action_type);
+    const res = await httpRequest<{
+      items: Array<{
+        id: string;
+        action_type: string;
+        student_id: string | null;
+        student_name: string | null;
+        student_code: string | null;
+        actor_name: string;
+        column_title: string | null;
+        category_key: string | null;
+        old_score: number | null;
+        new_score: number | null;
+        proposed_ai_score: number | null;
+        reason: string | null;
+        created_at: string | null;
+      }>;
+      total: number;
+      page: number;
+      page_size: number;
+      total_pages: number;
+    }>(`/gradebook/courses/${courseId}/audit-logs?${qs.toString()}`);
+    return {
+      ...res,
+      items: res.items.map((item) => ({
+        ...item,
+        old_score: asNumber((item as any).old_score),
+        new_score: asNumber((item as any).new_score),
+        proposed_ai_score: asNumber((item as any).proposed_ai_score),
+      })),
+    };
+  },
 };

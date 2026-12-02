@@ -44,7 +44,7 @@ export const AppSidebar: React.FC = () => {
             !location.search.includes("tab="),
         },
         {
-          label: "Bài tập & Đồ án",
+          label: "Bài tập",
           to: `/courses/${currentCourseId}?tab=assignments`,
           icon: ClipboardList,
           active:

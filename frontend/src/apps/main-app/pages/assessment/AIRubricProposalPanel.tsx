@@ -162,7 +162,22 @@ export const AIRubricProposalPanel: React.FC<Props> = ({ submissionId, vivaRequi
             {criterion.suggested_score !== null && criterion.action !== "REJECTED" && <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
               <label htmlFor={`edit-${criterion.criterion_id}`} className="text-[11px] font-medium text-slate-600">Chỉnh điểm trước khi áp dụng</label>
               <input id={`edit-${criterion.criterion_id}`} type="number" min="0" max={criterion.max_points} step="0.01" value={editedScores[criterion.criterion_id] ?? String(criterion.suggested_score)} onChange={(e)=>setEditedScores(prev=>({...prev,[criterion.criterion_id]:e.target.value}))} className="w-24 rounded-lg border border-slate-300 px-2 py-1.5 text-xs text-slate-900 focus:border-blue-500 focus:outline-none" />
-              <MmButton size="sm" variant="secondary" disabled={working} onClick={()=>void decide(criterion.criterion_id,"accept",Number(editedScores[criterion.criterion_id] ?? criterion.suggested_score))}>Áp dụng điểm đã chỉnh</MmButton>
+              <MmButton
+                size="sm"
+                variant="secondary"
+                disabled={working || !criterion.evidence_basis?.length || !criterion.rationale}
+                onClick={() => {
+                  const rawValue = (editedScores[criterion.criterion_id] ?? String(criterion.suggested_score)).trim();
+                  const parsed = Number(rawValue);
+                  if (rawValue === "" || !Number.isFinite(parsed) || parsed < 0 || parsed > Number(criterion.max_points)) {
+                    toast.error(`Vui lòng nhập điểm hợp lệ từ 0 đến ${criterion.max_points}.`);
+                    return;
+                  }
+                  void decide(criterion.criterion_id, "accept", parsed);
+                }}
+              >
+                Áp dụng điểm đã chỉnh
+              </MmButton>
               {criterion.action !== "PROPOSED" && <span className="text-[10px] font-medium text-emerald-700">Đã {criterion.action === "EDITED" ? "chỉnh sửa" : "chấp nhận"}: {criterion.final_score}</span>}
             </div>}
           </article>)}

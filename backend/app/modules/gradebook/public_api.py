@@ -12,7 +12,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from fastapi import HTTPException
 from app.modules.course.public_api import CoursePublicService
 from app.modules.gradebook.contracts import CourseGradeMatrixDTO, GradebookLockDTO, GradeCellDTO, GradeColumnDTO
-from app.modules.gradebook.models import CourseFinalGrade, CourseGradebookLock, CourseGradebookVersion, Grade, GradeAuditLog, GradebookColumn, GradebookGroup, GradeCalculationRun
+from app.modules.gradebook.models import CourseFinalGrade, CourseGradebookCategory, CourseGradebookLock, CourseGradebookVersion, Grade, GradeAuditLog, GradebookColumn, GradebookGroup, GradeCalculationRun
 from app.modules.system.models import OutboxEvent
 
 
@@ -70,7 +70,9 @@ class GradebookPublicService:
 
     async def register_source_column(
         self, *, course_id: uuid.UUID, group_id: uuid.UUID, item_type: str,
-        item_id: uuid.UUID, title: str, max_points: Decimal, multiplier: Decimal | None = None,
+        item_id: uuid.UUID, title: str, max_points: Decimal,
+        weight_within_group: Decimal | None = None,
+        multiplier: Decimal | None = None,
     ) -> GradebookColumn:
         """Idempotently register an Assessment/Examination source against its course group."""
         await self._assert_unlocked(course_id)
@@ -86,40 +88,30 @@ class GradebookPublicService:
             raise ValueError("Only assignment and examination sources can use this contract.")
         source_multiplier = multiplier if group.distribution_mode == "MULTIPLIER" else None
         changed = or_(
-            GradebookColumn.title.is_distinct_from(title[:150]),
-            GradebookColumn.max_points.is_distinct_from(max_points),
-            GradebookColumn.is_active.is_(False),
-            GradebookColumn.multiplier.is_distinct_from(source_multiplier),
+            GradebookColumn.title.is_distinct_from(title[:150]), GradebookColumn.max_points.is_distinct_from(max_points),
+            GradebookColumn.is_active.is_(False), GradebookColumn.multiplier.is_distinct_from(source_multiplier),
+            GradebookColumn.weight_within_group.is_distinct_from(weight_within_group) if weight_within_group is not None else False,
         )
-        current_result = await self.db.execute(select(GradebookColumn).where(
-            GradebookColumn.course_id == course_id,
-            GradebookColumn.item_type == source_type,
-            GradebookColumn.item_id == item_id,
-        ))
-        current_column = current_result.scalar_one_or_none()
+        current_column = (await self.db.execute(select(GradebookColumn).where(
+            GradebookColumn.course_id == course_id, GradebookColumn.item_type == source_type, GradebookColumn.item_id == item_id,
+        ))).scalar_one_or_none()
         structure_changed = (
-            current_column is None
-            or current_column.group_id != group_id
-            or current_column.title != title[:150]
-            or Decimal(str(current_column.max_points)) != max_points
-            or not current_column.is_active
+            current_column is None or current_column.group_id != group_id or current_column.title != title[:150]
+            or Decimal(str(current_column.max_points)) != max_points or not current_column.is_active
             or current_column.multiplier != source_multiplier
+            or (weight_within_group is not None and current_column.weight_within_group != weight_within_group)
         )
         stmt = pg_insert(GradebookColumn).values(
-            course_id=course_id, group_id=group_id, item_type=source_type,
-            item_id=item_id, title=title[:150], max_points=max_points,
-            multiplier=source_multiplier, is_muted=True, is_active=True, version=1,
+            course_id=course_id, group_id=group_id, item_type=source_type, item_id=item_id, title=title[:150],
+            max_points=max_points, weight_within_group=weight_within_group, multiplier=source_multiplier, is_muted=False, is_active=True, version=1,
         )
+        set_values = {"title": stmt.excluded.title, "max_points": stmt.excluded.max_points, "multiplier": stmt.excluded.multiplier, "is_active": True, "version": GradebookColumn.version + 1}
+        if weight_within_group is not None:
+            set_values["weight_within_group"] = stmt.excluded.weight_within_group
         stmt = stmt.on_conflict_do_update(
             index_elements=[GradebookColumn.course_id, GradebookColumn.item_type, GradebookColumn.item_id],
             index_where=text("item_id IS NOT NULL AND item_type IN ('ASSIGNMENT', 'EXAMINATION')"),
-            set_={
-                "title": stmt.excluded.title,
-                "max_points": stmt.excluded.max_points,
-                "multiplier": stmt.excluded.multiplier,
-                "is_active": True,
-                "version": GradebookColumn.version + 1,
-            },
+            set_=set_values,
             where=and_(GradebookColumn.group_id == stmt.excluded.group_id, changed),
         ).returning(GradebookColumn)
         result = await self.db.execute(stmt.execution_options(populate_existing=True))
@@ -161,7 +153,7 @@ class GradebookPublicService:
             raise ValueError("Grade column does not belong to the requested course.")
         if score < 0 or score > Decimal(str(column.max_points)):
             raise ValueError("Published score is outside the column range.")
-        if source_type not in {"SYSTEM", "MANUAL", "IMPORT"}:
+        if source_type not in {"SYSTEM", "MANUAL", "IMPORT", "EXCEL", "CSV", "SPEEDGRADER"}:
             raise ValueError("A new official grade must have an explicit source type.")
         resolved_source_ref = source_ref if source_ref is not None else (column.item_id if source_type == "SYSTEM" else None)
         result = await self.db.execute(select(Grade).where(
@@ -216,6 +208,11 @@ class GradebookPublicService:
                          "version": grade.version, "source": column.item_type},
                 status="PENDING",
             ))
+            from app.modules.gradebook.services.calculation_service import GradebookCalculationService
+
+            await GradebookCalculationService(self.db).recalculate_student(
+                course_id, user_id, triggered_by="SOURCE_SCORE_PUBLISHED"
+            )
         await self.db.flush()
         return grade
 
@@ -255,6 +252,8 @@ class GradebookPublicService:
             source_type="MANUAL", source_ref=submission_id,
             late_penalty_applied=late_penalty_applied,
         )
+        if submission_id is not None and grade.submission_id != submission_id:
+            grade.submission_id = submission_id
         new_rubric_scores = dict(rubric_scores or {})
         if dict(grade.rubric_scores or {}) != new_rubric_scores:
             score_was_changed = old_score is None or Decimal(str(old_score)) != score
@@ -344,3 +343,50 @@ class GradebookPublicService:
             )
         )
         return CourseGradeMatrixDTO(course_id, columns, cells, tuple(students), version)
+
+    async def ensure_default_structure(self, course_id: uuid.UUID) -> None:
+        """Idempotently initialize 4 standard gradebook categories and default groups."""
+        defaults = (
+            ("assignments", 1, Decimal("20.00"), "Bài tập"),
+            ("attendance", 2, Decimal("10.00"), "Chuyên cần"),
+            ("midterm", 3, Decimal("20.00"), "Giữa kỳ"),
+            ("final", 4, Decimal("50.00"), "Cuối kỳ"),
+        )
+        for key, order, weight, group_name in defaults:
+            stmt = (
+                pg_insert(CourseGradebookCategory)
+                .values(
+                    course_id=course_id,
+                    category_key=key,
+                    display_order=order,
+                    weight_percent=weight,
+                    is_active=True,
+                    version=1,
+                )
+                .on_conflict_do_nothing(index_elements=["course_id", "category_key"])
+            )
+            await self.db.execute(stmt)
+            existing_group = await self.db.scalar(
+                select(GradebookGroup.id).where(
+                    GradebookGroup.course_id == course_id,
+                    GradebookGroup.category_scope == key,
+                    GradebookGroup.is_active.is_(True),
+                ).limit(1)
+            )
+            if existing_group is None:
+                self.db.add(
+                    GradebookGroup(
+                        course_id=course_id,
+                        group_name=group_name,
+                        category_scope=key,
+                        category_key=key,
+                        weight_percent=Decimal("100.00"),
+                        distribution_mode="EQUAL",
+                        drop_lowest_count=0,
+                        is_hurdle=False,
+                        hurdle_min_score=None,
+                        is_active=True,
+                        version=1,
+                    )
+                )
+        await self.db.flush()

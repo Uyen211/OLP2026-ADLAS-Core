@@ -11,6 +11,7 @@ const TASK_KIND_LABEL: Record<DashboardTask["kind"], string> = {
   VIVA: "Vấn đáp",
   SUBMISSION_REVIEW: "Cần chấm",
   GROUP_REQUEST: "Yêu cầu nhóm",
+  QUIZ: "Kiểm tra",
 };
 
 const STATE_LABEL: Record<DashboardTask["state"], string> = {

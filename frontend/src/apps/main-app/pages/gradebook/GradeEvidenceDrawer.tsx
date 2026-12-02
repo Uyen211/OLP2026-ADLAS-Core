@@ -12,6 +12,7 @@ import {
   Clock,
 } from "lucide-react";
 import type { CalculationBreakdown, StudentGrade } from "../../../../types/gradebook";
+import { formatFixedScore } from "../../../../core/utils/numberFormat";
 
 interface GradeEvidenceDrawerProps {
   isOpen: boolean;
@@ -30,8 +31,8 @@ export const GradeEvidenceDrawer: React.FC<GradeEvidenceDrawerProps> = ({
 }) => {
   if (!isOpen || !student || !breakdown) return null;
 
-  const scoreText = (val: number | null | undefined) =>
-    val == null ? "—" : val.toFixed(1);
+  const scoreText = (val: number | string | null | undefined) =>
+    formatFixedScore(val, 1);
 
   return (
     <div
@@ -123,7 +124,7 @@ export const GradeEvidenceDrawer: React.FC<GradeEvidenceDrawerProps> = ({
                 >
                   <div className="flex justify-between items-center text-xs">
                     <span className="font-semibold text-slate-700 capitalize">
-                      {c.category_key === "assignments" ? "Bài tập & Đồ án" :
+                      {c.category_key === "assignments" ? "Bài tập" :
                        c.category_key === "attendance" ? "Chuyên cần" :
                        c.category_key === "midterm" ? "Giữa kỳ" : "Cuối kỳ"}
                     </span>
@@ -134,7 +135,7 @@ export const GradeEvidenceDrawer: React.FC<GradeEvidenceDrawerProps> = ({
                       {scoreText(c.score_10)} <span className="text-xs font-normal text-slate-500">/ 10</span>
                     </strong>
                     <span className="text-[11px] font-medium text-slate-500">
-                      +{c.contribution_to_total.toFixed(2)}đ
+                      +{formatFixedScore(c.contribution_to_total, 2, "0.00")}đ
                     </span>
                   </div>
                 </div>
@@ -157,7 +158,7 @@ export const GradeEvidenceDrawer: React.FC<GradeEvidenceDrawerProps> = ({
                   <div>
                     <h4 className="font-bold text-xs text-[#0f2236]">{group.group_name}</h4>
                     <span className="text-[11px] text-slate-500">
-                      Trọng số: {group.weight_percent}% &middot; Đóng góp: +{group.contribution_to_total.toFixed(2)}đ
+                      Trọng số: {group.weight_percent}% &middot; Đóng góp: +{formatFixedScore(group.contribution_to_total, 2, "0.00")}đ
                     </span>
                   </div>
                   <span className="text-sm font-bold text-[#a15809]">
@@ -175,7 +176,7 @@ export const GradeEvidenceDrawer: React.FC<GradeEvidenceDrawerProps> = ({
                         <div>
                           <strong className="text-slate-800 text-xs block">{col.title}</strong>
                           <span className="text-[10px] text-slate-500">
-                            Loại: {col.item_type} &middot; Thang: {col.max_points}đ &middot; Tỷ trọng: {col.effective_weight_percent.toFixed(1)}%
+                            Loại: {col.item_type} &middot; Thang: {col.max_points}đ &middot; Tỷ trọng: {formatFixedScore(col.effective_weight_percent, 1, "0.0")}%
                           </span>
                         </div>
                         <div className="text-right">

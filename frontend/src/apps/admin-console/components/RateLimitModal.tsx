@@ -44,18 +44,18 @@ export const RateLimitModal: React.FC<RateLimitModalProps> = ({
 
     // Rule E-GATEWAY-02
     if (standardRpm < 10 || standardRpm > 10000) {
-      setErrorMessage("Regular rate limit must be between 10 and 10,000 req/min (Rule E-GATEWAY-02).");
+      setErrorMessage("Giới hạn thông thường phải từ 10 đến 10.000 lượt/phút (Quy tắc E-GATEWAY-02).");
       return;
     }
 
     // Rule BR-GATEWAY-01
     if (examRpm < 300) {
-      setErrorMessage("Exam room rate limit must be at least 300 req/min to guarantee autosave throughput (Rule BR-GATEWAY-01).");
+      setErrorMessage("Giới hạn phòng thi phải đạt tối thiểu 300 lượt/phút để bảo vệ lưu bài tự động (Quy tắc BR-GATEWAY-01).");
       return;
     }
 
     if (examRpm > 10000) {
-      setErrorMessage("Exam room rate limit cannot exceed 10,000 req/min.");
+      setErrorMessage("Giới hạn phòng thi không được vượt quá 10.000 lượt/phút.");
       return;
     }
 
@@ -75,7 +75,7 @@ export const RateLimitModal: React.FC<RateLimitModalProps> = ({
       if (err instanceof Error) {
         setErrorMessage(err.message);
       } else {
-        setErrorMessage("Failed to update rate limit policies.");
+        setErrorMessage("Không thể cập nhật chính sách giới hạn lưu lượng.");
       }
     } finally {
       setIsSubmitting(false);
@@ -83,7 +83,7 @@ export const RateLimitModal: React.FC<RateLimitModalProps> = ({
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Configure Gateway Rate Limiting & Protection" maxWidth="md">
+    <Modal isOpen={isOpen} onClose={onClose} title="Cấu hình Giới hạn Lưu lượng & Bảo vệ Gateway" maxWidth="md">
       <form onSubmit={handleSubmit} className="space-y-4">
         {errorMessage && (
           <div className="flex items-start gap-2.5 p-3.5 bg-rose-50 border border-rose-200 rounded-xl text-rose-700 text-sm">
@@ -94,7 +94,7 @@ export const RateLimitModal: React.FC<RateLimitModalProps> = ({
 
         <div>
           <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-            Regular User Rate Limit (req/min) <span className="text-rose-500">*</span>
+            Giới hạn người dùng thông thường (lượt/phút) <span className="text-rose-500">*</span>
           </label>
           <input
             type="number"
@@ -106,13 +106,13 @@ export const RateLimitModal: React.FC<RateLimitModalProps> = ({
             className="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
           />
           <p className="text-[11px] text-slate-500 mt-1">
-            Allowed range: 10 - 10,000 req/min. Default: 120 req/min (Rule E-GATEWAY-02).
+            Khoảng cho phép: 10 - 10.000 lượt/phút. Mặc định: 120 lượt/phút (E-GATEWAY-02).
           </p>
         </div>
 
         <div>
           <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-            Exam Room Priority Limit (req/min) <span className="text-rose-500">*</span>
+            Giới hạn ưu tiên phòng thi (lượt/phút) <span className="text-rose-500">*</span>
           </label>
           <input
             type="number"
@@ -124,25 +124,25 @@ export const RateLimitModal: React.FC<RateLimitModalProps> = ({
             className="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
           />
           <p className="text-[11px] text-slate-500 mt-1">
-            Minimum threshold: 300 req/min to protect autosave transactions from packet throttling (Rule BR-GATEWAY-01).
+            Ngưỡng tối thiểu: 300 lượt/phút nhằm đảm bảo luồng tự lưu bài thi (BR-GATEWAY-01).
           </p>
         </div>
 
         <div>
           <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-            Temporary IP Block Duration
+            Thời gian tạm chặn khi vượt ngưỡng
           </label>
           <select
             value={blockDuration}
             onChange={(e) => setBlockDuration(Number(e.target.value))}
             className="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
           >
-            <option value={1}>1 minute</option>
-            <option value={5}>5 minutes (Standard recommendation)</option>
-            <option value={15}>15 minutes (High security mode)</option>
+            <option value={1}>1 phút</option>
+            <option value={5}>5 phút (Khuyến nghị tiêu chuẩn)</option>
+            <option value={15}>15 phút (Chế độ bảo mật cao)</option>
           </select>
           <p className="text-[11px] text-slate-500 mt-1">
-            Duration for edge firewall ban when an IP triggers spam protection (Rule BR-GATEWAY-02).
+            Thời gian áp dụng giới hạn tạm thời khi phát hiện gửi yêu cầu dồn dập (BR-GATEWAY-02).
           </p>
         </div>
 
@@ -150,8 +150,8 @@ export const RateLimitModal: React.FC<RateLimitModalProps> = ({
           <div className="flex items-center gap-2.5">
             <Zap className="w-5 h-5 text-blue-600" />
             <div>
-              <p className="text-xs font-semibold text-blue-900">Active High-Stakes Exam Mode</p>
-              <p className="text-[11px] text-blue-700">Enforce strict traffic priority on /examination routes.</p>
+              <p className="text-xs font-semibold text-blue-900">Bật chế độ ưu tiên kỳ thi trọng điểm</p>
+              <p className="text-[11px] text-blue-700">Ưu tiên băng thông tối đa cho tuyến đường khảo thí /examinations.</p>
             </div>
           </div>
           <input
@@ -168,7 +168,7 @@ export const RateLimitModal: React.FC<RateLimitModalProps> = ({
             onClick={onClose}
             className="px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 rounded-pill transition-colors"
           >
-            Cancel
+            Hủy bỏ
           </button>
           <button
             type="submit"
@@ -176,7 +176,7 @@ export const RateLimitModal: React.FC<RateLimitModalProps> = ({
             className="inline-flex items-center gap-2 px-5 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50 rounded-pill shadow-brand transition-all"
           >
             <Sliders className="w-4 h-4" />
-            {isSubmitting ? "Applying..." : "Apply Policy"}
+            {isSubmitting ? "Đang áp dụng..." : "Áp dụng ngay"}
           </button>
         </div>
       </form>

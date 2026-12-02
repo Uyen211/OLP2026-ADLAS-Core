@@ -139,7 +139,7 @@ export const CloneTemplateModal: React.FC<CloneTemplateModalProps> = ({
       <div className="mb-4 flex items-start gap-2.5 rounded-mm-panel border border-mm-blue-light bg-mm-blue-light/25 px-4 py-3 text-mm-blue-deep">
         <Info className="mt-0.5 h-4 w-4 shrink-0" />
         <p className="font-mm-ui text-xs leading-relaxed">
-          Chỉ sao chép đề cương, số tín chỉ và danh mục Chuẩn đầu ra (LO).{" "}
+          Chỉ sao chép đề cương và số tín chỉ.{" "}
           <span className="font-semibold">
             Không sao chép danh sách sinh viên và điểm số cũ (BR-03).
           </span>

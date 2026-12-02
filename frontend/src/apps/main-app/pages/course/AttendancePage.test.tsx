@@ -27,7 +27,7 @@ describe("AttendancePage",()=>{
     fireEvent.click(screen.getByRole("button",{name:/Mở phiên/}));
     expect(await screen.findByText("123456")).toBeInTheDocument();
     expect(screen.getByText(/Mã số 1/)).toBeInTheDocument();
-    expect(screen.getByLabelText("Tên phiên")).toHaveValue("Buổi 1");
+    expect(screen.getByRole("heading", { name: /Buổi 1/ })).toBeInTheDocument();
     expect(attendance.create).toHaveBeenCalledWith("course-1",{title:"Buổi 1",valid_minutes:5,rotation_seconds:30});
   });
 });

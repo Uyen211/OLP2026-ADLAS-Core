@@ -39,6 +39,7 @@ from app.modules.identity.schemas import (
     RegisterResponse,
     TokenResponse,
 )
+from app.modules.identity.services.account_service import AccountRecoveryMixin
 from app.modules.system.models import SystemAuthSession, User
 
 BURST_WINDOW_SECONDS = 60
@@ -119,7 +120,7 @@ def resolve_landing(
     return "LEARNING"
 
 
-class AuthService:
+class AuthService(AccountRecoveryMixin):
     """End-user authentication and account security service (T2-P-M1-01)."""
 
     def __init__(
@@ -212,6 +213,12 @@ class AuthService:
         if existing:
             raise UserAlreadyExistsException(identifier=payload.email)
 
+        clean_code = payload.user_code.strip().upper() if payload.user_code and payload.user_code.strip() else None
+        if clean_code:
+            existing_code = await self.repo.get_by_identifier(clean_code)
+            if existing_code:
+                raise UserAlreadyExistsException(identifier=clean_code)
+
         pwd_hash = hash_password(payload.password)
         role = "TEACHER" if payload.role == "INSTRUCTOR" else "USER"
         user = await self.repo.create_user(
@@ -219,6 +226,7 @@ class AuthService:
             password_hash=pwd_hash,
             full_name=payload.full_name,
             system_role=role,
+            user_code=clean_code,
         )
 
         return RegisterResponse(
@@ -253,8 +261,8 @@ class AuthService:
             self.ip_limiter.record_failure(client_ip)
             user.failed_login_count = (user.failed_login_count or 0) + 1
             await self.repo.record_login_attempt(user.id, success=False, client_ip=client_ip)
-            remaining = max(0, 5 - user.failed_login_count)
-            raise InvalidCredentialsWithAttemptsException(remaining_attempts=remaining)
+            await self.db.commit()
+            raise InvalidCredentialsWithAttemptsException()
 
         user.failed_login_count = 0
         await self.repo.record_login_attempt(user.id, success=True, client_ip=client_ip)
@@ -325,87 +333,3 @@ class AuthService:
             if session:
                 session.revoked_at = datetime.now(timezone.utc)
         revoke_token(access_token)
-
-    async def forgot_password(self, email: str) -> ForgotPasswordResponse:
-        """
-        Issue a 15-minute password reset token and enqueue an outbox event.
-        Always returns a neutral response to prevent account enumeration.
-        """
-        user = await self.repo.get_by_email(email)
-        if user is not None and user.is_active:
-            reset_token = create_access_token(
-                subject=str(user.id),
-                claims={"type": "pwd_reset", "email": user.email},
-                expires_delta=timedelta(minutes=RESET_TOKEN_EXPIRE_MINUTES),
-            )
-            await self.repo.enqueue_outbox_event(
-                event_type="identity.password_reset_requested",
-                aggregate_type="USER",
-                aggregate_id=user.id,
-                payload={
-                    "user_id": str(user.id),
-                    "email": user.email,
-                    "full_name": user.full_name,
-                    "reset_token": reset_token,
-                    "expires_in_minutes": RESET_TOKEN_EXPIRE_MINUTES,
-                },
-            )
-        return ForgotPasswordResponse(
-            message="Neu email ton tai trong he thong, lien ket dat lai mat khau co hieu luc 15 phut da duoc gui."
-        )
-
-    async def reset_password(
-        self,
-        token: str,
-        new_password: str,
-        confirm_password: str,
-    ) -> None:
-        """Complete password reset using a valid 15-minute reset token."""
-        if new_password != confirm_password:
-            raise PasswordMismatchException()
-
-        if not validate_password_strength(new_password):
-            raise WeakPasswordException()
-
-        payload = decode_access_token(token)
-        if payload is None or payload.get("type") != "pwd_reset" or "sub" not in payload:
-            raise ResetTokenInvalidException()
-        if await self.repo.is_token_revoked(token_identifier(token, payload), token=token):
-            raise ResetTokenInvalidException()
-
-        try:
-            user_id = uuid.UUID(str(payload["sub"]))
-        except (ValueError, TypeError) as exc:
-            raise ResetTokenInvalidException() from exc
-
-        user = await self.repo.get_by_id(user_id)
-        if user is None or not user.is_active:
-            raise ResetTokenInvalidException()
-
-        await self.repo.update_password_hash(user.id, hash_password(new_password))
-        await self.repo.persist_token_revocation(token, payload, "Password reset completed")
-        revoke_token(token)
-
-    async def update_profile(
-        self,
-        user: User,
-        full_name: Optional[str] = None,
-        user_code: Optional[str] = None,
-        avatar_url: Optional[str] = None,
-    ) -> MeResponse:
-        """Update user profile info (T2-P-M1-01 A-2)."""
-        if full_name is not None and full_name.strip():
-            user.full_name = full_name.strip()
-        if user_code is not None:
-            user.user_code = user_code.strip() if user_code.strip() else None
-        if avatar_url is not None:
-            user.avatar_url = avatar_url.strip() if avatar_url.strip() else None
-
-        self.db.add(user)
-        try:
-            await self.db.commit()
-        except IntegrityError as exc:
-            await self.db.rollback()
-            raise UserCodeDuplicateException(user.user_code) from exc
-        await self.db.refresh(user)
-        return await self.get_me(user)

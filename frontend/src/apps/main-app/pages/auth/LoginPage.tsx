@@ -22,7 +22,7 @@ export function resolveLandingPath(landing: LandingTarget): string {
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { setSession, setPendingMfaToken } = useAuthStore();
+  const { setSession } = useAuthStore();
 
   const locationState = (location.state as { registeredEmail?: string; message?: string } | null) ?? null;
 
@@ -78,12 +78,6 @@ export const LoginPage: React.FC = () => {
         remember_me: rememberMe,
       });
 
-      if (response.requires_mfa && response.mfa_token) {
-        setPendingMfaToken(response.mfa_token);
-        navigate("/mfa-verify");
-        return;
-      }
-
       if (response.access_token && response.refresh_token && response.user) {
         setSession({
           access_token: response.access_token,
@@ -95,13 +89,22 @@ export const LoginPage: React.FC = () => {
         showToast("success", "Đăng nhập thành công!");
         const params = new URLSearchParams(window.location.search);
         const redirectTarget = params.get("redirect");
-        const targetPath =
-          redirectTarget && redirectTarget.startsWith("/") && !redirectTarget.startsWith("//")
-            ? redirectTarget
-            : resolveLandingPath(response.user.landing);
-        window.location.replace(targetPath);
+        const isSafeRedirect =
+          redirectTarget &&
+          redirectTarget.startsWith("/") &&
+          !redirectTarget.startsWith("//") &&
+          !redirectTarget.startsWith("/login") &&
+          !redirectTarget.startsWith("/register") &&
+          !(response.user.landing === "ADMIN_CONSOLE" && redirectTarget === "/courses");
+        const targetPath = isSafeRedirect
+          ? redirectTarget
+          : resolveLandingPath(response.user.landing);
+        setLoading(false);
+        navigate(targetPath, { replace: true });
+        return;
       }
     } catch (err) {
+      setLoading(false);
       if (err instanceof ApiError) {
         if (err.code === "E-6") {
           setLockSeconds(err.retryAfterSeconds ?? 900);
@@ -121,8 +124,6 @@ export const LoginPage: React.FC = () => {
       } else {
         setBannerError("Đã xảy ra lỗi khi đăng nhập. Vui lòng thử lại.");
       }
-    } finally {
-      setLoading(false);
     }
   };
 

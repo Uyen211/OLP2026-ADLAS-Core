@@ -34,18 +34,18 @@ export const CreateUserModal: React.FC<CreateUserModalProps> = ({
 
     // Validation (E-1, E-2)
     if (!email.trim() || !userCode.trim() || !fullName.trim()) {
-      setErrorMessage("Please fill in all required fields (User Code, Full Name, Email).");
+      setErrorMessage("Vui lòng điền đầy đủ các trường bắt buộc (Mã định danh, Họ và tên, Email).");
       return;
     }
 
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(email)) {
-      setErrorMessage("Invalid email format (Rule E-2).");
+      setErrorMessage("Địa chỉ email không đúng định dạng (E-2).");
       return;
     }
 
     if (initialPassword && initialPassword.length < 8) {
-      setErrorMessage("Initial password must contain at least 8 characters if provided.");
+      setErrorMessage("Mật khẩu khởi tạo phải có ít nhất 8 ký tự nếu nhập.");
       return;
     }
 
@@ -54,7 +54,7 @@ export const CreateUserModal: React.FC<CreateUserModalProps> = ({
       user_code: userCode.trim().toUpperCase(),
       full_name: fullName.trim(),
       system_role: systemRole,
-      ...(initialPassword ? { initialPassword } : {}),
+      ...(initialPassword ? { password: initialPassword } : {}),
     };
 
     setIsSubmitting(true);
@@ -66,7 +66,7 @@ export const CreateUserModal: React.FC<CreateUserModalProps> = ({
       if (err instanceof Error) {
         setErrorMessage(err.message);
       } else {
-        setErrorMessage("An unexpected error occurred while creating user.");
+        setErrorMessage("Đã xảy ra lỗi khi tạo tài khoản người dùng.");
       }
     } finally {
       setIsSubmitting(false);
@@ -84,7 +84,7 @@ export const CreateUserModal: React.FC<CreateUserModalProps> = ({
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={handleClose} title="Create Technical / User Identity" maxWidth="md">
+    <Modal isOpen={isOpen} onClose={handleClose} title="Tạo tài khoản người dùng" maxWidth="md">
       <form onSubmit={handleSubmit} className="space-y-4">
         {errorMessage && (
           <div className="flex items-start gap-2.5 p-3.5 bg-rose-50 border border-rose-200 rounded-xl text-rose-700 text-sm">

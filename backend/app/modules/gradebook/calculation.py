@@ -134,7 +134,9 @@ def _group_score(group: GroupInput) -> tuple[Optional[Decimal], tuple[str, ...],
     if mode == "CUSTOM":
         weights = [decimal_value(col.weight_within_group or ZERO) for col in columns]
         if any(weight <= ZERO for weight in weights) or sum(weights, ZERO) != Decimal("100"):
-            raise GradeCalculationError("CUSTOM cần các tỷ lệ dương có tổng đúng 100%.")
+            raise GradeCalculationError(
+                "Nhóm điểm tùy chỉnh (CUSTOM) cần có tỷ trọng > 0% cho mỗi cột và tổng tỷ trọng trong nhóm phải bằng đúng 100%. Vui lòng vào Sổ điểm để điều chỉnh lại."
+            )
         value = sum((values[col.column_id] * weight / Decimal("100") for col, weight in zip(columns, weights)), ZERO)
     elif mode == "MULTIPLIER":
         weights = [decimal_value(col.multiplier or ZERO) for col in columns]

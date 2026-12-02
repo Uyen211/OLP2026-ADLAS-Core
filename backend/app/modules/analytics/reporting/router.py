@@ -4,6 +4,7 @@
 """REST router for academic grade report export (T2-P-M6-03)."""
 
 import io
+from typing import Optional
 import uuid
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import StreamingResponse
@@ -22,8 +23,13 @@ async def _export(
     confirm_draft: bool,
     db: AsyncSession,
     current_user: CurrentUser,
+    school_name: Optional[str] = None,
+    faculty_name: Optional[str] = None,
 ) -> StreamingResponse:
-    result = await ReportingService(db).export(course_id, current_user.user, fmt, confirm_draft)
+    result = await ReportingService(db).export(
+        course_id, current_user.user, fmt, confirm_draft,
+        school_name=school_name, faculty_name=faculty_name,
+    )
     return StreamingResponse(
         io.BytesIO(result.content),
         media_type=result.media_type,
@@ -38,37 +44,47 @@ async def _export(
 @router.get("/courses/{course_id}/export-preview", response_model=ExportPreviewResponse)
 async def export_preview(
     course_id: uuid.UUID,
+    school_name: Optional[str] = Query(None),
+    faculty_name: Optional[str] = Query(None),
     db: AsyncSession = Depends(get_db),
     current_user: CurrentUser = Depends(get_current_user),
 ):
-    return await ReportingService(db).preview(course_id, current_user.user)
+    return await ReportingService(db).preview(
+        course_id, current_user.user, school_name=school_name, faculty_name=faculty_name
+    )
 
 
 @router.get("/courses/{course_id}/export/excel")
 async def export_excel(
     course_id: uuid.UUID,
     confirm_draft: bool = Query(False),
+    school_name: Optional[str] = Query(None),
+    faculty_name: Optional[str] = Query(None),
     db: AsyncSession = Depends(get_db),
     current_user: CurrentUser = Depends(get_current_user),
 ):
-    return await _export(course_id, ExportFormat.EXCEL, confirm_draft, db, current_user)
+    return await _export(course_id, ExportFormat.EXCEL, confirm_draft, db, current_user, school_name, faculty_name)
 
 
 @router.get("/courses/{course_id}/export/csv")
 async def export_csv(
     course_id: uuid.UUID,
     confirm_draft: bool = Query(False),
+    school_name: Optional[str] = Query(None),
+    faculty_name: Optional[str] = Query(None),
     db: AsyncSession = Depends(get_db),
     current_user: CurrentUser = Depends(get_current_user),
 ):
-    return await _export(course_id, ExportFormat.CSV, confirm_draft, db, current_user)
+    return await _export(course_id, ExportFormat.CSV, confirm_draft, db, current_user, school_name, faculty_name)
 
 
 @router.get("/courses/{course_id}/export/pdf")
 async def export_pdf(
     course_id: uuid.UUID,
     confirm_draft: bool = Query(False),
+    school_name: Optional[str] = Query(None),
+    faculty_name: Optional[str] = Query(None),
     db: AsyncSession = Depends(get_db),
     current_user: CurrentUser = Depends(get_current_user),
 ):
-    return await _export(course_id, ExportFormat.PDF, confirm_draft, db, current_user)
+    return await _export(course_id, ExportFormat.PDF, confirm_draft, db, current_user, school_name, faculty_name)

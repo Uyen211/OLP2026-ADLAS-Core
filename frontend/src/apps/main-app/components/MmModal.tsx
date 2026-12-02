@@ -3,9 +3,11 @@
  * SPDX-License-Identifier: MIT
  */
 
-import React, { useEffect } from "react";
+import React, { useEffect, useId } from "react";
 import { clsx } from "clsx";
 import { X } from "lucide-react";
+
+const modalStack: string[] = [];
 
 export interface MmModalProps {
   open: boolean;
@@ -32,14 +34,27 @@ export const MmModal: React.FC<MmModalProps> = ({
   footer,
   children,
 }) => {
+  const modalId = useId();
+  useEffect(() => {
+    if (!open) return;
+    modalStack.push(modalId);
+    return () => {
+      const idx = modalStack.lastIndexOf(modalId);
+      if (idx >= 0) modalStack.splice(idx, 1);
+    };
+  }, [open, modalId]);
+
   useEffect(() => {
     if (!open || !closeOnEscape) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape" && modalStack[modalStack.length - 1] === modalId) {
+        event.stopPropagation();
+        onClose();
+      }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open, closeOnEscape, onClose]);
+  }, [open, closeOnEscape, onClose, modalId]);
 
   if (!open) return null;
 

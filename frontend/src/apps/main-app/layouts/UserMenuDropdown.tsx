@@ -130,7 +130,7 @@ export const UserMenuDropdown: React.FC = () => {
               </div>
               <div>
                 <p className="leading-tight">Không Gian Môn Học</p>
-                <span className="text-[10px] font-normal text-[#4A5F75]">Vào bài tập, phòng thi, đồ án</span>
+                <span className="text-[10px] font-normal text-[#4A5F75]">Vào bài tập, phòng thi, bài tập nhóm</span>
               </div>
             </Link>
           </div>

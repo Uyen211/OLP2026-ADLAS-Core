@@ -151,9 +151,9 @@ class ExaminationValidationException(ADLASException):
 class ExaminationStateException(ADLASException):
     """409: Conflicting examination state transition or duplicate action."""
 
-    def __init__(self, detail: str):
+    def __init__(self, detail: str, code: str = "E-EXAM-STATE"):
         super().__init__(
-            code="E-EXAM-STATE",
+            code=code,
             detail=detail,
             status_code=status.HTTP_409_CONFLICT,
         )

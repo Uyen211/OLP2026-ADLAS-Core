@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: MIT
  */
 
+import { httpRequest } from "../core/api/httpClient";
 import {
   BackupHistoryItem,
   DatabaseSchemaStats,
@@ -12,175 +13,70 @@ import {
   StorageBucketStats,
   VectorIndexStatus,
 } from "../types/storage";
-import { getAdminAuthHeaders } from "./adminAuthHeaders";
-
-const BASE_URL = import.meta.env.VITE_BACKEND_API_URL || "/api/v1";
 
 export class StorageService {
-  /**
-   * Fetch 7-schema database storage stats.
-   */
-  static async getDatabaseSchemas(): Promise<DatabaseSchemaStats[]> {
-    const response = await fetch(`${BASE_URL}/system/database/schemas`, {
-      headers: getAdminAuthHeaders(),
-    });
-
-    if (!response.ok) {
-      throw new Error("Failed to fetch database schemas stats.");
-    }
-    return response.json();
+  static getDatabaseSchemas(): Promise<DatabaseSchemaStats[]> {
+    return httpRequest<DatabaseSchemaStats[]>("/system/database/schemas");
   }
 
-  /**
-   * Inspect vector index status.
-   */
-  static async getVectorIndexStatus(): Promise<VectorIndexStatus> {
-    const response = await fetch(`${BASE_URL}/system/database/vector-index`, {
-      headers: getAdminAuthHeaders(),
-    });
-
-    if (!response.ok) {
-      throw new Error("Failed to fetch vector index status.");
-    }
-    return response.json();
+  static getVectorIndexStatus(): Promise<VectorIndexStatus> {
+    return httpRequest<VectorIndexStatus>("/system/database/vector-index");
   }
 
-  /**
-   * Rebuild pgvector HNSW index tree (Rule BR-SYS-06).
-   */
-  static async reindexVector(): Promise<VectorIndexStatus> {
-    const response = await fetch(`${BASE_URL}/system/database/reindex`, {
+  static reindexVector(): Promise<VectorIndexStatus> {
+    return httpRequest<VectorIndexStatus>("/system/database/reindex", {
       method: "POST",
-      headers: getAdminAuthHeaders(),
     });
-
-    if (!response.ok) {
-      throw new Error("Failed to trigger vector re-indexing.");
-    }
-    return response.json();
   }
 
-  /**
-   * Query S3 buckets capacity and usage.
-   */
-  static async getStorageBuckets(): Promise<StorageBucketStats[]> {
-    const response = await fetch(`${BASE_URL}/system/storage/buckets`, {
-      headers: getAdminAuthHeaders(),
-    });
-
-    if (!response.ok) {
-      throw new Error("Failed to fetch storage buckets stats.");
-    }
-    return response.json();
+  static getStorageBuckets(): Promise<StorageBucketStats[]> {
+    return httpRequest<StorageBucketStats[]>("/system/storage/buckets");
   }
 
-  /**
-   * Scan for orphaned S3 files older than 24 hours (Rule BR-SYS-07).
-   */
-  static async scanOrphanedFiles(): Promise<OrphanedFilesScanResponse> {
-    const response = await fetch(`${BASE_URL}/system/storage/orphaned-files`, {
-      headers: getAdminAuthHeaders(),
-    });
-
-    if (!response.ok) {
-      throw new Error("Failed to scan orphaned files.");
-    }
-    return response.json();
+  static scanOrphanedFiles(): Promise<OrphanedFilesScanResponse> {
+    return httpRequest<OrphanedFilesScanResponse>("/system/storage/orphaned-files");
   }
 
-  /**
-   * Purge scanned orphaned files safely (Rule BR-STORAGE-01).
-   */
-  static async cleanupOrphanedFiles(): Promise<{
+  static cleanupOrphanedFiles(): Promise<{
     cleaned_count: number;
     freed_mb: number;
     message: string;
   }> {
-    const response = await fetch(`${BASE_URL}/system/storage/cleanup-orphaned`, {
+    return httpRequest("/system/storage/cleanup-orphaned", {
       method: "POST",
-      headers: getAdminAuthHeaders(),
     });
-
-    if (!response.ok) {
-      throw new Error("Failed to clean up orphaned files.");
-    }
-    return response.json();
   }
 
-  /**
-   * Get global storage quotas.
-   */
-  static async getGlobalQuotas(): Promise<GlobalQuotaConfig> {
-    const response = await fetch(`${BASE_URL}/system/storage/quotas`, {
-      headers: getAdminAuthHeaders(),
-    });
-
-    if (!response.ok) {
-      throw new Error("Failed to fetch storage quotas.");
-    }
-    return response.json();
+  static getGlobalQuotas(): Promise<GlobalQuotaConfig> {
+    return httpRequest<GlobalQuotaConfig>("/system/storage/quotas");
   }
 
-  /**
-   * Update global upload and course storage quotas (Rules AC-01, AC-02).
-   */
-  static async updateGlobalQuotas(payload: GlobalQuotaUpdatePayload): Promise<GlobalQuotaConfig> {
-    const response = await fetch(`${BASE_URL}/system/storage/quotas`, {
+  static updateGlobalQuotas(payload: GlobalQuotaUpdatePayload): Promise<GlobalQuotaConfig> {
+    return httpRequest<GlobalQuotaConfig>("/system/storage/quotas", {
       method: "PUT",
-      headers: getAdminAuthHeaders(),
-      body: JSON.stringify(payload),
+      body: payload,
     });
-
-    if (!response.ok) {
-      const err = await response.json().catch(() => ({}));
-      throw new Error(err.detail || "Failed to update storage quotas.");
-    }
-    return response.json();
   }
 
-  /**
-   * Trigger manual full academic backup (Subflow A-1 / AC-03).
-   */
-  static async triggerBackup(): Promise<{
+  static triggerBackup(): Promise<{
     backup_id: string;
     backup_name: string;
     file_size_bytes: number;
     status: string;
   }> {
-    const response = await fetch(`${BASE_URL}/system/database/backup`, {
+    return httpRequest("/system/database/backup", {
       method: "POST",
-      headers: getAdminAuthHeaders(),
     });
-
-    if (!response.ok) {
-      throw new Error("Failed to initiate database backup.");
-    }
-    return response.json();
   }
 
-  /**
-   * Retrieve backup history records.
-   */
-  static async getBackupHistory(): Promise<BackupHistoryItem[]> {
-    const response = await fetch(`${BASE_URL}/system/database/backups`, {
-      headers: getAdminAuthHeaders(),
-    });
-
-    if (!response.ok) {
-      throw new Error("Failed to fetch backup history.");
-    }
-    return response.json();
+  static getBackupHistory(): Promise<BackupHistoryItem[]> {
+    return httpRequest<BackupHistoryItem[]>("/system/database/backups");
   }
 
   static async getBackupDownloadUrl(backupId: string): Promise<string> {
-    const response = await fetch(`${BASE_URL}/system/database/backups/${backupId}/download`, {
-      headers: getAdminAuthHeaders(),
-    });
-    if (!response.ok) {
-      const err = await response.json().catch(() => ({}));
-      throw new Error(err.detail || "Không thể tạo liên kết tải backup.");
-    }
-    const body = await response.json();
-    return body.url as string;
+    const body = await httpRequest<{ url: string }>(
+      `/system/database/backups/${encodeURIComponent(backupId)}/download`
+    );
+    return body.url;
   }
 }

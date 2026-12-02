@@ -91,9 +91,9 @@ class ResetTokenInvalidException(ADLASException):
 class UnauthorizedTokenException(ADLASException):
     """401: Missing, malformed, wrong-type, or revoked bearer token."""
 
-    def __init__(self, detail: str = "Phien dang nhap khong hop le hoac da het han."):
+    def __init__(self, detail: str = "Phiên đăng nhập không hợp lệ hoặc đã hết hạn."):
         super().__init__(
-            code="E-5",
+            code="E-AUTH-EXPIRED",
             detail=detail,
             status_code=status.HTTP_401_UNAUTHORIZED,
         )

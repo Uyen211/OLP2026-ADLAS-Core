@@ -424,7 +424,7 @@ async def test_5_five_failed_logins_are_counted_without_account_lock(integration
         )
         assert res.status_code == 401, res.text
         assert res.json()["detail"]["code"] == "E-5"
-        assert res.json()["detail"]["remaining_attempts"] == 5 - attempt
+        assert "remaining_attempts" not in res.json()["detail"]
 
     fifth_res = await client.post(
         "/api/v1/auth/login",

@@ -24,7 +24,7 @@ export interface DashboardTask {
   id: string;
   course_id: string;
   course_name: string;
-  kind: "ASSIGNMENT" | "VIVA" | "SUBMISSION_REVIEW" | "GROUP_REQUEST";
+  kind: "ASSIGNMENT" | "VIVA" | "SUBMISSION_REVIEW" | "GROUP_REQUEST" | "QUIZ";
   title: string;
   body: string;
   due_at: string | null;

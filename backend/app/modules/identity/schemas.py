@@ -13,6 +13,7 @@ class RegisterRequest(BaseModel):
     email: EmailStr = Field(..., max_length=150)
     password: str = Field(..., min_length=8, max_length=128)
     full_name: str = Field(..., min_length=2, max_length=150)
+    user_code: Optional[str] = Field(default=None, max_length=50)
     role: Literal["STUDENT", "INSTRUCTOR"] = "STUDENT"
 
     @field_validator("password")

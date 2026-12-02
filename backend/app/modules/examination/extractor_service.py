@@ -10,6 +10,7 @@ import re
 from typing import Dict, List, Optional
 from app.modules.ai_gateway.service import AIGatewayService
 from app.modules.examination.exceptions import QuestionExtractionFailedException
+from app.modules.examination.extractor_parser import parse_question_block
 from app.modules.examination.schemas import (
     ExtractedQuestionDraft,
     ExtractionPreviewResponse,
@@ -353,81 +354,4 @@ class QuestionExtractorService:
         return blocks
 
     def _parse_block(self, block: str) -> Optional[ExtractedQuestionDraft]:
-        lines = [line.strip() for line in block.split("\n") if line.strip()]
-        if not lines:
-            return None
-
-        prompt_lines = []
-        options: List[QuestionOptionSchema] = []
-        correct_keys: List[str] = []
-        explanation = None
-
-        for line in lines:
-            ans_match = self.ANSWER_PATTERN.search(line)
-            if ans_match:
-                found_keys = re.findall(r"[A-Ha-h]", ans_match.group(1))
-                for k in found_keys:
-                    ku = k.upper()
-                    if ku not in correct_keys:
-                        correct_keys.append(ku)
-                continue
-
-            exp_match = self.EXPLANATION_PATTERN.search(line)
-            if exp_match:
-                explanation = exp_match.group(1).strip()
-                continue
-
-            opt_match = self.OPTION_PATTERN.match(line)
-            if opt_match:
-                is_starred = opt_match.group(1) == "*"
-                key = opt_match.group(2).upper()
-                opt_text = opt_match.group(3).strip()
-                if is_starred and key not in correct_keys:
-                    correct_keys.append(key)
-                options.append(QuestionOptionSchema(key=key, text=opt_text, is_correct=is_starred))
-            else:
-                if not options:
-                    cleaned_line = self.QUESTION_HEADER_PATTERN.sub("", line).strip()
-                    if cleaned_line:
-                        prompt_lines.append(cleaned_line)
-                else:
-                    options[-1].text += " " + line
-
-        prompt_text = " ".join(prompt_lines).strip()
-        if not prompt_text:
-            return None
-
-        if len(options) < 2:
-            had_header = bool(self.QUESTION_HEADER_PATTERN.search(block))
-            had_answer = bool(self.ANSWER_PATTERN.search(block))
-            if had_header or had_answer or explanation:
-                return ExtractedQuestionDraft(
-                    prompt=prompt_text,
-                    question_type="ESSAY",
-                    options=[],
-                    correct_key=None,
-                    correct_keys=[],
-                    explanation=explanation,
-                    difficulty="medium",
-                    confidence_score=0.75,
-                )
-            return None
-
-        has_explicit_answer = bool(correct_keys)
-        if not correct_keys:
-            correct_keys = [options[0].key]
-        for opt in options:
-            opt.is_correct = opt.key in correct_keys
-
-        q_type = "MULTI_CHOICE" if len(correct_keys) > 1 else "SINGLE_CHOICE"
-        confidence = 1.0 if has_explicit_answer else 0.85
-        return ExtractedQuestionDraft(
-            prompt=prompt_text,
-            question_type=q_type,
-            options=options,
-            correct_key=correct_keys[0],
-            correct_keys=correct_keys,
-            explanation=explanation,
-            difficulty="medium",
-            confidence_score=confidence,
-        )
+        return parse_question_block(block)

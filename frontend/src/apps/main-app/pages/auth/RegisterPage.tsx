@@ -90,6 +90,7 @@ export const RegisterPage: React.FC = () => {
     try {
       await authService.register({
         full_name: fullName.trim(),
+        user_code: userCode.trim() || undefined,
         email: email.trim(),
         password,
         role,

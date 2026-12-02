@@ -148,6 +148,7 @@ class Quiz(Base):
     late_entry_policy = Column(String(30), nullable=False, default="SHRINK_TO_CLOSE")
     passcode = Column(String(50), nullable=True)
     passcode_hash = Column(String(160), nullable=True)
+    passcode_encrypted = Column(Text, nullable=True)
     # Legacy compatibility column; current exam contract has no IP whitelist
     # enforcement and no API exposes this field.
     ip_filter_range = Column(String(100), nullable=True)

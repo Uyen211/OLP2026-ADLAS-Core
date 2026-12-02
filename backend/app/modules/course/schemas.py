@@ -24,7 +24,7 @@ class CourseCreate(BaseModel):
     section_code: str = Field(..., min_length=1, max_length=30)
     name: str = Field(..., min_length=3, max_length=200)
     semester: str = Field(..., min_length=2, max_length=50)
-    credits: int = Field(..., ge=1, le=15)
+    credits: int = Field(..., ge=1, le=6)
     grading_scheme: str = Field("SCALE_10", max_length=30)
     start_date: date
     end_date: date
@@ -66,7 +66,7 @@ class SyllabusUpdate(BaseModel):
     """Payload for PUT /api/v1/courses/{id}/syllabus."""
 
     name: str = Field(..., min_length=3, max_length=200)
-    credits: int = Field(..., ge=1, le=15)
+    credits: int = Field(..., ge=1, le=6)
     syllabus_text: Optional[str] = None
 
 

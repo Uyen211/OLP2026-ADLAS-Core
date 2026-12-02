@@ -3,111 +3,49 @@
  * SPDX-License-Identifier: MIT
  */
 
+import { httpRequest } from "../core/api/httpClient";
 import {
-  TaskQueueSummary,
   CoreInfrastructureHealth,
   DeadLetterItem,
   OutboxEventItem,
   PaginatedAuditLogsResponse,
+  TaskQueueSummary,
 } from "../types/workflow";
-import { getAdminAuthHeaders } from "./adminAuthHeaders";
-
-const BASE_URL = import.meta.env.VITE_BACKEND_API_URL || "/api/v1";
 
 export class WorkflowService {
-  /**
-   * Fetch recent Outbox events (BR-SYS-08).
-   */
-  static async getOutboxEvents(limit: number = 20): Promise<OutboxEventItem[]> {
-    const response = await fetch(`${BASE_URL}/system/events/outbox?limit=${limit}`, {
-      headers: getAdminAuthHeaders(),
-    });
-
-    if (!response.ok) {
-      throw new Error("Failed to fetch outbox events stream.");
-    }
-    return response.json();
+  static getOutboxEvents(limit = 20): Promise<OutboxEventItem[]> {
+    return httpRequest<OutboxEventItem[]>(`/system/events/outbox?limit=${limit}`);
   }
 
-  /**
-   * Fetch actively executing background worker tasks.
-   */
-  static async getActiveTasks(): Promise<TaskQueueSummary[]> {
-    const response = await fetch(`${BASE_URL}/system/tasks/active`, {
-      headers: getAdminAuthHeaders(),
-    });
-
-    if (!response.ok) {
-      throw new Error("Failed to fetch active background tasks.");
-    }
-    return response.json();
+  static getActiveTasks(): Promise<TaskQueueSummary[]> {
+    return httpRequest<TaskQueueSummary[]>("/system/tasks/active");
   }
 
-  /**
-   * Fetch Dead-Letter Queue items (BR-SYS-09).
-   */
-  static async getDlqEvents(): Promise<DeadLetterItem[]> {
-    const response = await fetch(`${BASE_URL}/system/tasks/dlq`, {
-      headers: getAdminAuthHeaders(),
-    });
-
-    if (!response.ok) {
-      throw new Error("Failed to fetch dead-letter queue.");
-    }
-    return response.json();
+  static getDlqEvents(): Promise<DeadLetterItem[]> {
+    return httpRequest<DeadLetterItem[]>("/system/tasks/dlq");
   }
 
-  /**
-   * Re-queue and retry a dead-letter event.
-   */
-  static async retryDlqEvent(dlqId: string): Promise<{
+  static retryDlqEvent(dlqId: string): Promise<{
     dlq_id: string;
     status: string;
     message: string;
   }> {
-    const response = await fetch(`${BASE_URL}/system/tasks/dlq/${dlqId}/retry`, {
+    return httpRequest(`/system/tasks/dlq/${encodeURIComponent(dlqId)}/retry`, {
       method: "POST",
-      headers: getAdminAuthHeaders(),
     });
-
-    if (!response.ok) {
-      throw new Error("Failed to re-dispatch DLQ event.");
-    }
-    return response.json();
   }
 
-  /**
-   * Permanently discard an unrecoverable DLQ event.
-   */
-  static async discardDlqEvent(dlqId: string): Promise<void> {
-    const response = await fetch(`${BASE_URL}/system/tasks/dlq/${dlqId}/discard`, {
+  static discardDlqEvent(dlqId: string): Promise<void> {
+    return httpRequest<void>(`/system/tasks/dlq/${encodeURIComponent(dlqId)}/discard`, {
       method: "POST",
-      headers: getAdminAuthHeaders(),
     });
-
-    if (!response.ok) {
-      throw new Error("Failed to discard DLQ event.");
-    }
   }
 
-  /**
-   * Probe health status of the 6 core Layer-1 infrastructure services (BR-SYS-10).
-   */
-  static async getInfrastructureHealth(): Promise<CoreInfrastructureHealth[]> {
-    const response = await fetch(`${BASE_URL}/system/infrastructure/health`, {
-      headers: getAdminAuthHeaders(),
-    });
-
-    if (!response.ok) {
-      throw new Error("Failed to query infrastructure health probes.");
-    }
-    return response.json();
+  static getInfrastructureHealth(): Promise<CoreInfrastructureHealth[]> {
+    return httpRequest<CoreInfrastructureHealth[]>("/system/infrastructure/health");
   }
 
-  /**
-   * Query immutable system audit logs (BR-SYS-11).
-   */
-  static async getAuditLogs(params: {
+  static getAuditLogs(params: {
     module?: string;
     action?: string;
     severity?: string;
@@ -120,14 +58,8 @@ export class WorkflowService {
     if (params.severity) queryParams.set("severity", params.severity);
     if (params.page) queryParams.set("page", String(params.page));
     if (params.pageSize) queryParams.set("page_size", String(params.pageSize));
-
-    const response = await fetch(`${BASE_URL}/system/audit-logs?${queryParams.toString()}`, {
-      headers: getAdminAuthHeaders(),
-    });
-
-    if (!response.ok) {
-      throw new Error("Failed to fetch system audit logs.");
-    }
-    return response.json();
+    return httpRequest<PaginatedAuditLogsResponse>(
+      `/system/audit-logs?${queryParams.toString()}`
+    );
   }
 }

@@ -107,7 +107,10 @@ async def add_ip_whitelist(payload: dict, db: AsyncSession = Depends(get_db), ad
     try:
         network = str(ipaddress.ip_network(cidr, strict=False))
     except ValueError as exc:
-        raise HTTPException(status_code=422, detail="cidr must be a valid IPv4/IPv6 network") from exc
+        raise HTTPException(
+            status_code=422,
+            detail={"code": "E-SYS-02", "message": "Dải mạng CIDR IPv4/IPv6 không hợp lệ."},
+        ) from exc
     await db.execute(text(
         "INSERT INTO system.gateway_ip_whitelist (cidr, updated_by) VALUES (:cidr, :user) ON CONFLICT (cidr) DO UPDATE SET updated_at=NOW(), updated_by=:user"),
         {"cidr": network, "user": admin.id})

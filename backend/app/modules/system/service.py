@@ -79,7 +79,7 @@ class SystemAuthService:
         if not user:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
-                detail={"error_code": "E-404", "message": "User not found in system."}
+                detail={"code": "E-404", "message": "Không tìm thấy người dùng trong hệ thống."}
             )
         return UserResponse.model_validate(user)
 
@@ -97,9 +97,9 @@ class SystemAuthService:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail={
-                    "error_code": "E-4",
+                    "code": "E-4",
                     "field": "email",
-                    "message": f"Email address '{payload.email}' is already registered in the system."
+                    "message": f"Địa chỉ email '{payload.email}' đã tồn tại trong hệ thống."
                 }
             )
 
@@ -110,9 +110,9 @@ class SystemAuthService:
                 raise HTTPException(
                     status_code=status.HTTP_400_BAD_REQUEST,
                     detail={
-                        "error_code": "E-4",
+                        "code": "E-4",
                         "field": "user_code",
-                        "message": f"User code '{payload.user_code}' is already registered in the system."
+                        "message": f"Mã định danh '{payload.user_code}' đã được đăng ký trong hệ thống."
                     }
                 )
 
@@ -164,7 +164,7 @@ class SystemAuthService:
         if not target_user:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
-                detail={"error_code": "E-404", "message": "Target user not found."}
+                detail={"code": "E-404", "message": "Không tìm thấy tài khoản người dùng."}
             )
 
         # E-SYS-01 / E-ADMIN-01: Admin cannot deactivate own account
@@ -172,8 +172,8 @@ class SystemAuthService:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail={
-                    "error_code": "E-SYS-01",
-                    "message": "System does not allow administrators to deactivate their own account."
+                    "code": "E-SYS-01",
+                    "message": "Quản trị viên không thể tự khóa tài khoản của chính mình."
                 }
             )
 
@@ -184,8 +184,8 @@ class SystemAuthService:
                 raise HTTPException(
                     status_code=status.HTTP_400_BAD_REQUEST,
                     detail={
-                        "error_code": "BR-03",
-                        "message": "Cannot deactivate the last active system administrator."
+                        "code": "BR-03",
+                        "message": "Không thể khóa tài khoản quản trị viên cuối cùng đang hoạt động."
                     }
                 )
 
@@ -222,11 +222,38 @@ class SystemAuthService:
         user_agent: Optional[str] = None
     ) -> dict:
         """Assign or update a contextual role for a user in a specific course."""
+        from app.modules.course.enums import EnrollmentStatus
+        from app.modules.course.models import CourseEnrollment
+        from app.modules.course.repository import CourseRepository
+
         target_user = await self.repo.get_user_by_id(payload.user_id)
         if not target_user:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
-                detail={"error_code": "E-404", "message": "Target user not found."}
+                detail={"code": "E-USER-NOT-FOUND", "message": "Không tìm thấy người dùng mục tiêu."}
+            )
+
+        course_repo = CourseRepository(self.db)
+        course = await course_repo.get_course_by_id(payload.course_id)
+        if not course:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail={"code": "E-COURSE-NOT-FOUND", "message": "Không tìm thấy môn học mục tiêu."}
+            )
+
+        existing = await course_repo.get_enrollment(payload.course_id, payload.user_id)
+        if existing:
+            existing.contextual_role = payload.contextual_role
+            existing.enrollment_status = EnrollmentStatus.ACTIVE.value
+            await self.db.flush()
+        else:
+            await course_repo.create_enrollment(
+                CourseEnrollment(
+                    course_id=payload.course_id,
+                    user_id=payload.user_id,
+                    contextual_role=payload.contextual_role,
+                    enrollment_status=EnrollmentStatus.ACTIVE.value,
+                )
             )
 
         await self.repo.log_audit(
@@ -246,7 +273,7 @@ class SystemAuthService:
 
         return {
             "status": "success",
-            "message": f"Assigned role {payload.contextual_role} to user {target_user.email} successfully."
+            "message": f"Đã phân quyền {payload.contextual_role} cho {target_user.email} thành công."
         }
 
     async def revoke_session(

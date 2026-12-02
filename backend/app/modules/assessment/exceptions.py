@@ -44,9 +44,9 @@ class PublicGitRepositoryException(ADLASException):
 
 
 class AIDisclosureValidationException(ADLASException):
-    def __init__(self, message: str = "Please provide at least 20 characters explaining your AI usage."):
+    def __init__(self, message: str = "Mô tả giải trình sử dụng AI phải đạt tối thiểu 20 ký tự."):
         super().__init__(
-            code="E-1",
+            code="E-SUB-02",
             detail=message,
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY
         )

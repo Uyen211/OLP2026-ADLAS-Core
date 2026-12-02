@@ -79,7 +79,7 @@ async def test_rate_limit_validation_out_of_range_e_gateway_02(mock_db_session, 
     with pytest.raises(HTTPException) as exc_info:
         await service.update_rate_limits(low_payload, mock_admin_user)
     assert exc_info.value.status_code == 422
-    assert "E-GATEWAY-02" in exc_info.value.detail
+    assert exc_info.value.detail["code"] == "E-GATEWAY-02"
 
     # Standard RPM too high (> 10000)
     high_payload = RateLimitUpdateRequest(
@@ -89,7 +89,7 @@ async def test_rate_limit_validation_out_of_range_e_gateway_02(mock_db_session, 
     with pytest.raises(HTTPException) as exc_info:
         await service.update_rate_limits(high_payload, mock_admin_user)
     assert exc_info.value.status_code == 422
-    assert "E-GATEWAY-02" in exc_info.value.detail
+    assert exc_info.value.detail["code"] == "E-GATEWAY-02"
 
 
 @pytest.mark.asyncio
@@ -104,7 +104,7 @@ async def test_exam_rate_limit_protection_br_gateway_01(mock_db_session, mock_ad
     with pytest.raises(HTTPException) as exc_info:
         await service.update_rate_limits(payload, mock_admin_user)
     assert exc_info.value.status_code == 422
-    assert "BR-GATEWAY-01" in exc_info.value.detail
+    assert exc_info.value.detail["code"] == "BR-GATEWAY-01"
 
 
 @pytest.mark.asyncio

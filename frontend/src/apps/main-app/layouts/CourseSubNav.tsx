@@ -72,7 +72,7 @@ export const CourseSubNav: React.FC<CourseSubNavProps> = ({
     },
     {
       id: "assessments" as const,
-      label: "Bài tập & Đồ án",
+      label: "Bài tập",
       path: `/courses/${courseId}?tab=assignments`,
       icon: ClipboardList,
       show: true,

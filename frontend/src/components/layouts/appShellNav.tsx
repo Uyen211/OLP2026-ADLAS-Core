@@ -1,0 +1,121 @@
+// Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
+// SPDX-License-Identifier: MIT
+
+import React from "react";
+import {
+  Award,
+  BarChart3,
+  BookOpen,
+  ClipboardCheck,
+  FolderKanban,
+  LayoutDashboard,
+  QrCode,
+  Shield,
+  UserCircle,
+  Users,
+} from "lucide-react";
+
+export interface NavItem {
+  label: string;
+  to: string;
+  icon: React.ReactNode;
+  matchPrefixes?: string[];
+}
+
+export function buildAppShellNavItems(
+  courseId: string | undefined,
+  isCourseInstructor: boolean,
+  isAdmin: boolean
+): NavItem[] {
+  if (!courseId) {
+    const items: NavItem[] = [
+      {
+        label: "Khóa học của tôi",
+        to: "/courses",
+        icon: <LayoutDashboard className="w-4 h-4" />,
+      },
+      {
+        label: "Hồ sơ & Định danh",
+        to: "/profile",
+        icon: <UserCircle className="w-4 h-4" />,
+      },
+    ];
+    if (isAdmin) {
+      items.push({
+        label: "Cổng Quản trị Kỹ thuật",
+        to: "/admin/identity",
+        icon: <Shield className="w-4 h-4" />,
+      });
+    }
+    return items;
+  }
+
+  const base = `/courses/${courseId}`;
+  if (isCourseInstructor) {
+    return [
+      {
+        label: "Tổng quan & Đề cương",
+        to: base,
+        icon: <BookOpen className="w-4 h-4" />,
+      },
+      {
+        label: "Thành viên & Nhóm",
+        to: `${base}/roster`,
+        icon: <Users className="w-4 h-4" />,
+      },
+      {
+        label: "Điểm danh QR/PIN",
+        to: `${base}/attendance`,
+        icon: <QrCode className="w-4 h-4" />,
+      },
+      {
+        label: "Bài tập",
+        to: `${base}/assignments`,
+        icon: <FolderKanban className="w-4 h-4" />,
+        matchPrefixes: [`${base}/assignments`, "/assignments"],
+      },
+      {
+        label: "Ngân hàng đề & Khảo thí",
+        to: `${base}/exams`,
+        icon: <ClipboardCheck className="w-4 h-4" />,
+        matchPrefixes: [`${base}/exams`, `${base}/question-bank`],
+      },
+      {
+        label: "Sổ điểm & Báo cáo",
+        to: `${base}/gradebook`,
+        icon: <Award className="w-4 h-4" />,
+      },
+    ];
+  }
+
+  return [
+    {
+      label: "Tổng quan & Đề cương",
+      to: base,
+      icon: <BookOpen className="w-4 h-4" />,
+    },
+    {
+      label: "Điểm danh của tôi",
+      to: `${base}/attendance`,
+      icon: <QrCode className="w-4 h-4" />,
+    },
+    {
+      label: "Bài tập",
+      to: `${base}/assignments`,
+      icon: <FolderKanban className="w-4 h-4" />,
+      matchPrefixes: [`${base}/assignments`, "/assignments"],
+    },
+    {
+      label: "Kiểm tra trực tuyến",
+      to: `${base}/exams`,
+      icon: <ClipboardCheck className="w-4 h-4" />,
+      matchPrefixes: [`${base}/exams`],
+    },
+    {
+      label: "Bảng điểm của tôi",
+      to: `${base}/my-grades`,
+      icon: <BarChart3 className="w-4 h-4" />,
+      matchPrefixes: [`${base}/my-grades`, `${base}/grades`],
+    },
+  ];
+}

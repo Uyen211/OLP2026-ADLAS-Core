@@ -17,6 +17,7 @@ from app.modules.assessment.models import (
     Assignment, AssignmentMilestone, AssignmentSubmission, GroupJoinRequest, StudentGroup, VivaMemberSession,
 )
 from app.modules.course.models import Course, CourseEnrollment
+from app.modules.examination.models import Quiz, QuizSubmission
 from app.modules.identity.dependencies import CurrentUser, get_current_user
 
 router = APIRouter(prefix="/api/v1/dashboard", tags=["Dashboard"])
@@ -26,7 +27,7 @@ class DashboardTask(BaseModel):
     id: str
     course_id: uuid.UUID
     course_name: str
-    kind: Literal["ASSIGNMENT", "VIVA", "SUBMISSION_REVIEW", "GROUP_REQUEST"]
+    kind: Literal["ASSIGNMENT", "VIVA", "SUBMISSION_REVIEW", "GROUP_REQUEST", "QUIZ"]
     title: str
     body: str
     due_at: datetime | None = None
@@ -128,6 +129,27 @@ async def get_dashboard_tasks(
                         body="Bạn hoặc nhóm chưa nộp mốc này.", due_at=due,
                         state="OVERDUE" if due < now else "UPCOMING",
                         target_url=f"/courses/{course.id}/assignments/{assignment.id}",
+                    ))
+        quizzes = (await db.scalars(select(Quiz).where(
+            Quiz.course_id.in_(student_courses.keys()),
+            Quiz.status == "PUBLISHED",
+            Quiz.available_until >= now,
+            Quiz.available_until <= horizon,
+        ))).all()
+        if quizzes:
+            submitted_quiz_ids = set((await db.scalars(select(QuizSubmission.quiz_id).where(
+                QuizSubmission.quiz_id.in_([q.id for q in quizzes]),
+                QuizSubmission.user_id == current_user.user.id,
+            ))).all())
+            for quiz in quizzes:
+                if quiz.id not in submitted_quiz_ids:
+                    course = student_courses[quiz.course_id]
+                    items.append(DashboardTask(
+                        id=f"quiz:{quiz.id}", course_id=course.id, course_name=course.name,
+                        kind="QUIZ", title=quiz.title,
+                        body="Bài kiểm tra / thi trực tuyến sắp đến hạn.",
+                        due_at=quiz.available_until, state="UPCOMING",
+                        target_url=f"/courses/{course.id}/exams/{quiz.id}",
                     ))
 
     if instructor_courses:

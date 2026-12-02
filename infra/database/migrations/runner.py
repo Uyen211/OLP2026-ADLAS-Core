@@ -79,15 +79,55 @@ async def upgrade(conn: asyncpg.Connection) -> None:
             )
 
 
+def _normalize_asyncpg_url(database_url: str) -> str:
+    if database_url.startswith("postgresql+asyncpg://"):
+        return database_url.replace("postgresql+asyncpg://", "postgresql://", 1)
+    return database_url
+
+
+async def _connect_with_retry(database_url: str, *, wait_bootstrap: bool = False) -> asyncpg.Connection:
+    dsn = _normalize_asyncpg_url(database_url)
+    last_exc: Exception | None = None
+    for _ in range(30):
+        try:
+            conn = await asyncpg.connect(dsn)
+            if wait_bootstrap:
+                ready = await conn.fetchval(
+                    "SELECT to_regclass('identity.users') IS NOT NULL"
+                )
+                if not ready:
+                    await conn.close()
+                    await asyncio.sleep(1)
+                    continue
+            return conn
+        except Exception as exc:  # pragma: no cover - startup retry
+            last_exc = exc
+            await asyncio.sleep(1)
+    raise RuntimeError(f"Database not ready for migrations: {last_exc}")
+
+
+async def auto_upgrade(conn: asyncpg.Connection) -> None:
+    await ensure_ledger(conn)
+    known = await applied(conn)
+    if not any(version.startswith("bootstrap/") for version in known):
+        await baseline_init(conn)
+    await upgrade(conn)
+
+
 async def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--database-url", required=True)
-    parser.add_argument("command", choices=("baseline-init", "upgrade"))
+    parser.add_argument("command", choices=("baseline-init", "upgrade", "auto-upgrade"))
     args = parser.parse_args()
-    conn = await asyncpg.connect(args.database_url)
+    conn = await _connect_with_retry(
+        args.database_url,
+        wait_bootstrap=(args.command in ("baseline-init", "auto-upgrade")),
+    )
     try:
         if args.command == "baseline-init":
             await baseline_init(conn)
+        elif args.command == "auto-upgrade":
+            await auto_upgrade(conn)
         else:
             await upgrade(conn)
     finally:

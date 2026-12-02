@@ -110,8 +110,8 @@ async def test_publish_student_visibility_rbac_and_emergency_unlock(publication_
     active_user[0] = User(id=student_id, email=users[1][1], full_name="Student", password_hash="test-only", system_role="USER")
     response = await client.get(f"/api/v1/gradebook/courses/{course_id}/students/me")
     assert response.status_code == 200
-    assert response.json()["hidden_column_count"] == 1
-    assert [column["column_id"] for column in response.json()["columns"]] == [str(column_ids[0])]
+    assert response.json()["hidden_column_count"] == 0
+    assert {column["column_id"] for column in response.json()["columns"]} == {str(column_ids[0]), str(column_ids[1])}
     assert response.json()["final_grade_visible"] is False
 
     active_user[0] = User(id=outsider_id, email=users[2][1], full_name="Outsider", password_hash="test-only", system_role="USER")

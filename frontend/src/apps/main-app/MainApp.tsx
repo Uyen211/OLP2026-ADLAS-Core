@@ -17,9 +17,6 @@ const LoginPage = React.lazy(() =>
 const RegisterPage = React.lazy(() =>
   import("./pages/auth/RegisterPage").then((m) => ({ default: m.RegisterPage }))
 );
-const MfaVerifyPage = React.lazy(() =>
-  import("./pages/auth/MfaVerifyPage").then((m) => ({ default: m.MfaVerifyPage }))
-);
 const ResetPasswordPage = React.lazy(() =>
   import("./pages/auth/ResetPasswordPage").then((m) => ({ default: m.ResetPasswordPage }))
 );
@@ -53,12 +50,12 @@ const SpeedGraderPage = React.lazy(() =>
   import("./pages/assessment/SpeedGraderPage").then((m) => ({ default: m.SpeedGraderPage }))
 );
 const ProjectGroupWorkspacePage = React.lazy(() =>
-  import("../../features/tv3/assessment/pages/ProjectGroupWorkspacePage").then((m) => ({
+  import("./pages/assessment/groups/ProjectGroupWorkspacePage").then((m) => ({
     default: m.ProjectGroupWorkspacePage,
   }))
 );
 const PeerReviewPage = React.lazy(() =>
-  import("../../features/tv3/assessment/pages/PeerReviewPage").then((m) => ({
+  import("./pages/assessment/groups/PeerReviewPage").then((m) => ({
     default: m.PeerReviewPage,
   }))
 );
@@ -66,8 +63,14 @@ const PeerReviewPage = React.lazy(() =>
 const ExamManagementPage = React.lazy(() =>
   import("./pages/examination/ExamManagementPage").then((m) => ({ default: m.ExamManagementPage }))
 );
+const ExamDashboardPage = React.lazy(() =>
+  import("./pages/examination/ExamDashboardPage").then((m) => ({ default: m.ExamDashboardPage }))
+);
+const ExamGradingReviewPage = React.lazy(() =>
+  import("./pages/examination/ExamGradingReviewPage").then((m) => ({ default: m.ExamGradingReviewPage }))
+);
 const QuestionBankPage = React.lazy(() =>
-  import("../../features/tv3/examination/pages/QuestionBankPage").then((m) => ({
+  import("./pages/examination/QuestionBankPage").then((m) => ({
     default: m.QuestionBankPage,
   }))
 );
@@ -125,7 +128,6 @@ export const MainApp: React.FC = () => {
         <Routes>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
-          <Route path="/mfa-verify" element={<MfaVerifyPage />} />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
           <Route path="/reset-password" element={<ResetPasswordPage />} />
 
@@ -148,6 +150,8 @@ export const MainApp: React.FC = () => {
           <Route path="/viva/:submissionId" element={<ProtectedRoute><VivaSandboxPage /></ProtectedRoute>} />
 
           <Route path="/courses/:courseId/exams" element={<ProtectedRoute><ExamManagementPage /></ProtectedRoute>} />
+          <Route path="/courses/:courseId/exams/:quizId/dashboard" element={<ProtectedRoute><ExamDashboardPage /></ProtectedRoute>} />
+          <Route path="/courses/:courseId/exams/:quizId/review" element={<ProtectedRoute><ExamGradingReviewPage /></ProtectedRoute>} />
           <Route path="/courses/:courseId/question-bank" element={<ProtectedRoute><QuestionBankPage /></ProtectedRoute>} />
           <Route path="/courses/:courseId/exams/:quizId/take" element={<ProtectedRoute><ExamTakingPage /></ProtectedRoute>} />
           <Route path="/courses/:courseId/exams/:quizId/take-strict" element={<ProtectedRoute><ExamTakingPage /></ProtectedRoute>} />
@@ -155,7 +159,7 @@ export const MainApp: React.FC = () => {
 
           <Route path="/courses/:courseId/gradebook" element={<ProtectedRoute><GradebookPage /></ProtectedRoute>} />
           <Route path="/courses/:courseId/my-grades" element={<ProtectedRoute><MyGradesPage /></ProtectedRoute>} />
-          <Route path="/courses/:courseId/grades" element={<ProtectedRoute><MyGradesPage /></ProtectedRoute>} />
+          <Route path="/courses/:courseId/grades" element={<ProtectedRoute><GradebookPage /></ProtectedRoute>} />
           <Route path="/courses/:courseId/reports" element={<ProtectedRoute><GradeReportPage /></ProtectedRoute>} />
 
           <Route

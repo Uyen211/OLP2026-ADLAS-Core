@@ -95,26 +95,51 @@ class AssignmentAuthoringService:
             raise AssessmentNotFoundException(str(assignment_id))
         return assignment
 
+    async def _sync_gradebook_column(self, assignment: Assignment) -> None:
+        if not (assignment.is_graded and assignment.grade_category != "PRACTICE"):
+            return
+        from sqlalchemy import select
+        from app.modules.gradebook.models import GradebookGroup
+        from app.modules.gradebook.public_api import GradebookPublicService
+        expected_scope = {
+            "ASSIGNMENT": "assignments",
+            "HOMEWORK": "assignments",
+            "MIDTERM": "midterm",
+            "FINAL": "final",
+        }.get(assignment.grade_category or "", "assignments")
+        if not assignment.grade_group_id:
+            group = await self.db.scalar(
+                select(GradebookGroup)
+                .where(
+                    GradebookGroup.course_id == assignment.course_id,
+                    GradebookGroup.category_scope == expected_scope,
+                    GradebookGroup.is_active.is_(True),
+                )
+                .order_by(GradebookGroup.id.asc())
+                .limit(1)
+            )
+            if isinstance(group, GradebookGroup):
+                assignment.grade_group_id = group.id
+        if not assignment.grade_group_id:
+            return
+        group = await self.db.get(GradebookGroup, assignment.grade_group_id)
+        if group is None or group.course_id != assignment.course_id:
+            raise HTTPException(status_code=422, detail="Nhóm điểm đã chọn không hợp lệ cho lớp học phần này.")
+        weight = Decimal(str(assignment.weight_percent)) if assignment.weight_percent is not None else None
+        await GradebookPublicService(self.db).register_source_column(
+            course_id=assignment.course_id,
+            group_id=assignment.grade_group_id,
+            item_type="ASSIGNMENT",
+            item_id=assignment.id,
+            title=assignment.title,
+            max_points=Decimal(str(assignment.max_points)),
+            weight_within_group=weight,
+        )
+
     async def _emit_published(self, assignment: Assignment, actor_id: uuid.UUID) -> None:
         if not assignment.instructions or not assignment.instructions.strip():
             raise HTTPException(status_code=422, detail="Hoàn thiện nội dung hướng dẫn trước khi xuất bản.")
-        if assignment.is_graded and assignment.grade_category not in {None, "PRACTICE"} and not assignment.grade_group_id:
-            raise HTTPException(status_code=422, detail="Chọn nhóm cột điểm tương ứng trước khi xuất bản bài có tính điểm.")
-        if assignment.grade_group_id and assignment.is_graded and assignment.grade_category != "PRACTICE":
-            from app.modules.gradebook.public_api import GradebookPublicService
-            from app.modules.gradebook.models import GradebookGroup
-            group = await self.db.get(GradebookGroup, assignment.grade_group_id)
-            expected_scope = {"ASSIGNMENT": "assignments", "MIDTERM": "midterm", "FINAL": "final"}.get(assignment.grade_category)
-            if group is None or group.course_id != assignment.course_id or (expected_scope and group.category_scope != expected_scope):
-                raise HTTPException(status_code=422, detail="Nhóm điểm đã chọn không đúng với loại điểm của bài tập.")
-            await GradebookPublicService(self.db).register_source_column(
-                course_id=assignment.course_id,
-                group_id=assignment.grade_group_id,
-                item_type="ASSIGNMENT",
-                item_id=assignment.id,
-                title=assignment.title,
-                max_points=Decimal(str(assignment.max_points)),
-            )
+        await self._sync_gradebook_column(assignment)
         payload: Dict[str, Any] = {
             "assignment_id": str(assignment.id),
             "course_id": str(assignment.course_id),
@@ -196,6 +221,8 @@ class AssignmentAuthoringService:
             changes.get("until_date", assignment.until_date),
         )
         await self.repo.update_assignment(assignment, **changes)
+        if assignment.is_published:
+            await self._sync_gradebook_column(assignment)
         await self.db.commit()
         return AssignmentAuthoringResponse.model_validate(assignment)
 

@@ -15,6 +15,7 @@ from app.core.database import AsyncSessionLocal
 from app.modules.course.enums import ContextualRole, EnrollmentStatus
 from app.modules.course.models import Course, CourseEnrollment
 from app.modules.gradebook.models import (
+    CourseGradebookCategory,
     CourseGradebookVersion,
     Grade,
     GradebookColumn,
@@ -136,14 +137,37 @@ async def seed_gradebook_golden() -> dict[str, int | str]:
                 group = GradebookGroup(id=group_id, course_id=course_id, group_name=key)
                 db.add(group)
             group.group_name = key
-            group.category_scope = config["category_scope"]
-            group.weight_percent = config["weight_percent"]
+            raw_scope = config["category_scope"]
+            canonical_scope = (
+                key if key in {"attendance", "assignments", "midterm", "final"}
+                else ("final" if raw_scope == "FINAL" else "assignments")
+            )
+            group.category_scope = canonical_scope
+            group.category_key = canonical_scope
+            group.weight_percent = Decimal("100")
             group.distribution_mode = config["distribution_mode"]
             group.drop_lowest_count = config.get("drop_lowest_count", 0)
             group.is_hurdle = config.get("is_hurdle", False)
             group.hurdle_min_score = Decimal(config.get("hurdle_min_score", "4.00"))
             group.is_active = True
             groups[key] = group
+
+            cat_order = {"assignments": 1, "attendance": 2, "midterm": 3, "final": 4}[canonical_scope]
+            cat = await db.get(CourseGradebookCategory, (course_id, canonical_scope))
+            if cat is None:
+                cat = CourseGradebookCategory(
+                    course_id=course_id,
+                    category_key=canonical_scope,
+                    display_order=cat_order,
+                    weight_percent=Decimal(str(config["weight_percent"])),
+                    is_active=True,
+                    version=1,
+                )
+                db.add(cat)
+            else:
+                cat.display_order = cat_order
+                cat.weight_percent = Decimal(str(config["weight_percent"]))
+                cat.is_active = True
 
         await db.flush()
 
@@ -162,6 +186,7 @@ async def seed_gradebook_golden() -> dict[str, int | str]:
             column.max_points = Decimal("10.00")
             column.weight_within_group = None if custom_weight is None else Decimal(str(custom_weight))
             column.multiplier = None if multiplier is None else Decimal(str(multiplier))
+            column.is_muted = False
             column.is_active = True
             columns[key] = column
 

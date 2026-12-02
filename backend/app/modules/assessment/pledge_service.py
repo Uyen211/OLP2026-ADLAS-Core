@@ -37,7 +37,7 @@ PLEDGE_TERMS: List[PledgeTerm] = [
     ),
     PledgeTerm(
         code="AI_DISCLOSURE",
-        text="Tôi khai báo trung thực mọi công cụ trí tuệ nhân tạo đã sử dụng theo đúng chính sách của bài tập.",
+        text="Tôi khai báo trung thực tỷ lệ tự thực hiện và công cụ AI đã sử dụng (nếu có) trong bài nộp.",
     ),
     PledgeTerm(
         code="VIVA_AND_CONSEQUENCES",

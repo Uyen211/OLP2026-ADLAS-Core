@@ -4,10 +4,10 @@
  */
 
 import React, { useEffect, useMemo, useState } from "react";
-import { AlertCircle, Plus, Trash2 } from "lucide-react";
+import { AlertCircle } from "lucide-react";
 import { examinationService } from "../../../../services/examinationService";
 import { ApiError } from "../../../../services/httpClient";
-import type { BloomLevel, LOResponse } from "../../../../types/course";
+import type { LOResponse } from "../../../../types/course";
 import type {
   GradeReleasePolicy,
   LateEntryPolicy,
@@ -21,20 +21,12 @@ import { MmButton } from "../../components/MmButton";
 import { MmModal } from "../../components/MmModal";
 import { showToast } from "../../components/Toast";
 import {
-  BLOOM_OPTIONS,
   fromLocalDateTimeInput,
-  GRADE_RELEASE_LABELS,
-  SECURITY_MODE_LABELS,
   toLocalDateTimeInput,
 } from "./examHelpers";
-
-interface MatrixRowDraft {
-  id: string;
-  bank_id: string;
-  bloom_level: BloomLevel | "";
-  lo_id: string;
-  count: number;
-}
+import { MatrixDrawRulesStep, type MatrixRowDraft } from "./components/MatrixDrawRulesStep";
+import { QuizBasicSettingsStep } from "./components/QuizBasicSettingsStep";
+import { QuizGradeLinkStep } from "./components/QuizGradeLinkStep";
 
 export interface CreateQuizMatrixModalProps {
   open: boolean;
@@ -70,6 +62,7 @@ export const CreateQuizMatrixModal: React.FC<CreateQuizMatrixModalProps> = ({
   const [shuffleQuestions, setShuffleQuestions] = useState(true);
   const [shuffleOptions, setShuffleOptions] = useState(true);
   const [gradeCategory, setGradeCategory] = useState<"assignments" | "midterm" | "final" | "NONE">("midterm");
+  const [gradeGroupId, setGradeGroupId] = useState("");
   const [weightPercent, setWeightPercent] = useState(100);
   const [rows, setRows] = useState<MatrixRowDraft[]>([]);
   const [loading, setLoading] = useState(false);
@@ -179,6 +172,7 @@ export const CreateQuizMatrixModal: React.FC<CreateQuizMatrixModalProps> = ({
         shuffle_questions: shuffleQuestions,
         shuffle_options: shuffleOptions,
         snapshot_mode: true,
+        grade_group_id: gradeCategory === "NONE" ? null : (gradeGroupId || null),
         grade_category: gradeCategory === "NONE" ? "practice" : gradeCategory,
         weight_percent: gradeCategory === "NONE" ? 0 : weightPercent,
         is_graded: gradeCategory !== "NONE",
@@ -248,315 +242,43 @@ export const CreateQuizMatrixModal: React.FC<CreateQuizMatrixModalProps> = ({
           />
         </FormField>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 rounded-xl border border-[#7FBBDD]/60 bg-[#F5FBFD] p-3.5">
-          <FormField label="Tính vào loại điểm" htmlFor="quiz-grade-category">
-            <select
-              id="quiz-grade-category"
-              value={gradeCategory}
-              onChange={(e) => setGradeCategory(e.target.value as any)}
-              className={mmInputClass(false)}
-            >
-              <option value="assignments">Điểm bài tập</option>
-              <option value="midterm">Điểm giữa kỳ</option>
-              <option value="final">Điểm cuối kỳ</option>
-              <option value="NONE">Không tính điểm (Luyện tập)</option>
-            </select>
-          </FormField>
-          <FormField label="Trọng số (%) trong nhóm điểm" htmlFor="quiz-weight-percent">
-            <input
-              id="quiz-weight-percent"
-              type="number"
-              min={0}
-              max={100}
-              disabled={gradeCategory === "NONE"}
-              value={gradeCategory === "NONE" ? 0 : weightPercent}
-              onChange={(e) => setWeightPercent(Number(e.target.value))}
-              className={mmInputClass(false)}
-            />
-          </FormField>
-        </div>
+        <QuizGradeLinkStep
+          open={open}
+          courseId={courseId}
+          gradeCategory={gradeCategory}
+          setGradeCategory={setGradeCategory}
+          gradeGroupId={gradeGroupId}
+          setGradeGroupId={setGradeGroupId}
+          weightPercent={weightPercent}
+          setWeightPercent={setWeightPercent}
+        />
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <FormField label="Thời lượng làm bài (phút)" htmlFor="quiz-duration" required>
-            <input
-              id="quiz-duration"
-              type="number"
-              min={1}
-              max={600}
-              value={timeLimitMins}
-              onChange={(e) => setTimeLimitMins(Number(e.target.value))}
-              className={mmInputClass(false)}
-            />
-          </FormField>
+        <QuizBasicSettingsStep
+          timeLimitMins={timeLimitMins} setTimeLimitMins={setTimeLimitMins}
+          availableFrom={availableFrom} setAvailableFrom={setAvailableFrom}
+          availableUntil={availableUntil} setAvailableUntil={setAvailableUntil}
+          lateEntryMinutes={lateEntryMinutes} setLateEntryMinutes={setLateEntryMinutes}
+          lateEntryPolicy={lateEntryPolicy} setLateEntryPolicy={setLateEntryPolicy}
+          securityMode={securityMode}
+          onChangeSecurityMode={(mode) => { setSecurityMode(mode); if (mode !== "PRACTICE") setMaxAttempts(1); }}
+          gradeReleasePolicy={gradeReleasePolicy} setGradeReleasePolicy={setGradeReleasePolicy}
+          passcode={passcode} setPasscode={setPasscode}
+          maxAttempts={maxAttempts} setMaxAttempts={setMaxAttempts}
+          shuffleQuestions={shuffleQuestions} setShuffleQuestions={setShuffleQuestions}
+          shuffleOptions={shuffleOptions} setShuffleOptions={setShuffleOptions}
+          strictModeEnabled={strictModeEnabled} setStrictModeEnabled={setStrictModeEnabled}
+        />
 
-          <FormField label="Thời điểm mở đề" htmlFor="quiz-from" required>
-            <input
-              id="quiz-from"
-              type="datetime-local"
-              value={availableFrom}
-              onChange={(e) => setAvailableFrom(e.target.value)}
-              className={mmInputClass(false)}
-            />
-          </FormField>
-
-          <FormField label="Thời điểm đóng đề" htmlFor="quiz-until" required>
-            <input
-              id="quiz-until"
-              type="datetime-local"
-              value={availableUntil}
-              onChange={(e) => setAvailableUntil(e.target.value)}
-              className={mmInputClass(false)}
-            />
-          </FormField>
-        </div>
-
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <FormField label="Thời gian cho phép vào muộn (phút)" htmlFor="quiz-late-entry" helper="Số phút bổ sung sau giờ đóng để bắt đầu lượt thi; tối đa 120 phút.">
-            <input id="quiz-late-entry" type="number" min={0} max={120} value={lateEntryMinutes} onChange={(e)=>setLateEntryMinutes(Number(e.target.value))} className={mmInputClass(false)} />
-          </FormField>
-          <FormField label="Thời điểm kết thúc lượt vào muộn" htmlFor="quiz-late-policy" required>
-            <select id="quiz-late-policy" value={lateEntryPolicy} onChange={(e)=>setLateEntryPolicy(e.target.value as LateEntryPolicy)} className={mmInputClass(false)}>
-              <option value="SHRINK_TO_CLOSE">Co tới giờ đóng + phút cho phép</option>
-              <option value="FULL_DURATION">Cấp đủ thời lượng làm bài</option>
-            </select>
-          </FormField>
-        </div>
-
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <FormField label="Chế độ giám sát an ninh" htmlFor="quiz-sec-mode" required>
-            <select
-              id="quiz-sec-mode"
-              value={securityMode}
-              onChange={(e) => {
-                const mode = e.target.value as SecurityMode;
-                setSecurityMode(mode);
-                if (mode !== "PRACTICE") setMaxAttempts(1);
-              }}
-              className={mmInputClass(false)}
-            >
-              {(Object.keys(SECURITY_MODE_LABELS) as SecurityMode[]).map((mode) => (
-                <option key={mode} value={mode}>
-                  {SECURITY_MODE_LABELS[mode]}
-                </option>
-              ))}
-            </select>
-          </FormField>
-
-          <FormField label="Chính sách công bố điểm" htmlFor="quiz-release" required>
-            <select
-              id="quiz-release"
-              value={gradeReleasePolicy}
-              onChange={(e) =>
-                setGradeReleasePolicy(e.target.value as GradeReleasePolicy)
-              }
-              className={mmInputClass(false)}
-            >
-              {(Object.keys(GRADE_RELEASE_LABELS) as GradeReleasePolicy[]).map(
-                (policy) => (
-                  <option key={policy} value={policy}>
-                    {GRADE_RELEASE_LABELS[policy]}
-                  </option>
-                )
-              )}
-            </select>
-          </FormField>
-        </div>
-
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <FormField
-            label="Mật khẩu phòng thi (Passcode)"
-            htmlFor="quiz-passcode"
-            helper="Để trống nếu không yêu cầu mật khẩu"
-          >
-            <input
-              id="quiz-passcode"
-              type="text"
-              value={passcode}
-              onChange={(e) => setPasscode(e.target.value)}
-              placeholder="vd: LAB026"
-              className={`${mmInputClass(false)} font-mm-mono`}
-            />
-          </FormField>
-
-          <FormField
-            label="Số lượt làm bài tối đa"
-            htmlFor="quiz-attempts"
-            helper={securityMode === "PRACTICE" ? "Chế độ luyện tập cho phép nhiều lượt" : "Chế độ thi chính thức khóa 1 lượt"}
-          >
-            <input
-              id="quiz-attempts"
-              type="number"
-              min={1}
-              max={100}
-              disabled={securityMode !== "PRACTICE"}
-              value={securityMode === "PRACTICE" ? maxAttempts : 1}
-              onChange={(e) => setMaxAttempts(Number(e.target.value))}
-              className={mmInputClass(false)}
-            />
-          </FormField>
-        </div>
-
-        <div className="flex flex-wrap gap-5 rounded-mm-panel border border-mm-border bg-mm-divider/30 px-4 py-3">
-          <label className="inline-flex cursor-pointer items-center gap-2 font-mm-ui text-sm text-mm-heading">
-            <input
-              type="checkbox"
-              checked={shuffleQuestions}
-              onChange={(e) => setShuffleQuestions(e.target.checked)}
-              className="h-4 w-4 accent-mm-blue-hover"
-            />
-            <span>Xáo trộn thứ tự câu hỏi</span>
-          </label>
-          <label className="inline-flex cursor-pointer items-center gap-2 font-mm-ui text-sm text-mm-heading">
-            <input
-              type="checkbox"
-              checked={shuffleOptions}
-              onChange={(e) => setShuffleOptions(e.target.checked)}
-              className="h-4 w-4 accent-mm-blue-hover"
-            />
-            <span>Xáo trộn thứ tự đáp án A-B-C-D</span>
-          </label>
-          <label className="inline-flex cursor-pointer items-center gap-2 font-mm-ui text-sm text-mm-heading">
-            <input
-              type="checkbox"
-              checked={strictModeEnabled}
-              onChange={(e) => setStrictModeEnabled(e.target.checked)}
-              className="h-4 w-4 accent-mm-blue-hover"
-            />
-            <span>Bật giám sát nghiêm ngặt (mặc định bật, tối đa 3 cảnh báo)</span>
-          </label>
-        </div>
-
-        <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <div>
-              <h3 className="font-mm-mid text-base font-medium text-mm-heading">
-                Ma trận bốc câu hỏi ngẫu nhiên
-              </h3>
-              <p className="font-mm-ui text-xs text-mm-text-secondary">
-                Tổng số câu sẽ bốc vào Snapshot: {totalQuestions} câu
-              </p>
-            </div>
-            <MmButton variant="secondary" size="sm" onClick={handleAddRow}>
-              <Plus className="h-3.5 w-3.5" />
-              <span>Thêm dòng ma trận</span>
-            </MmButton>
-          </div>
-
-          <div className="space-y-2.5">
-            {rows.map((row) => {
-              const available = countAvailableForRow(row);
-              const insufficient = row.count > available;
-              return (
-                <div
-                  key={row.id}
-                  className="grid grid-cols-1 gap-2.5 rounded-mm-panel border border-mm-border bg-mm-bg p-3 sm:grid-cols-12 sm:items-center"
-                >
-                  <div className="sm:col-span-4">
-                    <select
-                      aria-label="Chọn danh mục câu hỏi"
-                      value={row.bank_id}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        setRows((prev) =>
-                          prev.map((r) => (r.id === row.id ? { ...r, bank_id: val } : r))
-                        );
-                      }}
-                      className={mmInputClass(false)}
-                    >
-                      <option value="">-- Chọn chương --</option>
-                      {banks.map((b) => (
-                        <option key={b.id} value={b.id}>
-                          {b.category_name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div className="sm:col-span-3">
-                    <select
-                      aria-label="Lọc mức Bloom"
-                      value={row.bloom_level}
-                      onChange={(e) => {
-                        const val = e.target.value as BloomLevel | "";
-                        setRows((prev) =>
-                          prev.map((r) =>
-                            r.id === row.id ? { ...r, bloom_level: val } : r
-                          )
-                        );
-                      }}
-                      className={mmInputClass(false)}
-                    >
-                      <option value="">Tất cả mức Bloom</option>
-                      {BLOOM_OPTIONS.map((opt) => (
-                        <option key={opt.value} value={opt.value}>
-                          {opt.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div className="sm:col-span-2">
-                    <select
-                      aria-label="Lọc Chuẩn đầu ra"
-                      value={row.lo_id}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        setRows((prev) =>
-                          prev.map((r) => (r.id === row.id ? { ...r, lo_id: val } : r))
-                        );
-                      }}
-                      className={mmInputClass(false)}
-                    >
-                      <option value="">Mọi LO</option>
-                      {learningObjectives.map((lo) => (
-                        <option key={lo.id} value={lo.id}>
-                          {lo.code}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div className="sm:col-span-2">
-                    <input
-                      type="number"
-                      min={1}
-                      max={500}
-                      aria-label="Số lượng câu hỏi"
-                      value={row.count}
-                      onChange={(e) => {
-                        const val = Number(e.target.value);
-                        setRows((prev) =>
-                          prev.map((r) => (r.id === row.id ? { ...r, count: val } : r))
-                        );
-                      }}
-                      className={mmInputClass(insufficient)}
-                    />
-                    <p
-                      className={`mt-0.5 font-mm-data text-[11px] ${
-                        insufficient ? "text-mm-danger" : "text-mm-text-muted"
-                      }`}
-                    >
-                      Khả dụng: {available}
-                    </p>
-                  </div>
-
-                  <div className="flex justify-end sm:col-span-1">
-                    {rows.length > 1 && (
-                      <button
-                        type="button"
-                        title="Xóa dòng ma trận"
-                        onClick={() => handleRemoveRow(row.id)}
-                        className="rounded-mm-tag p-1.5 text-mm-text-muted hover:bg-mm-danger-bg hover:text-mm-danger"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
+        <MatrixDrawRulesStep
+          rows={rows}
+          setRows={setRows}
+          banks={banks}
+          learningObjectives={learningObjectives}
+          totalQuestions={totalQuestions}
+          countAvailableForRow={countAvailableForRow}
+          onAddRow={handleAddRow}
+          onRemoveRow={handleRemoveRow}
+        />
       </form>
     </MmModal>
   );

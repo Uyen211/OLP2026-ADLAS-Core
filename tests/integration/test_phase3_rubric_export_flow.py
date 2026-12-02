@@ -299,7 +299,7 @@ async def test_phase3_end_to_end_authoring_rubric_pledge_and_export(phase3_clien
     wb = openpyxl.load_workbook(io.BytesIO(draft_xlsx.content))
     assert wb.sheetnames == [SHEET_GRADES, SHEET_LO]
     vals = [c.value for r in wb[SHEET_GRADES].iter_rows() for c in r if c.value is not None]
-    assert WATERMARK_TEXT in vals
+    assert not any("BẢNG ĐIỂM DỰ KIẾN" in str(v) for v in vals)
     wb.close()
 
     pdf_res = await client.get(

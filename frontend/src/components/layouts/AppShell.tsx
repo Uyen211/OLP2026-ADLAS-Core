@@ -5,25 +5,15 @@ import React, { useMemo, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import {
   ArrowLeft,
-  Award,
-  BarChart3,
-  BookOpen,
-  ClipboardCheck,
-  FileSpreadsheet,
-  FolderKanban,
   GraduationCap,
-  LayoutDashboard,
   LogOut,
   Menu,
-  QrCode,
-  Shield,
-  UserCircle,
-  Users,
   X,
 } from "lucide-react";
 import { useAuthStore } from "../../stores/authStore";
 import { useCourseContextStore } from "../../stores/courseContextStore";
 import { authService } from "../../services/authService";
+import { buildAppShellNavItems, type NavItem } from "./appShellNav";
 
 export interface BreadcrumbItem {
   label: string;
@@ -36,13 +26,6 @@ export interface AppShellProps {
   courseTitle?: string;
   courseCode?: string;
   isInstructorOverride?: boolean;
-}
-
-interface NavItem {
-  label: string;
-  to: string;
-  icon: React.ReactNode;
-  matchPrefixes?: string[];
 }
 
 export const AppShell: React.FC<AppShellProps> = ({
@@ -60,6 +43,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   const me = useAuthStore((s) => s.me);
   const clearSession = useAuthStore((s) => s.clearSession);
 
+  const activeCourseId = useCourseContextStore((s) => s.activeCourseId);
   const activeCourseName = useCourseContextStore((s) => s.activeCourseName);
   const activeRole = useCourseContextStore((s) => s.activeRole);
   const clearActiveCourse = useCourseContextStore((s) => s.clearActiveCourse);
@@ -71,112 +55,20 @@ export const AppShell: React.FC<AppShellProps> = ({
 
   const isCourseInstructor = useMemo(() => {
     if (isInstructorOverride !== undefined) return isInstructorOverride;
-    if (activeRole === "INSTRUCTOR" || activeRole === "TA") return true;
     if (courseId && me?.course_roles) {
       const claim = me.course_roles.find((c) => c.course_id === courseId);
-      if (claim && (claim.role === "INSTRUCTOR" || claim.role === "TA")) return true;
+      if (claim) return claim.role === "INSTRUCTOR" || claim.role === "TA";
     }
-    return me?.landing === "TEACHING";
-  }, [isInstructorOverride, activeRole, courseId, me]);
-
-  const navItems: NavItem[] = useMemo(() => {
-    if (!courseId) {
-      const items: NavItem[] = [
-        {
-          label: "Khóa học của tôi",
-          to: "/courses",
-          icon: <LayoutDashboard className="w-4 h-4" />,
-        },
-        {
-          label: "Hồ sơ & Định danh",
-          to: "/profile",
-          icon: <UserCircle className="w-4 h-4" />,
-        },
-      ];
-      if (isAdmin) {
-        items.push({
-          label: "Cổng Quản trị Kỹ thuật",
-          to: "/admin/identity",
-          icon: <Shield className="w-4 h-4" />,
-        });
-      }
-      return items;
+    if (courseId && activeCourseId === courseId && activeRole) {
+      return activeRole === "INSTRUCTOR" || activeRole === "TA";
     }
+    return isAdmin;
+  }, [isInstructorOverride, activeCourseId, activeRole, courseId, me, isAdmin]);
 
-    const base = `/courses/${courseId}`;
-    if (isCourseInstructor) {
-      return [
-        {
-          label: "Tổng quan & Đề cương",
-          to: base,
-          icon: <BookOpen className="w-4 h-4" />,
-        },
-        {
-          label: "Thành viên & Nhóm",
-          to: `${base}/roster`,
-          icon: <Users className="w-4 h-4" />,
-        },
-        {
-          label: "Điểm danh QR/PIN",
-          to: `${base}/attendance`,
-          icon: <QrCode className="w-4 h-4" />,
-        },
-        {
-          label: "Bài tập & Đồ án",
-          to: `${base}/assignments`,
-          icon: <FolderKanban className="w-4 h-4" />,
-          matchPrefixes: [`${base}/assignments`, "/assignments"],
-        },
-        {
-          label: "Ngân hàng đề & Khảo thí",
-          to: `${base}/exams`,
-          icon: <ClipboardCheck className="w-4 h-4" />,
-          matchPrefixes: [`${base}/exams`, `${base}/question-bank`],
-        },
-        {
-          label: "Sổ điểm & Đánh giá",
-          to: `${base}/gradebook`,
-          icon: <Award className="w-4 h-4" />,
-        },
-        {
-          label: "Báo cáo Đào tạo",
-          to: `${base}/reports`,
-          icon: <FileSpreadsheet className="w-4 h-4" />,
-        },
-      ];
-    }
-
-    return [
-      {
-        label: "Tổng quan & Đề cương",
-        to: base,
-        icon: <BookOpen className="w-4 h-4" />,
-      },
-      {
-        label: "Điểm danh của tôi",
-        to: `${base}/attendance`,
-        icon: <QrCode className="w-4 h-4" />,
-      },
-      {
-        label: "Bài tập & Đồ án",
-        to: `${base}/assignments`,
-        icon: <FolderKanban className="w-4 h-4" />,
-        matchPrefixes: [`${base}/assignments`, "/assignments"],
-      },
-      {
-        label: "Kiểm tra trực tuyến",
-        to: `${base}/exams`,
-        icon: <ClipboardCheck className="w-4 h-4" />,
-        matchPrefixes: [`${base}/exams`],
-      },
-      {
-        label: "Bảng điểm của tôi",
-        to: `${base}/my-grades`,
-        icon: <BarChart3 className="w-4 h-4" />,
-        matchPrefixes: [`${base}/my-grades`, `${base}/grades`],
-      },
-    ];
-  }, [courseId, isCourseInstructor, isAdmin]);
+  const navItems: NavItem[] = useMemo(
+    () => buildAppShellNavItems(courseId, isCourseInstructor, isAdmin),
+    [courseId, isCourseInstructor, isAdmin]
+  );
 
   const isNavActive = (item: NavItem) => {
     if (courseId && item.to === `/courses/${courseId}`) {

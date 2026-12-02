@@ -4,6 +4,7 @@
 import React, { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { BookOpenCheck, LockKeyhole } from "lucide-react";
+import { formatFixedScore } from "../../../../core/utils/numberFormat";
 import {
   gradebookService,
   type StudentPublishedGradebook,
@@ -57,7 +58,7 @@ export const MyGradesPage: React.FC = () => {
       <div className="space-y-6">
         <PageHeader
           title={data?.course_name ?? "Bảng điểm của tôi"}
-          description="Bạn chỉ xem được điểm của bản thân sau khi giảng viên công bố từng cột điểm."
+          description="Theo dõi trực tiếp các cột điểm thành phần và điểm tổng kết học phần của bạn."
           badge={
             data?.is_locked ? (
               <Badge variant="warning" icon={<LockKeyhole className="w-3.5 h-3.5" />}>
@@ -89,13 +90,13 @@ export const MyGradesPage: React.FC = () => {
                     Điểm tổng kết học phần
                   </h2>
                   <p className="text-xs text-[#4A5F75] mt-1">
-                    Chỉ hiển thị khi tất cả cột điểm thành phần đã được công bố và hoàn tất.
+                    Chỉ hiển thị khi tất cả cột điểm thành phần đã có điểm và hoàn tất.
                   </p>
                 </div>
                 <div className="text-right">
                   <strong className="block font-display text-3xl font-bold tabular-nums text-[#0F2236]">
                     {data.final_grade_visible && data.total_score_10 !== null
-                      ? data.total_score_10.toFixed(1)
+                      ? formatFixedScore(data.total_score_10, 1)
                       : "—"}
                   </strong>
                   <span className="text-xs font-semibold text-[#4A5F75]">
@@ -116,8 +117,8 @@ export const MyGradesPage: React.FC = () => {
                   <div className="p-6">
                     <EmptyState
                       icon={<BookOpenCheck className="w-6 h-6 text-[#2A6E94]" />}
-                      title="Chưa có điểm nào được công bố"
-                      description="Các điểm đang được chấm hoặc ẩn (Muted) sẽ xuất hiện tại đây sau khi giảng viên công bố."
+                      title="Chưa có dữ liệu điểm"
+                      description="Các cột điểm thành phần sẽ hiển thị tại đây ngay khi có kết quả chấm hoặc đồng bộ."
                     />
                   </div>
                 ) : (
@@ -143,7 +144,7 @@ export const MyGradesPage: React.FC = () => {
                         <strong className="font-mono text-lg font-bold tabular-nums text-[#0F2236]">
                           {column.official_score === null
                             ? "—"
-                            : `${column.official_score.toFixed(1)} / ${column.max_points.toFixed(1)}`}
+                            : `${formatFixedScore(column.official_score, 1)} / ${formatFixedScore(column.max_points, 1)}`}
                         </strong>
                       </article>
                     ))}

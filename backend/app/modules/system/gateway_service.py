@@ -85,7 +85,7 @@ class GatewayAdminService:
               last_success_at=EXCLUDED.last_success_at,details=EXCLUDED.details"""), {
             "endpoint": f"{settings.KONG_ADMIN_URL}/status",
             "status": "HEALTHY" if is_live else "UNHEALTHY",
-            "latency": None,
+            "latency": 0,
             "checked": measured_at,
             "success": measured_at if is_live else None,
             "details": '{"source":"KONG_ADMIN_STATUS"}',
@@ -146,7 +146,10 @@ class GatewayAdminService:
         """
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="Per-module restart is unavailable because modules share the API process.",
+            detail={
+                "code": "E-GATEWAY-01",
+                "message": "Không thể khởi động lại từng module đơn lẻ vì các module chạy chung tiến trình API.",
+            },
         )
 
         # Audit trail (BR-SYS-03)
@@ -197,20 +200,29 @@ class GatewayAdminService:
         if not (10 <= payload.standard_rpm <= 10000):
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail="Rate limit value must be between 10 and 10,000 req/min (Rule E-GATEWAY-02).",
+                detail={
+                    "code": "E-GATEWAY-02",
+                    "message": "Giới hạn lưu lượng chuẩn phải nằm trong khoảng 10 đến 10.000 lượt/phút.",
+                },
             )
 
         # Rule BR-GATEWAY-01: Exam room rate limit must be at least 300 req/min
         if payload.exam_rpm < 300:
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail="Exam room rate limit must be at least 300 req/min to guarantee uninterrupted autosave (Rule BR-GATEWAY-01).",
+                detail={
+                    "code": "BR-GATEWAY-01",
+                    "message": "Giới hạn phòng thi phải đạt tối thiểu 300 lượt/phút để đảm bảo tự động lưu bài.",
+                },
             )
 
         if not (10 <= payload.exam_rpm <= 10000):
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail="Exam rate limit must be between 300 and 10,000 req/min (Rule E-GATEWAY-02).",
+                detail={
+                    "code": "E-GATEWAY-02",
+                    "message": "Giới hạn phòng thi phải nằm trong khoảng 300 đến 10.000 lượt/phút.",
+                },
             )
 
         policy = await self.db.get(GatewayRateLimitPolicy, 1)

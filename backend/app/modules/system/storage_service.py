@@ -1,4 +1,4 @@
-# Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
+﻿# Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
 # SPDX-License-Identifier: MIT
 
 import asyncio
@@ -17,13 +17,11 @@ from sqlalchemy.engine import make_url
 from app.core.config import settings
 from app.modules.assessment.models import AssignmentMilestone, SubmissionArtifact
 from app.modules.system.models import BackupHistory, SystemAuditLog, SystemQuota, User
+from app.modules.system.services.storage_backup_service import StorageBackupMixin
 from app.modules.system.storage_schemas import (
-    BackupHistoryItem,
-    BackupTriggerResponse,
     DatabaseSchemaStats,
-    GlobalQuotaConfig,
-    GlobalQuotaUpdateRequest,
-    OrphanedCleanupResponse, QuarantinePurgeResponse,
+    OrphanedCleanupResponse,
+    QuarantinePurgeResponse,
     OrphanedFileItem,
     OrphanedFilesScanResponse,
     StorageBucketStats,
@@ -31,7 +29,7 @@ from app.modules.system.storage_schemas import (
 )
 
 
-class StorageAdminService:
+class StorageAdminService(StorageBackupMixin):
     """
     Administrative service for PostgreSQL 7-schema statistics,
     pgvector HNSW maintenance, S3 bucket storage quotas, and backup lifecycles.
@@ -131,7 +129,10 @@ class StorageAdminService:
         """
         current = await self.get_vector_index_status()
         if not current.index_exists:
-            raise HTTPException(status_code=409, detail="No HNSW index exists on learning.document_chunks; re-index was not run.")
+            raise HTTPException(
+                status_code=409,
+                detail={"code": "E-STORAGE-02", "message": "Chưa có chỉ mục HNSW trên learning.document_chunks; chưa thể lập lại chỉ mục."},
+            )
         await self.db.execute(text(f"REINDEX INDEX learning.{current.index_name}"))
 
         audit = SystemAuditLog(
@@ -296,7 +297,10 @@ class StorageAdminService:
         delete; this endpoint is intentionally separate from orphan scanning.
         """
         if retention_hours < 1:
-            raise HTTPException(status_code=422, detail="retention_hours phải >= 1.")
+            raise HTTPException(
+                status_code=422,
+                detail={"code": "E-STORAGE-01", "message": "Thời gian cách ly (retention_hours) phải từ 1 giờ trở lên."},
+            )
         client = self._s3()
         referenced = await self._referenced_storage_keys()
         now = datetime.now(timezone.utc)
@@ -335,254 +339,3 @@ class StorageAdminService:
             message=f"Đã đối soát lần hai và xóa {purged} tệp quarantine an toàn.",
         )
 
-    async def get_global_quotas(self) -> GlobalQuotaConfig:
-        """Retrieve current global file upload and storage quotas."""
-        result = await self.db.execute(select(SystemQuota).limit(1))
-        quota = result.scalar_one_or_none()
-
-        if not quota:
-            # Default initial quota
-            return GlobalQuotaConfig(
-                max_slide_mb=50,
-                max_video_mb=500,
-                max_submission_mb=25,
-                max_course_storage_gb=10,
-                warning_threshold_pct=85,
-                updated_at=datetime.utcnow(),
-            )
-
-        return GlobalQuotaConfig(
-            max_slide_mb=quota.max_slide_mb,
-            max_video_mb=quota.max_video_mb,
-            max_submission_mb=quota.max_submission_mb,
-            max_course_storage_gb=quota.max_course_storage_gb,
-            warning_threshold_pct=quota.warning_threshold_pct,
-            updated_at=quota.updated_at,
-        )
-
-    async def update_global_quotas(
-        self,
-        payload: GlobalQuotaUpdateRequest,
-        actor: User,
-        ip_address: Optional[str] = None,
-        user_agent: Optional[str] = None,
-    ) -> GlobalQuotaConfig:
-        """
-        Update global file upload quotas.
-        Enforces Rule AC-02, E-STORAGE-01, and BR-STORAGE-02.
-        """
-        # Validate Slide/PDF size (5 - 100 MB)
-        if not (5 <= payload.max_slide_mb <= 100):
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail="Slide file size must be between 5 and 100 MB (Rule AC-02).",
-            )
-
-        # Validate Video size (50 - 1000 MB)
-        if not (50 <= payload.max_video_mb <= 1000):
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail="Video file size must be between 50 and 1000 MB.",
-            )
-
-        # Validate Submission size (5 - 50 MB)
-        if not (5 <= payload.max_submission_mb <= 50):
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail="Submission file size must be between 5 and 50 MB (Rule AC-01).",
-            )
-
-        # Validate Course Quota (1 - 50 GB)
-        if not (1 <= payload.max_course_storage_gb <= 50):
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail="Course storage quota must be between 1 and 50 GB.",
-            )
-
-        # Validate Warning Threshold (50 - 95%)
-        if not (50 <= payload.warning_threshold_pct <= 95):
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail="Warning threshold must be between 50% and 95%.",
-            )
-
-        # Query or create singleton row
-        result = await self.db.execute(select(SystemQuota).limit(1))
-        quota = result.scalar_one_or_none()
-
-        if not quota:
-            quota = SystemQuota(
-                id=uuid.uuid4(),
-                max_slide_mb=payload.max_slide_mb,
-                max_video_mb=payload.max_video_mb,
-                max_submission_mb=payload.max_submission_mb,
-                max_course_storage_gb=payload.max_course_storage_gb,
-                warning_threshold_pct=payload.warning_threshold_pct,
-                updated_by=actor.id,
-                updated_at=datetime.utcnow(),
-            )
-            self.db.add(quota)
-        else:
-            quota.max_slide_mb = payload.max_slide_mb
-            quota.max_video_mb = payload.max_video_mb
-            quota.max_submission_mb = payload.max_submission_mb
-            quota.max_course_storage_gb = payload.max_course_storage_gb
-            quota.warning_threshold_pct = payload.warning_threshold_pct
-            quota.updated_by = actor.id
-            quota.updated_at = datetime.utcnow()
-
-        # Audit trail (BR-SYS-03)
-        audit = SystemAuditLog(
-            actor_id=actor.id,
-            actor_email=actor.email,
-            action="UPDATE_GLOBAL_QUOTAS",
-            module="storage",
-            severity="WARNING",
-            details={
-                "max_slide_mb": payload.max_slide_mb,
-                "max_video_mb": payload.max_video_mb,
-                "max_submission_mb": payload.max_submission_mb,
-                "max_course_storage_gb": payload.max_course_storage_gb,
-                "warning_threshold_pct": payload.warning_threshold_pct,
-            },
-            ip_address=ip_address,
-            user_agent=user_agent,
-        )
-        self.db.add(audit)
-        await self.db.commit()
-
-        return GlobalQuotaConfig(
-            max_slide_mb=quota.max_slide_mb,
-            max_video_mb=quota.max_video_mb,
-            max_submission_mb=quota.max_submission_mb,
-            max_course_storage_gb=quota.max_course_storage_gb,
-            warning_threshold_pct=quota.warning_threshold_pct,
-            updated_at=quota.updated_at,
-        )
-
-    async def trigger_manual_backup(
-        self,
-        actor: User,
-        ip_address: Optional[str] = None,
-        user_agent: Optional[str] = None,
-    ) -> BackupTriggerResponse:
-        """
-        Trigger manual full snapshot backup of all academic schemas (Subflow A-1 / AC-03).
-        """
-        now = datetime.now(timezone.utc)
-        timestamp_str = now.strftime("%Y%m%d_%H%M%S")
-        backup_name = f"adlas_core_snapshot_{timestamp_str}.dump"
-        bucket = "adlas-backups"
-        key = f"academic/{backup_name}"
-        descriptor, local_path = tempfile.mkstemp(suffix=".dump")
-        os.close(descriptor)
-        database_url = make_url(settings.DATABASE_URL)
-        env = os.environ.copy()
-        if database_url.password:
-            env["PGPASSWORD"] = database_url.password
-        command = [
-            "pg_dump", "-Fc", "--no-owner", "--no-acl",
-            "-h", database_url.host or "postgres", "-p", str(database_url.port or 5432),
-            "-U", database_url.username or "postgres", "-d", database_url.database or "postgres",
-            "-f", local_path,
-        ]
-        try:
-            result = await asyncio.to_thread(subprocess.run, command, env=env, capture_output=True, text=True, timeout=300)
-            if result.returncode != 0:
-                raise RuntimeError("pg_dump failed")
-            file_size_bytes = os.path.getsize(local_path)
-            client = self._s3()
-            def ensure_backup_bucket():
-                try:
-                    client.head_bucket(Bucket=bucket)
-                except Exception as head_error:
-                    response = getattr(head_error, "response", {})
-                    code = str(response.get("Error", {}).get("Code", ""))
-                    if code not in {"404", "NoSuchBucket", "NotFound"}:
-                        raise
-                    client.create_bucket(Bucket=bucket)
-            await asyncio.to_thread(ensure_backup_bucket)
-            await asyncio.to_thread(client.upload_file, local_path, bucket, key)
-        except Exception as exc:
-            raise HTTPException(status_code=503, detail=f"Không tạo được backup thật; chưa ghi nhận COMPLETED ({type(exc).__name__}).") from exc
-        finally:
-            try:
-                os.unlink(local_path)
-            except OSError:
-                pass
-        storage_path = f"s3://{bucket}/{key}"
-        backup_record = BackupHistory(
-            id=uuid.uuid4(), backup_name=backup_name,
-            file_size_bytes=file_size_bytes, storage_path=storage_path,
-            created_by=actor.id, created_at=now, status="COMPLETED",
-        )
-        self.db.add(backup_record)
-
-        audit = SystemAuditLog(
-            actor_id=actor.id,
-            actor_email=actor.email,
-            action="MANUAL_BACKUP_TRIGGER",
-            module="storage",
-            severity="INFO",
-            details={
-                "backup_name": backup_name,
-                "file_size_bytes": file_size_bytes,
-                "storage_path": storage_path,
-            },
-            ip_address=ip_address,
-            user_agent=user_agent,
-        )
-        self.db.add(audit)
-        await self.db.commit()
-
-        return BackupTriggerResponse(
-            backup_id=backup_record.id,
-            backup_name=backup_record.backup_name,
-            file_size_bytes=backup_record.file_size_bytes,
-            storage_path=backup_record.storage_path,
-            status=backup_record.status,
-            created_at=backup_record.created_at,
-            created_by=actor.email,
-        )
-
-    async def get_backup_history(self) -> List[BackupHistoryItem]:
-        """Fetch chronological list of manual and automated snapshots."""
-        query = select(BackupHistory).order_by(desc(BackupHistory.created_at)).limit(20)
-        result = await self.db.execute(query)
-        rows = result.scalars().all()
-
-        return [
-            BackupHistoryItem(
-                id=b.id,
-                backup_name=b.backup_name,
-                file_size_bytes=b.file_size_bytes,
-                storage_path=b.storage_path,
-                created_by=str(b.created_by) if b.created_by else "System Schedule",
-                created_at=b.created_at,
-                status=b.status,
-            )
-            for b in rows
-        ]
-
-    async def get_backup_download_url(self, backup_id: uuid.UUID) -> str:
-        result = await self.db.execute(select(BackupHistory).where(BackupHistory.id == backup_id))
-        backup = result.scalar_one_or_none()
-        if not backup or backup.status != "COMPLETED" or not backup.storage_path:
-            raise HTTPException(status_code=404, detail="Không tìm thấy bản backup đã hoàn tất.")
-        try:
-            bucket_and_key = backup.storage_path.removeprefix("s3://")
-            bucket, key = bucket_and_key.split("/", 1)
-            await asyncio.to_thread(self._s3().head_object, Bucket=bucket, Key=key)
-            client = boto3.client(
-                "s3", endpoint_url=settings.MINIO_PUBLIC_ENDPOINT,
-                aws_access_key_id=settings.MINIO_ROOT_USER,
-                aws_secret_access_key=settings.MINIO_ROOT_PASSWORD,
-                region_name="us-east-1",
-                config=Config(s3={"addressing_style": "path"}, signature_version="s3v4"),
-            )
-            return await asyncio.to_thread(
-                client.generate_presigned_url, "get_object",
-                Params={"Bucket": bucket, "Key": key}, ExpiresIn=900,
-            )
-        except Exception as exc:
-            raise HTTPException(status_code=503, detail="Không thể tạo liên kết tải backup.") from exc
