@@ -1,0 +1,54 @@
+# ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+# Core Architecture: DX-OS Open-Core | Framework: EBAF
+#
+# SPDX-License-Identifier: MIT
+# @version   1.0.0
+# @author    ADLAS Team (Thuy Loi University - OLP 2026)
+# @copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
+# @license   MIT License (see LICENSE file in root directory)
+# @see       https://github.com/Uyen211/OLP2026-ADLAS-Core
+# This software is open-source under the MIT License for unrestricted educational reuse.
+
+name: PoF & Quality CI
+
+on:
+  push:
+    branches: [main, develop, "chore/**"]
+  pull_request:
+    branches: [main, develop]
+
+jobs:
+  spdx-and-backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Verify 10-line SPDX & Copyright Headers
+        run: python scripts/verify_copyright_headers.py
+      - name: Install Backend Dependencies
+        run: pip install -r backend/requirements.txt
+      - name: Run Backend Unit Tests (Reporting & Extractor)
+        env:
+          PYTHONPATH: ${{ github.workspace }}/backend
+        run: pytest tests/unit/test_academic_reporting.py tests/unit/test_section_extractor.py -k "not reporting_service"
+
+  frontend-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "pnpm"
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - name: Install Frontend Dependencies
+        run: pnpm --dir frontend install --frozen-lockfile
+      - name: Typecheck & Build Frontend
+        run: |
+          pnpm --dir frontend lint
+          pnpm --dir frontend build
