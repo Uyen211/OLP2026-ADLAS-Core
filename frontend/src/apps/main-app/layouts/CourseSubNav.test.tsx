@@ -20,6 +20,7 @@ describe("CourseSubNav", () => {
     expect(screen.getByRole("heading", { name: "Mạng máy tính" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Điểm của tôi" }).getAttribute("href")).toBe("/courses/course-ux/my-grades");
     expect(screen.queryByRole("link", { name: "Bảng điểm của tôi" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Chẩn đoán Sư phạm" })).toBeNull();
   });
 
   it("shows one instructor gradebook entry without duplicating the course tab", () => {
@@ -28,5 +29,7 @@ describe("CourseSubNav", () => {
     render(<MemoryRouter initialEntries={["/courses/course-ux"]}><Routes><Route path="/courses/:courseId" element={<CourseSubNav courseId="course-ux" course={instructorCourse} />} /></Routes></MemoryRouter>);
     expect(screen.getByRole("link", { name: "Bảng điểm & Báo cáo" }).getAttribute("href")).toBe("/courses/course-ux/reports");
     expect(screen.queryByRole("link", { name: "Bảng điểm" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Chẩn đoán Sư phạm" }).getAttribute("href"))
+      .toBe("/courses/course-ux/heatmap");
   });
 });

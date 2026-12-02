@@ -69,6 +69,12 @@ it.each(cases)("opens assignments for $role at $url", async ({ role, url }) => {
   });
   expect(screen.getByRole("link", { name: role === "INSTRUCTOR" ? "Sổ điểm & Đánh giá" : "Bảng điểm của tôi" }))
     .toHaveAttribute("href", base + (role === "INSTRUCTOR" ? "/gradebook" : "/my-grades"));
+  const heatmap = screen.queryByRole("link", { name: "Chẩn đoán Sư phạm" });
+  if (role === "INSTRUCTOR") {
+    expect(heatmap).toHaveAttribute("href", base + "/heatmap");
+  } else {
+    expect(heatmap).not.toBeInTheDocument();
+  }
 });
 
 const learningCases = (["INSTRUCTOR", "STUDENT"] as const).flatMap((role) =>
