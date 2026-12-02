@@ -334,3 +334,34 @@ def calculate_final_grade(
         missing_columns_count=missing_count,
         groups=tuple(results),
     )
+
+
+def calculate_provisional_category_scores(groups: Sequence[GroupInput]) -> dict[str, Optional[Decimal]]:
+    """Compute partial category scores from existing graded columns even when structure is incomplete."""
+    by_category: dict[str, list[tuple[Decimal, Decimal]]] = {}
+    for group in groups:
+        graded = [col for col in group.columns if col.score is not None and decimal_value(col.max_points) > ZERO]
+        if not graded:
+            continue
+        mode = group.distribution_mode.upper()
+        norms = [_normalized(col) for col in graded]
+        if mode == "CUSTOM" and all(col.weight_within_group is not None and decimal_value(col.weight_within_group) > ZERO for col in graded):
+            w_list = [decimal_value(col.weight_within_group or ZERO) for col in graded]
+            grp_score = sum((n * w for n, w in zip(norms, w_list)), ZERO) / sum(w_list, ZERO)
+        elif mode == "MULTIPLIER" and all(col.multiplier is not None and decimal_value(col.multiplier) > ZERO for col in graded):
+            m_list = [decimal_value(col.multiplier or ZERO) for col in graded]
+            grp_score = sum((n * m for n, m in zip(norms, m_list)), ZERO) / sum(m_list, ZERO)
+        else:
+            grp_score = sum(norms, ZERO) / Decimal(len(norms))
+        cat = _canonical_category(group.category_scope)
+        by_category.setdefault(cat, []).append((grp_score, decimal_value(group.weight_percent)))
+
+    scores: dict[str, Optional[Decimal]] = {c: None for c in ("assignments", "attendance", "midterm", "final")}
+    for cat, pairs in by_category.items():
+        w_sum = sum((w for _, w in pairs if w > ZERO), ZERO)
+        if w_sum > ZERO:
+            val = sum((s * w for s, w in pairs if w > ZERO), ZERO) / w_sum
+        else:
+            val = sum((s for s, _ in pairs), ZERO) / Decimal(len(pairs))
+        scores[cat] = round_score(val)
+    return scores

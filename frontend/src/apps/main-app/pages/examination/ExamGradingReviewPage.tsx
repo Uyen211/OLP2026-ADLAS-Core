@@ -38,7 +38,7 @@ export const ExamGradingReviewPage: React.FC = () => {
     attempts, flaggedOnly, setFlaggedOnly, loading, submittingId,
     timelineAttempt, setTimelineAttempt, stopAttempt, setStopAttempt,
     stopReason, setStopReason, stoppingAttempt, handleDecision,
-    submitForceStop, toViolations,
+    submitForceStop, toViolations, loadAttempts,
   } = useQuizAttemptReview(Boolean(quiz), quiz);
 
   useEffect(() => {
@@ -87,9 +87,7 @@ export const ExamGradingReviewPage: React.FC = () => {
         feedback: adjFeedback.trim() || null,
       });
       showToast("success", `Đã lưu điều chỉnh điểm cho ${selectedAttempt.student_name}.`);
-      const refreshed = await examinationService.listQuizAttempts(quizId, flaggedOnly);
-      const updated = refreshed.find((a) => a.id === selectedAttempt.id);
-      if (updated) setSelectedAttempt(updated);
+      await loadAttempts();
     } catch (err) {
       showToast("error", err instanceof ApiError ? err.message : "Không thể lưu điều chỉnh điểm.");
     } finally {

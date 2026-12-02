@@ -199,7 +199,9 @@ async def list_sessions(
     rows = (
         await db.execute(
             text(
-                """SELECT s.id,s.title,s.status,s.starts_at,s.valid_until,
+                """SELECT s.id,s.title,
+                CASE WHEN s.status='ACTIVE' AND s.valid_until <= NOW() THEN 'EXPIRED' ELSE s.status END AS status,
+                s.starts_at,s.valid_until,
                 (SELECT COUNT(*) FROM attendance.records r WHERE r.session_id=s.id AND r.status IN ('PRESENT','LATE')) AS present_count,
                 (SELECT COUNT(*) FROM course.course_enrollments e WHERE e.course_id=s.course_id AND e.contextual_role='STUDENT' AND e.enrollment_status='ACTIVE') AS student_count,
                 (SELECT COUNT(*) FROM attendance.records r WHERE r.session_id=s.id AND r.status='LATE') AS late_count,

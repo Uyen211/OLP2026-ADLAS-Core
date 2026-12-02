@@ -131,9 +131,9 @@ export const AiDisclosureSection: React.FC<AiDisclosureSectionProps> = ({
             <div className="flex items-center justify-between gap-2 text-xs">
               <label htmlFor="pledge-ai-description" className="font-mm-ui font-medium text-mm-heading">
                 Mô tả phương thức sử dụng AI
-                {normalizedPolicy === "YELLOW" && toolsUsed.length > 0 && selfContributionPct < 100
+                {selfContributionPct < 100
                   ? " (Bắt buộc tối thiểu 20 ký tự)"
-                  : " (Không bắt buộc)"}
+                  : " (Không bắt buộc khi dùng 0% AI)"}
               </label>
               <span className={clsx("font-mm-data text-[11px]", yellowDescriptionTooShort ? "text-mm-danger" : "text-mm-text-muted")}>
                 {usageDescription.trim().length} ký tự
@@ -152,7 +152,7 @@ export const AiDisclosureSection: React.FC<AiDisclosureSectionProps> = ({
             />
             {yellowDescriptionTooShort && (
               <p className="font-mm-ui text-xs text-mm-danger">
-                Khi có sử dụng công cụ AI ở mức Vàng, vui lòng mô tả ngắn gọn cách sử dụng (tối thiểu 20 ký tự).
+                Khi khai báo có sử dụng AI (&gt; 0%), vui lòng mô tả ngắn gọn cách sử dụng (tối thiểu 20 ký tự).
               </p>
             )}
           </div>

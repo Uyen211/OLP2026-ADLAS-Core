@@ -31,7 +31,7 @@ export function useAssignmentForm(
   const [instructions, setInstructions] = useState("");
   const [attachmentUrl, setAttachmentUrl] = useState("");
   const [uploadingAttachment, setUploadingAttachment] = useState(false);
-  const [submissionType, setSubmissionType] = useState<SubmissionType>("FILE_UPLOAD");
+  const [submissionType, setSubmissionType] = useState<SubmissionType>("HYBRID");
   const [allowedExtensions, setAllowedExtensions] = useState(".zip,.pdf,.docx");
   const [maxFileSizeMb, setMaxFileSizeMb] = useState(25);
   const [maxPoints, setMaxPoints] = useState(10);
@@ -55,7 +55,7 @@ export function useAssignmentForm(
   const [untilDate, setUntilDate] = useState("");
   const [latePenaltyPercent, setLatePenaltyPercent] = useState(5);
   const [aiPolicyLevel, setAiPolicyLevel] = useState<AIPolicyLevel>("YELLOW");
-  const [isVivaRequired, setIsVivaRequired] = useState(false);
+  const [isVivaRequired, setIsVivaRequired] = useState(true);
   const [vivaQuestionCount, setVivaQuestionCount] = useState(3);
   const [vivaDifficulty, setVivaDifficulty] = useState<"EASY" | "MEDIUM" | "HARD">("MEDIUM");
   const [savingMode, setSavingMode] = useState<"draft" | "publish" | null>(null);
@@ -74,7 +74,7 @@ export function useAssignmentForm(
       setInstructions(editingAssignment.instructions || "");
       setAttachmentUrl(editingAssignment.attachment_url ?? "");
       setSubmissionType(
-        (editingAssignment.submission_type as SubmissionType) || "FILE_UPLOAD"
+        (editingAssignment.submission_type as SubmissionType) || "HYBRID"
       );
       setAllowedExtensions(editingAssignment.allowed_extensions || ".zip,.pdf,.docx");
       setMaxFileSizeMb(editingAssignment.max_file_size_mb || 25);
@@ -152,7 +152,7 @@ export function useAssignmentForm(
       setUntilDate("");
       setLatePenaltyPercent(5);
       setAiPolicyLevel("YELLOW");
-      setIsVivaRequired(false);
+      setIsVivaRequired(true);
       setVivaQuestionCount(3);
       setVivaDifficulty("MEDIUM");
     }

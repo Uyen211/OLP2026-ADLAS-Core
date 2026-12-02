@@ -18,6 +18,7 @@ from app.modules.gradebook.calculation import (
     GradeCalculationError,
     GroupInput,
     calculate_final_grade,
+    calculate_provisional_category_scores,
 )
 from app.modules.gradebook.models import (
     CourseFinalGrade,
@@ -307,14 +308,36 @@ class GradebookCalculationService(GradebookBaseHelper):
     async def recalculate_student(
         self, course_id: uuid.UUID, user_id: uuid.UUID, *, triggered_by: str = "GRADE_UPDATED"
     ) -> Optional[CourseFinalGrade]:
-        """Recalculate a single student's final grade when course structure is ready."""
+        """Recalculate a student's final grade or provisional category scores."""
         groups, columns, grades = await self.load_calculation_inputs(course_id, user_id)
         categories = await self.repo.list_categories(course_id)
+        calculated_at = datetime.now(timezone.utc)
         if not self.categories_ready(categories, groups, columns):
-            return None
+            inputs = self.as_calc_inputs(groups, columns, grades)
+            partial = calculate_provisional_category_scores(inputs)
+            final = await self.db.get(CourseFinalGrade, (course_id, user_id))
+            if final is None:
+                final = CourseFinalGrade(course_id=course_id, user_id=user_id, calculation_version=0)
+                self.db.add(final)
+            final.category_scores = {k: None if v is None else str(v) for k, v in partial.items()}
+            final.assignments_score_10 = partial.get("assignments")
+            final.attendance_score_10 = partial.get("attendance")
+            final.midterm_score_10 = partial.get("midterm")
+            final.final_category_score_10 = partial.get("final")
+            final.total_score_10 = None
+            final.system_total_score_10 = None
+            final.official_total_score_10 = None
+            final.letter_grade = None
+            final.gpa_4 = None
+            final.status = "PROVISIONAL"
+            final.total_decision_status = "PROVISIONAL"
+            final.is_provisional = True
+            final.calculation_version = (final.calculation_version or 0) + 1
+            final.calculated_at = calculated_at
+            await self.db.flush()
+            return final
         result = await self.calculate_one(categories, groups, columns, grades, require_ready=True)
         version = await self.repo.get_structure_version(course_id)
-        calculated_at = datetime.now(timezone.utc)
         return await self.upsert_final_grade_and_run(
             course_id=course_id, user_id=user_id, categories=categories, groups=groups,
             columns=columns, grades=grades, result=result,

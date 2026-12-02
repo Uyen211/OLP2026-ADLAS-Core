@@ -19,26 +19,20 @@ interface GradeEditMatrixModalProps {
     student: StudentGrade,
     columnId: string,
     raw: string
-  ) => Promise<void>;
+  ) => Promise<boolean | void>;
   onSaveManualCategory: (
     student: StudentGrade,
     categoryKey: GradeCategoryKey,
-    raw: string
-  ) => Promise<void>;
+    raw: string,
+    options?: { skipReload?: boolean }
+  ) => Promise<boolean | void>;
+  onReload?: () => Promise<void>;
 }
 
-const CATEGORY_ORDER: GradeCategoryKey[] = [
-  "attendance",
-  "assignments",
-  "midterm",
-  "final",
-];
+const CATEGORY_ORDER: GradeCategoryKey[] = ["attendance", "assignments", "midterm", "final"];
 
 const CATEGORY_LABELS: Record<GradeCategoryKey, string> = {
-  attendance: "Chuyên cần",
-  assignments: "Bài tập",
-  midterm: "Giữa kỳ",
-  final: "Cuối kỳ",
+  attendance: "Chuyên cần", assignments: "Bài tập", midterm: "Giữa kỳ", final: "Cuối kỳ",
 };
 
 function toLetterAndGpa(score10: number | null): {
@@ -63,6 +57,7 @@ export const GradeEditMatrixModal: React.FC<GradeEditMatrixModalProps> = ({
   onClose,
   onSaveCell,
   onSaveManualCategory,
+  onReload,
 }) => {
   const [draftCells, setDraftCells] = useState<Record<string, string>>({});
   const [draftManualCats, setDraftManualCats] = useState<
@@ -151,6 +146,8 @@ export const GradeEditMatrixModal: React.FC<GradeEditMatrixModalProps> = ({
 
   const handleSaveAll = async () => {
     setSaving(true);
+    let allOk = true;
+    let didManualSave = false;
     try {
       for (const grp of data.groups) {
         for (const col of grp.columns) {
@@ -159,20 +156,37 @@ export const GradeEditMatrixModal: React.FC<GradeEditMatrixModalProps> = ({
           const oldStr = oldVal == null ? "" : String(oldVal);
           const nextStr = draftCells[col.id] ?? "";
           if (nextStr !== oldStr) {
-            await onSaveCell(student, col.id, nextStr);
+            const ok = await onSaveCell(student, col.id, nextStr);
+            if (ok === false) {
+              allOk = false;
+              break;
+            }
+          }
+        }
+        if (!allOk) break;
+      }
+      if (allOk) {
+        for (const key of CATEGORY_ORDER) {
+          const oldVal = student.category_scores[key];
+          const oldStr = oldVal == null ? "" : String(oldVal);
+          const nextStr = (draftManualCats[key] ?? "").trim();
+          const hasCols = data.groups.some((g) => g.category_scope === key && g.is_active && g.columns.some((c) => c.is_active));
+          if (!hasCols && nextStr !== "" && nextStr !== oldStr) {
+            const ok = await onSaveManualCategory(student, key, nextStr, { skipReload: true });
+            if (ok === false) {
+              allOk = false;
+              break;
+            }
+            didManualSave = true;
           }
         }
       }
-      for (const key of CATEGORY_ORDER) {
-        const oldVal = student.category_scores[key];
-        const oldStr = oldVal == null ? "" : String(oldVal);
-        const nextStr = (draftManualCats[key] ?? "").trim();
-        const hasCols = data.groups.some((g) => g.category_scope === key && g.is_active && g.columns.some((c) => c.is_active));
-        if (!hasCols && nextStr !== "" && nextStr !== oldStr) {
-          await onSaveManualCategory(student, key, nextStr);
-        }
+      if (didManualSave && onReload) {
+        await onReload();
       }
-      onClose();
+      if (allOk) {
+        onClose();
+      }
     } finally {
       setSaving(false);
     }

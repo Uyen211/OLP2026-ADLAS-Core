@@ -23,8 +23,10 @@ services:
     networks:
       - adlas-network
     depends_on:
-      - postgres
-      - backend
+      postgres:
+        condition: service_healthy
+      backend:
+        condition: service_started
 
   # Tier 1: PostgreSQL 16 with pgvector extension
   postgres:
@@ -42,6 +44,12 @@ services:
       - "${POSTGRES_PORT:-5432}:5432"
     networks:
       - adlas-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-adlas_admin} -d ${POSTGRES_DB:-adlas_db}"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+      start_period: 5s
     deploy:
       resources:
         limits:
@@ -53,14 +61,15 @@ services:
     container_name: adlas-auth
     restart: unless-stopped
     depends_on:
-      - postgres
+      postgres:
+        condition: service_healthy
     environment:
       GOTRUE_API_HOST: "0.0.0.0"
       GOTRUE_API_PORT: 9999
       API_EXTERNAL_URL: "http://localhost:8002/auth/v1"
       GOTRUE_DB_DRIVER: postgres
       GOTRUE_DB_NAMESPACE: "auth"
-      GOTRUE_DB_DATABASE_URL: "postgres://${POSTGRES_USER:-adlas_admin}:${POSTGRES_PASSWORD:-adlas_secure_password}@postgres:5432/${POSTGRES_DB:-adlas_db}?sslmode=disable"
+      GOTRUE_DB_DATABASE_URL: "postgres://${POSTGRES_USER:-adlas_admin}:${POSTGRES_PASSWORD:-adlas_secure_password}@postgres:5432/${POSTGRES_DB:-adlas_db}?sslmode=disable&search_path=auth"
       GOTRUE_SITE_URL: "http://localhost:5174"
       GOTRUE_JWT_SECRET: "${JWT_SECRET:-adlas-default-jwt-secret-key-super-secure-32bytes}"
       GOTRUE_JWT_EXP: 3600
@@ -78,7 +87,8 @@ services:
     container_name: adlas-studio
     restart: unless-stopped
     depends_on:
-      - postgres
+      postgres:
+        condition: service_healthy
     environment:
       STUDIO_PG_META_URL: "http://postgres:5432"
       POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-adlas_secure_password}"
@@ -135,7 +145,8 @@ services:
     networks:
       - adlas-network
     depends_on:
-      - postgres
+      postgres:
+        condition: service_healthy
     deploy:
       resources:
         limits:

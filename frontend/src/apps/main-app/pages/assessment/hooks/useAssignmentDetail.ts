@@ -195,7 +195,7 @@ export function useAssignmentDetail(courseId?: string, assignmentId?: string) {
     const normalizedAiPolicy = (assignment?.ai_policy_level || "YELLOW").toUpperCase();
     if (
       normalizedAiPolicy !== "RED" &&
-      (selectedAiTools.length > 0 || selfContributionPct < 100) &&
+      selfContributionPct < 100 &&
       aiUsageDescription.trim().length < 20
     ) {
       errors.aiDescription = "Mô tả giải trình sử dụng AI phải đạt tối thiểu 20 ký tự.";

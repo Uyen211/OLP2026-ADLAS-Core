@@ -15,7 +15,11 @@ import { useAuthStore } from "../../../../../stores/authStore";
 export function useAttendanceData(courseId: string) {
   const me = useAuthStore((s) => s.me);
   const role = me?.course_roles?.find((item) => item.course_id === courseId)?.role;
-  const instructor = role === "INSTRUCTOR" || role === "TA" || me?.system_role === "ADMIN";
+  const instructor =
+    role === "INSTRUCTOR" ||
+    role === "TA" ||
+    me?.system_role === "ADMIN" ||
+    (me?.system_role === "TEACHER" && role !== "STUDENT");
 
   const [sessions, setSessions] = useState<AttendanceSession[]>([]);
   const [activeSession, setActiveSession] = useState<AttendanceCredential | null>(null);
@@ -237,6 +241,22 @@ export function useAttendanceData(courseId: string) {
         } as AttendanceSession)
       : undefined);
 
+  const handleInspectSession = useCallback(async (sessionId: string) => {
+    setInspectingSessionId(sessionId);
+    void loadSessionRecords(sessionId);
+    const target = sessions.find((s) => s.id === sessionId);
+    if (target && (target.status === "ACTIVE" || target.status === "OPEN") && (!target.valid_until || Date.parse(target.valid_until) > Date.now())) {
+      try {
+        const cred = await attendanceService.credential(sessionId);
+        setActiveSession(cred);
+      } catch {
+        setActiveSession(null);
+      }
+    } else {
+      setActiveSession(null);
+    }
+  }, [loadSessionRecords, sessions]);
+
   return {
     instructor, sessions, activeSession, setActiveSession, activeTab, setActiveTab,
     leaveRequests, policy, savingPolicy, creationMode, setCreationMode,
@@ -247,6 +267,7 @@ export function useAttendanceData(courseId: string) {
     studentPin, setStudentPin, leaveReason, setLeaveReason, leaveSessionId, setLeaveSessionId,
     submittingLeave, setSubmittingLeave, notice, setNotice, error, setError,
     filteredSessions, todaySessions, loadSessions, loadLeaveRequests, loadSessionRecords,
+    handleInspectSession,
     handleCreateSession, handleCloseSession, handleVoidSession, handleSavePolicy,
     handleUpdateStudentStatus, handleReviewLeaveRequest, handleExportCsv, handleExportExcel,
   };

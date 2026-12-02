@@ -9,7 +9,7 @@ import uuid
 
 from sqlalchemy import select
 
-from app.modules.gradebook.calculation import CalculationResult
+from app.modules.gradebook.calculation import CalculationResult, calculate_provisional_category_scores
 from app.modules.gradebook.models import (
     CourseGradebookCategory,
     Grade,
@@ -177,6 +177,24 @@ class GradebookBreakdownService(GradebookBaseHelper):
                 if (student.user_id, column.id) in grade_map
             }
             final = final_map.get(student.user_id)
+            student_grades = {
+                column.id: grade_map[(student.user_id, column.id)]
+                for column in columns
+                if (student.user_id, column.id) in grade_map
+            }
+            computed_categories = (
+                {
+                    category.category_key: (
+                        None if final.category_scores.get(category.category_key) is None
+                        else Decimal(str(final.category_scores[category.category_key]))
+                    )
+                    for category in structure.categories
+                }
+                if final is not None and final.category_scores
+                else calculate_provisional_category_scores(
+                    GradebookCalculationService.as_calc_inputs(groups, columns, student_grades)
+                )
+            )
             missing_count = sum(
                 1 for column in columns
                 if (student.user_id, column.id) not in grade_map
@@ -189,13 +207,7 @@ class GradebookBreakdownService(GradebookBaseHelper):
                     full_name=student.full_name,
                     email=student.email,
                     cells=cells,
-                    category_scores={
-                        category.category_key: (
-                            None if final is None or final.category_scores.get(category.category_key) is None
-                            else Decimal(str(final.category_scores[category.category_key]))
-                        )
-                        for category in structure.categories
-                    },
+                    category_scores=computed_categories,
                     process_score_10=None if final is None else final.process_score_10,
                     final_score_10=None if final is None else final.final_score_10,
                     total_score_10=None if final is None else final.total_score_10,

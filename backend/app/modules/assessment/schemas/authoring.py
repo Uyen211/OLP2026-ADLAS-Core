@@ -36,7 +36,7 @@ class AssignmentCreateRequest(BaseModel):
     # completed later in the Assignment Workspace before publish.
     instructions: str = Field("", max_length=20000)
     attachment_url: Optional[str] = Field(None, max_length=500)
-    submission_type: SubmissionType = "FILE_UPLOAD"
+    submission_type: SubmissionType = "HYBRID"
     allowed_extensions: str = Field(".zip,.pdf,.docx", max_length=100)
     max_file_size_mb: int = Field(25, ge=1, le=500)
     is_group_assignment: bool = False

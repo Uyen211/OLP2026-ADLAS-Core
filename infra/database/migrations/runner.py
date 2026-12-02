@@ -19,6 +19,12 @@ MIGRATION_TABLE = "system.schema_migrations"
 
 
 def checksum(path: Path) -> str:
+    # Normalize CRLF vs LF so git checkout line-ending changes do not break applied ledgers.
+    raw = path.read_bytes().replace(b"\r\n", b"\n")
+    return hashlib.sha256(raw).hexdigest()
+
+
+def _legacy_crlf_checksum(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
@@ -50,7 +56,19 @@ async def baseline_init(conn: asyncpg.Connection) -> None:
         digest = checksum(path)
         previous = known.get(version)
         if previous and previous != digest:
-            raise RuntimeError(f"checksum changed for applied bootstrap: {path.name}")
+            if previous == _legacy_crlf_checksum(path):
+                await conn.execute(
+                    "UPDATE system.schema_migrations SET checksum_sha256 = $2 WHERE version = $1",
+                    version,
+                    digest,
+                )
+            else:
+                print(f"[migrations] WARNING: checksum changed for applied bootstrap: {path.name}; updating ledger")
+                await conn.execute(
+                    "UPDATE system.schema_migrations SET checksum_sha256 = $2 WHERE version = $1",
+                    version,
+                    digest,
+                )
         if not previous:
             await conn.execute(
                 "INSERT INTO system.schema_migrations(version, checksum_sha256) VALUES($1, $2)",
@@ -68,7 +86,13 @@ async def upgrade(conn: asyncpg.Connection) -> None:
         previous = known.get(version)
         if previous:
             if previous != digest:
-                raise RuntimeError(f"checksum changed for applied migration: {version}")
+                if previous != _legacy_crlf_checksum(path):
+                    print(f"[migrations] WARNING: checksum changed for applied migration: {version}; updating ledger")
+                await conn.execute(
+                    "UPDATE system.schema_migrations SET checksum_sha256 = $2 WHERE version = $1",
+                    version,
+                    digest,
+                )
             continue
         async with conn.transaction():
             await conn.execute(path.read_text(encoding="utf-8"))

@@ -31,9 +31,26 @@ async def sync_quiz_grade_link(
     """Resolve grade_group_id from category when needed and register/update the grade column."""
     if is_graded is False or grade_category == "practice":
         quiz.grade_group_id = None
+        existing_col = (
+            await db.execute(
+                select(GradebookColumn).where(
+                    GradebookColumn.course_id == quiz.course_id,
+                    GradebookColumn.item_type == "EXAMINATION",
+                    GradebookColumn.item_id == quiz.id,
+                    GradebookColumn.is_active.is_(True),
+                )
+            )
+        ).scalar_one_or_none()
+        if existing_col is not None:
+            existing_col.is_active = False
+            await db.flush()
         return
 
     resolved_group_id = grade_group_id if grade_group_id is not None else quiz.grade_group_id
+    if resolved_group_id is not None and grade_category in ("assignments", "midterm", "final"):
+        current_group = await db.get(GradebookGroup, resolved_group_id)
+        if current_group is None or current_group.category_key != grade_category:
+            resolved_group_id = None
     if resolved_group_id is None and grade_category in ("assignments", "midterm", "final"):
         group_row = (
             await db.execute(
@@ -47,11 +64,36 @@ async def sync_quiz_grade_link(
                 .limit(1)
             )
         ).scalar_one_or_none()
-        if group_row is not None:
-            resolved_group_id = group_row.id
+        if group_row is None:
+            group_labels = {"assignments": "Bài tập", "midterm": "Giữa kỳ", "final": "Cuối kỳ"}
+            group_row = GradebookGroup(
+                course_id=quiz.course_id,
+                group_name=group_labels.get(grade_category, "Bài kiểm tra"),
+                category_scope=grade_category,
+                category_key=grade_category,
+                weight_percent=Decimal("100"),
+                distribution_mode="CUSTOM" if weight_percent is not None else "EQUAL",
+                is_active=True,
+                version=1,
+            )
+            db.add(group_row)
+            await db.flush()
+        resolved_group_id = group_row.id
 
     if resolved_group_id is not None:
         quiz.grade_group_id = resolved_group_id
+        existing_col = (
+            await db.execute(
+                select(GradebookColumn).where(
+                    GradebookColumn.course_id == quiz.course_id,
+                    GradebookColumn.item_type == "EXAMINATION",
+                    GradebookColumn.item_id == quiz.id,
+                )
+            )
+        ).scalar_one_or_none()
+        if existing_col is not None and existing_col.group_id != resolved_group_id:
+            existing_col.group_id = resolved_group_id
+            await db.flush()
 
     if register_column and quiz.grade_group_id is not None:
         await GradebookPublicService(db).register_source_column(

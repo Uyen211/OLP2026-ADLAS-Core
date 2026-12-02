@@ -77,7 +77,8 @@ class ExcelTemplateService:
                 GradebookGroup.is_active.is_(True),
             )
         )
-        group = grp_res.scalars().first()
+        groups_in_cat = grp_res.scalars().all()
+        group = groups_in_cat[0] if groups_in_cat else None
         if group is None:
             group = GradebookGroup(
                 id=uuid.uuid4(),
@@ -85,7 +86,7 @@ class ExcelTemplateService:
                 group_name=CATEGORY_LABELS.get(category_key, category_key),
                 category_scope=category_key,
                 category_key=category_key,
-                weight_percent=Decimal("0"),
+                weight_percent=Decimal("100"),
                 distribution_mode="EQUAL",
                 drop_lowest_count=0,
                 is_hurdle=category_key == "final",
@@ -94,6 +95,10 @@ class ExcelTemplateService:
                 version=1,
             )
             self.db.add(group)
+            await self.db.flush()
+        elif sum((Decimal(str(g.weight_percent or 0)) for g in groups_in_cat), Decimal("0")) == Decimal("0"):
+            # Self-heal legacy auto-created 0%-weight manual group so recalculation can run.
+            group.weight_percent = Decimal("100")
             await self.db.flush()
 
         column = GradebookColumn(

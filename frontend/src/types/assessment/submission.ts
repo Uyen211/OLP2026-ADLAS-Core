@@ -210,6 +210,8 @@ export interface SubmissionReviewSummaryItem {
   id: string;
   assignment_id: string;
   user_id: string;
+  milestone_id?: string | null;
+  group_id?: string | null;
   student_name: string;
   student_email: string;
   version: number;

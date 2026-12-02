@@ -117,9 +117,14 @@ class GradebookBaseHelper:
         )
 
     @staticmethod
-    def subweights_ready(groups: Sequence[GradebookGroup], columns: Sequence[GradebookColumn]) -> bool:
+    def subweights_ready(
+        groups: Sequence[GradebookGroup],
+        columns: Sequence[GradebookColumn],
+        zero_categories: Optional[set[str]] = None,
+    ) -> bool:
+        ignored = zero_categories or set()
         for group in groups:
-            if not group.is_active:
+            if not group.is_active or group.category_key in ignored:
                 continue
             active = [c for c in columns if c.group_id == group.id and c.is_active]
             if group.weight_percent > 0 and not active:
@@ -145,7 +150,8 @@ class GradebookBaseHelper:
         active_categories = [category for category in categories if category.is_active]
         if len(active_categories) != 4 or sum((Decimal(str(category.weight_percent)) for category in active_categories), ZERO) != HUNDRED:
             return False
-        if not cls.subweights_ready(groups, columns):
+        zero_categories = {c.category_key for c in active_categories if Decimal(str(c.weight_percent)) <= ZERO}
+        if not cls.subweights_ready(groups, columns, zero_categories):
             return False
         for category in active_categories:
             category_groups = [group for group in groups if group.is_active and group.category_key == category.category_key]

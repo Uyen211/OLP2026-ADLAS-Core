@@ -60,7 +60,9 @@ export const AttendanceStudentView: React.FC<AttendanceStudentViewProps> = ({
             type="button"
             disabled={studentPin.length !== 6}
             onClick={async () => {
-              const openSession = sessions.find((s) => s.status === "ACTIVE" || s.status === "OPEN");
+              const openSession = sessions.find(
+                (s) => (s.status === "ACTIVE" || s.status === "OPEN") && (!s.valid_until || Date.parse(s.valid_until) > Date.now())
+              );
               if (!openSession) {
                 onError("Hiện không có phiên điểm danh nào đang mở.");
                 return;

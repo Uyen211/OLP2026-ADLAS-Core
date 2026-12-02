@@ -14,7 +14,13 @@ from app.modules.analytics.reporting.data_provider import (
 )
 from app.modules.analytics.reporting.sanitizer import convert_grade, round_score
 from app.modules.analytics.reporting.schemas import StudentGradeRow
-from app.modules.gradebook.calculation import ColumnInput, GroupInput, calculate_final_grade
+from app.modules.gradebook.calculation import (
+    ColumnInput,
+    GradeCalculationError,
+    GroupInput,
+    calculate_final_grade,
+    calculate_provisional_category_scores,
+)
 
 
 def _extract_lo_scores(rubric_scores: Any) -> Dict[str, Decimal]:
@@ -113,8 +119,9 @@ def compute_student_rows(
             missing = True
             hurdle_failed = False
             total: Optional[Decimal] = None
+            partial = calculate_provisional_category_scores(group_inputs) if groups else {}
             for g in groups.values():
-                group_scores[g["name"]] = None
+                group_scores[g["name"]] = partial.get(g["category_scope"])
         else:
             effective_cat_weights = category_weights
             calc_inputs = group_inputs
@@ -126,13 +133,21 @@ def compute_student_rows(
                     )
                     for gi in group_inputs
                 ]
-            calc = calculate_final_grade(calc_inputs, category_weights=effective_cat_weights)
-            by_gid = {item.group_id: item for item in calc.groups}
-            for gid, g in groups.items():
-                group_scores[g["name"]] = by_gid[str(gid)].score_10
-            missing = calc.is_provisional
-            hurdle_failed = calc.hurdle_failed and not missing
-            total = None if missing else calc.total_score_10
+            try:
+                calc = calculate_final_grade(calc_inputs, category_weights=effective_cat_weights)
+                by_gid = {item.group_id: item for item in calc.groups}
+                for gid, g in groups.items():
+                    group_scores[g["name"]] = by_gid[str(gid)].score_10
+                missing = calc.is_provisional
+                hurdle_failed = calc.hurdle_failed and not missing
+                total = None if missing else calc.total_score_10
+            except GradeCalculationError:
+                partial = calculate_provisional_category_scores(calc_inputs)
+                for g in groups.values():
+                    group_scores[g["name"]] = partial.get(g["category_scope"])
+                missing = True
+                hurdle_failed = False
+                total = None
 
         conversion = convert_grade(total, hurdle_failed)
         lo_attainment: Dict[str, Optional[Decimal]] = {}

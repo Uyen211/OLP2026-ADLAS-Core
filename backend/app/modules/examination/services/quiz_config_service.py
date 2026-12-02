@@ -157,7 +157,7 @@ class QuizConfigServiceMixin(QuizDrawHelperMixin):
             grade_group_id=payload.grade_group_id,
             weight_percent=payload.weight_percent,
             is_graded=payload.is_graded,
-            register_column=False,
+            register_column=True,
         )
 
         snapshots: List[QuizQuestion] = []
@@ -266,7 +266,7 @@ class QuizConfigServiceMixin(QuizDrawHelperMixin):
             grade_group_id=payload.grade_group_id,
             weight_percent=payload.weight_percent,
             is_graded=payload.is_graded,
-            register_column=quiz.status == QuizStatus.PUBLISHED.value,
+            register_column=True,
         )
 
         await self.db.flush()

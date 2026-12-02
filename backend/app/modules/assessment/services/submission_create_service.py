@@ -180,15 +180,15 @@ class SubmissionCreateMixin(SubmissionVivaHelperMixin):
                     artifact_type="LINK", url=payload.git_repo_url
                 ))
         if not artifact_inputs:
-            raise InvalidSubmissionPayloadException("Submission must contain at least one file or link.")
+            raise InvalidSubmissionPayloadException("Bài nộp phải có ít nhất một tệp đính kèm hoặc liên kết.")
 
         sub_type = (assignment.submission_type or "HYBRID").upper()
         has_file = any(item.artifact_type == "FILE" for item in artifact_inputs)
         has_link = any(item.artifact_type == "LINK" for item in artifact_inputs)
-        if sub_type == "FILE_UPLOAD" and not has_file:
-            raise InvalidSubmissionPayloadException("This assignment requires a file upload.")
+        if sub_type == "FILE_UPLOAD" and not has_file and not has_link:
+            raise InvalidSubmissionPayloadException("Bài tập này yêu cầu tải lên tệp đính kèm hoặc liên kết.")
         if sub_type == "GIT_REPOSITORY" and not has_link:
-            raise InvalidSubmissionPayloadException("This assignment requires a Git repository URL.")
+            raise InvalidSubmissionPayloadException("Bài tập này yêu cầu liên kết kho mã nguồn Git.")
 
         allowed = [e.strip().lower() for e in (assignment.allowed_extensions or "").split(",") if e.strip()]
         local_files: list[tuple[SubmissionArtifactInput, str, Optional[int], Optional[str]]] = []
@@ -197,13 +197,14 @@ class SubmissionCreateMixin(SubmissionVivaHelperMixin):
             parsed = urlparse(item.url)
             if item.artifact_type == "LINK":
                 if parsed.scheme != "https" or not parsed.hostname:
-                    raise InvalidSubmissionPayloadException("External links must use HTTPS.")
+                    raise InvalidSubmissionPayloadException("Liên kết ngoài phải sử dụng giao thức HTTPS (https://).")
+                local_files.append((item, item.file_name or item.url, None, None))
                 continue
             filename = item.file_name or os.path.basename(parsed.path or item.url)
             extension = os.path.splitext(filename)[1].lower()
             if allowed and "*" not in allowed and extension and extension not in allowed:
                 raise InvalidSubmissionPayloadException(
-                    f"Unsupported upload file format: {extension}. Allowed: {assignment.allowed_extensions}"
+                    f"Định dạng tệp {extension} không được hỗ trợ. Cho phép: {assignment.allowed_extensions}"
                 )
             size: Optional[int] = None
             checksum: Optional[str] = None

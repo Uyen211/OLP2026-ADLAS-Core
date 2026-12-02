@@ -95,38 +95,77 @@ class AssignmentAuthoringService:
             raise AssessmentNotFoundException(str(assignment_id))
         return assignment
 
-    async def _sync_gradebook_column(self, assignment: Assignment) -> None:
-        if not (assignment.is_graded and assignment.grade_category != "PRACTICE"):
-            return
+    async def _resolve_or_create_group(self, course_id: uuid.UUID, category_raw: Optional[str], has_weight: bool):
         from sqlalchemy import select
         from app.modules.gradebook.models import GradebookGroup
-        from app.modules.gradebook.public_api import GradebookPublicService
         expected_scope = {
             "ASSIGNMENT": "assignments",
             "HOMEWORK": "assignments",
             "MIDTERM": "midterm",
             "FINAL": "final",
-        }.get(assignment.grade_category or "", "assignments")
-        if not assignment.grade_group_id:
-            group = await self.db.scalar(
-                select(GradebookGroup)
-                .where(
-                    GradebookGroup.course_id == assignment.course_id,
-                    GradebookGroup.category_scope == expected_scope,
-                    GradebookGroup.is_active.is_(True),
-                )
-                .order_by(GradebookGroup.id.asc())
-                .limit(1)
+        }.get((category_raw or "").upper(), "assignments")
+        group = await self.db.scalar(
+            select(GradebookGroup)
+            .where(
+                GradebookGroup.course_id == course_id,
+                GradebookGroup.category_scope == expected_scope,
+                GradebookGroup.is_active.is_(True),
             )
-            if isinstance(group, GradebookGroup):
-                assignment.grade_group_id = group.id
-        if not assignment.grade_group_id:
+            .order_by(GradebookGroup.id.asc())
+            .limit(1)
+        )
+        if not isinstance(group, GradebookGroup):
+            labels = {"assignments": "Bài tập", "midterm": "Giữa kỳ", "final": "Cuối kỳ"}
+            group = GradebookGroup(
+                course_id=course_id,
+                group_name=labels.get(expected_scope, "Bài tập"),
+                category_scope=expected_scope,
+                category_key=expected_scope,
+                weight_percent=Decimal("100"),
+                distribution_mode="CUSTOM" if has_weight else "EQUAL",
+                is_active=True,
+                version=1,
+            )
+            self.db.add(group)
+            await self.db.flush()
+        return group
+
+    async def _sync_gradebook_column(self, assignment: Assignment) -> None:
+        from sqlalchemy import select
+        from app.modules.gradebook.models import GradebookGroup
+        from app.modules.gradebook.public_api import GradebookPublicService
+        public_gb = GradebookPublicService(self.db)
+        if (assignment.submission_schedule_mode or "SINGLE").upper() == "MILESTONES":
+            ms_rows = list((await self.db.execute(
+                select(AssignmentMilestone)
+                .where(AssignmentMilestone.assignment_id == assignment.id)
+                .order_by(AssignmentMilestone.sort_order.asc())
+            )).scalars().all())
+            for ms in ms_rows:
+                if not ms.is_graded or (ms.grade_category or "").upper() == "PRACTICE":
+                    continue
+                grp = await self._resolve_or_create_group(assignment.course_id, ms.grade_category, ms.weight_percent is not None)
+                w = Decimal(str(ms.weight_percent)) if ms.weight_percent is not None and ms.weight_percent > 0 else None
+                await public_gb.register_source_column(
+                    course_id=assignment.course_id,
+                    group_id=grp.id,
+                    item_type="ASSIGNMENT",
+                    item_id=ms.id,
+                    title=f"{assignment.title} — {ms.title}",
+                    max_points=Decimal(str(assignment.max_points or 10)),
+                    weight_within_group=w,
+                )
             return
+        if not (assignment.is_graded and assignment.grade_category != "PRACTICE"):
+            return
+        if not assignment.grade_group_id:
+            group = await self._resolve_or_create_group(assignment.course_id, assignment.grade_category, assignment.weight_percent is not None)
+            assignment.grade_group_id = group.id
         group = await self.db.get(GradebookGroup, assignment.grade_group_id)
         if group is None or group.course_id != assignment.course_id:
             raise HTTPException(status_code=422, detail="Nhóm điểm đã chọn không hợp lệ cho lớp học phần này.")
         weight = Decimal(str(assignment.weight_percent)) if assignment.weight_percent is not None else None
-        await GradebookPublicService(self.db).register_source_column(
+        await public_gb.register_source_column(
             course_id=assignment.course_id,
             group_id=assignment.grade_group_id,
             item_type="ASSIGNMENT",
@@ -183,6 +222,9 @@ class AssignmentAuthoringService:
         await self.repo.create_assignment(assignment)
         if payload.publish:
             await self._emit_published(assignment, user.id)
+        if assignment.is_published:
+            await self.db.flush()
+            await self._sync_gradebook_column(assignment)
         await self.db.commit()
         return AssignmentAuthoringResponse.model_validate(assignment)
 
@@ -222,6 +264,7 @@ class AssignmentAuthoringService:
         )
         await self.repo.update_assignment(assignment, **changes)
         if assignment.is_published:
+            await self.db.flush()
             await self._sync_gradebook_column(assignment)
         await self.db.commit()
         return AssignmentAuthoringResponse.model_validate(assignment)
@@ -325,6 +368,9 @@ class AssignmentAuthoringService:
             ms.viva_question_count = item.viva_question_count
             created.append(ms)
 
+        if assignment.is_published:
+            await self.db.flush()
+            await self._sync_gradebook_column(assignment)
         await self.db.commit()
         for ms in created:
             await self.db.refresh(ms)

@@ -251,6 +251,8 @@ class SubmissionReviewSummaryItem(BaseModel):
     id: uuid.UUID
     assignment_id: uuid.UUID
     user_id: uuid.UUID
+    milestone_id: Optional[uuid.UUID] = None
+    group_id: Optional[uuid.UUID] = None
     student_name: str
     student_email: str
     version: int

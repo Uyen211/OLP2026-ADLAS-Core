@@ -62,7 +62,6 @@ export const CreateQuizMatrixModal: React.FC<CreateQuizMatrixModalProps> = ({
   const [shuffleQuestions, setShuffleQuestions] = useState(true);
   const [shuffleOptions, setShuffleOptions] = useState(true);
   const [gradeCategory, setGradeCategory] = useState<"assignments" | "midterm" | "final" | "NONE">("midterm");
-  const [gradeGroupId, setGradeGroupId] = useState("");
   const [weightPercent, setWeightPercent] = useState(100);
   const [rows, setRows] = useState<MatrixRowDraft[]>([]);
   const [loading, setLoading] = useState(false);
@@ -172,7 +171,7 @@ export const CreateQuizMatrixModal: React.FC<CreateQuizMatrixModalProps> = ({
         shuffle_questions: shuffleQuestions,
         shuffle_options: shuffleOptions,
         snapshot_mode: true,
-        grade_group_id: gradeCategory === "NONE" ? null : (gradeGroupId || null),
+        grade_group_id: null,
         grade_category: gradeCategory === "NONE" ? "practice" : gradeCategory,
         weight_percent: gradeCategory === "NONE" ? 0 : weightPercent,
         is_graded: gradeCategory !== "NONE",
@@ -243,12 +242,8 @@ export const CreateQuizMatrixModal: React.FC<CreateQuizMatrixModalProps> = ({
         </FormField>
 
         <QuizGradeLinkStep
-          open={open}
-          courseId={courseId}
           gradeCategory={gradeCategory}
           setGradeCategory={setGradeCategory}
-          gradeGroupId={gradeGroupId}
-          setGradeGroupId={setGradeGroupId}
           weightPercent={weightPercent}
           setWeightPercent={setWeightPercent}
         />

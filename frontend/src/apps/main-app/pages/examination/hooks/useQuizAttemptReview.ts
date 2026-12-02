@@ -148,6 +148,6 @@ export function useQuizAttemptReview(open: boolean, quiz: QuizSummaryResponse | 
     manualAttempt, setManualAttempt, manualAttemptDetail, manualScore, setManualScore, manualReason, setManualReason,
     manualFeedback, setManualFeedback, savingManual, stopAttempt, setStopAttempt, stopReason,
     setStopReason, stoppingAttempt, handleDecision, openEssayGrading, openManualAdjustment,
-    submitManualAdjustment, submitForceStop, toViolations,
+    submitManualAdjustment, submitForceStop, toViolations, loadAttempts,
   };
 }

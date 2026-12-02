@@ -128,13 +128,13 @@ export function useGradebook(courseId: string) {
     [data, query]
   );
 
-  const saveScore = async (student: StudentGrade, columnId: string, raw: string) => {
+  const saveScore = async (student: StudentGrade, columnId: string, raw: string): Promise<boolean> => {
     const column = columns.find((item) => item.id === columnId);
-    if (!column) return;
+    if (!column) return false;
     const value = raw.trim() === "" ? null : Number(raw);
     if (value !== null && (!Number.isFinite(value) || value < 0 || value > column.max_points)) {
       setError(`Điểm cần nằm từ 0 đến ${column.max_points}.`);
-      return;
+      return false;
     }
     const cell = student.cells[columnId];
     try {
@@ -166,18 +166,24 @@ export function useGradebook(courseId: string) {
             };
       setData((current) => (current ? { ...current, students: current.students.map(updateRow) } : current));
       setEditStudent((current) => (current ? updateRow(current) : null));
-      setError("");
       setNotice(`Đã lưu điểm của ${student.full_name}.`);
+      return true;
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "Không lưu được điểm. Tải lại dữ liệu để kiểm tra phiên bản mới nhất.");
+      return false;
     }
   };
 
-  const saveManualCategory = async (student: StudentGrade, categoryKey: GradeCategoryKey, raw: string) => {
+  const saveManualCategory = async (
+    student: StudentGrade,
+    categoryKey: GradeCategoryKey,
+    raw: string,
+    options?: { skipReload?: boolean },
+  ): Promise<boolean> => {
     const value = Number(raw);
     if (!Number.isFinite(value) || value < 0 || value > 10) {
       setError("Điểm nhóm cần nằm từ 0 đến 10.");
-      return;
+      return false;
     }
     try {
       await gradebookService.upsertManualCategoryScore(courseId, {
@@ -186,10 +192,14 @@ export function useGradebook(courseId: string) {
         score: value,
         source_type: "MANUAL",
       });
-      await load();
+      if (!options?.skipReload) {
+        await load();
+      }
       setNotice(`Đã lưu điểm ${CATEGORY_LABELS[categoryKey]} cho ${student.full_name}.`);
+      return true;
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "Không lưu được điểm nhóm.");
+      return false;
     }
   };
 
@@ -311,7 +321,7 @@ export function useGradebook(courseId: string) {
     categoryWeights, setCategoryWeights, publication, lockDialog, setLockDialog,
     lockPhrase, setLockPhrase, unlockDialog, setUnlockDialog, unlockReference, setUnlockReference,
     unlockReason, setUnlockReason, orderedCategories, students,
-    saveScore, saveManualCategory, handleImportFile, handleConfirmImport,
+    saveScore, saveManualCategory, reload: load, handleImportFile, handleConfirmImport,
     recalculate, saveWeights, showBreakdown, lockBook, requestEmergencyUnlock,
   };
 }

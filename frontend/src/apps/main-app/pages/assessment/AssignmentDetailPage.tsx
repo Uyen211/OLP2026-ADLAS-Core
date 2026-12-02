@@ -18,6 +18,7 @@ import {
 import { RubricPreviewCard } from "./RubricPreviewCard";
 import { SubmissionFormCard } from "./components/SubmissionFormCard";
 import { AssignmentSidebarCards } from "./components/AssignmentSidebarCards";
+import { InstructorAssignmentDashboard } from "./components/InstructorAssignmentDashboard";
 import { SubmissionHistorySection } from "./components/SubmissionHistorySection";
 import { useAssignmentDetail } from "./hooks/useAssignmentDetail";
 
@@ -210,24 +211,33 @@ export const AssignmentDetailPage: React.FC = () => {
         )}
 
         {isInstructor && assignmentId ? (
-          <section className="rounded-2xl border border-[#F58B05]/30 bg-[#FFFBEB]/70 p-6 sm:p-8">
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <h2 className="font-display text-lg font-bold text-[#0F2236]">Chấm bài trong SpeedGrader</h2>
-                <p className="mt-1 max-w-2xl text-sm leading-relaxed text-[#4A5F75]">
-                  Mở hồ sơ từng sinh viên để xem tệp đã nộp, bản tóm tắt, Viva và đề xuất AI trong tab chấm điểm.
-                </p>
+          <div className="space-y-6">
+            <section className="rounded-2xl border border-[#F58B05]/30 bg-[#FFFBEB]/70 p-6 sm:p-8">
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <h2 className="font-display text-lg font-bold text-[#0F2236]">Chấm bài trong SpeedGrader</h2>
+                  <p className="mt-1 max-w-2xl text-sm leading-relaxed text-[#4A5F75]">
+                    Mở hồ sơ từng sinh viên để xem tệp đã nộp, bản tóm tắt, Viva và đề xuất AI trong tab chấm điểm.
+                  </p>
+                </div>
+                {resolvedCourseId && (
+                  <Link to={`/courses/${resolvedCourseId}/assignments/${assignment.id}/speedgrader`}>
+                    <button type="button" className="inline-flex items-center gap-2 px-4 py-2 rounded-[10px] font-semibold text-sm bg-[#0F2236] text-white hover:bg-[#173452] transition-colors shadow-sm">
+                      <CheckCircle2 className="h-4 w-4 text-[#F58B05]" />
+                      <span>Mở SpeedGrader</span>
+                    </button>
+                  </Link>
+                )}
               </div>
-              {resolvedCourseId && (
-                <Link to={`/courses/${resolvedCourseId}/assignments/${assignment.id}/speedgrader`}>
-                  <button type="button" className="inline-flex items-center gap-2 px-4 py-2 rounded-[10px] font-semibold text-sm bg-[#0F2236] text-white hover:bg-[#173452] transition-colors shadow-sm">
-                    <CheckCircle2 className="h-4 w-4 text-[#F58B05]" />
-                    <span>Mở SpeedGrader</span>
-                  </button>
-                </Link>
-              )}
-            </div>
-          </section>
+            </section>
+            {resolvedCourseId && (
+              <InstructorAssignmentDashboard
+                courseId={resolvedCourseId}
+                assignment={assignment}
+                milestones={milestones}
+              />
+            )}
+          </div>
         ) : (
           <>
             <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">

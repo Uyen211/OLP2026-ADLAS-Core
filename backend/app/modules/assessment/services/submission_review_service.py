@@ -260,16 +260,30 @@ class SubmissionReviewMixin:
                 if isinstance(item, dict) and item.get("student_id")
             ] or beneficiaries
         for beneficiary_id in beneficiaries:
-            await GradebookPublicService(db).sync_assignment_grade(
-                course_id=sub.assignment.course_id,
-                assignment_id=sub.assignment_id,
-                user_id=beneficiary_id,
-                score=Decimal(str(grade_after_penalty)),
-                rubric_scores={str(k): float(v) for k, v in (payload.rubric_scores or {}).items()},
-                actor_id=current_user.id,
-                submission_id=sub.id,
-                late_penalty_applied=Decimal(str(sub.late_penalty_applied or 0)),
-            )
+            gb = GradebookPublicService(db)
+            synced = False
+            if sub.milestone_id is not None:
+                synced = await gb.sync_assignment_grade(
+                    course_id=sub.assignment.course_id,
+                    assignment_id=sub.milestone_id,
+                    user_id=beneficiary_id,
+                    score=Decimal(str(grade_after_penalty)),
+                    rubric_scores={str(k): float(v) for k, v in (payload.rubric_scores or {}).items()},
+                    actor_id=current_user.id,
+                    submission_id=sub.id,
+                    late_penalty_applied=Decimal(str(sub.late_penalty_applied or 0)),
+                )
+            if not synced:
+                await gb.sync_assignment_grade(
+                    course_id=sub.assignment.course_id,
+                    assignment_id=sub.assignment_id,
+                    user_id=beneficiary_id,
+                    score=Decimal(str(grade_after_penalty)),
+                    rubric_scores={str(k): float(v) for k, v in (payload.rubric_scores or {}).items()},
+                    actor_id=current_user.id,
+                    submission_id=sub.id,
+                    late_penalty_applied=Decimal(str(sub.late_penalty_applied or 0)),
+                )
         await db.commit()
         await db.refresh(sub)
 

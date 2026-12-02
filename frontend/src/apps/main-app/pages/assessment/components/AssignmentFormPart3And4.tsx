@@ -13,6 +13,8 @@ export const AssignmentFormPart3And4: React.FC<{ form: AssignmentFormState }> = 
     availableFrom, setAvailableFrom, dueDate, setDueDate, untilDate, setUntilDate,
     latePenaltyPercent, setLatePenaltyPercent,
     dueDateError, setDueDateError, scheduleValidation,
+    submissionScheduleMode, isVivaRequired, setIsVivaRequired,
+    vivaQuestionCount, setVivaQuestionCount, vivaDifficulty, setVivaDifficulty,
   } = form;
   return (
     <>
@@ -136,6 +138,49 @@ export const AssignmentFormPart3And4: React.FC<{ form: AssignmentFormState }> = 
             </div>
           </FormField>
         </section>
+
+        {submissionScheduleMode === "SINGLE" && (
+          <section className="space-y-4 rounded-xl border border-[#7FBBDD]/60 bg-[#F5FBFD] p-4">
+            <label className="flex cursor-pointer items-center gap-2.5 text-sm font-semibold text-[#0f2236]">
+              <input
+                id="assignment-viva-required"
+                type="checkbox"
+                checked={isVivaRequired}
+                onChange={(e) => setIsVivaRequired(e.target.checked)}
+                className="h-4 w-4 rounded border-slate-300 text-mm-blue-hover"
+              />
+              <span>Kích hoạt phỏng vấn vấn đáp Viva Sandbox sau khi nộp bài</span>
+            </label>
+
+            {isVivaRequired && (
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <FormField label="Số câu hỏi Viva" htmlFor="assignment-viva-count">
+                  <input
+                    id="assignment-viva-count"
+                    type="number"
+                    min={1}
+                    max={10}
+                    value={vivaQuestionCount}
+                    onChange={(e) => setVivaQuestionCount(Number(e.target.value))}
+                    className={mmInputClass(false)}
+                  />
+                </FormField>
+                <FormField label="Độ khó câu hỏi Viva" htmlFor="assignment-viva-difficulty">
+                  <select
+                    id="assignment-viva-difficulty"
+                    value={vivaDifficulty}
+                    onChange={(e) => setVivaDifficulty(e.target.value as "EASY" | "MEDIUM" | "HARD")}
+                    className={mmInputClass(false)}
+                  >
+                    <option value="EASY">Cơ bản (EASY)</option>
+                    <option value="MEDIUM">Trung bình (MEDIUM)</option>
+                    <option value="HARD">Nâng cao (HARD)</option>
+                  </select>
+                </FormField>
+              </div>
+            )}
+          </section>
+        )}
     </>
   );
 };

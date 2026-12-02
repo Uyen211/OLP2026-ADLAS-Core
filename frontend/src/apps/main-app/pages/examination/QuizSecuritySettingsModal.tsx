@@ -231,23 +231,32 @@ export const QuizSecuritySettingsModal: React.FC<QuizSecuritySettingsModalProps>
           removePasscode={removePasscode} setRemovePasscode={setRemovePasscode} regenerating={regenerating}
           onCopy={() => void handleCopyPasscode()} onRegenerate={() => void handleRegeneratePasscode()}
         />
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <FormField label="Số lượt làm bài tối đa" htmlFor="set-attempts">
             <input id="set-attempts" type="number" min={1} max={100} disabled={securityMode !== "PRACTICE"} value={securityMode === "PRACTICE" ? maxAttempts : 1} onChange={(e) => setMaxAttempts(Number(e.target.value))} className={mmInputClass(false)} />
           </FormField>
-          <FormField label="Nhóm điểm Sổ điểm" htmlFor="set-grade-cat">
+          <FormField label="Tính vào loại điểm" htmlFor="set-grade-cat">
             <select id="set-grade-cat" value={gradeCategory} onChange={(e) => setGradeCategory(e.target.value as "assignments" | "midterm" | "final" | "practice")} className={mmInputClass(false)}>
-              <option value="assignments">Bài tập quá trình</option>
-              <option value="midterm">Giữa kỳ</option>
-              <option value="final">Cuối kỳ</option>
-              <option value="practice">Luyện tập (không tính điểm)</option>
+              <option value="assignments">Điểm bài tập</option>
+              <option value="midterm">Điểm giữa kỳ</option>
+              <option value="final">Điểm cuối kỳ</option>
+              <option value="practice">Không tính điểm (Luyện tập)</option>
             </select>
           </FormField>
-          {gradeCategory !== "practice" && (
-            <FormField label="Trọng số trong nhóm (%)" htmlFor="set-weight-pct">
-              <input id="set-weight-pct" type="number" min={0} max={100} step="1" value={weightPercent} onChange={(e) => setWeightPercent(e.target.value)} placeholder="Để trống để chia đều" className={mmInputClass(false)} />
-            </FormField>
-          )}
+          <FormField label="Trọng số (%) trong nhóm điểm" htmlFor="set-weight-pct">
+            <input
+              id="set-weight-pct"
+              type="number"
+              min={0}
+              max={100}
+              step="1"
+              disabled={gradeCategory === "practice"}
+              value={gradeCategory === "practice" ? "0" : weightPercent}
+              onChange={(e) => setWeightPercent(e.target.value)}
+              placeholder="Để trống để chia đều"
+              className={mmInputClass(false)}
+            />
+          </FormField>
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

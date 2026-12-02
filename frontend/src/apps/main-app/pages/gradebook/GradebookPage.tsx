@@ -147,6 +147,7 @@ export const GradebookPage: React.FC = () => {
           onClose={() => gb.setEditStudent(null)}
           onSaveCell={gb.saveScore}
           onSaveManualCategory={gb.saveManualCategory}
+          onReload={gb.reload}
         />
 
         <ExcelImportModal

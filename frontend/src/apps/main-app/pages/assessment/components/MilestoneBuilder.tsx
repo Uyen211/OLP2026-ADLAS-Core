@@ -45,7 +45,7 @@ export const MilestoneBuilder: React.FC<MilestoneBuilderProps> = ({
         is_graded: true,
         grade_category: "ASSIGNMENT",
         sort_order: nextOrder,
-        is_viva_required: false,
+        is_viva_required: true,
         viva_difficulty: "MEDIUM",
         viva_question_count: 3,
       },

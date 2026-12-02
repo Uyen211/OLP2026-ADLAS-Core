@@ -230,12 +230,16 @@ class QuizGradingSyncServiceMixin:
                 field="new_score",
             )
 
+        effective_reason = (
+            (payload.reason or "").strip()
+            or "Giảng viên điều chỉnh điểm bài thi trực tiếp trên hệ thống."
+        )
         adjustment = ManualScoreAdjustment(
             quiz_submission_id=submission.id,
             actor_id=actor.id,
             old_score=previous_score,
             new_score=new_score,
-            reason=payload.reason,
+            reason=effective_reason,
             feedback=payload.feedback,
         )
         self.db.add(adjustment)
@@ -254,7 +258,7 @@ class QuizGradingSyncServiceMixin:
                 "old_score": str(previous_score),
                 "new_score": str(new_score),
                 "actor_id": str(actor.id),
-                "reason": payload.reason,
+                "reason": effective_reason,
             },
         )
         self.db.add(UserNotification(
@@ -267,7 +271,7 @@ class QuizGradingSyncServiceMixin:
             target_id=submission.id,
             target_url=f"/courses/{quiz.course_id}/exams/{quiz.id}/result?submissionId={submission.id}",
             dedupe_key=f"exam-score-adjusted:{adjustment.id}",
-            payload={"adjustment_id": str(adjustment.id), "reason": payload.reason,
+            payload={"adjustment_id": str(adjustment.id), "reason": effective_reason,
                      "feedback": payload.feedback, "old_score": str(previous_score),
                      "new_score": str(new_score)},
         ))
@@ -277,7 +281,7 @@ class QuizGradingSyncServiceMixin:
             source_type="MANUAL",
             source_ref=adjustment.id,
             actor_id=actor.id,
-            reason=payload.reason or "Giảng viên điều chỉnh điểm bài thi",
+            reason=effective_reason,
             force_sync=True,
         )
         await self.db.flush()

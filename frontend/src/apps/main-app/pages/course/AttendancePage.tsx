@@ -81,10 +81,7 @@ export const AttendancePage: React.FC = () => {
               onChangeSearch={data.setSearch}
               onChangeStatusFilter={data.setStatusFilter}
               onCreateSession={(e) => void data.handleCreateSession(e)}
-              onInspectSession={(id) => {
-                data.setInspectingSessionId(id);
-                void data.loadSessionRecords(id);
-              }}
+              onInspectSession={(id) => void data.handleInspectSession(id)}
               onReviewLeave={(sid, uid, act) => void data.handleReviewLeaveRequest(sid, uid, act)}
               onSavePolicy={(next) => void data.handleSavePolicy(next)}
               onExportExcel={data.handleExportExcel}

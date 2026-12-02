@@ -48,7 +48,7 @@ class GradebookPublicService:
             return None
         return (await self.db.execute(text("""INSERT INTO gradebook.gradebook_columns
             (course_id,group_id,item_type,title,max_points,is_muted,is_active,weight_within_group,multiplier)
-            VALUES (:c,:g,'ATTENDANCE','Điểm chuyên cần',10,true,true,
+            VALUES (:c,:g,'ATTENDANCE','Điểm chuyên cần',10,false,true,
                 CASE WHEN :mode='CUSTOM' THEN 100 ELSE NULL END,
                 CASE WHEN :mode='MULTIPLIER' THEN 1 ELSE NULL END) RETURNING id"""),
             {"c": course_id, "g": group_id, "mode": mode})).scalar_one()
@@ -86,6 +86,18 @@ class GradebookPublicService:
         source_type = item_type.upper()
         if source_type not in {"ASSIGNMENT", "EXAMINATION"}:
             raise ValueError("Only assignment and examination sources can use this contract.")
+        if weight_within_group is not None and weight_within_group > 0 and group.distribution_mode == "EQUAL":
+            other_cols = (await self.db.execute(
+                select(GradebookColumn).where(
+                    GradebookColumn.group_id == group_id,
+                    GradebookColumn.is_active.is_(True),
+                    GradebookColumn.item_id != item_id,
+                )
+            )).scalars().all()
+            if all(c.weight_within_group is not None and c.weight_within_group > 0 for c in other_cols):
+                group.distribution_mode = "CUSTOM"
+                group.version += 1
+                await self.db.flush()
         source_multiplier = multiplier if group.distribution_mode == "MULTIPLIER" else None
         changed = or_(
             GradebookColumn.title.is_distinct_from(title[:150]), GradebookColumn.max_points.is_distinct_from(max_points),

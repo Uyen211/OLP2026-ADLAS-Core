@@ -130,7 +130,7 @@ export const AcademicIntegrityModal: React.FC<AcademicIntegrityModalProps> = ({
     );
   };
   const yellowDescriptionTooShort =
-    (selfContributionPct < 100 || toolsUsed.length > 0) &&
+    selfContributionPct < 100 &&
     usageDescription.trim().length < MIN_YELLOW_DESCRIPTION_LENGTH;
   const canConfirm = accepted && !yellowDescriptionTooShort && !submitting;
   const policyMeta = useMemo(() => ({
@@ -153,7 +153,7 @@ export const AcademicIntegrityModal: React.FC<AcademicIntegrityModalProps> = ({
     }
     if (yellowDescriptionTooShort) {
       setErrorMessage(
-        "Mức Vàng yêu cầu mô tả giải trình cách sử dụng công cụ AI tối thiểu 20 ký tự."
+        "Khi khai báo có sử dụng AI (> 0%), vui lòng mô tả giải trình cách sử dụng tối thiểu 20 ký tự."
       );
       return;
     }
