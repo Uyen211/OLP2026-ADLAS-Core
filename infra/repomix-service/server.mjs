@@ -13,7 +13,7 @@ import express from 'express';
 import fs from 'fs';
 import path from 'path';
 import os from 'os';
-import { execSync } from 'child_process';
+import { execFileSync } from 'child_process';
 
 const app = express();
 app.use(express.json({ limit: '50mb' }));
@@ -111,7 +111,7 @@ app.post('/api/v1/pack', async (req, res) => {
       }
       isTempGit = true;
       targetDir = fs.mkdtempSync(path.join(os.tmpdir(), 'repomix-git-'));
-      execSync(`git clone --depth 50 --single-branch "${git_url}" "${targetDir}"`, {
+      execFileSync('git', ['clone', '--depth', '50', '--single-branch', '--', git_url, targetDir], {
         timeout: 30000,
         stdio: 'pipe'
       });
@@ -143,21 +143,8 @@ app.post('/api/v1/pack', async (req, res) => {
       }
       totalFiles = cliRes?.packResult?.totalFiles || (packedContent.match(/<file\s+path="/g) || []).length;
     } catch (packErr) {
-      try {
-        const outXml = path.join(os.tmpdir(), `repomix-cli-${Date.now()}.xml`);
-        execSync(
-          `npx repomix "${targetDir}" --style xml --compress --remove-comments --remove-empty-lines --ignore "${DEFAULT_IGNORE_PATTERNS.join(',')}" --output "${outXml}"`,
-          { timeout: 45000, stdio: 'pipe' }
-        );
-        if (fs.existsSync(outXml)) {
-          packedContent = fs.readFileSync(outXml, 'utf-8');
-          fs.unlinkSync(outXml);
-        }
-        totalFiles = (packedContent.match(/<file\s+path="/g) || []).length;
-      } catch (cliErr) {
-        packedContent = fallbackDirectoryScan(targetDir);
-        totalFiles = (packedContent.match(/<file\s+path="/g) || []).length;
-      }
+      packedContent = fallbackDirectoryScan(targetDir);
+      totalFiles = (packedContent.match(/<file\s+path="/g) || []).length;
     }
 
     const trimmedContent = trimXmlKeepingActiveFiles(packedContent, max_tokens);
