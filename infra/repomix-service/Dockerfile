@@ -14,10 +14,10 @@ FROM node:20-alpine
 WORKDIR /app
 
 # Install git for cloning public git repositories
-RUN apk add --no-cache git
+RUN apk add --no-cache git && npm install -g pnpm@10
 
-COPY package.json ./
-RUN npm install --production
+COPY package.json pnpm-lock.yaml ./
+RUN pnpm install --frozen-lockfile --prod
 
 COPY server.mjs ./
 
