@@ -26,6 +26,7 @@ import type {
   AssignmentDetail,
   MasteryLevelCode,
   MasteryLevelItem,
+  RadarAxisType,
   RubricCriterionPayload,
   RubricResponse,
 } from "../../../../types/assessment";
@@ -83,12 +84,20 @@ const EBAF_COMPETENCY_OPTIONS: Array<{ code: string; label: string }> = [
   { code: "C7", label: "C7 — Liêm chính học thuật & Đạo đức nghề nghiệp" },
 ];
 
+const RADAR_AXIS_OPTIONS: Array<{ value: RadarAxisType; label: string }> = [
+  { value: "KNOWLEDGE", label: "Hiểu kiến thức" },
+  { value: "PRACTICE", label: "Thực hành" },
+  { value: "PROBLEM_SOLVING", label: "Giải quyết vấn đề" },
+  { value: "VERIFICATION", label: "Kiểm chứng & giải thích" },
+];
+
 interface EditableCriterion {
   _key: string;
   title: string;
   description: string;
   lo_id: string;
   competency_code: string;
+  radar_axis: RadarAxisType | "";
   max_points: number;
   rating_levels: MasteryLevelItem[];
 }
@@ -137,6 +146,7 @@ function createEmptyCriterion(index: number, suggestedPoints: number): EditableC
     description: "",
     lo_id: "",
     competency_code: "",
+    radar_axis: "",
     max_points: pts,
     rating_levels: buildDefaultLevels(pts),
   };
@@ -181,6 +191,7 @@ export const RubricBuilderPage: React.FC = () => {
             description: c.description ?? "",
             lo_id: c.lo_id ?? "",
             competency_code: c.competency_code ?? "",
+            radar_axis: c.radar_axis ?? "",
             max_points: roundTenth(Number(c.max_points) || 0),
             rating_levels: normalizeLevels(c.rating_levels, Number(c.max_points) || 0),
           }))
@@ -331,6 +342,7 @@ export const RubricBuilderPage: React.FC = () => {
         description: c.description.trim() || null,
         lo_id: c.lo_id || null,
         competency_code: c.competency_code || null,
+        radar_axis: c.radar_axis || null,
         max_points: roundTenth(c.max_points),
         rating_levels: c.rating_levels.map((lv) => ({
           level: lv.level,
@@ -352,6 +364,7 @@ export const RubricBuilderPage: React.FC = () => {
           description: c.description ?? "",
           lo_id: c.lo_id ?? "",
           competency_code: c.competency_code ?? "",
+          radar_axis: c.radar_axis ?? "",
           max_points: roundTenth(Number(c.max_points) || 0),
           rating_levels: normalizeLevels(c.rating_levels, Number(c.max_points) || 0),
         }))
@@ -705,6 +718,36 @@ export const RubricBuilderPage: React.FC = () => {
                           <option value="">-- Không chọn --</option>
                           {EBAF_COMPETENCY_OPTIONS.map((opt) => (
                             <option key={opt.code} value={opt.code}>
+                              {opt.label}
+                            </option>
+                          ))}
+                        </select>
+                      </FormField>
+                    </div>
+
+                    <div className="lg:col-span-2">
+                      <FormField
+                        label="Trục năng lực (Radar)"
+                        htmlFor={`criterion-radar-${criterion._key}`}
+                      >
+                        <select
+                          id={`criterion-radar-${criterion._key}`}
+                          value={criterion.radar_axis}
+                          disabled={isFrozen}
+                          onChange={(e) =>
+                            updateCriterion(criterion._key, (prev) => ({
+                              ...prev,
+                              radar_axis: e.target.value as RadarAxisType | "",
+                            }))
+                          }
+                          className={clsx(
+                            mmInputClass(false),
+                            isFrozen && "cursor-not-allowed bg-mm-divider/40"
+                          )}
+                        >
+                          <option value="">Không gắn trục</option>
+                          {RADAR_AXIS_OPTIONS.map((opt) => (
+                            <option key={opt.value} value={opt.value}>
                               {opt.label}
                             </option>
                           ))}

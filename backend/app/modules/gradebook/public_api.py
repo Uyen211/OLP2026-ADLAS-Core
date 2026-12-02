@@ -344,3 +344,64 @@ class GradebookPublicService:
             )
         )
         return CourseGradeMatrixDTO(course_id, columns, cells, tuple(students), version)
+
+    async def read_student_published_grades(
+        self, course_id: uuid.UUID, student_id: uuid.UUID
+    ) -> list[dict]:
+        """Pure read of published grade snapshots for a student. Never creates defaults or leaks muted data."""
+        rows = (
+            await self.db.execute(
+                select(GradebookColumn, GradebookGroup, Grade)
+                .join(GradebookGroup, GradebookGroup.id == GradebookColumn.group_id)
+                .outerjoin(
+                    Grade,
+                    and_(Grade.column_id == GradebookColumn.id, Grade.user_id == student_id),
+                )
+                .where(
+                    GradebookColumn.course_id == course_id,
+                    GradebookColumn.is_active.is_(True),
+                    GradebookGroup.is_active.is_(True),
+                )
+                .order_by(GradebookGroup.group_name, GradebookColumn.title, GradebookColumn.id)
+            )
+        ).all()
+        items: list[dict] = []
+        for column, group, grade in rows:
+            is_muted = bool(column.is_muted)
+            if is_muted or grade is None:
+                items.append(
+                    {
+                        "column_id": column.id,
+                        "title": column.title,
+                        "group_name": group.group_name,
+                        "item_type": column.item_type,
+                        "item_id": column.item_id,
+                        "max_points": Decimal(str(column.max_points)),
+                        "is_muted": is_muted,
+                        "score": None,
+                        "feedback": None,
+                        "rubric_scores": None,
+                        "graded_at": None,
+                        "submission_id": None,
+                        "attempt_id": None,
+                    }
+                )
+            else:
+                items.append(
+                    {
+                        "column_id": column.id,
+                        "title": column.title,
+                        "group_name": group.group_name,
+                        "item_type": column.item_type,
+                        "item_id": column.item_id,
+                        "max_points": Decimal(str(column.max_points)),
+                        "is_muted": False,
+                        "score": None if grade.published_score is None else Decimal(str(grade.published_score)),
+                        "feedback": grade.published_feedback,
+                        "rubric_scores": grade.published_rubric_scores,
+                        "graded_at": grade.published_at,
+                        "submission_id": grade.submission_id,
+                        "attempt_id": grade.published_attempt_id,
+                    }
+                )
+        return items

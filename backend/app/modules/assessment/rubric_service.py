@@ -6,6 +6,7 @@
 from decimal import Decimal
 from typing import Any, Dict, List, Optional
 import uuid
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.modules.assessment.authoring_schemas import (
     RUBRIC_TOTAL_POINTS,
@@ -77,6 +78,22 @@ class RubricService:
         count = await self.repo.count_submissions(assignment_id)
         if rubric is None:
             return RubricResponse(assignment_id=assignment_id, submission_count=count)
+        criterion_ids = [c.id for c in rubric.criteria]
+        axis_map: Dict[uuid.UUID, str] = {}
+        if criterion_ids:
+            try:
+                rows = (
+                    await self.db.execute(
+                        text(
+                            "SELECT criterion_id, UPPER(axis) FROM analytics.radar_criterion_mappings "
+                            "WHERE rubric_version = :ver AND criterion_id = ANY(:ids)"
+                        ),
+                        {"ver": rubric.version, "ids": criterion_ids},
+                    )
+                ).all()
+                axis_map = {row[0]: row[1] for row in rows}
+            except Exception:
+                axis_map = {}
         return RubricResponse(
             assignment_id=assignment_id,
             exists=True,
@@ -93,6 +110,7 @@ class RubricService:
                     description=c.description,
                     lo_id=c.lo_id,
                     competency_code=c.competency_code,
+                    radar_axis=axis_map.get(c.id),
                     max_points=float(c.max_points),
                     rating_levels=list(c.rating_levels or []),
                     order_index=c.order_index,
@@ -146,6 +164,30 @@ class RubricService:
         rubric = await self.repo.replace_rubric(
             assignment_id, payload.title, RUBRIC_TOTAL_POINTS, criteria
         )
+        sorted_criteria = sorted(rubric.criteria, key=lambda item: item.order_index)
+        for criterion_model, criterion_req in zip(sorted_criteria, payload.criteria):
+            if criterion_req.radar_axis:
+                await self.db.execute(
+                    text(
+                        "INSERT INTO analytics.radar_criterion_mappings (criterion_id, rubric_version, axis) "
+                        "VALUES (:cid, :ver, :axis) "
+                        "ON CONFLICT (criterion_id, rubric_version) DO UPDATE "
+                        "SET axis = EXCLUDED.axis"
+                    ),
+                    {
+                        "cid": criterion_model.id,
+                        "ver": rubric.version,
+                        "axis": criterion_req.radar_axis.lower(),
+                    },
+                )
+            else:
+                await self.db.execute(
+                    text(
+                        "DELETE FROM analytics.radar_criterion_mappings "
+                        "WHERE criterion_id = :cid AND rubric_version = :ver"
+                    ),
+                    {"cid": criterion_model.id, "ver": rubric.version},
+                )
         await self.repo.add_outbox_event(
             EVENT_RUBRIC_SAVED,
             "rubric",

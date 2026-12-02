@@ -7,13 +7,24 @@ from typing import Annotated
 from uuid import UUID
 
 from app.core.database import get_db
+from app.modules.analytics.student_dashboard_phase2 import (
+    GradeDetailResponse,
+    GradeSummaryItem,
+    RadarSummary,
+    _extract_criteria_entries,
+    compute_bloom_breakdown,
+    compute_radar_axes,
+    load_criterion_mappings,
+    load_owner_viva_qa,
+)
 from app.modules.assessment.public_api import read_dashboard_assignments
 from app.modules.course.enums import ContextualRole
 from app.modules.course.public_api import CoursePublicService
 from app.modules.examination.public_api import read_dashboard_quizzes
+from app.modules.gradebook.public_api import GradebookPublicService
 from app.modules.identity.dependencies import CurrentUser, get_current_user
 from app.modules.learning.public_api import read_dashboard_progress
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -38,7 +49,6 @@ class Progress(BaseModel):
     quizzes: Count | None
     weeks: list[Week] | None
     percent: int | None
-    attendance: float | None
 
 
 class Task(BaseModel):
@@ -56,6 +66,8 @@ class Dashboard(BaseModel):
     progress: Progress
     todo: list[Task]
     unavailable_sources: list[str]
+    grades: list[GradeSummaryItem] = []
+    radar: RadarSummary | None = None
 
 
 async def read_source(db, reader, course_id, student_id):
@@ -166,9 +178,6 @@ def build_dashboard(course_id, now, materials, assignments, quizzes):
             percent=round(completed * 100 / total)
             if total and not unavailable
             else None,
-            attendance=round(material_count.completed * 10 / material_count.total, 1)
-            if material_count and material_count.total
-            else None,
         ),
     )
 
@@ -190,6 +199,143 @@ async def get_student_dashboard(
         db, read_dashboard_assignments, course_id, student_id
     )
     quizzes = await read_source(db, read_dashboard_quizzes, course_id, student_id)
-    return build_dashboard(
+    dashboard = build_dashboard(
         course_id, datetime.now(UTC), materials, assignments, quizzes
+    )
+    published_grades = await read_source(
+        db,
+        lambda s, c, u: GradebookPublicService(s).read_student_published_grades(c, u),
+        course_id,
+        student_id,
+    )
+    if published_grades is None:
+        dashboard.unavailable_sources.append("grades")
+        return dashboard
+
+    criterion_ids = list(
+        {
+            str(entry["criterion_id"])
+            for g in published_grades
+            if not g.get("is_muted")
+            for entry in _extract_criteria_entries(g.get("rubric_scores"))
+            if entry.get("criterion_id")
+        }
+    )
+    mappings = await read_source(
+        db, lambda s, _c, _u: load_criterion_mappings(s, criterion_ids), course_id, student_id
+    )
+    dashboard.grades = [
+        GradeSummaryItem(
+            column_id=g["column_id"],
+            title=g["title"],
+            group_name=g["group_name"],
+            item_type=g["item_type"],
+            item_id=g["item_id"],
+            max_points=float(g["max_points"]),
+            is_muted=bool(g["is_muted"]),
+            score=None if g["is_muted"] or g["score"] is None else float(g["score"]),
+            graded_at=None if g["is_muted"] or g["graded_at"] is None else g["graded_at"].isoformat(),
+            has_feedback=bool(not g["is_muted"] and g.get("feedback")),
+            has_rubric=bool(not g["is_muted"] and _extract_criteria_entries(g.get("rubric_scores"))),
+            has_viva=bool(not g["is_muted"] and g.get("submission_id")),
+            has_bloom=bool(not g["is_muted"] and g["item_type"] == "EXAMINATION" and g.get("attempt_id")),
+        )
+        for g in published_grades
+    ]
+    dashboard.radar = compute_radar_axes(published_grades, mappings or {})
+    return dashboard
+
+
+@router.get(
+    "/{course_id}/analytics/grade-columns/{column_id}/detail",
+    response_model=GradeDetailResponse,
+)
+async def get_student_grade_column_detail(
+    course_id: UUID,
+    column_id: UUID,
+    response: Response,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    user: Annotated[CurrentUser, Depends(get_current_user)],
+):
+    student_id = user.user.id
+    await CoursePublicService(db).assert_course_role(
+        course_id, student_id, [ContextualRole.STUDENT]
+    )
+    response.headers["Cache-Control"] = "private, no-store"
+    published_grades = await GradebookPublicService(db).read_student_published_grades(
+        course_id, student_id
+    )
+    target = next((g for g in published_grades if g["column_id"] == column_id), None)
+    if target is None or target.get("is_muted"):
+        raise HTTPException(
+            status_code=403,
+            detail={
+                "code": "E-DASH-01",
+                "message": "Bài tập này hiện đang trong quá trình chấm điểm và đối soát. Điểm số chính thức sẽ hiển thị sau khi Giảng viên công bố.",
+            },
+        )
+    viva_qa = await load_owner_viva_qa(db, target.get("submission_id"), student_id)
+    bloom_status = "NOT_APPLICABLE"
+    bloom_groups = []
+    if target.get("item_type") == "EXAMINATION":
+        attempt_id = target.get("attempt_id")
+        if attempt_id is None:
+            bloom_status = "UNAVAILABLE"
+        else:
+            from app.modules.examination.models import (
+                QuizAttemptQuestion,
+                QuizSubmission,
+            )
+            from sqlalchemy import select as sa_select
+
+            sub = (
+                await db.execute(
+                    sa_select(QuizSubmission).where(
+                        QuizSubmission.id == attempt_id,
+                        QuizSubmission.user_id == student_id,
+                    )
+                )
+            ).scalar_one_or_none()
+            q_rows = (
+                await db.execute(
+                    sa_select(
+                        QuizAttemptQuestion.id,
+                        QuizAttemptQuestion.bloom_level,
+                        QuizAttemptQuestion.default_points,
+                    ).where(QuizAttemptQuestion.submission_id == attempt_id)
+                )
+            ).all()
+            if sub is None or not q_rows:
+                bloom_status = "UNAVAILABLE"
+            else:
+                manual_scores = sub.manual_scores or {}
+                student_answers = sub.student_answers or {}
+                question_payloads = []
+                for q_id, bloom_lvl, default_pts in q_rows:
+                    qid_str = str(q_id)
+                    earned = manual_scores.get(qid_str)
+                    if earned is None and isinstance(student_answers.get(qid_str), dict):
+                        earned = student_answers[qid_str].get("points_awarded")
+                    question_payloads.append(
+                        {
+                            "bloom_level": bloom_lvl,
+                            "earned_points": earned,
+                            "max_points": default_pts,
+                        }
+                    )
+                bloom_status, bloom_groups = compute_bloom_breakdown(
+                    question_payloads,
+                    None if target.get("score") is None else float(target["score"]),
+                )
+    return GradeDetailResponse(
+        column_id=target["column_id"],
+        title=target["title"],
+        score=None if target.get("score") is None else float(target["score"]),
+        max_points=float(target["max_points"]),
+        feedback=target.get("feedback"),
+        audio_url=None,
+        rubric_items=_extract_criteria_entries(target.get("rubric_scores")),
+        viva_qa=viva_qa,
+        bloom_status=bloom_status,
+        bloom_groups=bloom_groups,
     )

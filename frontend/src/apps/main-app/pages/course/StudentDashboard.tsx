@@ -7,6 +7,11 @@ import { useCallback, useEffect, useState } from "react";
 import { ArrowRight, CalendarClock, CheckCircle2, Clock3, RefreshCw } from "lucide-react";
 import { Link } from "react-router-dom";
 import { httpRequest } from "../../../../services/httpClient";
+import {
+  type GradeSummaryItem,
+  type RadarSummary,
+  StudentGradesAndRadar,
+} from "./StudentDashboardPhase2";
 
 type Count = { completed: number; total: number };
 type Task = {
@@ -22,7 +27,6 @@ type Dashboard = {
   server_time: string;
   progress: {
     percent: number | null;
-    attendance: number | null;
     materials: Count | null;
     assignments: Count | null;
     quizzes: Count | null;
@@ -30,10 +34,11 @@ type Dashboard = {
   };
   todo: Task[];
   unavailable_sources: string[];
+  grades?: GradeSummaryItem[];
+  radar?: RadarSummary | null;
 };
 
 const dateTime = new Intl.DateTimeFormat("vi-VN", { dateStyle: "short", timeStyle: "short" });
-const decimal = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 1 });
 const metrics = [
   ["materials", "Học liệu bắt buộc"],
   ["assignments", "Bài tập đã nộp"],
@@ -233,13 +238,6 @@ export function StudentDashboard({ courseId }: { courseId: string }) {
                 </dd>
               </div>
             ))}
-            <div className="rounded-xl border border-[var(--border-default)] bg-white px-3 py-3 sm:col-span-2">
-              <dt className="text-sm text-[var(--text-muted)]">Chuyên cần tạm tính</dt>
-              <dd className="mt-1 text-lg font-semibold tabular-nums text-[var(--text-primary)]">
-                {progress.attendance === null ? <span className="text-sm font-medium">Chưa có dữ liệu</span> : <>{decimal.format(progress.attendance)}<span className="mx-1 text-sm font-normal text-[var(--text-muted)]">/</span>10<span className="ml-2 text-sm font-normal text-[var(--text-muted)]">điểm</span></>}
-              </dd>
-              <p className="mt-1 text-xs text-[var(--text-muted)]">Chỉ số tham khảo từ tiến độ học liệu bắt buộc.</p>
-            </div>
           </dl>
           {!!progress.weeks?.length && (
             <details className="mt-4 border-t border-[var(--border-default)]">
@@ -256,6 +254,12 @@ export function StudentDashboard({ courseId }: { courseId: string }) {
           )}
         </section>
       </div>
+      <StudentGradesAndRadar
+        courseId={courseId}
+        grades={data.grades ?? []}
+        radar={data.radar ?? null}
+        gradesUnavailable={unavailable.includes("grades")}
+      />
     </div>
   );
 }

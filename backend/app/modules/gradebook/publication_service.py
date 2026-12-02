@@ -131,9 +131,9 @@ class GradebookPublicationService:
             StudentPublishedGradeColumn(
                 column_id=column.id, title=column.title, group_name=group.group_name,
                 max_points=Decimal(str(column.max_points)),
-                official_score=None if grades.get(column.id) is None else grades[column.id].official_score,
-                instructor_feedback=None if grades.get(column.id) is None else grades[column.id].instructor_feedback,
-                graded_at=None if grades.get(column.id) is None else grades[column.id].graded_at,
+                official_score=None if grades.get(column.id) is None else grades[column.id].published_score,
+                instructor_feedback=None if grades.get(column.id) is None else grades[column.id].published_feedback,
+                graded_at=None if grades.get(column.id) is None else grades[column.id].published_at,
             )
             for column, group in visible
         ]
@@ -175,6 +175,19 @@ class GradebookPublicationService:
         if column.version != payload.expected_version:
             raise self._error(409, "E-GB-VERSION", "Cột điểm đã thay đổi ở phiên khác. Tải lại trạng thái mới nhất.")
         prior = column.is_muted
+        if not muted:
+            # Capture published snapshot transactionally on post so subsequent autosaves do not leak.
+            now_pub = datetime.now(timezone.utc)
+            column_grades_result = await self.db.execute(
+                select(Grade).where(Grade.column_id == column.id)
+            )
+            for grade_row in column_grades_result.scalars().all():
+                grade_row.published_score = grade_row.official_score
+                grade_row.published_rubric_scores = grade_row.rubric_scores
+                grade_row.published_feedback = grade_row.instructor_feedback
+                grade_row.published_at = now_pub
+                if grade_row.source_type == "EXAMINATION" and grade_row.source_ref is not None:
+                    grade_row.published_attempt_id = grade_row.source_ref
         if prior != muted:
             column.is_muted = muted
             column.version += 1
