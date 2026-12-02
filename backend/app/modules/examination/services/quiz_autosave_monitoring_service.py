@@ -1,5 +1,13 @@
-﻿# Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
+﻿# ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+# Core Architecture: DX-OS Open-Core | Framework: EBAF
+#
 # SPDX-License-Identifier: MIT
+# @version   1.0.0
+# @author    ADLAS Team (Thuy Loi University - OLP 2026)
+# @copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
+# @license   MIT License (see LICENSE file in root directory)
+# @see       https://github.com/Uyen211/OLP2026-ADLAS-Core
+# This software is open-source under the MIT License for unrestricted educational reuse.
 
 from datetime import datetime, timezone
 from decimal import Decimal
@@ -374,5 +382,3 @@ class QuizAutosaveMonitoringServiceMixin:
             started_at=getattr(submission, "started_at", None) or datetime.now(timezone.utc),
             submitted_at=submission.submitted_at,
         )
-
-

@@ -1,5 +1,13 @@
-﻿# Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
+﻿# ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+# Core Architecture: DX-OS Open-Core | Framework: EBAF
+#
 # SPDX-License-Identifier: MIT
+# @version   1.0.0
+# @author    ADLAS Team (Thuy Loi University - OLP 2026)
+# @copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
+# @license   MIT License (see LICENSE file in root directory)
+# @see       https://github.com/Uyen211/OLP2026-ADLAS-Core
+# This software is open-source under the MIT License for unrestricted educational reuse.
 
 """Assessment and submission lifecycle service enforcing deadlines, late penalties and versioning."""
 
@@ -254,4 +262,3 @@ class ArtifactServiceMixin:
         if path is None or not os.path.isfile(path):
             raise HTTPException(status_code=404, detail={"code": "E-VIEW-404", "message": "Tệp bài nộp không còn truy cập được."})
         return path, artifact.original_name or os.path.basename(path), artifact.media_type or "application/octet-stream"
-

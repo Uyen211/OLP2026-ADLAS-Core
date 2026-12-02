@@ -1,5 +1,13 @@
-﻿# Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
+﻿# ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+# Core Architecture: DX-OS Open-Core | Framework: EBAF
+#
 # SPDX-License-Identifier: MIT
+# @version   1.0.0
+# @author    ADLAS Team (Thuy Loi University - OLP 2026)
+# @copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
+# @license   MIT License (see LICENSE file in root directory)
+# @see       https://github.com/Uyen211/OLP2026-ADLAS-Core
+# This software is open-source under the MIT License for unrestricted educational reuse.
 
 """Business logic services for Course, Learning Objectives, Roster, and Groups."""
 
@@ -245,5 +253,3 @@ def _to_course_detail(
         updated_at=course.updated_at,
         learning_objectives=[_to_lo_response(lo) for lo in los],
     )
-
-

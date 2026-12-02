@@ -1,5 +1,13 @@
-# Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
+# ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+# Core Architecture: DX-OS Open-Core | Framework: EBAF
+#
 # SPDX-License-Identifier: MIT
+# @version   1.0.0
+# @author    ADLAS Team (Thuy Loi University - OLP 2026)
+# @copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
+# @license   MIT License (see LICENSE file in root directory)
+# @see       https://github.com/Uyen211/OLP2026-ADLAS-Core
+# This software is open-source under the MIT License for unrestricted educational reuse.
 
 """Regression tests covering real-world Gradebook, Reporting, Submission, and Repomix bugs."""
 
@@ -314,4 +322,3 @@ async def test_sync_quiz_grade_link_preserves_midterm_weight_on_create_and_publi
     assert quiz.grade_group_id == fake_group.id
     assert captured["weight_within_group"] == Decimal("50")
     assert captured["item_type"] == "EXAMINATION"
-
