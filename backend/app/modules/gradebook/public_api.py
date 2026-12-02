@@ -365,18 +365,10 @@ class GradebookPublicService:
             ("final", 4, Decimal("50.00"), "Cuối kỳ"),
         )
         for key, order, weight, group_name in defaults:
-            stmt = (
-                pg_insert(CourseGradebookCategory)
-                .values(
-                    course_id=course_id,
-                    category_key=key,
-                    display_order=order,
-                    weight_percent=weight,
-                    is_active=True,
-                    version=1,
-                )
-                .on_conflict_do_nothing(index_elements=["course_id", "category_key"])
-            )
+            stmt = pg_insert(CourseGradebookCategory).values(
+                course_id=course_id, category_key=key, display_order=order,
+                weight_percent=weight, is_active=True, version=1,
+            ).on_conflict_do_nothing(index_elements=["course_id", "category_key"])
             await self.db.execute(stmt)
             existing_group = await self.db.scalar(
                 select(GradebookGroup.id).where(
@@ -386,21 +378,11 @@ class GradebookPublicService:
                 ).limit(1)
             )
             if existing_group is None:
-                self.db.add(
-                    GradebookGroup(
-                        course_id=course_id,
-                        group_name=group_name,
-                        category_scope=key,
-                        category_key=key,
-                        weight_percent=Decimal("100.00"),
-                        distribution_mode="EQUAL",
-                        drop_lowest_count=0,
-                        is_hurdle=False,
-                        hurdle_min_score=None,
-                        is_active=True,
-                        version=1,
-                    )
-                )
+                self.db.add(GradebookGroup(
+                    course_id=course_id, group_name=group_name, category_scope=key, category_key=key,
+                    weight_percent=Decimal("100.00"), distribution_mode="EQUAL", drop_lowest_count=0,
+                    is_hurdle=False, hurdle_min_score=None, is_active=True, version=1,
+                ))
         await self.db.flush()
 
     async def read_student_published_grades(
