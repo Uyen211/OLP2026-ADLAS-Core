@@ -55,6 +55,10 @@ class SubmissionEvidenceExtractor:
     @staticmethod
     def _extract_pdf_text(path: str) -> str:
         """Use text-layer extraction only; never treat an unreadable PDF's bytes as evidence."""
-        import fitz
-        with fitz.open(path) as document:
-            return "\n\n".join(page.get_text("text").strip() for page in document if page.get_text("text").strip())
+        import pypdf
+        reader = pypdf.PdfReader(path)
+        return "\n\n".join(
+            (page.extract_text() or "").strip()
+            for page in reader.pages
+            if (page.extract_text() or "").strip()
+        )

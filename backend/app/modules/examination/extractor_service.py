@@ -297,18 +297,11 @@ class QuestionExtractorService:
 
     def _read_pdf_text(self, content_bytes: bytes) -> str:
         try:
-            import fitz
-            doc = fitz.open(stream=content_bytes, filetype="pdf")
-            return "\n".join([page.get_text() for page in doc])
-        except ImportError:
-            try:
-                import pypdf
-                reader = pypdf.PdfReader(io.BytesIO(content_bytes))
-                return "\n".join([page.extract_text() or "" for page in reader.pages])
-            except Exception as ex:
-                raise QuestionExtractionFailedException(f"Failed to read PDF pages: {str(ex)}")
+            import pypdf
+            reader = pypdf.PdfReader(io.BytesIO(content_bytes))
+            return "\n".join([page.extract_text() or "" for page in reader.pages])
         except Exception as ex:
-            raise QuestionExtractionFailedException(f"Failed to read PDF with fitz: {str(ex)}")
+            raise QuestionExtractionFailedException(f"Failed to read PDF pages: {str(ex)}")
 
     def extract_from_text(self, text: str, filename: str = "document.txt") -> ExtractionPreviewResponse:
         """Deterministic regex fallback supporting A-H options, multiple answers, and essay questions."""

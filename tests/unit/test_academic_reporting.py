@@ -9,8 +9,8 @@ from decimal import Decimal
 import io
 from unittest.mock import AsyncMock, MagicMock
 import uuid
-import fitz
 import openpyxl
+import pypdf
 import pytest
 from app.modules.analytics.reporting.csv_builder import build_csv
 from app.modules.analytics.reporting.data_provider import (
@@ -202,24 +202,22 @@ def test_pdf_builder_valid_a4_landscape_and_watermark():
     draft_report = replace(base_report, rows=base_report.rows * 20)
     draft_pdf = build_pdf(draft_report)
     assert draft_pdf.startswith(b"%PDF-")
-    doc = fitz.open(stream=draft_pdf, filetype="pdf")
-    assert doc.page_count > 1
-    rect = doc[0].rect
-    assert rect.width > rect.height  # A4 landscape
-    for page in doc:
-        page_text = page.get_text().replace("\xa0", " ").replace("\xad", "-")
+    reader = pypdf.PdfReader(io.BytesIO(draft_pdf))
+    assert len(reader.pages) > 1
+    box = reader.pages[0].mediabox
+    assert float(box.width) > float(box.height)  # A4 landscape
+    for page in reader.pages:
+        page_text = (page.extract_text() or "").replace("\xa0", " ").replace("\xad", "-")
         assert "BẢNG ĐIỂM DỰ KIẾN" not in page_text
-    assert "IT3080" in doc[0].get_text()
-    doc.close()
+    assert "IT3080" in (reader.pages[0].extract_text() or "")
 
     locked_pdf = build_pdf(_sample_report(is_locked=True))
     assert locked_pdf.startswith(b"%PDF-")
-    official_doc = fitz.open(stream=locked_pdf, filetype="pdf")
+    official_reader = pypdf.PdfReader(io.BytesIO(locked_pdf))
     assert all(
-        "BẢNG ĐIỂM DỰ KIẾN" not in page.get_text().replace("\xa0", " ").replace("\xad", "-")
-        for page in official_doc
+        "BẢNG ĐIỂM DỰ KIẾN" not in (page.extract_text() or "").replace("\xa0", " ").replace("\xad", "-")
+        for page in official_reader.pages
     )
-    official_doc.close()
 
 
 # ----------------------------------------------------------------------

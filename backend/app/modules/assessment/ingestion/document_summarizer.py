@@ -36,19 +36,18 @@ class DocumentSummarizer:
             raise ValueError(f"Unsupported document format: {ext}")
 
     def _extract_pdf(self, file_path: str) -> str:
-        """Extract text from all pages of a PDF using PyMuPDF (fitz)."""
+        """Extract text from all pages of a PDF using pypdf."""
         try:
-            import fitz  # PyMuPDF
-            doc = fitz.open(file_path)
+            import pypdf
+            reader = pypdf.PdfReader(file_path)
             pages = []
-            for page in doc:
-                text = page.get_text("text")
+            for page in reader.pages:
+                text = page.extract_text()
                 if text and text.strip():
                     pages.append(text.strip())
-            doc.close()
             return "\n\n".join(pages)
         except Exception as exc:
-            logger.warning("PyMuPDF extraction failed (%s), falling back to raw read", exc)
+            logger.warning("pypdf extraction failed (%s), falling back to raw read", exc)
             with open(file_path, "r", encoding="utf-8", errors="ignore") as f:
                 return f.read(100000).strip()
 
