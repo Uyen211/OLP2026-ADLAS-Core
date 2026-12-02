@@ -12,6 +12,7 @@
 """REST API router for Assignments, Submissions, AI Disclosure, and Viva Sandbox."""
 
 import os
+from app.core.config import settings
 import hashlib
 import json
 from datetime import datetime, timedelta, timezone
@@ -50,7 +51,7 @@ from app.modules.identity.dependencies import CurrentUser, get_current_user
 router = APIRouter(prefix="/api/v1/assessments", tags=["Assessment & Viva Sandbox"])
 submission_service = AssessmentSubmissionService()
 viva_service = VivaSandboxService()
-UPLOAD_DIR = "/app/uploads/submissions"
+UPLOAD_DIR = os.path.join(settings.UPLOAD_DIR, "submissions")
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 ALLOWED_UPLOAD_EXTS = {".zip", ".tar", ".gz", ".tgz", ".pdf", ".docx", ".txt", ".md"}
 

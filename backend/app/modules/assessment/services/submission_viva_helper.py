@@ -12,6 +12,7 @@
 """Assessment and submission lifecycle service enforcing deadlines, late penalties and versioning."""
 
 import asyncio
+from app.core.config import settings
 import base64
 import hashlib
 import json
@@ -71,7 +72,7 @@ from app.modules.course.models import CourseEnrollment
 from app.modules.system.models import OutboxEvent, User
 
 logger = logging.getLogger(__name__)
-SUBMISSION_STORAGE_ROOT = "/app/uploads/submissions"
+SUBMISSION_STORAGE_ROOT = os.path.join(settings.UPLOAD_DIR, "submissions")
 
 
 class SubmissionVivaHelperMixin:

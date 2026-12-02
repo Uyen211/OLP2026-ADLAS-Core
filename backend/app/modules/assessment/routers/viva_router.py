@@ -12,6 +12,7 @@
 """REST API router for Assignments, Submissions, AI Disclosure, and Viva Sandbox."""
 
 import os
+from app.core.config import settings
 import hashlib
 import json
 from datetime import datetime, timedelta, timezone
@@ -167,6 +168,6 @@ async def record_security_violation(
     return {"recorded": recorded, "violation_type": payload.violation_type}
 
 
-UPLOAD_DIR = "/app/uploads/submissions"
+UPLOAD_DIR = os.path.join(settings.UPLOAD_DIR, "submissions")
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 ALLOWED_UPLOAD_EXTS = {".zip", ".tar", ".gz", ".tgz", ".pdf", ".docx", ".txt", ".md"}

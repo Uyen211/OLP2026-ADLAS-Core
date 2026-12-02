@@ -12,12 +12,12 @@
 """Symmetric encryption helper for recoverable quiz passcode display to instructors."""
 
 import base64
+from app.core.config import settings
 import hashlib
 from typing import Optional
 
 from cryptography.fernet import Fernet, InvalidToken
 
-from app.core.config import settings
 
 
 def _fernet() -> Fernet:

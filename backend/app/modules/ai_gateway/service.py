@@ -12,12 +12,12 @@
 """AI Gateway Service orchestrating Gemini Long-Context 2-Call Summarization and Viva Generation."""
 
 import asyncio
+from app.core.config import settings
 import json
 import logging
 import time
 from typing import Any, Dict, List, Optional, Tuple
 import httpx
-from app.core.config import settings
 from app.modules.ai_gateway.client import call_gemini_raw, candidate_models
 from app.modules.ai_gateway.prompts.rubric_prompt import build_rubric_proposal_prompt
 from app.modules.ai_gateway.prompts.viva_prompt import (

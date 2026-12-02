@@ -12,6 +12,7 @@
 """Universal Submission Digest Builder uniting Repomix AST Code Packing and Gemini 2-Call Summarization."""
 
 import logging
+from app.core.config import settings
 import os
 import shutil
 import tarfile
@@ -24,7 +25,7 @@ from app.modules.assessment.ingestion.document_summarizer import DocumentSummari
 from app.modules.assessment.ingestion.repomix_client import RepomixClient
 
 logger = logging.getLogger(__name__)
-SHARED_EXTRACT_ROOT = "/app/uploads/tmp_extract"
+SHARED_EXTRACT_ROOT = os.path.join(settings.UPLOAD_DIR, "tmp_extract")
 MAX_UNCOMPRESSED_BYTES = 100 * 1024 * 1024  # 100MB safety limit
 
 

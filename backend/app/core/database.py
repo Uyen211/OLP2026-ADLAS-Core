@@ -1,3 +1,4 @@
+from app.core.config import settings
 # ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 # Core Architecture: DX-OS Open-Core | Framework: EBAF
 #
@@ -12,7 +13,6 @@
 from typing import AsyncGenerator
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import declarative_base
-from app.core.config import settings
 
 # Normalize database URL for asyncpg
 db_url = settings.DATABASE_URL

@@ -10,12 +10,12 @@
 # This software is open-source under the MIT License for unrestricted educational reuse.
 
 import bcrypt
+from app.core.config import settings
 import hashlib
 import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, Optional, Set
 from jose import JWTError, jwt
-from app.core.config import settings
 
 # In-Memory Token Blacklist for Immediate Session Revocation
 _token_blacklist: Set[str] = set()

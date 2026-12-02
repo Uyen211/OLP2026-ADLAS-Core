@@ -12,6 +12,7 @@
 """File extraction helpers for PDF, PPTX, DOCX, and Markdown learning materials."""
 
 import os
+from app.core.config import settings
 import uuid
 from app.modules.learning.exceptions import (
     InvalidMaterialFormatException,
@@ -28,7 +29,7 @@ class MaterialExtractorMixin:
         if base_upload_dir:
             return base_upload_dir
         if os.path.exists("/app"):
-            return "/app/uploads"
+            return settings.UPLOAD_DIR
         return os.path.join(os.path.expanduser("~"), ".adlas", "uploads")
 
     @classmethod

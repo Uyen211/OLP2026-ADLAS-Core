@@ -15,6 +15,7 @@ from collections import defaultdict, deque
 from datetime import datetime, timezone
 from typing import Deque, Dict, List, Optional, Tuple
 import uuid
+from app.core.config import settings
 import hashlib
 import hmac
 from datetime import timedelta
@@ -59,7 +60,6 @@ from app.modules.course.models import (
     LearningObjective,
 )
 from app.modules.course.repository import CourseRepository
-from app.core.config import settings
 from app.modules.course.schemas import (
     CourseCloneRequest,
     CourseCreate,

@@ -14,6 +14,7 @@
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal, ROUND_HALF_UP
 import hashlib
+from app.core.config import settings
 import hmac
 import json
 import uuid
@@ -22,7 +23,6 @@ from fastapi import HTTPException
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.config import settings
 from app.modules.course.enums import ContextualRole
 from app.modules.course.exceptions import CourseForbiddenException
 from app.modules.course.public_api import CoursePublicService

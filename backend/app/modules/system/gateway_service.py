@@ -10,6 +10,7 @@
 # This software is open-source under the MIT License for unrestricted educational reuse.
 
 import logging
+from app.core.config import settings
 import uuid
 import inspect
 from datetime import datetime, timezone
@@ -18,7 +19,6 @@ import httpx
 from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import text
-from app.core.config import settings
 from app.modules.system.gateway_schemas import (
     GatewayMetricsResponse,
     KongLiveTelemetry,

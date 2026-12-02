@@ -10,11 +10,11 @@
 # This software is open-source under the MIT License for unrestricted educational reuse.
 
 import asyncio
+from app.core.config import settings
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from app.core.config import settings
 from app.modules.analytics.heatmap_router import router as heatmap_router
 from app.modules.analytics.reporting.router import router as reporting_router
 from app.modules.analytics.student_dashboard import router as student_dashboard_router

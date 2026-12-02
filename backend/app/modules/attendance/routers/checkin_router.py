@@ -13,6 +13,7 @@
 
 from datetime import datetime, timezone
 import hashlib
+from app.core.config import settings
 import hmac
 import json
 import uuid
@@ -21,7 +22,6 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.config import settings
 from app.core.database import get_db
 from app.modules.attendance.schemas import CheckIn, RecordUpdate
 from app.modules.attendance.services.attendance_common import (

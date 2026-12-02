@@ -17,6 +17,7 @@ from html import escape
 from html.parser import HTMLParser
 from typing import Deque, Dict, List, Optional, Tuple
 import uuid
+from app.core.config import settings
 import hashlib
 import hmac
 from datetime import timedelta
@@ -66,7 +67,6 @@ from app.modules.course.models import (
 )
 from app.modules.course.repository import CourseRepository
 from app.modules.course.roster_ingestion import build_roster_export_xlsx, parse_roster_bytes
-from app.core.config import settings
 from app.modules.course.schemas import (
     CourseCloneRequest,
     CourseCreate,
