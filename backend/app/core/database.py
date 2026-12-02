@@ -15,6 +15,7 @@ if db_url.startswith("postgresql://"):
 engine = create_async_engine(
     db_url,
     echo=settings.DEBUG and settings.ENVIRONMENT == "development",
+    hide_parameters=True,
     future=True,
     pool_size=10,
     max_overflow=20,
