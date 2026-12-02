@@ -2,7 +2,9 @@ _format_version: "3.0"
 
 services:
   - name: backend-api
-    url: http://backend:8080
+    protocol: http
+    host: backend
+    port: 8080
     routes:
       - name: api-routes
         paths:

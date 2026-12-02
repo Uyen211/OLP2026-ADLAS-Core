@@ -57,10 +57,10 @@ services:
     environment:
       GOTRUE_API_HOST: "0.0.0.0"
       GOTRUE_API_PORT: 9999
-      API_EXTERNAL_URL: "http://localhost:8000/auth/v1"
+      API_EXTERNAL_URL: "http://localhost:${KONG_HTTP_PORT:-8002}/auth/v1"
       GOTRUE_DB_DRIVER: postgres
       GOTRUE_DB_NAMESPACE: "auth"
-      GOTRUE_DB_DATABASE_URL: "postgres://${POSTGRES_USER:-adlas_admin}:${POSTGRES_PASSWORD:-adlas_secure_password}@postgres:5432/${POSTGRES_DB:-adlas_db}?sslmode=disable"
+      GOTRUE_DB_DATABASE_URL: "postgres://${POSTGRES_USER:-adlas_admin}:${POSTGRES_PASSWORD:-adlas_secure_password}@postgres:5432/${POSTGRES_DB:-adlas_db}?sslmode=disable&search_path=auth"
       GOTRUE_SITE_URL: "http://localhost:5174"
       GOTRUE_JWT_SECRET: "${JWT_SECRET:-adlas-default-jwt-secret-key-super-secure-32bytes}"
       GOTRUE_JWT_EXP: 3600

@@ -19,6 +19,8 @@ bootstrap. `upgrade` applies only numbered migration files in this directory.
 
 Migration 0020 adds the TV2 Learning checkpoint, Bloom, Socratic exercise, and tutor schema to existing databases. A fresh Docker database creates these objects in bootstrap. Run schema upgrades before seeding.
 
+Migration 0024 repairs legacy GoTrue databases where Auth enum types and the GoTrue migration ledger were created in `public`. It moves the recognized enum types used by Auth and copies the version entries into an empty Auth ledger. Apply the migration before recreating GoTrue with the explicit `auth` search path. Recreate Kong after changing its declarative routing so the running service configuration reloads.
+
 From the repository root, pass the demo database explicitly. Set UPLOAD_DIR to the upload directory for the target environment.
 
     python scripts/seed_data.py --database-url <SQLALCHEMY_DATABASE_URL>
