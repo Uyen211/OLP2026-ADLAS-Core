@@ -239,11 +239,18 @@ export interface MasteryLevelItem {
   points: number;
 }
 
+export type RadarAxisType =
+  | "KNOWLEDGE"
+  | "PRACTICE"
+  | "PROBLEM_SOLVING"
+  | "VERIFICATION";
+
 export interface RubricCriterionPayload {
   title: string;
   description?: string | null;
   lo_id?: string | null;
   competency_code?: string | null;
+  radar_axis?: RadarAxisType | null;
   max_points: number;
   rating_levels: MasteryLevelItem[];
 }
@@ -259,6 +266,7 @@ export interface RubricCriterionResponse {
   description?: string | null;
   lo_id?: string | null;
   competency_code?: string | null;
+  radar_axis?: RadarAxisType | null;
   max_points: number;
   rating_levels: MasteryLevelItem[];
   order_index: number;

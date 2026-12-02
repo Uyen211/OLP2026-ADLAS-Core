@@ -182,11 +182,15 @@ class MasteryLevelSchema(BaseModel):
     points: Decimal = Field(..., ge=0, decimal_places=1)
 
 
+RadarAxisType = Literal["KNOWLEDGE", "PRACTICE", "PROBLEM_SOLVING", "VERIFICATION"]
+
+
 class RubricCriterionSchema(BaseModel):
     title: str = Field(..., min_length=1, max_length=200)
     description: Optional[str] = Field(None, max_length=1000)
     lo_id: Optional[uuid.UUID] = None
     competency_code: Optional[str] = Field(None, max_length=20)
+    radar_axis: Optional[RadarAxisType] = None
     max_points: Decimal = Field(..., gt=0, decimal_places=1)
     rating_levels: List[MasteryLevelSchema] = Field(..., min_length=4, max_length=4)
 
@@ -215,6 +219,7 @@ class RubricCriterionResponse(BaseModel):
     description: Optional[str] = None
     lo_id: Optional[uuid.UUID] = None
     competency_code: Optional[str] = None
+    radar_axis: Optional[RadarAxisType] = None
     max_points: float
     rating_levels: List[Dict[str, Any]]
     order_index: int
