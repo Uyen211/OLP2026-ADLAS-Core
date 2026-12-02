@@ -9,9 +9,6 @@
 // @see       https://github.com/Uyen211/OLP2026-ADLAS-Core
 // This software is open-source under the MIT License for unrestricted educational reuse.
 
-/* Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track */
-/* SPDX-License-Identifier: MIT */
-
 import React from "react";
 import { CheckCircle2, Clock, CloudOff, Maximize2, Send, ShieldAlert, WifiOff } from "lucide-react";
 import { MmButton } from "../../../components/MmButton";

@@ -9,11 +9,6 @@
 // @see       https://github.com/Uyen211/OLP2026-ADLAS-Core
 // This software is open-source under the MIT License for unrestricted educational reuse.
 
-/*
- * Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
- * SPDX-License-Identifier: MIT
- */
-
 import React, { useState } from "react";
 import { AlertCircle, CheckCircle2, Download, Upload } from "lucide-react";
 import { courseService } from "../../../../services/courseService";

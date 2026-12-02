@@ -85,47 +85,68 @@ def _get_style(path: Path) -> str | None:
 
 
 def _strip_existing_header(lines: list[str], style: str) -> list[str]:
-    """Strip any existing ADLAS copyright/SPDX block at the top of a file."""
-    idx = 0
-    if style == "css" and idx < len(lines) and lines[idx].lstrip().startswith("/*"):
-        block = []
-        j = idx
-        while j < len(lines):
-            block.append(lines[j])
-            if "*/" in lines[j]:
-                break
-            j += 1
-        joined = "\n".join(block)
-        if "ADLAS" in joined or "SPDX-License-Identifier" in joined:
-            idx = j + 1
-            while idx < len(lines) and not lines[idx].strip():
-                idx += 1
-            return lines[idx:]
-        return lines
+    """Strip any existing ADLAS copyright/SPDX block(s) at the top of a file."""
+    while True:
+        while lines and not lines[0].strip():
+            lines = lines[1:]
+        if not lines:
+            return lines
 
-    prefix = {"hash": "#", "slash": "//", "sql": "--"}[style]
-    j = 0
-    saw_adlas_or_spdx = False
-    while j < len(lines) and j < 20:
-        stripped = lines[j].lstrip()
-        if not stripped.startswith(prefix):
-            break
-        if "ADLAS" in stripped or "SPDX-License-Identifier" in stripped or "Copyright" in stripped or "@license" in stripped or "@author" in stripped or "@version" in stripped or "@see" in stripped or "@copyright" in stripped or "@data-license" in stripped or "open-source" in stripped or "DX-OS" in stripped:
-            saw_adlas_or_spdx = True
-            j += 1
-        elif stripped == prefix or stripped == f"{prefix} ":
-            if saw_adlas_or_spdx:
+        # Handle /* ... */ block comments in both CSS and JS/TS files
+        if style in ("css", "slash") and lines[0].lstrip().startswith("/*"):
+            block = []
+            j = 0
+            while j < len(lines):
+                block.append(lines[j])
+                if "*/" in lines[j]:
+                    break
                 j += 1
+            joined = "\n".join(block)
+            if "ADLAS" in joined or "SPDX-License-Identifier" in joined:
+                lines = lines[j + 1 :]
+                continue
+            return lines
+
+        if style == "css":
+            return lines
+
+        prefix = {"hash": "#", "slash": "//", "sql": "--"}[style]
+        j = 0
+        saw_adlas_or_spdx = False
+        while j < len(lines) and j < 20:
+            stripped = lines[j].lstrip()
+            if not stripped.startswith(prefix):
+                break
+            if any(
+                k in stripped
+                for k in (
+                    "ADLAS",
+                    "SPDX-License-Identifier",
+                    "Copyright",
+                    "@license",
+                    "@author",
+                    "@version",
+                    "@see",
+                    "@copyright",
+                    "@data-license",
+                    "open-source",
+                    "DX-OS",
+                )
+            ):
+                saw_adlas_or_spdx = True
+                j += 1
+            elif stripped == prefix or stripped == f"{prefix} ":
+                if saw_adlas_or_spdx:
+                    j += 1
+                else:
+                    break
             else:
                 break
-        else:
-            break
 
-    if saw_adlas_or_spdx:
-        while j < len(lines) and not lines[j].strip():
-            j += 1
-        return lines[j:]
-    return lines
+        if saw_adlas_or_spdx:
+            lines = lines[j:]
+            continue
+        return lines
 
 
 def check_file(path: Path) -> bool:
