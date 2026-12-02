@@ -1,15 +1,15 @@
 # ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE)
-[![OLP 2026](https://img.shields.io/badge/OLP%202026-Open%20Source%20Track-blue.svg)](https://github.com/Uyen211/OLP2026-ADLAS-Core)
+[![OLP 2026](<https://img.shields.io/badge/OLP%202026-Open%20Source%20Track-blue.svg>)](https://github.com/Uyen211/OLP2026-ADLAS-Core)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB.svg)](https://www.python.org/)
 [![React 18](https://img.shields.io/badge/React-18.3-61DAFB.svg)](https://react.dev/)
-[![PostgreSQL 16](https://img.shields.io/badge/PostgreSQL-16%20%2B%20pgvector-336791.svg)](https://www.postgresql.org/)
+[![PostgreSQL 16](<https://img.shields.io/badge/PostgreSQL-16%20%2B%20pgvector-336791.svg>)](https://www.postgresql.org/)
 
 **ADLAS** is an open-source educational platform built for the **Vietnam Student Olympiad in Informatics (OLP) 2026 – Open Source Software Track** under the theme *Digital Transformation Operating System (`DX-OS Open-Core`)*. Based on the **EBAF (Evidence-Based Adaptive Assessment Framework)**, ADLAS shifts higher-education evaluation from static summative grading to continuous, transparent, evidence-grounded competency assessment.
 
 - **Team:** **ADLAS Team** — **Thuy Loi University**
-- **Members:** `Nguyễn Thị Phương Thảo`, `Nguyễn Hà Phương Uyên`, `Lê Đức Nguyên`
+- **Members:**  `Nguyễn Hà Phương Uyên`, `Lê Đức Nguyên`, `Nguyễn Thị Phương Thảo`
 - **Repository:** [https://github.com/Uyen211/OLP2026-ADLAS-Core](https://github.com/Uyen211/OLP2026-ADLAS-Core)
 
 ---
@@ -31,78 +31,25 @@ ADLAS follows a **Modular Monolith** architecture decoupled into **2 Tiers** (`D
 
 ### 2.1. Module Architecture & Interactions
 
-```mermaid
-flowchart LR
-  subgraph Client["Tier 2: Presentation (React 18 + Vite + Nginx)"]
-    MainApp["Main App (Student & Instructor)"]
-    AdminUI["Web Admin Console"]
-  end
-
-  subgraph Gateway["Tier 1: Edge & Auth (Headless PaaS)"]
-    Kong["Kong API Gateway (:8002)"]
-    GoTrue["Supabase GoTrue Auth (:9999)"]
-  end
-
-  subgraph Core["Tier 2: FastAPI Core Engine (:8080)"]
-    Identity["identity"]
-    Course["course"]
-    Learning["learning"]
-    Assessment["assessment"]
-    Exam["examination"]
-    Gradebook["gradebook"]
-    Analytics["analytics"]
-    System["system & ai_gateway"]
-  end
-
-  subgraph Infra["Tier 1 & 4: Data, Storage & Preprocessing"]
-    PG[("PostgreSQL 16 + pgvector (:5432)")]
-    S3[("Zenko CloudServer S3 (:9000)")]
-    Repomix["Repomix Service (:3001)"]
-    Gemini["Google Gemini REST API / Offline Fallback"]
-  end
-
-  MainApp --> Kong
-  AdminUI --> Kong
-  Kong --> GoTrue
-  Kong --> Core
-  Identity --> GoTrue
-  Assessment --> Repomix
-  Assessment --> S3
-  Learning --> S3
-  System --> Gemini
-  Core --> PG
-```
+![ADLAS 2-Tier Module Architecture](./docs/architecture/system-architecture.png)
 
 ### 2.2. Layered Data Processing Flow
 
-```mermaid
-flowchart TD
-  L1["Layer 1 — UI Client (React 18, Tiptap, KaTeX, QRCode)"]
-  L2["Layer 2 — API Gateway & Identity (Kong Declarative Routing + GoTrue JWT/TOTP)"]
-  L3["Layer 3 — Business Bounded Contexts (FastAPI Async Routers & Services)"]
-  L4["Layer 4 — Ingestion & AI Processing (pypdf, python-docx, python-pptx, Repomix XML, Gemini/Fallback)"]
-  L5["Layer 5 — Persistence & Object Storage (Multi-Schema PostgreSQL 16 + Zenko CloudServer S3)"]
-
-  L1 -->|"HTTPS / REST JSON"| L2
-  L2 -->|"Verified JWT Claims"| L3
-  L3 -->|"Files / Git Repo"| L4
-  L4 -->|"Structured Evidence & Embeddings"| L3
-  L3 -->|"AsyncPG SQL & S3 Presigned/Object I/O"| L5
-```
+![ADLAS 5-Layer Data Processing Flow](./docs/architecture/layered-data-flow.png)
 
 ---
 
 ## 3. Network and Port Matrix
 
-| Service | Container | Host Port | Protocol | Description |
-| :--- | :--- | :---: | :---: | :--- |
-| **Kong API Gateway** | `adlas-gateway` | `8002` | HTTP | Central edge routing and reverse proxy (`KONG_HTTP_PORT`) |
-| **FastAPI Backend** | `adlas-backend` | `8080` | HTTP | Core business engine & OpenAPI Swagger (`/docs`) |
-| **React Web App** | `adlas-frontend` | `5174` | HTTP | Main application & Admin Console (`FRONTEND_PORT`) |
-| **Supabase Studio** | `adlas-studio` | `54323` | HTTP | Database administration UI (`STUDIO_PORT`) |
-| **PostgreSQL 16** | `adlas-postgres` | `5432` | TCP | Relational & `pgvector` database (`POSTGRES_PORT`) |
-| **S3 Object Storage** | `adlas-storage` | `9000` | HTTP | Zenko CloudServer S3-compatible storage (`STORAGE_PORT`) |
-| **Repomix Service** | `adlas-repomix` | `3001` | HTTP | Isolated repository XML packer (`REPOMIX_PORT`) |
+| Service                     | Container          | Host Port | Protocol | Description                                                 |
+| :-------------------------- | :----------------- | :-------: | :------: | :---------------------------------------------------------- |
+| **Kong API Gateway**  | `adlas-gateway`  | `8002` |   HTTP   | Central edge routing and reverse proxy (`KONG_HTTP_PORT`) |
+| **FastAPI Backend**   | `adlas-backend`  | `8080` |   HTTP   | Core business engine & OpenAPI Swagger (`/docs`)          |
+| **React Web App**     | `adlas-frontend` | `5174` |   HTTP   | Main application & Admin Console (`FRONTEND_PORT`)        |
+| **Supabase Studio**   | `adlas-studio`   | `54323` |   HTTP   | Database administration UI (`STUDIO_PORT`)                |
+| **PostgreSQL 16**     | `adlas-postgres` | `5432` |   TCP   | Relational & `pgvector` database (`POSTGRES_PORT`)      |
+| **S3 Object Storage** | `adlas-storage`  | `9000` |   HTTP   | Zenko CloudServer S3-compatible storage (`STORAGE_PORT`)  |
+| **Repomix Service**   | `adlas-repomix`  | `3001` |   HTTP   | Isolated repository XML packer (`REPOMIX_PORT`)           |
 
 ---
 
@@ -126,6 +73,7 @@ cp .env.example .env
 ### 4.3. Manual Build & Run From Source
 
 **Backend (FastAPI):**
+
 ```bash
 cd backend
 python -m venv .venv
@@ -135,6 +83,7 @@ uvicorn app.main:app --host 0.0.0.0 --port 8080
 ```
 
 **Frontend (React + Vite):**
+
 ```bash
 cd frontend
 pnpm install --frozen-lockfile
@@ -143,6 +92,7 @@ pnpm run build
 ```
 
 **Repomix Microservice:**
+
 ```bash
 cd infra/repomix-service
 pnpm install --frozen-lockfile --prod
@@ -157,6 +107,7 @@ docker compose ps
 ```
 
 Access the interfaces:
+
 - **Main Application:** `http://localhost:5174`
 - **API Gateway:** `http://localhost:8002`
 - **Backend Swagger Docs:** `http://localhost:8080/docs`
