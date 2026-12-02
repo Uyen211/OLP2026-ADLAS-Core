@@ -36,6 +36,11 @@ class Grade(Base):
     submission_id = Column(UUID(as_uuid=True), ForeignKey("assessment.assignment_submissions.id", ondelete="SET NULL"), nullable=True)
     late_penalty_applied = Column(Numeric(8, 2), nullable=False, default=0)
     version = Column(Integer, nullable=False, default=1)
+    published_score = Column(Numeric(5, 2), nullable=True)
+    published_rubric_scores = Column(JSONB, nullable=True)
+    published_feedback = Column(Text, nullable=True)
+    published_at = Column(DateTime(timezone=True), nullable=True)
+    published_attempt_id = Column(UUID(as_uuid=True), nullable=True)
 
 
 class CourseFinalGrade(Base):

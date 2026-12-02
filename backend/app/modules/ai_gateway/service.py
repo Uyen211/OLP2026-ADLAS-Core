@@ -18,6 +18,7 @@ from app.modules.ai_gateway.prompts.viva_prompt import (
     generate_deterministic_questions,
     normalize_questions,
 )
+from app.modules.ai_gateway.tutor_gateway import TutorGatewayMixin
 from app.modules.assessment.ingestion.document_summarizer import (
     MAX_SINGLE_CALL_WORDS,
     DocumentSummarizer,
@@ -26,7 +27,7 @@ from app.modules.assessment.ingestion.document_summarizer import (
 logger = logging.getLogger(__name__)
 
 
-class AIGatewayService:
+class AIGatewayService(TutorGatewayMixin):
     """Gateway coordinating Gemini 2-Call pipeline (Summarize -> Viva Questions) with deterministic fallback."""
 
     _rubric_failures = 0

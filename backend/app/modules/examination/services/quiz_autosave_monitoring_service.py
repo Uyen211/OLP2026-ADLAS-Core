@@ -49,6 +49,9 @@ class QuizAutosaveMonitoringServiceMixin:
         if submission.expires_at is not None:
             assert_within_grace_period(current_time, submission.expires_at)
 
+        safe_violation_event = payload.violation_event
+        if isinstance(safe_violation_event, dict) and safe_violation_event.get("type") == "AI_TUTOR_BLOCKED":
+            safe_violation_event = None
         accepted = await self.repo.apply_autosave_if_newer(
             submission_id=submission.id,
             incoming_seq_num=payload.seq_num,
@@ -56,7 +59,7 @@ class QuizAutosaveMonitoringServiceMixin:
             flagged_questions=payload.flagged_questions,
             tab_blur_delta=payload.tab_blur_delta,
             fullscreen_exit_delta=payload.fullscreen_exit_delta,
-            violation_event=payload.violation_event,
+            violation_event=safe_violation_event,
         )
 
         refreshed = await self.repo.get_submission_by_id(submission.id)

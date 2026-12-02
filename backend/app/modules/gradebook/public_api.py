@@ -402,3 +402,11 @@ class GradebookPublicService:
                     )
                 )
         await self.db.flush()
+
+    async def read_student_published_grades(
+        self, course_id: uuid.UUID, student_id: uuid.UUID
+    ) -> list[dict]:
+        """Pure read of published grade snapshots for a student."""
+        from app.modules.gradebook.services.student_published_grades import fetch_student_published_grades
+
+        return await fetch_student_published_grades(self.db, course_id, student_id)

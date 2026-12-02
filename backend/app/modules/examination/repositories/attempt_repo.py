@@ -10,6 +10,7 @@ import uuid
 from sqlalchemy import delete, func, or_, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.modules.examination.enums import RegradeStatus, SubmissionStatus
+from app.modules.examination.repositories.tutor_lock_repo import TutorLockRepoMixin
 from app.modules.examination.models import (
     Question,
     QuestionBank,
@@ -23,7 +24,7 @@ from app.modules.examination.models import (
 from app.modules.system.models import OutboxEvent, User
 
 
-class AttemptRepositoryMixin:
+class AttemptRepositoryMixin(TutorLockRepoMixin):
     db: AsyncSession
 
     async def append_attempt_activity(

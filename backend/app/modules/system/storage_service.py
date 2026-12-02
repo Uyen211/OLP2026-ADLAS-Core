@@ -52,6 +52,8 @@ class StorageAdminService(StorageBackupMixin):
             SELECT storage_key AS key FROM assessment.submission_artifacts WHERE storage_key IS NOT NULL
             UNION
             SELECT guide_artifact_key AS key FROM assessment.assignment_milestones WHERE guide_artifact_key IS NOT NULL
+            UNION
+            SELECT file_url AS key FROM learning.learning_materials WHERE file_url IS NOT NULL
         """))
         return {str(row.key) for row in result if row.key}
 

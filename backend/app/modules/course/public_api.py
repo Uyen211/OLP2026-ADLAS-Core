@@ -4,6 +4,7 @@
 """Public read-only service interface exposed by Course Context for TV1, TV2, and Identity."""
 
 from dataclasses import dataclass
+from datetime import date
 from typing import Iterable, List, Optional
 import uuid
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -57,6 +58,15 @@ class CoursePublicService:
     def __init__(self, db: AsyncSession, repo: Optional[CourseRepository] = None):
         self.db = db
         self.repo = repo or CourseRepository(db)
+
+    async def get_tutor_syllabus(self, course_id: uuid.UUID, user_id: uuid.UUID) -> str:
+        await self.assert_course_role(course_id, user_id, [ContextualRole.STUDENT])
+        course = await self.repo.get_course_by_id(course_id)
+        return course.syllabus_text or "" if course else ""
+
+    async def get_course_start_date(self, course_id: uuid.UUID) -> date | None:
+        course = await self.repo.get_course_by_id(course_id)
+        return course.start_date if course else None
 
     async def get_learning_objectives(self, course_id: uuid.UUID) -> List[LODTO]:
         los = await self.repo.list_los(course_id)

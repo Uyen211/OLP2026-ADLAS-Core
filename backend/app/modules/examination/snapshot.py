@@ -171,6 +171,7 @@ def build_quiz_question_snapshots(
                 options_snapshot=normalize_options_snapshot(q.options or []),
                 explanation_snapshot=q.explanation,
                 default_points=q.default_points,
+                bloom_level=getattr(q, "bloom_level", None),
             )
         )
     return snapshots
@@ -230,6 +231,7 @@ def build_attempt_question_snapshots(
                 options_snapshot=shuffled_opts,
                 explanation_snapshot=qq.explanation_snapshot,
                 default_points=qq.default_points,
+                bloom_level=getattr(qq, "bloom_level", None),
             )
         )
     return attempt_rows

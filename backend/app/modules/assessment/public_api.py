@@ -20,7 +20,7 @@ from app.modules.assessment.models import (
     SubmissionArtifact, SubmissionSummary, VivaMemberSession, VivaTranscript,
 )
 from app.modules.assessment.exceptions import VivaEvidenceIntegrityException, VivaEvidenceNotSealedException
-from sqlalchemy import select
+from sqlalchemy import func, select
 from app.modules.course.public_api import CoursePublicService
 
 
@@ -359,3 +359,67 @@ def register_assessment_hooks() -> None:
 
 
 register_assessment_hooks()
+
+
+async def read_dashboard_assignments(db: AsyncSession, course_id: uuid.UUID, student_id: uuid.UUID):
+    latest = (
+        select(AssignmentSubmission.id)
+        .where(AssignmentSubmission.assignment_id == Assignment.id, AssignmentSubmission.user_id == student_id)
+        .order_by(AssignmentSubmission.version.desc())
+        .limit(1)
+        .correlate(Assignment)
+        .scalar_subquery()
+    )
+    result = await db.execute(
+        select(
+            Assignment.id, Assignment.title, Assignment.available_from, Assignment.due_date,
+            Assignment.until_date, AssignmentSubmission.id,
+            func.coalesce(VivaTranscript.status, AssignmentSubmission.status),
+        )
+        .outerjoin(AssignmentSubmission, AssignmentSubmission.id == latest)
+        .outerjoin(VivaTranscript, VivaTranscript.submission_id == AssignmentSubmission.id)
+        .where(Assignment.course_id == course_id, Assignment.is_published.is_(True))
+    )
+    return result.all()
+
+
+async def read_student_radar_assessment_signals(
+    db: AsyncSession, course_id: uuid.UUID, student_id: uuid.UUID
+) -> Dict[str, Any]:
+    """Read-only AI self-disclosure and Viva completion signals for TV2 Radar fallback."""
+    latest = (
+        select(AssignmentSubmission.id)
+        .where(AssignmentSubmission.assignment_id == Assignment.id, AssignmentSubmission.user_id == student_id)
+        .order_by(AssignmentSubmission.version.desc())
+        .limit(1)
+        .correlate(Assignment)
+        .scalar_subquery()
+    )
+    result = await db.execute(
+        select(
+            Assignment.is_viva_required,
+            AssignmentSubmission.ai_disclosure,
+            VivaTranscript.status,
+        )
+        .outerjoin(AssignmentSubmission, AssignmentSubmission.id == latest)
+        .outerjoin(VivaTranscript, VivaTranscript.submission_id == AssignmentSubmission.id)
+        .where(Assignment.course_id == course_id, Assignment.is_published.is_(True))
+    )
+    self_pcts: List[float] = []
+    viva_total = 0
+    viva_completed = 0
+    for is_viva_required, ai_disclosure, viva_status in result.all():
+        if isinstance(ai_disclosure, dict) and ai_disclosure.get("self_contribution_pct") is not None:
+            try:
+                self_pcts.append(float(ai_disclosure["self_contribution_pct"]))
+            except (TypeError, ValueError):
+                pass
+        if is_viva_required:
+            viva_total += 1
+            if str(viva_status or "").upper() in {"COMPLETED", "SEALED"}:
+                viva_completed += 1
+    return {
+        "self_contribution_pcts": self_pcts,
+        "viva_total": viva_total,
+        "viva_completed": viva_completed,
+    }

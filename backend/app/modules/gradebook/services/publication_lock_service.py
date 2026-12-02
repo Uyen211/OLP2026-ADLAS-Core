@@ -213,6 +213,14 @@ class GradebookPublicationLockService:
                             "notify_students": payload.notify_students if not muted else False},
             )
             if not muted:
+                grade_rows = (await self.db.execute(select(Grade).where(Grade.column_id == column.id))).scalars().all()
+                for g in grade_rows:
+                    g.published_score = g.official_score
+                    g.published_feedback = g.instructor_feedback
+                    g.published_rubric_scores = g.rubric_scores
+                    g.published_at = g.graded_at
+                    if column.item_type == "EXAMINATION" and g.source_ref is not None:
+                        g.published_attempt_id = g.source_ref
                 await self.outbox("gradebook.column.posted", column.id, {
                     "course_id": str(course_id), "column_id": str(column.id),
                     "notify_students": payload.notify_students,

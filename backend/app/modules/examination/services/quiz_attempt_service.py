@@ -20,7 +20,7 @@ from app.modules.examination.schemas import (
     ActiveSessionResponse, AttemptStartRequest, AttemptStartResponse, SubmitAttemptRequest, SubmitAttemptResponse,
 )
 from app.modules.examination.security_rules import (
-    assert_within_grace_period, compute_effective_deadline, hash_exam_passcode, verify_exam_passcode,
+    assert_within_grace_period, compute_effective_deadline, hash_exam_passcode, is_within_grace_period, verify_exam_passcode,
 )
 from app.modules.examination.snapshot import build_attempt_question_snapshots
 from app.modules.examination.services.helpers import _ensure_utc, _to_attempt_question_response, resolve_grade_release_window
@@ -109,7 +109,9 @@ class QuizAttemptServiceMixin:
                 if existing.expires_at is not None
                 else avail_until
             )
-            if current_time < exp_utc:
+            attempt_mode = getattr(existing, "tutor_security_mode", None) or quiz.security_mode
+            in_grace = attempt_mode != SecurityMode.PRACTICE.value and is_within_grace_period(current_time, exp_utc)
+            if current_time < exp_utc or in_grace:
                 attempt_qs = await self.repo.list_attempt_questions(existing.id)
                 remaining = max(0, int((exp_utc - current_time).total_seconds()))
                 return AttemptStartResponse(
@@ -175,6 +177,9 @@ class QuizAttemptServiceMixin:
             late_entry_policy=getattr(quiz, "late_entry_policy", None) or LateEntryPolicy.SHRINK_TO_CLOSE.value,
         )
 
+        if hasattr(self.repo, "lock_tutor_actor"):
+            await self.repo.lock_tutor_actor(actor.id)
+
         submission = QuizSubmission(
             quiz_id=quiz.id,
             user_id=actor.id,
@@ -189,8 +194,11 @@ class QuizAttemptServiceMixin:
             fullscreen_exit_count=0,
             violation_logs=[],
             status=SubmissionStatus.IN_PROGRESS.value,
+            tutor_security_mode=quiz.security_mode,
         )
         await self.repo.create_submission(submission)
+        if quiz.security_mode != SecurityMode.PRACTICE.value and hasattr(self.repo, "advance_tutor_epoch"):
+            await self.repo.advance_tutor_epoch(actor.id)
         await self.repo.append_attempt_activity(
             submission.id, "STARTED", actor_id=actor.id,
             metadata={"attempt_number": submission.attempt_number},
@@ -231,6 +239,8 @@ class QuizAttemptServiceMixin:
         now: Optional[datetime] = None,
     ) -> SubmitAttemptResponse:
         """Finalize attempt, auto-score with scoring.py (BR-13), and emit Outbox event."""
+        if hasattr(self.repo, "lock_tutor_actor"):
+            await self.repo.lock_tutor_actor(actor.id)
         get_locked_submission = getattr(type(self.repo), "get_submission_by_id_for_update", None)
         if get_locked_submission is not None:
             submission = await self.repo.get_submission_by_id_for_update(submission_id)
@@ -368,7 +378,9 @@ class QuizAttemptServiceMixin:
             if sub.expires_at is not None
             else _ensure_utc(quiz.available_until)
         )
-        if current_time >= exp_utc:
+        attempt_mode = getattr(sub, "tutor_security_mode", None) or quiz.security_mode
+        in_grace = attempt_mode != SecurityMode.PRACTICE.value and is_within_grace_period(current_time, exp_utc)
+        if current_time >= exp_utc and not in_grace:
             return ActiveSessionResponse(
                 has_active_session=False,
                 quiz_id=quiz.id,

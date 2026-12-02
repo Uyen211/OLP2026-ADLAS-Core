@@ -217,6 +217,7 @@ class QuizQuestion(Base):
     options_snapshot = Column(JSONB, nullable=False)
     explanation_snapshot = Column(Text, nullable=True)
     default_points = Column(Numeric(4, 2), nullable=False, default=Decimal("1.00"))
+    bloom_level = Column(String(30), nullable=True)
     created_at = Column(
         DateTime(timezone=True),
         nullable=False,
@@ -270,6 +271,7 @@ class QuizSubmission(Base):
     review_decision = Column(String(30), nullable=True)
     instructor_note = Column(Text, nullable=True)
     status = Column(String(30), nullable=False, default="IN_PROGRESS")
+    tutor_security_mode = Column(Text, nullable=True)
 
 
 class QuizAttemptQuestion(Base):
@@ -305,6 +307,7 @@ class QuizAttemptQuestion(Base):
     options_snapshot = Column(JSONB, nullable=False)
     explanation_snapshot = Column(Text, nullable=True)
     default_points = Column(Numeric(4, 2), nullable=False, default=Decimal("1.00"))
+    bloom_level = Column(String(30), nullable=True)
 
 
 class QuizRegrade(Base):

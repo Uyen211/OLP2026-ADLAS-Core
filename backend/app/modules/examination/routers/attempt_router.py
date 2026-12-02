@@ -121,5 +121,17 @@ async def record_attempt_violation(
     )
 
 
+@router.get("/ai-lock-status")
+async def get_ai_lock_status(
+    response: Response,
+    current: CurrentUser = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    from app.modules.examination.public_api import ExaminationPublicService
+
+    response.headers["Cache-Control"] = "no-store"
+    return {"is_ai_locked": await ExaminationPublicService(db).tutor_locked(current.user.id)}
+
+
 
 
