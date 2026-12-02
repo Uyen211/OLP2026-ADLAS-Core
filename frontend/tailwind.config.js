@@ -118,10 +118,10 @@ export default {
         },
       },
       fontFamily: {
-        "mm-ui": ['"DM Sans"', "sans-serif"],
-        "mm-display": ['"Outfit"', "sans-serif"],
-        "mm-mid": ['"Poppins"', "sans-serif"],
-        "mm-data": ['"Roboto"', "sans-serif"],
+        "mm-ui": ['"Be Vietnam Pro"', '"DM Sans"', "sans-serif"],
+        "mm-display": ['"Space Grotesk"', '"Outfit"', "sans-serif"],
+        "mm-mid": ['"Be Vietnam Pro"', '"DM Sans"', "sans-serif"],
+        "mm-data": ['"Be Vietnam Pro"', '"DM Sans"', "sans-serif"],
         "mm-mono": ['"JetBrains Mono"', "monospace"],
       },
       borderRadius: {

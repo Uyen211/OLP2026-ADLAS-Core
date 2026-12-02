@@ -46,9 +46,11 @@ This project strictly adheres to **OSI-approved open-source licensing** (zero pr
 
 | STT | Tên thư viện | Phiên bản | Giấy phép (SPDX) | Mô tả & Link gốc |
 | :-: | :--- | :---: | :---: | :--- |
-| 1 | `@fontsource/dm-sans` | `5.3.0` | `OFL-1.1` | Self-host the DM Sans font in a neatly bundled NPM package — [Trang chủ](https://fontsource.org/fonts/dm-sans) |
-| 2 | `@fontsource/jetbrains-mono` | `5.3.0` | `OFL-1.1` | Self-host the JetBrains Mono font in a neatly bundled NPM package — [Trang chủ](https://fontsource.org/fonts/jetbrains-mono) |
-| 3 | `@fontsource/outfit` | `5.3.0` | `OFL-1.1` | Self-host the Outfit font in a neatly bundled NPM package — [Trang chủ](https://fontsource.org/fonts/outfit) |
+| 1 | `@fontsource/be-vietnam-pro` | `5.3.0` | `OFL-1.1` | Self-host the Be Vietnam Pro font in a neatly bundled NPM package — [Trang chủ](https://fontsource.org/fonts/be-vietnam-pro) |
+| 2 | `@fontsource/dm-sans` | `5.3.0` | `OFL-1.1` | Self-host the DM Sans font in a neatly bundled NPM package — [Trang chủ](https://fontsource.org/fonts/dm-sans) |
+| 3 | `@fontsource/jetbrains-mono` | `5.3.0` | `OFL-1.1` | Self-host the JetBrains Mono font in a neatly bundled NPM package — [Trang chủ](https://fontsource.org/fonts/jetbrains-mono) |
+| 4 | `@fontsource/outfit` | `5.3.0` | `OFL-1.1` | Self-host the Outfit font in a neatly bundled NPM package — [Trang chủ](https://fontsource.org/fonts/outfit) |
+| 5 | `@fontsource/space-grotesk` | `5.3.0` | `OFL-1.1` | Self-host the Space Grotesk font in a neatly bundled NPM package — [Trang chủ](https://fontsource.org/fonts/space-grotesk) |
 | 4 | `@tiptap/extension-table` | `2.27.3` | `MIT` | Table extension for Tiptap — [Trang chủ](https://tiptap.dev) |
 | 5 | `@tiptap/extension-table-cell` | `2.27.3` | `MIT` | Table cell extension for Tiptap — [Trang chủ](https://tiptap.dev) |
 | 6 | `@tiptap/extension-table-header` | `2.27.3` | `MIT` | Table header extension for Tiptap — [Trang chủ](https://tiptap.dev) |
