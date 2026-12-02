@@ -76,57 +76,69 @@ class SectionExtractor:
         return doc
 
     def _extract_pdf(self, file_path: str) -> ExtractedDocument:
-        import fitz
+        import pypdf
 
-        pdf = fitz.open(file_path)
+        reader = pypdf.PdfReader(file_path)
+        total_pages = len(reader.pages)
+        toc_entries: List[Tuple[int, str, int]] = []
+
+        def _walk_outline(items, level: int = 1) -> None:
+            for item in items:
+                if isinstance(item, list):
+                    _walk_outline(item, level + 1)
+                else:
+                    title = getattr(item, "title", None)
+                    if title and str(title).strip():
+                        try:
+                            page_num = reader.get_destination_page_number(item) + 1
+                        except Exception:
+                            page_num = 1
+                        toc_entries.append((level, str(title).strip(), max(1, page_num)))
+
         try:
-            total_pages = len(pdf)
-            toc = pdf.get_toc() or []
-            toc_entries: List[Tuple[int, str, int]] = [
-                (lvl, title.strip(), max(1, page))
-                for lvl, title, page in toc
-                if title and title.strip()
-            ]
-            page_titles: Dict[int, str] = {}
-            page_word_counts: Dict[int, int] = {}
-            paragraphs: List[IndexedParagraph] = []
+            if reader.outline:
+                _walk_outline(reader.outline)
+        except Exception:
+            toc_entries = []
 
-            for page_idx, page in enumerate(pdf, start=1):
-                raw_text = page.get_text("text") or ""
-                blocks = [b.strip() for b in re.split(r"\n\s*\n", raw_text) if b.strip()]
-                if not blocks:
-                    lines = [ln.strip() for ln in raw_text.splitlines() if ln.strip()]
-                    if lines:
-                        blocks = [" ".join(lines)]
+        page_titles: Dict[int, str] = {}
+        page_word_counts: Dict[int, int] = {}
+        paragraphs: List[IndexedParagraph] = []
 
-                first_line = blocks[0].splitlines()[0].strip()[:90] if blocks else f"Trang {page_idx}"
-                page_titles[page_idx] = first_line
-                p_words = 0
-                for para_idx, block in enumerate(blocks, start=1):
-                    clean = re.sub(r"\s+", " ", block).strip()
-                    if not clean:
-                        continue
-                    wc = len(clean.split())
-                    p_words += wc
-                    paragraphs.append(
-                        IndexedParagraph(
-                            page=page_idx,
-                            paragraph=para_idx,
-                            text=clean,
-                            word_count=wc,
-                        )
+        for page_idx, page in enumerate(reader.pages, start=1):
+            raw_text = page.extract_text() or ""
+            blocks = [b.strip() for b in re.split(r"\n\s*\n", raw_text) if b.strip()]
+            if not blocks:
+                lines = [ln.strip() for ln in raw_text.splitlines() if ln.strip()]
+                if lines:
+                    blocks = [" ".join(lines)]
+
+            first_line = blocks[0].splitlines()[0].strip()[:90] if blocks else f"Trang {page_idx}"
+            page_titles[page_idx] = first_line
+            p_words = 0
+            for para_idx, block in enumerate(blocks, start=1):
+                clean = re.sub(r"\s+", " ", block).strip()
+                if not clean:
+                    continue
+                wc = len(clean.split())
+                p_words += wc
+                paragraphs.append(
+                    IndexedParagraph(
+                        page=page_idx,
+                        paragraph=para_idx,
+                        text=clean,
+                        word_count=wc,
                     )
-                page_word_counts[page_idx] = p_words
+                )
+            page_word_counts[page_idx] = p_words
 
-            return ExtractedDocument(
-                total_pages=total_pages,
-                page_titles=page_titles,
-                page_word_counts=page_word_counts,
-                paragraphs=paragraphs,
-                toc_entries=toc_entries,
-            )
-        finally:
-            pdf.close()
+        return ExtractedDocument(
+            total_pages=total_pages,
+            page_titles=page_titles,
+            page_word_counts=page_word_counts,
+            paragraphs=paragraphs,
+            toc_entries=toc_entries,
+        )
 
     def _extract_pptx(self, file_path: str) -> ExtractedDocument:
         from pptx import Presentation

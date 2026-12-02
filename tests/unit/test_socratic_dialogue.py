@@ -9,7 +9,6 @@ from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock, Mock
 from uuid import uuid4
 
-import fitz
 import httpx
 import pytest
 from app.modules.ai_gateway import service as gateway_module
@@ -313,11 +312,14 @@ def test_socratic_source_uses_the_viewer_position_in_each_supported_format(tmp_p
             slide.shapes.add_textbox(Inches(1), Inches(1), Inches(6), Inches(1)).text = passage
         presentation.save(file_path)
     else:
-        with fitz.open() as document:
-            for passage in passages:
-                document.new_page().insert_text((72, 72), passage)
-            document.new_page()
-            document.save(file_path)
+        from reportlab.pdfgen import canvas as rl_canvas
+
+        c = rl_canvas.Canvas(str(file_path))
+        for passage in passages:
+            c.drawString(72, 720, passage)
+            c.showPage()
+        c.showPage()
+        c.save()
 
     service = LearningMaterialService(Mock())
     assert service._read_socratic_source(str(file_path), 1)[1].strip() == passages[0]

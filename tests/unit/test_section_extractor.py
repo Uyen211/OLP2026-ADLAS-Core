@@ -45,17 +45,17 @@ def test_extract_pptx_success():
 
 def test_extract_pdf_scan_raises_no_text_layer():
     """Verify PDF without text layer triggers E-RAG-01 (NoTextLayerException)."""
-    import fitz
+    import pypdf
 
-    pdf = fitz.open()
-    pdf.new_page()
-    pdf.new_page()
+    writer = pypdf.PdfWriter()
+    writer.add_blank_page(width=612, height=792)
+    writer.add_blank_page(width=612, height=792)
 
     with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as tmp:
         tmp_path = tmp.name
     try:
-        pdf.save(tmp_path)
-        pdf.close()
+        with open(tmp_path, "wb") as f:
+            writer.write(f)
         extractor = SectionExtractor()
         with pytest.raises(NoTextLayerException) as exc_info:
             extractor.extract_document(tmp_path)

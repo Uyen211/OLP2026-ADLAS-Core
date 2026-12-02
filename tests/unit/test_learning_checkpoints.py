@@ -325,16 +325,15 @@ async def test_structured_content_extracts_markdown_sections(mock_db, ids, tmp_p
 @pytest.mark.asyncio
 async def test_structured_content_extracts_pdf_pages_and_caches_png(mock_db, ids, tmp_path, monkeypatch):
     """Structured content renders PDF pages to PNG cache and returns page image URLs."""
-    import fitz
+    from reportlab.pdfgen import canvas as rl_canvas
 
     pdf_file = tmp_path / "sample.pdf"
-    doc = fitz.open()
-    p1 = doc.new_page()
-    p1.insert_text((72, 72), "Page One Heading")
-    p2 = doc.new_page()
-    p2.insert_text((72, 72), "Page Two Heading")
-    doc.save(str(pdf_file))
-    doc.close()
+    c = rl_canvas.Canvas(str(pdf_file))
+    c.drawString(72, 720, "Page One Heading")
+    c.showPage()
+    c.drawString(72, 720, "Page Two Heading")
+    c.showPage()
+    c.save()
 
     monkeypatch.setenv("UPLOAD_DIR", str(tmp_path / "uploads"))
 
