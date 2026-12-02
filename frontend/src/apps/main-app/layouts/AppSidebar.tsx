@@ -6,6 +6,7 @@
 import React from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import {
+  BarChart3,
   BookOpen,
   Calendar,
   ClipboardList,
@@ -64,6 +65,12 @@ export const AppSidebar: React.FC = () => {
                 to: `/courses/${currentCourseId}/question-bank`,
                 icon: FolderTree,
                 active: location.pathname.includes("/question-bank"),
+              },
+              {
+                label: "Chẩn đoán Sư phạm",
+                to: `/courses/${currentCourseId}/heatmap`,
+                icon: BarChart3,
+                active: location.pathname.includes("/heatmap"),
               },
             ]
           : []),

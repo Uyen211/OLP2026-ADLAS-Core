@@ -88,6 +88,9 @@ const MyGradesPage = React.lazy(() =>
 const GradeReportPage = React.lazy(() =>
   import("./pages/reports/GradeReportPage").then((m) => ({ default: m.GradeReportPage }))
 );
+const ClassHeatmapPage = React.lazy(() =>
+  import("./pages/analytics/ClassHeatmapPage").then((m) => ({ default: m.ClassHeatmapPage }))
+);
 
 const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const accessToken = useAuthStore((s) => s.accessToken);
@@ -154,6 +157,7 @@ export const MainApp: React.FC = () => {
           <Route path="/courses/:courseId/my-grades" element={<ProtectedRoute><MyGradesPage /></ProtectedRoute>} />
           <Route path="/courses/:courseId/grades" element={<ProtectedRoute><MyGradesPage /></ProtectedRoute>} />
           <Route path="/courses/:courseId/reports" element={<ProtectedRoute><GradeReportPage /></ProtectedRoute>} />
+          <Route path="/courses/:courseId/heatmap" element={<ProtectedRoute><ClassHeatmapPage /></ProtectedRoute>} />
 
           <Route
             path="*"

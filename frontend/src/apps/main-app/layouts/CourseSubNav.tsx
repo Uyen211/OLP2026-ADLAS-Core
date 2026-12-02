@@ -25,7 +25,8 @@ export type CourseNavSegment =
   | "question-bank"
   | "roster"
   | "attendance"
-  | "gradebook";
+  | "gradebook"
+  | "heatmap";
 
 interface CourseSubNavProps {
   courseId: string;
@@ -106,11 +107,19 @@ export const CourseSubNav: React.FC<CourseSubNavProps> = ({
       icon: GraduationCap,
       show: true,
     },
+    {
+      id: "heatmap" as const,
+      label: "Chẩn đoán Sư phạm",
+      path: `/courses/${courseId}/heatmap`,
+      icon: FolderTree,
+      show: resolvedRole === "INSTRUCTOR",
+    },
   ];
 
   const detectActiveId = (): string => {
     const p = location.pathname;
     const s = location.search;
+    if (p.includes("/heatmap")) return "heatmap";
     if (p.includes("/question-bank")) return "question-bank";
     if (p.includes("/roster") || p.includes("/groups")) return "roster";
     if (p.includes("/attendance")) return "attendance";

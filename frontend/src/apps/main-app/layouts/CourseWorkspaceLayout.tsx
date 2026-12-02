@@ -23,6 +23,7 @@ const SEGMENT_LABELS: Record<CourseNavSegment, string> = {
   roster: "Thành viên & Nhóm",
   attendance: "Điểm danh QR/PIN",
   gradebook: "Sổ điểm & Báo cáo",
+  heatmap: "Chẩn đoán Sư phạm",
 };
 
 export const CourseWorkspaceLayout: React.FC<CourseWorkspaceLayoutProps> = ({

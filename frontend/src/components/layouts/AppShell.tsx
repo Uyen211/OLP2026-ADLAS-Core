@@ -25,6 +25,7 @@ import {
 import { useAuthStore } from "../../stores/authStore";
 import { useCourseContextStore } from "../../stores/courseContextStore";
 import { authService } from "../../services/authService";
+import { NotificationsButton } from "../../apps/main-app/layouts/NotificationsButton";
 
 export interface BreadcrumbItem {
   label: string;
@@ -62,6 +63,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   const clearSession = useAuthStore((s) => s.clearSession);
 
   const activeCourseName = useCourseContextStore((s) => s.activeCourseName);
+  const activeCourseId = useCourseContextStore((s) => s.activeCourseId);
   const activeRole = useCourseContextStore((s) => s.activeRole);
   const clearActiveCourse = useCourseContextStore((s) => s.clearActiveCourse);
 
@@ -69,6 +71,9 @@ export const AppShell: React.FC<AppShellProps> = ({
     me?.system_role === "SYSTEM_ADMIN" ||
     me?.system_role === "ADMIN" ||
     me?.landing === "ADMIN_CONSOLE";
+
+  const heatmapRole = (activeCourseId === courseId ? activeRole : null)
+    ?? me?.course_roles?.find((claim) => claim.course_id === courseId)?.role;
 
   const isCourseInstructor = useMemo(() => {
     if (isInstructorOverride !== undefined) return isInstructorOverride;
@@ -149,6 +154,11 @@ export const AppShell: React.FC<AppShellProps> = ({
           to: `${base}/reports`,
           icon: <FileSpreadsheet className="w-4 h-4" />,
         },
+        ...(heatmapRole === "INSTRUCTOR" ? [{
+          label: "Chẩn đoán Sư phạm",
+          to: `${base}/heatmap`,
+          icon: <BarChart3 className="w-4 h-4" />,
+        }] : []),
       ];
     }
 
@@ -187,7 +197,7 @@ export const AppShell: React.FC<AppShellProps> = ({
         matchPrefixes: [`${base}/my-grades`, `${base}/grades`],
       },
     ];
-  }, [courseId, isCourseInstructor, isAdmin]);
+  }, [courseId, isCourseInstructor, isAdmin, heatmapRole]);
 
   const isNavActive = (item: NavItem) => {
     if (courseId && location.pathname === `/courses/${courseId}`) {
@@ -407,6 +417,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            {me && <NotificationsButton />}
             <span className="hidden sm:inline-flex items-center px-2.5 py-1 rounded-full bg-[#EAF6FA] border border-[#7FBBDD]/60 text-xs font-semibold text-[#0F2236]">
               {isAdmin
                 ? "Quản trị viên"
