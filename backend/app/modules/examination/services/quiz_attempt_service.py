@@ -128,6 +128,7 @@ class QuizAttemptServiceMixin:
                     flagged_questions=list(existing.flagged_questions or []),
                     security_mode=SecurityMode(quiz.security_mode),
                     strict_mode_enabled=bool(getattr(quiz, "strict_mode_enabled", True)),
+                    is_ai_locked=attempt_mode != SecurityMode.PRACTICE.value,
                     questions=[_to_attempt_question_response(aq) for aq in attempt_qs],
                 )
             # Previous in-progress attempt expired -> auto-grade it before opening a new one
@@ -227,6 +228,7 @@ class QuizAttemptServiceMixin:
             flagged_questions=[],
             security_mode=SecurityMode(quiz.security_mode),
             strict_mode_enabled=bool(getattr(quiz, "strict_mode_enabled", True)),
+            is_ai_locked=quiz.security_mode != SecurityMode.PRACTICE.value,
             questions=[_to_attempt_question_response(aq) for aq in tier2_questions],
         )
 
@@ -388,6 +390,7 @@ class QuizAttemptServiceMixin:
 
         return ActiveSessionResponse(
             has_active_session=True,
+            is_ai_locked=attempt_mode != SecurityMode.PRACTICE.value,
             quiz_id=quiz.id,
             submission_id=sub.id,
             expires_at=exp_utc,

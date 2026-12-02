@@ -8,6 +8,7 @@ import json
 import logging
 import time
 from typing import Any, Dict, List, Optional, Tuple
+import httpx
 from app.core.config import settings
 from app.modules.ai_gateway.client import call_gemini_raw, candidate_models
 from app.modules.ai_gateway.prompts.rubric_prompt import build_rubric_proposal_prompt
@@ -18,7 +19,11 @@ from app.modules.ai_gateway.prompts.viva_prompt import (
     generate_deterministic_questions,
     normalize_questions,
 )
-from app.modules.ai_gateway.tutor_gateway import TutorGatewayMixin
+from app.modules.ai_gateway.tutor_gateway import (
+    _SOCRATIC_TIMEOUT_SECONDS,
+    TutorGatewayMixin,
+    _socratic_slots,
+)
 from app.modules.assessment.ingestion.document_summarizer import (
     MAX_SINGLE_CALL_WORDS,
     DocumentSummarizer,

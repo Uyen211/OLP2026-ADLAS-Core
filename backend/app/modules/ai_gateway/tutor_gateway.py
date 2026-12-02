@@ -35,8 +35,10 @@ class TutorGatewayMixin:
     async def _tutor_request(self, model: str, operation: str, payload: dict) -> dict | None:
         if self.provider != "gemini" or not self.gemini_key:
             return None
+        from app.modules.ai_gateway import service as _svc
+
         try:
-            async with asyncio.timeout(18), _socratic_slots, httpx.AsyncClient(timeout=16) as client:
+            async with asyncio.timeout(18), _svc._socratic_slots, _svc.httpx.AsyncClient(timeout=16) as client:
                 response = await client.post(
                     f"https://generativelanguage.googleapis.com/v1beta/models/{model}:{operation}",
                     headers={"x-goog-api-key": self.gemini_key},
@@ -97,12 +99,14 @@ class TutorGatewayMixin:
         """Make at most one bounded provider request for a committed Socratic turn."""
         if self.provider != "gemini" or not self.gemini_key or not self.gemini_model:
             return None
-        if _socratic_slots.locked():
+        from app.modules.ai_gateway import service as _svc
+
+        if _svc._socratic_slots.locked():
             return None
 
-        async with _socratic_slots:
+        async with _svc._socratic_slots:
             try:
-                async with asyncio.timeout(_SOCRATIC_TIMEOUT_SECONDS):
+                async with asyncio.timeout(_svc._SOCRATIC_TIMEOUT_SECONDS):
                     return await self._request_socratic_assessment(payload)
             except (httpx.HTTPError, TimeoutError, ValueError):
                 logger.warning("Socratic assessment provider unavailable")
@@ -137,8 +141,10 @@ class TutorGatewayMixin:
                 "maxOutputTokens": 2048,
             },
         }
+        from app.modules.ai_gateway import service as _svc
+
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{self.gemini_model}:generateContent"
-        async with httpx.AsyncClient(timeout=_SOCRATIC_TIMEOUT_SECONDS, follow_redirects=False) as client:
+        async with _svc.httpx.AsyncClient(timeout=_svc._SOCRATIC_TIMEOUT_SECONDS, follow_redirects=False) as client:
             response = await client.post(url, headers={"x-goog-api-key": self.gemini_key}, json=request)
             if response.status_code != 200:
                 logger.warning("Socratic assessment provider returned HTTP %d", response.status_code)

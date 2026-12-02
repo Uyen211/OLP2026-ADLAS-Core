@@ -52,6 +52,7 @@ class AttemptStartResponse(BaseModel):
     flagged_questions: List[str] = Field(default_factory=list)
     security_mode: SecurityMode
     strict_mode_enabled: bool = True
+    is_ai_locked: bool = False
     questions: List[AttemptQuestionResponse]
 
 
@@ -133,6 +134,7 @@ class ActiveSessionResponse(BaseModel):
     """Lightweight session status for GET /quizzes/{quiz_id}/active-session (E-13)."""
 
     has_active_session: bool
+    is_ai_locked: bool = False
     quiz_id: uuid.UUID
     submission_id: Optional[uuid.UUID] = None
     expires_at: Optional[datetime] = None
