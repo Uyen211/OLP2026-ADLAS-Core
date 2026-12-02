@@ -1,121 +1,287 @@
-# ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+# ADLAS
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE)
-[![OLP 2026](<https://img.shields.io/badge/OLP%202026-Open%20Source%20Track-blue.svg>)](https://github.com/Uyen211/OLP2026-ADLAS-Core)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB.svg)](https://www.python.org/)
 [![React 18](https://img.shields.io/badge/React-18.3-61DAFB.svg)](https://react.dev/)
-[![PostgreSQL 16](<https://img.shields.io/badge/PostgreSQL-16%20%2B%20pgvector-336791.svg>)](https://www.postgresql.org/)
+[![PostgreSQL 16](https://img.shields.io/badge/PostgreSQL-16%20%2B%20pgvector-336791.svg)](https://www.postgresql.org/)
 
-**ADLAS** is an open-source educational platform built for the **Vietnam Student Olympiad in Informatics (OLP) 2026 – Open Source Software Track** under the theme *Digital Transformation Operating System (`DX-OS Open-Core`)*. Based on the **EBAF (Evidence-Based Adaptive Assessment Framework)**, ADLAS shifts higher-education evaluation from static summative grading to continuous, transparent, evidence-grounded competency assessment.
+An interactive learning and multi-dimensional competency assessment platform that collects, processes, and evaluates continuous learning evidence across higher-education courses.
 
-- **Team:** **ADLAS Team** — **Thuy Loi University**
-- **Members:**  `Nguyễn Hà Phương Uyên`, `Lê Đức Nguyên`, `Nguyễn Thị Phương Thảo`
-- **Repository:** [https://github.com/Uyen211/OLP2026-ADLAS-Core](https://github.com/Uyen211/OLP2026-ADLAS-Core)
+ADLAS is an open-source educational platform designed to address academic integrity and authentic competency evaluation in higher education. Built on a decoupled two-tier modular architecture (`DX-OS Open-Core`) and the Evidence-Based Adaptive Assessment Framework (`EBAF`), the system combines structured course delivery, Socratic tutoring, code and document ingestion, adaptive Viva oral defense, online examinations, and a human-in-the-loop SpeedGrader with Bayesian competency analytics.
 
 ---
 
-## 1. Overview & Features
+## Features
 
-- **Transparent AI Disclosure:** Structured student declarations of AI assistance levels per submission.
-- **Adaptive Viva Defense Sandbox:** Isolated oral-defense verification environment with clipboard restrictions and per-member group Viva sessions.
-- **Socratic Scaffolding:** Progressive 3-turn guidance grounded in course materials without direct solution generation.
-- **Human-in-the-Loop SpeedGrader:** Two-pane grading workspace where AI proposes rubric evidence and instructors retain final approval authority.
-- **Bayesian Class Heatmap & Academic Reporting:** Competency tracking with official A4-landscape PDF (`ReportLab` + `DejaVuSans`), Excel (`openpyxl`), and formula-sanitized CSV exports.
-- **100% OSI-Compliant & Self-Hosted:** Zero proprietary runtime dependencies, self-hosted fonts (`@fontsource/*`, `DejaVuSans.ttf`), and deterministic offline fallback when no external AI key is configured.
+- Interactive course workspace with structured learning materials (PDF, PPTX, DOCX, Markdown, and video checkpoints)
+- Three-turn Socratic scaffolding tutor grounded in indexed course documents without direct solution generation
+- Multi-artifact project submission pipeline supporting file uploads and public Git repository packing via Repomix
+- Structured AI disclosure declarations and isolated Viva oral defense sandbox with per-member group sessions
+- Two-pane human-in-the-loop SpeedGrader with AI-proposed rubric evidence and instructor final approval
+- Online examination engine with randomized question banks, passcode policies, autosave, and manual grade adjustments
+- Four-category weighted gradebook with publication locking, audit provenance, and official PDF/Excel/CSV reporting
+- Bayesian mastery heatmap and student progress dashboard backed by PostgreSQL 16 and `pgvector`
+- Dedicated Web Admin Console for gateway telemetry, session monitoring, and S3-compatible object storage backups
+- Deterministic offline fallback mode when no external AI API key is configured
 
 ---
 
-## 2. System Architecture & Diagrams
+## Technology Stack
 
-ADLAS follows a **Modular Monolith** architecture decoupled into **2 Tiers** (`DX-OS Open-Core`):
+### Backend
 
-### 2.1. Module Architecture & Interactions
+- Python 3.11+ & FastAPI 0.111.0
+- SQLAlchemy 2.0 (async) & AsyncPG 0.29.0
+- PostgreSQL 16 with `pgvector`
+- `pypdf`, `ReportLab` (`DejaVuSans.ttf`), `pypdfium2`, `openpyxl`, `python-docx`, `python-pptx`
+
+### Frontend
+
+- React 18.3.1 & TypeScript 5.9
+- Vite 5.4, Tailwind CSS 3.4, Zustand 5.1, React Router 6
+- Tiptap 2.27 (rich text), KaTeX 0.19 (math typesetting), Lucide React, `qrcode.react`
+
+### Infrastructure & Services
+
+- Kong API Gateway 3.9 (declarative routing)
+- Supabase GoTrue `v2.158.1` (JWT/TOTP auth) & Supabase Studio
+- Zenko CloudServer 8.7.0 (S3-compatible object storage)
+- Node.js 20+ & Repomix 0.2.43 (repository AST packer microservice)
+
+---
+
+## System Architecture & Diagrams
+
+### Module Architecture & Interactions
 
 ![ADLAS 2-Tier Module Architecture](./docs/architecture/system-architecture.png)
 
-### 2.2. Layered Data Processing Flow
+### Layered Data Processing Flow
 
 ![ADLAS 5-Layer Data Processing Flow](./docs/architecture/layered-data-flow.png)
 
 ---
 
-## 3. Network and Port Matrix
+## Project Structure
 
-| Service                     | Container          | Host Port | Protocol | Description                                                 |
-| :-------------------------- | :----------------- | :-------: | :------: | :---------------------------------------------------------- |
-| **Kong API Gateway**  | `adlas-gateway`  | `8002` |   HTTP   | Central edge routing and reverse proxy (`KONG_HTTP_PORT`) |
-| **FastAPI Backend**   | `adlas-backend`  | `8080` |   HTTP   | Core business engine & OpenAPI Swagger (`/docs`)          |
-| **React Web App**     | `adlas-frontend` | `5174` |   HTTP   | Main application & Admin Console (`FRONTEND_PORT`)        |
-| **Supabase Studio**   | `adlas-studio`   | `54323` |   HTTP   | Database administration UI (`STUDIO_PORT`)                |
-| **PostgreSQL 16**     | `adlas-postgres` | `5432` |   TCP   | Relational & `pgvector` database (`POSTGRES_PORT`)      |
-| **S3 Object Storage** | `adlas-storage`  | `9000` |   HTTP   | Zenko CloudServer S3-compatible storage (`STORAGE_PORT`)  |
-| **Repomix Service**   | `adlas-repomix`  | `3001` |   HTTP   | Isolated repository XML packer (`REPOMIX_PORT`)           |
+```text
+OLP2026-ADLAS-Core/
+│
+├── 📁 backend/                                   # FastAPI core application engine
+│   ├── 📁 app/
+│   │   ├── 📁 assets/fonts/                      # Bundled DejaVuSans.ttf open font
+│   │   ├── 📁 core/                              # Config, database, security, exceptions
+│   │   ├── 📁 modules/
+│   │   │   ├── 📁 ai_gateway/                    # Gemini REST client & deterministic fallback
+│   │   │   ├── 📁 analytics/                     # Bayesian heatmap, student dashboard, PDF/XLSX/CSV reporting
+│   │   │   ├── 📁 assessment/                    # Assignments, groups, submissions, Repomix ingestion, Viva
+│   │   │   ├── 📁 attendance/                    # QR/code check-in sessions, leave requests, exports
+│   │   │   ├── 📁 course/                        # Courses, rosters, learning objectives, lifecycle
+│   │   │   ├── 📁 examination/                   # Question banks, quiz sessions, grading sync
+│   │   │   ├── 📁 gradebook/                     # Weighted categories, locking, calculation provenance
+│   │   │   ├── 📁 identity/                      # Authentication, profiles, activation
+│   │   │   ├── 📁 learning/                      # Materials, Socratic tutor, section extractor, checkpoints
+│   │   │   └── 📁 system/                        # Gateway admin, storage backups, health probes
+│   │   └── main.py                               # FastAPI application entry point
+│   ├── Dockerfile                                # Backend container configuration
+│   ├── docker-entrypoint.sh                      # Auto-migration and Uvicorn startup script
+│   └── requirements.txt                          # Python dependencies
+│
+├── 📁 frontend/                                  # React 18 + TypeScript web client
+│   ├── 📁 src/
+│   │   ├── 📁 apps/
+│   │   │   ├── 📁 admin-console/                 # System administration & monitoring UI
+│   │   │   └── 📁 main-app/                      # Instructor & student workspace pages
+│   │   ├── 📁 components/                        # Shared UI & Tiptap rich-text editor
+│   │   ├── 📁 design-system/                     # Theme tokens & reusable primitives
+│   │   ├── 📁 services/                          # Typed HTTP API clients
+│   │   ├── 📁 stores/                            # Zustand state stores
+│   │   ├── index.css                             # Global Tailwind styles
+│   │   └── main.tsx                              # React entry point with self-hosted @fontsource fonts
+│   ├── Dockerfile                                # Multi-stage Vite build + Nginx server
+│   ├── index.html                                # HTML shell (100% offline-ready)
+│   ├── package.json                              # Frontend dependencies and scripts
+│   └── pnpm-lock.yaml                            # Pinned frontend lockfile
+│
+├── 📁 infra/                                     # Infrastructure & supporting services
+│   ├── 📁 database/
+│   │   ├── 📁 init-scripts/                      # Initial PostgreSQL schemas & seed SQL
+│   │   └── 📁 migrations/                        # Ordered SQL migrations & Python runner
+│   ├── 📁 gateway/config/kong.yml                # Kong declarative routing configuration
+│   └── 📁 repomix-service/                       # Node.js microservice for repository packing
+│       ├── Dockerfile
+│       ├── package.json
+│       ├── pnpm-lock.yaml
+│       └── server.mjs
+│
+├── 📁 docs/                                      # Architecture diagrams, guides, and third-party notices
+│   ├── 📁 architecture/                          # Visual system architecture & layered flow PNGs
+│   └── THIRD_PARTY_NOTICES.md                    # Complete 5-column dependency & license inventory
+│
+├── 📁 scripts/                                   # Seeders, contract checks, SPDX & release tooling
+├── 📁 tests/                                     # Unit & integration test suites
+├── .env.example                                  # Example environment variables
+├── .mailmap                                      # Contributor attribution map
+├── CHANGELOG.md                                  # Versioned release history
+├── CONTRIBUTING.md                               # Contribution guidelines
+├── COPYRIGHT.txt                                 # Third-party library & data copyright notice
+├── docker-compose.yml                            # Multi-container platform orchestration
+├── LICENSE                                       # MIT License full text
+└── README.md                                     # Main project documentation
+```
 
 ---
 
-## 4. Usage & Building From Source
+## Usage
 
-### 4.1. System Requirements
+### 1. System Requirements
 
-- **Docker Deployment:** Docker Engine `>= 24.0` and Docker Compose `>= 2.20`
-- **Local Build From Source:** Python `>= 3.11`, Node.js `>= 20.0`, `pnpm >= 9.0`, PostgreSQL `16`
+**Local Development**
 
-### 4.2. Clone & Configure Environment
+- Python 3.11 or later
+- Node.js 20.x or later and `pnpm` 9.x+
+- PostgreSQL 16 with `pgvector` extension
+
+**For Docker Deployment**
+
+- Docker Engine 24.0+
+- Docker Compose 2.20+
+
+---
+
+### 2. Clone the Project
 
 ```bash
+# Clone repository
 git clone https://github.com/Uyen211/OLP2026-ADLAS-Core.git
+
+# Move into project directory
 cd OLP2026-ADLAS-Core
-cp .env.example .env
 ```
 
-*(Optional)* Set `GEMINI_API_KEY` in `.env` to enable live Google Gemini responses. When omitted, ADLAS automatically runs in deterministic offline fallback mode with zero external AI dependency.
+---
 
-### 4.3. Manual Build & Run From Source
+### 3. Running the Project
 
-**Backend (FastAPI):**
+#### 3.1 Manual Setup
+
+##### Configure Environment Variables
+
+**PowerShell (Windows)**
+
+```powershell
+Copy-Item .env.example .env
+$env:DATABASE_URL = "postgresql+asyncpg://adlas_admin:adlas_secure_password@localhost:5432/adlas_db"
+$env:UPLOAD_DIR   = "$PWD\uploads"
+$env:GEMINI_API_KEY = "YOUR_GEMINI_API_KEY"   # Optional: omit to use deterministic offline fallback
+```
+
+**Linux/macOS**
 
 ```bash
+cp .env.example .env
+export DATABASE_URL="postgresql+asyncpg://adlas_admin:adlas_secure_password@localhost:5432/adlas_db"
+export UPLOAD_DIR="$(pwd)/uploads"
+export GEMINI_API_KEY="YOUR_GEMINI_API_KEY"   # Optional: omit to use deterministic offline fallback
+```
+
+##### Backend Setup
+
+```bash
+# Navigate to backend directory
 cd backend
+
+# Create and activate virtual environment
 python -m venv .venv
-# Linux/macOS: source .venv/bin/activate | Windows: .venv\Scripts\activate
+# Windows: .venv\Scripts\activate | Linux/macOS: source .venv/bin/activate
+
+# Install dependencies and run server
 pip install -r requirements.txt
 uvicorn app.main:app --host 0.0.0.0 --port 8080
 ```
 
-**Frontend (React + Vite):**
+API & Swagger UI available at: **http://localhost:8080/docs**
+
+##### Repomix Microservice Setup
 
 ```bash
-cd frontend
-pnpm install --frozen-lockfile
-pnpm run lint
-pnpm run build
-```
-
-**Repomix Microservice:**
-
-```bash
+# Navigate to repomix-service
 cd infra/repomix-service
+
+# Install dependencies and start service
 pnpm install --frozen-lockfile --prod
 node server.mjs
 ```
 
-### 4.4. Docker Deployment (Full Stack)
+Service available at: **http://localhost:3000**
+
+##### Frontend Setup
 
 ```bash
-docker compose up --build -d
-docker compose ps
+# Navigate to frontend
+cd frontend
+
+# Install dependencies
+pnpm install --frozen-lockfile
+
+# Typecheck and start development server
+pnpm run lint
+pnpm run dev
 ```
 
-Access the interfaces:
+Application available at: **http://localhost:5173** (or **http://localhost:5174** in Docker)
 
-- **Main Application:** `http://localhost:5174`
-- **API Gateway:** `http://localhost:8002`
-- **Backend Swagger Docs:** `http://localhost:8080/docs`
-- **Database Studio:** `http://localhost:54323`
+---
 
-### 4.5. Database Migrations & Seed Data
+#### 3.2 Docker Deployment
 
-PostgreSQL executes `infra/database/init-scripts/*.sql` on first volume initialization. To apply incremental migrations or seed demo data:
+##### Create the `.env` File
+
+In the project root, prepare `.env` from the template:
+
+```bash
+cp .env.example .env   # Edit values if customizing ports, credentials, or GEMINI_API_KEY
+```
+
+##### Running Docker Deployment
+
+Navigate to the project root and start all services:
+
+```bash
+cd OLP2026-ADLAS-Core
+docker compose up --build -d
+```
+
+This will:
+
+- Build the `backend`, `frontend`, and `repomix` images from source
+- Start PostgreSQL 16 (`pgvector`), Kong Gateway, GoTrue Auth, Supabase Studio, and Zenko CloudServer S3
+- Create the private Docker network `adlas-network`
+- Expose the configured service ports
+
+##### Verify Running Containers
+
+```bash
+docker ps
+```
+
+You should see:
+
+| Service | Container | Port | Description |
+| :--- | :--- | :---: | :--- |
+| `kong` | `adlas-gateway` | `8002` | Central edge routing & API Gateway |
+| `backend` | `adlas-backend` | `8080` | FastAPI core engine & Swagger UI |
+| `frontend` | `adlas-frontend` | `5174` | React SPA & Web Admin Console (Nginx) |
+| `studio` | `adlas-studio` | `54323` | Database administration UI |
+| `postgres` | `adlas-postgres` | `5432` | PostgreSQL 16 + `pgvector` |
+| `storage` | `adlas-storage` | `9000` | Zenko CloudServer S3-compatible storage |
+| `repomix` | `adlas-repomix` | `3001` | Isolated repository XML packer |
+
+---
+
+### 4. Database Migrations, Seed Data & Testing
+
+Apply database migrations and load demo data:
 
 ```bash
 python infra/database/migrations/runner.py --database-url "$DATABASE_URL" auto-upgrade
@@ -123,7 +289,7 @@ python scripts/seed_data.py --profile demo
 python scripts/seed_data.py --profile verify
 ```
 
-### 4.6. Running Automated Tests & Compliance Checks
+Run automated verification suites:
 
 ```bash
 python scripts/verify_copyright_headers.py
@@ -133,13 +299,33 @@ pnpm --dir frontend test
 
 ---
 
-## 5. Contributing
+## Core REST API Endpoints
 
-We welcome contributions from the open-source community. Please read [CONTRIBUTING.md](./CONTRIBUTING.md) for coding standards, Conventional Commits guidelines, and the Pull Request process, and track issues on [GitHub Issues](https://github.com/Uyen211/OLP2026-ADLAS-Core/issues).
+Base URL (via Kong Gateway): **http://localhost:8002/api/v1** (or direct backend **http://localhost:8080/api/v1**). Interactive OpenAPI documentation is available at `/docs`.
+
+- **Identity & Auth (`/auth`, `/identity`)**: User registration, login, JWT refresh, and profile activation.
+- **Courses & Attendance (`/courses`, `/attendance`)**: Course management, roster import, learning objective mapping, QR/code attendance sessions, and leave requests.
+- **Learning & Socratic Tutor (`/learning`)**: Material upload/preview, PDF page rendering, video checkpoints, and 3-turn grounded Socratic dialogue.
+- **Assessments & Viva (`/assessments`)**: Assignment authoring, group workflows, artifact submission, AI disclosure declarations, Viva sandbox, and SpeedGrader review.
+- **Examinations (`/examinations`)**: Question banks, timed quiz attempts, passcode verification, autosave, and manual score adjustments.
+- **Gradebook & Analytics (`/gradebook`, `/analytics`)**: Four-category weighted calculations, publication locking, Bayesian mastery heatmap, and official PDF/Excel/CSV exports.
+- **System Administration (`/system`)**: Kong gateway telemetry, storage backup/restore, and service health probes.
 
 ---
 
-## 6. License & Data Licensing
+## Contributing
 
-- **Source Code (`MIT License`):** All ADLAS source code is released under the **MIT License** (OSI-approved) — see [LICENSE](./LICENSE).
-- **Third-Party Libraries, Fonts & Data Assets:** Open-source dependency attributions, container images, font licenses (`OFL-1.1`, `DejaVu/Bitstream Vera`), and sample/seed data licenses (`CC-BY-4.0`) are documented in [docs/THIRD_PARTY_NOTICES.md](./docs/THIRD_PARTY_NOTICES.md).
+We welcome contributions from the community. Please read [CONTRIBUTING.md](./CONTRIBUTING.md) for details on our code of conduct, coding standards, Conventional Commits format, and the process for submitting pull requests.
+
+---
+
+## License
+
+This project is licensed under the **MIT License** — see the [LICENSE](./LICENSE) file for details. Third-party library, font, and dataset copyright notices are documented in [COPYRIGHT.txt](./COPYRIGHT.txt) and [docs/THIRD_PARTY_NOTICES.md](./docs/THIRD_PARTY_NOTICES.md).
+
+---
+
+## Authors
+
+- **ADLAS Team** (Thuy Loi University) – `Nguyễn Thị Phương Thảo`, `Nguyễn Hà Phương Uyên`, `Lê Đức Nguyên`  
+  Repository: [https://github.com/Uyen211/OLP2026-ADLAS-Core](https://github.com/Uyen211/OLP2026-ADLAS-Core)
