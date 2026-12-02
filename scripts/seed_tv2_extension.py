@@ -1,11 +1,14 @@
 # Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
 # SPDX-License-Identifier: MIT
 
-"""TV2 seed helper: modules, materials, progress, checkpoints, Socratic & heatmap diagnostics."""
+"""TV2 seed helper: modules, materials, MinIO file, RAG chunks, checkpoints, Socratic & heatmap."""
 
 from datetime import datetime, timedelta
 import uuid
+import boto3
+from botocore.config import Config
 from sqlalchemy import text
+from app.core.config import settings
 from app.modules.analytics.heatmap_service import DiagnosticAggregationService
 from app.modules.learning.models import (
     LearningMaterial,
@@ -16,11 +19,51 @@ from app.modules.learning.models import (
     SocraticTurn,
     StudentCheckpointAttempt,
 )
+from app.modules.system.models import UserNotification
+
+STUDY_GUIDE_KEY = "learning/it4409/rest-api-guide.md"
+STUDY_GUIDE_MD = """# Chương 1: Kiến trúc REST API & HTTP
+
+## 1. Tài nguyên và HTTP Methods
+GET, HEAD, PUT và DELETE là các phương thức Idempotent theo chuẩn RFC 9110.
+POST không đảm bảo tính idempotent vì mỗi lần gọi có thể tạo một bản ghi mới trên máy chủ.
+
+## 2. Mã trạng thái HTTP
+200 OK / 201 Created biểu thị thành công; 401 Unauthorized khi thiếu xác thực; 403 Forbidden khi không đủ quyền; 409 Conflict khi xung đột trạng thái dữ liệu.
+
+## 3. Phân tầng Router - Service - Repository
+Tầng Router kiểm tra schema Pydantic, tầng Service xử lý logic nghiệp vụ và transaction, tầng Repository đóng gói truy vấn SQLAlchemy.
+"""
+
+
+def _upload_seed_material_to_minio() -> None:
+    """Upload the demo study guide to MinIO so preview/download/orphan-scan work natively."""
+    try:
+        s3 = boto3.client(
+            "s3",
+            endpoint_url=settings.MINIO_ENDPOINT,
+            aws_access_key_id=settings.MINIO_ROOT_USER,
+            aws_secret_access_key=settings.MINIO_ROOT_PASSWORD,
+            config=Config(signature_version="s3v4"),
+            region_name="us-east-1",
+        )
+        buckets = {b["Name"] for b in s3.list_buckets().get("Buckets", [])}
+        if settings.MINIO_BUCKET_MATERIALS not in buckets:
+            s3.create_bucket(Bucket=settings.MINIO_BUCKET_MATERIALS)
+        s3.put_object(
+            Bucket=settings.MINIO_BUCKET_MATERIALS,
+            Key=STUDY_GUIDE_KEY,
+            Body=STUDY_GUIDE_MD.encode("utf-8"),
+            ContentType="text/markdown; charset=utf-8",
+        )
+    except Exception as exc:
+        print(f"MinIO upload skipped ({exc}); material metadata still seeded.")
 
 
 async def seed_tv2_demo_data(db, *, course, teacher, students, los, now: datetime) -> None:
-    """Seed TV2 learning modules, materials, checkpoints, progress and Socratic sessions."""
+    """Seed TV2 learning modules, materials, RAG chunks, checkpoints, Socratic & notification."""
     lo1, lo2, lo3 = los
+    _upload_seed_material_to_minio()
 
     mod1 = LearningModule(
         course_id=course.id,
@@ -50,12 +93,12 @@ async def seed_tv2_demo_data(db, *, course, teacher, students, los, now: datetim
     db.add_all([mod2, mod3])
     await db.flush()
 
-    mat_pdf = LearningMaterial(
+    mat_doc = LearningMaterial(
         module_id=mod1.id,
         lo_id=lo1.id,
         title="Giáo trình Kiến trúc REST API & HTTP",
-        material_type="PDF",
-        file_url="https://example.org/it4409/rest-api-guide.pdf",
+        material_type="DOCUMENT",
+        file_url=STUDY_GUIDE_KEY,
         is_mandatory=True,
         est_duration_minutes=25,
         is_published=True,
@@ -102,13 +145,33 @@ async def seed_tv2_demo_data(db, *, course, teacher, students, los, now: datetim
         is_published=True,
         created_at=now - timedelta(days=4),
     )
-    db.add_all([mat_pdf, mat_vid, mat_react, mat_sec])
+    db.add_all([mat_doc, mat_vid, mat_react, mat_sec])
     await db.flush()
 
-    all_mats = [mat_pdf, mat_vid, mat_react, mat_sec]
-    # SV1..SV3 high progress (3-4/4), SV4 medium (2/4), SV5 low (<30% -> 0/4) for At-Risk list
-    progress_counts = [4, 4, 3, 2, 0]
-    for stu, count in zip(students, progress_counts):
+    chunks = [
+        (0, "Tài nguyên và HTTP Methods", "GET, HEAD, PUT và DELETE là các phương thức Idempotent; POST không idempotent vì tạo mới tài nguyên."),
+        (1, "Mã trạng thái HTTP", "200 OK, 201 Created, 401 Unauthorized, 403 Forbidden và 409 Conflict khi vi phạm trạng thái tài nguyên."),
+        (2, "Phân tầng Router - Service - Repository", "Router nhận Pydantic schema, Service điều phối nghiệp vụ & transaction, Repository truy vấn SQLAlchemy."),
+    ]
+    for c_idx, heading, body in chunks:
+        await db.execute(
+            text(
+                """
+                INSERT INTO learning.document_chunks (material_id, chunk_index, heading_title, content, metadata)
+                VALUES (:mid, :cidx, :head, :body, CAST(:meta AS jsonb))
+                """
+            ),
+            {
+                "mid": mat_doc.id,
+                "cidx": c_idx,
+                "head": heading,
+                "body": body,
+                "meta": f'{{"tutor_revision": "seed-v1", "section_index": {c_idx + 1}}}',
+            },
+        )
+
+    all_mats = [mat_doc, mat_vid, mat_react, mat_sec]
+    for stu, count in zip(students, [4, 4, 3, 2, 0]):
         for mat in all_mats[:count]:
             await db.execute(
                 text(
@@ -123,7 +186,7 @@ async def seed_tv2_demo_data(db, *, course, teacher, students, los, now: datetim
             )
 
     cp1 = MaterialCheckpoint(
-        material_id=mat_pdf.id,
+        material_id=mat_doc.id,
         lo_id=lo1.id,
         section_index=1,
         question_text="Phương thức HTTP nào đảm bảo tính Idempotent khi gọi lặp lại?",
@@ -132,7 +195,7 @@ async def seed_tv2_demo_data(db, *, course, teacher, students, los, now: datetim
         correct_option="B",
         expected_concept="PUT là idempotent theo chuẩn HTTP",
         bloom_level="UNDERSTAND",
-        source_citation="Trang 1: Idempotent HTTP Methods",
+        source_citation="Mục 1: Idempotent HTTP Methods",
         is_blocking=True,
         time_limit_seconds=15,
         rewind_seconds=0,
@@ -168,20 +231,12 @@ async def seed_tv2_demo_data(db, *, course, teacher, students, los, now: datetim
     db.add_all([cp1, cp2, cp3])
     await db.flush()
 
-    # Checkpoint attempts: SV1-2 pass first try, SV3-4 retry, SV5 fail -> Green/Yellow/Red signals
     cp_matrix = [
-        (students[0], cp1, "B", True, 1),
-        (students[1], cp1, "B", True, 1),
-        (students[2], cp1, "B", True, 2),
-        (students[3], cp1, "A", False, 2),
-        (students[4], cp1, "A", False, 3),
-        (students[0], cp2, "B", True, 1),
-        (students[1], cp2, "B", True, 1),
-        (students[2], cp2, "B", True, 2),
-        (students[3], cp2, "B", True, 2),
-        (students[0], cp3, "B", True, 1),
-        (students[2], cp3, "A", False, 2),
-        (students[4], cp3, "A", False, 2),
+        (students[0], cp1, "B", True, 1), (students[1], cp1, "B", True, 1),
+        (students[2], cp1, "B", True, 2), (students[3], cp1, "A", False, 2), (students[4], cp1, "A", False, 3),
+        (students[0], cp2, "B", True, 1), (students[1], cp2, "B", True, 1),
+        (students[2], cp2, "B", True, 2), (students[3], cp2, "B", True, 2),
+        (students[0], cp3, "B", True, 1), (students[2], cp3, "A", False, 2), (students[4], cp3, "A", False, 2),
     ]
     for stu, cp, opt, ok, cnt in cp_matrix:
         db.add(
@@ -197,7 +252,7 @@ async def seed_tv2_demo_data(db, *, course, teacher, students, los, now: datetim
         )
 
     ex = SocraticExercise(
-        material_id=mat_pdf.id,
+        material_id=mat_doc.id,
         section_index=1,
         lo_id=lo1.id,
         bloom_level="UNDERSTAND",
@@ -213,11 +268,10 @@ async def seed_tv2_demo_data(db, *, course, teacher, students, los, now: datetim
     db.add(ex)
     await db.flush()
 
-    # Socratic closed sessions (VERY_CONFIDENT & GUESSING) for Heatmap Socratic signal
     for stu, conf in [(students[0], "VERY_CONFIDENT"), (students[2], "GUESSING"), (students[4], "GUESSING")]:
         sess = SocraticSession(
             user_id=stu.id,
-            material_id=mat_pdf.id,
+            material_id=mat_doc.id,
             section_index=1,
             exercise_id=ex.id,
             exercise_revision=1,
@@ -249,6 +303,22 @@ async def seed_tv2_demo_data(db, *, course, teacher, students, los, now: datetim
                     responded_at=now - timedelta(days=2, minutes=8 - t_idx),
                 )
             )
+
+    db.add(
+        UserNotification(
+            recipient_id=students[4].id,
+            course_id=course.id,
+            event_type="HEATMAP_PRIVATE_REMINDER",
+            title="Nhắc nhở tiến độ học tập môn IT4409",
+            body="Bạn chưa hoàn thành học liệu Tuần 1 và bài kiểm tra giữa kỳ. Hãy hoàn thành sớm để tránh bị cảnh báo học vụ.",
+            target_type="COURSE",
+            target_id=course.id,
+            target_url=f"/courses/{course.id}/materials",
+            dedupe_key=f"seed-reminder:{course.id}:{students[4].id}",
+            payload={"course_id": str(course.id)},
+            occurred_at=now - timedelta(hours=2),
+        )
+    )
 
 
 async def persist_tv2_diagnostics(db, course_id) -> None:

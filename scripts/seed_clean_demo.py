@@ -60,6 +60,12 @@ from app.modules.gradebook.service import GradebookService
 from app.modules.identity.repository import IdentityRepository
 from app.modules.system.models import User
 from seed_tv2_extension import persist_tv2_diagnostics, seed_tv2_demo_data
+from seed_tv3_exam_helper import (
+    build_rubric_scores_payload,
+    link_question_learning_objectives,
+    populate_quiz_attempt_details,
+    seed_peer_reviews,
+)
 
 
 async def wipe_all_data(db) -> None:
@@ -88,20 +94,23 @@ def _checksum(payload: str) -> str:
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
-async def build_live_repo_evidence(repo_url: str, assignment_title: str, rubric_dict: dict):
-    """Run real Repomix + Gemini digest, Viva question gen, and AI rubric proposal with safe fallback."""
+async def build_live_repo_evidence(
+    repo_url: str, assignment_title: str, rubric_dict: dict, *, use_live_ai: bool = False
+):
+    """Build Repomix digest, Viva questions, and AI rubric proposal (live AI optional via --live-ai)."""
     ai = AIGatewayService()
     digest_builder = UniversalDigestBuilder(ai_gateway=ai)
     digest = None
-    try:
-        digest = await digest_builder.build_digest(
-            file_path=None,
-            git_repo_url=repo_url,
-            project_title="ADLAS Cloud Microservices Demo",
-            assignment_title=assignment_title,
-        )
-    except Exception as exc:
-        print(f"Repomix/Digest warning ({type(exc).__name__}): {exc}")
+    if use_live_ai:
+        try:
+            digest = await digest_builder.build_digest(
+                file_path=None,
+                git_repo_url=repo_url,
+                project_title="ADLAS Cloud Microservices Demo",
+                assignment_title=assignment_title,
+            )
+        except Exception as exc:
+            print(f"Repomix/Digest warning ({type(exc).__name__}): {exc}")
 
     digest_text = (
         digest.content
@@ -117,20 +126,21 @@ async def build_live_repo_evidence(repo_url: str, assignment_title: str, rubric_
     digest_meta = digest.metadata if digest else {"source": "fallback", "repo_url": repo_url}
 
     questions = None
-    try:
-        questions = await ai.generate_viva_questions(
-            assignment_title=assignment_title,
-            assignment_instructions="Xây dựng dịch vụ backend chuẩn REST API, xử lý lỗi và kiểm thử tự động.",
-            digest_type=digest_type,
-            digest_content=digest_text,
-            ai_disclosure={"self_contribution_pct": 85, "tools_used": ["GitHub Copilot"], "usage_description": "Hỗ trợ viết boilerplate và test."},
-            question_count=3,
-            course_name="Phát triển Ứng dụng Web & Hệ thống Phân tán",
-            project_title="ADLAS Cloud Microservices Demo",
-            difficulty="MEDIUM",
-        )
-    except Exception as exc:
-        print(f"Viva generation warning ({type(exc).__name__}): {exc}")
+    if use_live_ai:
+        try:
+            questions = await ai.generate_viva_questions(
+                assignment_title=assignment_title,
+                assignment_instructions="Xây dựng dịch vụ backend chuẩn REST API, xử lý lỗi và kiểm thử tự động.",
+                digest_type=digest_type,
+                digest_content=digest_text,
+                ai_disclosure={"self_contribution_pct": 85, "tools_used": ["GitHub Copilot"], "usage_description": "Hỗ trợ viết boilerplate và test."},
+                question_count=3,
+                course_name="Phát triển Ứng dụng Web & Hệ thống Phân tán",
+                project_title="ADLAS Cloud Microservices Demo",
+                difficulty="MEDIUM",
+            )
+        except Exception as exc:
+            print(f"Viva generation warning ({type(exc).__name__}): {exc}")
 
     if not questions or len(questions) < 3:
         questions = [
@@ -158,16 +168,17 @@ async def build_live_repo_evidence(repo_url: str, assignment_title: str, rubric_
         ]
 
     proposal = None
-    try:
-        proposal = await ai.propose_rubric_scores(
-            rubric=rubric_dict,
-            evidence=[
-                {"type": "digest", "content": digest_text[:3000]},
-                {"type": "viva", "content": "Sinh viên trả lời đầy đủ về phân tầng kiến trúc, xử lý lỗi và unit test."},
-            ],
-        )
-    except Exception as exc:
-        print(f"AI grading proposal warning ({type(exc).__name__}): {exc}")
+    if use_live_ai:
+        try:
+            proposal = await ai.propose_rubric_scores(
+                rubric=rubric_dict,
+                evidence=[
+                    {"type": "digest", "content": digest_text[:3000]},
+                    {"type": "viva", "content": "Sinh viên trả lời đầy đủ về phân tầng kiến trúc, xử lý lỗi và unit test."},
+                ],
+            )
+        except Exception as exc:
+            print(f"AI grading proposal warning ({type(exc).__name__}): {exc}")
 
     if not proposal or not proposal.get("criteria_proposals"):
         proposal = {
@@ -472,7 +483,7 @@ async def seed_clean_demo() -> None:
         )
 
         # Rubrics for Assignment 1 & 2
-        async def create_rubric(asn: Assignment) -> tuple[Rubric, dict]:
+        async def create_rubric(asn: Assignment) -> tuple[Rubric, dict, list]:
             r = Rubric(assignment_id=asn.id, title=f"Rubric chấm điểm - {asn.title[:60]}", total_points=Decimal("10.0"), is_frozen=True, version=1)
             db.add(r)
             await db.flush()
@@ -501,17 +512,17 @@ async def seed_clean_demo() -> None:
                 "total_points": 10.0,
                 "criteria": [{"id": str(c.id), "title": c.title, "max_points": float(c.max_points)} for c in c_objs],
             }
-            return r, r_dict
+            return r, r_dict, c_objs
 
-        rubric1, rubric1_dict = await create_rubric(asn1)
-        rubric2, rubric2_dict = await create_rubric(asn2)
+        rubric1, rubric1_dict, rubric1_criteria = await create_rubric(asn1)
+        rubric2, rubric2_dict, rubric2_criteria = await create_rubric(asn2)
 
-        # Run real Repomix + Gemini once for Assignment 1 & 2
+        use_live_ai = "--live-ai" in sys.argv
         digest_text, digest_type, digest_sha, digest_meta, viva_qs, ai_prop1 = await build_live_repo_evidence(
-            repo_url, asn1.title, rubric1_dict
+            repo_url, asn1.title, rubric1_dict, use_live_ai=use_live_ai
         )
         _, _, _, _, viva_qs2, ai_prop2 = await build_live_repo_evidence(
-            repo_url, asn2.title, rubric2_dict
+            repo_url, asn2.title, rubric2_dict, use_live_ai=use_live_ai
         )
 
         sample_answers = [
@@ -598,11 +609,13 @@ async def seed_clean_demo() -> None:
             ))
 
             if is_completed:
-                await gb_public.upsert_published_score(
+                g1 = await gb_public.upsert_published_score(
                     course_id=course.id, column_id=col_asn1.id, user_id=stu.id,
                     score=asn1_scores[idx], actor_id=teacher.id, source_type="SYSTEM",
                     source_ref=sub.id, reason="Chấm bài tập 1 qua SpeedGrader kèm minh chứng Viva",
                 )
+                g1.rubric_scores = build_rubric_scores_payload(rubric1_criteria, asn1_scores[idx])
+                g1.instructor_feedback = "Kiến trúc rõ ràng, trả lời Viva mạch lạc và kiểm thử đầy đủ."
 
         # Assignment 2: Topics, 2 Groups (Students 1+2, Students 3+4), Group Submissions, VivaMemberSession, Grades
         tp1 = ProjectTopic(assignment_id=asn2.id, topic_code="TP-01", title="Hệ thống Đặt vé & Thanh toán Microservices", description="API Gateway, Kafka/RabbitMQ và PostgreSQL.", max_groups=2, current_groups_count=1, is_active=True)
@@ -682,11 +695,21 @@ async def seed_clean_demo() -> None:
                     provider_model=ai_prop2.get("provider_model", "gemini-3-flash-preview"),
                     requested_by=teacher.id, completed_at=now - timedelta(hours=8),
                 ))
-                await gb_public.upsert_published_score(
+                g2 = await gb_public.upsert_published_score(
                     course_id=course.id, column_id=col_asn2.id, user_id=m.id,
                     score=grp_score, actor_id=teacher.id, source_type="SYSTEM",
                     source_ref=sub_g.id, reason="Chấm đồ án nhóm qua SpeedGrader",
                 )
+                g2.rubric_scores = build_rubric_scores_payload(rubric2_criteria, grp_score)
+                g2.instructor_feedback = "Đồ án nhóm triển khai đầy đủ Docker Compose và phân công rõ ràng."
+
+        await seed_peer_reviews(
+            db,
+            assignment_id=asn2.id,
+            groups_with_members=group_configs,
+            criteria_list=rubric2_criteria,
+            now=now,
+        )
 
         # 5. Examination: Question Bank + Midterm Quiz (100% of Midterm) + Final Quiz (100% of Final)
         bank = QuestionBank(course_id=course.id, category_name="Ngân hàng câu hỏi IT4409")
@@ -713,6 +736,7 @@ async def seed_clean_demo() -> None:
             db.add(q_obj)
             bank_qs.append(q_obj)
         await db.flush()
+        q_to_lo = await link_question_learning_objectives(db, bank_qs, [lo1, lo2, lo3])
 
         async def seed_quiz_with_scores(title: str, category: str, scores_list: list[Decimal], days_ago: int):
             quiz = Quiz(
@@ -747,8 +771,9 @@ async def seed_clean_demo() -> None:
             )
             for idx, stu in enumerate(students[:4]):
                 sc = scores_list[idx]
+                qsub_id = uuid.uuid4()
                 qsub = QuizSubmission(
-                    quiz_id=quiz.id, user_id=stu.id, attempt_number=1,
+                    id=qsub_id, quiz_id=quiz.id, user_id=stu.id, attempt_number=1,
                     started_at=now - timedelta(days=days_ago, minutes=40),
                     expires_at=now - timedelta(days=days_ago) + timedelta(minutes=5),
                     submitted_at=now - timedelta(days=days_ago),
@@ -756,13 +781,13 @@ async def seed_clean_demo() -> None:
                 )
                 db.add(qsub)
                 await db.flush()
-                for qq in q_snaps:
-                    db.add(QuizAttemptQuestion(
-                        submission_id=qsub.id, quiz_question_id=qq.id, question_id=qq.question_id,
-                        question_order=qq.question_order, question_type=qq.question_type,
-                        question_text=qq.question_text_snapshot, options_snapshot=qq.options_snapshot,
-                        default_points=qq.default_points,
-                    ))
+                qsub.student_answers = populate_quiz_attempt_details(
+                    db,
+                    submission_id=qsub.id,
+                    q_snaps=q_snaps,
+                    q_to_lo=q_to_lo,
+                    target_score=sc,
+                )
                 await gb_public.upsert_published_score(
                     course_id=course.id, column_id=col_q.id, user_id=stu.id,
                     score=sc, actor_id=teacher.id, source_type="SYSTEM", source_ref=qsub.id,
@@ -794,6 +819,35 @@ async def seed_clean_demo() -> None:
             await persist_tv2_diagnostics(diag_db, course.id)
             await diag_db.commit()
             print("Persisted TV2 Heatmap diagnostics snapshot.")
+
+        # 8. Post-seed integrity verification across TV1, TV2, TV3
+        async with AsyncSessionLocal() as vdb:
+            checks = {
+                "category_weight_sum": "SELECT SUM(weight_percent) FROM gradebook.course_gradebook_categories WHERE course_id = :c",
+                "final_grades": "SELECT COUNT(*) FROM gradebook.course_final_grades WHERE course_id = :c",
+                "published_grades": "SELECT COUNT(*) FROM gradebook.grades g JOIN gradebook.gradebook_columns gc ON gc.id = g.column_id WHERE gc.course_id = :c AND g.official_score IS NOT NULL",
+                "peer_reviews": "SELECT COUNT(*) FROM assessment.peer_reviews pr JOIN assessment.assignments a ON a.id = pr.assignment_id WHERE a.course_id = :c",
+                "question_los": "SELECT COUNT(*) FROM examination.question_learning_objectives",
+                "learning_modules": "SELECT COUNT(*) FROM learning.modules WHERE course_id = :c",
+                "document_chunks": "SELECT COUNT(*) FROM learning.document_chunks",
+                "socratic_turns": "SELECT COUNT(*) FROM learning.socratic_turns",
+                "class_diagnostics": "SELECT COUNT(*) FROM analytics.class_diagnostics WHERE course_id = :c",
+                "notifications": "SELECT COUNT(*) FROM system.user_notifications WHERE course_id = :c",
+            }
+            summary = {}
+            for name, sql in checks.items():
+                summary[name] = (await vdb.execute(text(sql), {"c": course.id})).scalar_one()
+            assert Decimal(str(summary["category_weight_sum"])) == Decimal("100.00"), summary
+            assert summary["final_grades"] == 5, summary
+            assert summary["published_grades"] >= 20, summary
+            assert summary["peer_reviews"] == 4, summary
+            assert summary["question_los"] == 5, summary
+            assert summary["learning_modules"] == 3, summary
+            assert summary["document_chunks"] == 3, summary
+            assert summary["socratic_turns"] == 9, summary
+            assert summary["class_diagnostics"] > 0, summary
+            assert summary["notifications"] >= 1, summary
+            print(f"Post-seed integrity verified: {summary}")
 
         print("Clean seed complete!")
         print("Accounts:")
