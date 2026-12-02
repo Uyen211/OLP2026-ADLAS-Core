@@ -3,11 +3,13 @@
 
 import React from "react";
 import {
+  Activity,
   Award,
   BarChart3,
   BookOpen,
   ClipboardCheck,
   FolderKanban,
+  Layers,
   LayoutDashboard,
   QrCode,
   Shield,
@@ -59,6 +61,12 @@ export function buildAppShellNavItems(
         icon: <BookOpen className="w-4 h-4" />,
       },
       {
+        label: "Học liệu & Bài giảng",
+        to: `${base}/materials`,
+        icon: <Layers className="w-4 h-4" />,
+        matchPrefixes: [`${base}/materials`],
+      },
+      {
         label: "Thành viên & Nhóm",
         to: `${base}/roster`,
         icon: <Users className="w-4 h-4" />,
@@ -85,6 +93,11 @@ export function buildAppShellNavItems(
         to: `${base}/gradebook`,
         icon: <Award className="w-4 h-4" />,
       },
+      {
+        label: "Chẩn đoán Sư phạm",
+        to: `${base}/heatmap`,
+        icon: <Activity className="w-4 h-4" />,
+      },
     ];
   }
 
@@ -93,6 +106,12 @@ export function buildAppShellNavItems(
       label: "Tổng quan & Đề cương",
       to: base,
       icon: <BookOpen className="w-4 h-4" />,
+    },
+    {
+      label: "Học liệu & Bài giảng",
+      to: `${base}/materials`,
+      icon: <Layers className="w-4 h-4" />,
+      matchPrefixes: [`${base}/materials`],
     },
     {
       label: "Điểm danh của tôi",

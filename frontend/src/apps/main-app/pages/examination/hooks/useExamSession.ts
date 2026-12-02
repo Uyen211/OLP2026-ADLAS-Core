@@ -3,8 +3,10 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useAuthStore } from "../../../../../stores/authStore";
 import { examinationService } from "../../../../../services/examinationService";
 import { ApiError } from "../../../../../services/httpClient";
+import { notifyExamState, rememberExamCourse } from "../../../../../stores/examGuard";
 import type {
   AttemptStartResponse,
   StudentAnswersMap, ViolationEventPayload,
@@ -20,6 +22,8 @@ export type SyncStatus = "idle" | "saving" | "saved" | "offline" | "error";
 
 export function useExamSession(courseId: string, quizId: string) {
   const navigate = useNavigate();
+  const user = useAuthStore((s) => s.me);
+  const actor = user?.id ?? null;
   const { quizInfo, activeSession, loadingGate, gateError, setGateError } = useExamGateLoader(quizId);
   const [passcodeInput, setPasscodeInput] = useState("");
   const [starting, setStarting] = useState(false);
@@ -196,6 +200,7 @@ export function useExamSession(courseId: string, quizId: string) {
       setCurrentIdx(0);
       setSyncStatus("saved");
       autoSubmittedRef.current = false;
+      if (actor && started.security_mode !== "PRACTICE") notifyExamState(actor, true);
 
       if (shouldPushLocalToServer) {
         showToast(
@@ -246,6 +251,10 @@ export function useExamSession(courseId: string, quizId: string) {
             ? "Hết thời gian làm bài! Hệ thống đã tự động nộp bài của bạn."
             : "Đã nộp bài thi thành công!"
         );
+        if (actor) {
+          rememberExamCourse(actor, courseId);
+          notifyExamState(actor);
+        }
         navigate(
           `/courses/${courseId}/exams/${quizId}/result?submissionId=${res.submission_id}`,
           { replace: true }
@@ -260,7 +269,7 @@ export function useExamSession(courseId: string, quizId: string) {
         setSubmitting(false);
       }
     },
-    [attempt, submitting, navigate, courseId, quizId]
+    [actor, attempt, submitting, navigate, courseId, quizId]
   );
 
   useExamOnlineSync({

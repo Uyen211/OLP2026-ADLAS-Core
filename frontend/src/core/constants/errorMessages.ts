@@ -74,6 +74,11 @@ export const ERROR_MESSAGES: Record<string, string> = {
   "E-VIEW-02": "Chỉ hỗ trợ xem trước tệp văn bản UTF-8 hoặc tài liệu PDF/DOCX/ảnh hợp lệ.",
   "E-VIEW-03": "Tệp quá lớn để xem trước trực tiếp (tối đa 512KB cho tệp văn bản).",
   "E-VIEW-404": "Không tìm thấy tệp minh chứng trong gói bài nộp.",
+  "E-LEARN-NOT-FOUND": "Không tìm thấy bài học hoặc học liệu yêu cầu.",
+  "E-LEARN-CIRCULAR": "Không thể thiết lập điều kiện tiên quyết vòng tròn giữa các bài học.",
+  "E-LEARN-QUOTA": "Tệp học liệu vượt quá dung lượng tối đa cho phép.",
+  "E-LEARN-FORMAT": "Định dạng tệp học liệu không được hỗ trợ.",
+  "E-LEARN-LOCKED": "Bài học đang tạm khóa, vui lòng hoàn thành điều kiện tiên quyết trước.",
   NETWORK_ERROR: "Không thể kết nối đến máy chủ. Vui lòng kiểm tra kết nối mạng và thử lại.",
   UNKNOWN_ERROR: "Đã xảy ra lỗi không xác định. Vui lòng thử lại sau.",
 };

@@ -6,11 +6,13 @@
 import React from "react";
 import { Link, useLocation } from "react-router-dom";
 import {
+  Activity,
   BookOpen,
   ChevronRight,
   ClipboardList,
   FolderTree,
   GraduationCap,
+  Layers,
   Users,
 } from "lucide-react";
 import { useAuthStore } from "../../../stores/authStore";
@@ -19,6 +21,8 @@ import type { CourseDetail } from "../../../types/course";
 
 export type CourseNavSegment =
   | "overview"
+  | "materials"
+  | "heatmap"
   | "assignments"
   | "exams"
   | "question-bank"
@@ -71,6 +75,20 @@ export const CourseSubNav: React.FC<CourseSubNavProps> = ({
       show: true,
     },
     {
+      id: "materials" as const,
+      label: "Học liệu & Bài giảng",
+      path: `/courses/${courseId}/materials`,
+      icon: Layers,
+      show: true,
+    },
+    {
+      id: "heatmap" as const,
+      label: "Chẩn đoán Sư phạm",
+      path: `/courses/${courseId}/heatmap`,
+      icon: Activity,
+      show: resolvedRole === "INSTRUCTOR",
+    },
+    {
       id: "assessments" as const,
       label: "Bài tập",
       path: `/courses/${courseId}?tab=assignments`,
@@ -110,6 +128,10 @@ export const CourseSubNav: React.FC<CourseSubNavProps> = ({
   const detectActiveId = (): string => {
     const p = location.pathname;
     const s = location.search;
+    if (p.includes("/heatmap")) return "heatmap";
+    if (p.includes("/materials") || s.includes("tab=materials") || s.includes("tutorMaterial")) {
+      return "materials";
+    }
     if (p.includes("/question-bank")) return "question-bank";
     if (p.includes("/roster") || p.includes("/groups")) return "roster";
     if (p.includes("/attendance")) return "attendance";

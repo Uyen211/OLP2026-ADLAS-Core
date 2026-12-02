@@ -13,6 +13,7 @@ import {
 import { useAuthStore } from "../../stores/authStore";
 import { useCourseContextStore } from "../../stores/courseContextStore";
 import { authService } from "../../services/authService";
+import { NotificationsButton } from "../../apps/main-app/layouts/NotificationsButton";
 import { buildAppShellNavItems, type NavItem } from "./appShellNav";
 
 export interface BreadcrumbItem {
@@ -71,8 +72,26 @@ export const AppShell: React.FC<AppShellProps> = ({
   );
 
   const isNavActive = (item: NavItem) => {
+    const isMaterialQuery =
+      Boolean(courseId) &&
+      location.pathname === `/courses/${courseId}` &&
+      (location.search.includes("tab=materials") || location.search.includes("tutorMaterial"));
+    const isAssignmentsQuery =
+      Boolean(courseId) &&
+      location.pathname === `/courses/${courseId}` &&
+      location.search.includes("tab=assignments");
+    if (courseId && item.to === `/courses/${courseId}/materials`) {
+      return isMaterialQuery || location.pathname.startsWith(item.to);
+    }
+    if (courseId && item.to === `/courses/${courseId}/assignments`) {
+      return (
+        isAssignmentsQuery ||
+        location.pathname.startsWith(item.to) ||
+        Boolean(item.matchPrefixes?.some((prefix) => location.pathname.startsWith(prefix)))
+      );
+    }
     if (courseId && item.to === `/courses/${courseId}`) {
-      return location.pathname === item.to;
+      return location.pathname === item.to && !isMaterialQuery && !isAssignmentsQuery;
     }
     if (location.pathname === item.to) return true;
     if (item.matchPrefixes) {
@@ -162,6 +181,7 @@ export const AppShell: React.FC<AppShellProps> = ({
             <Link
               key={item.to}
               to={item.to}
+              aria-current={active ? "page" : undefined}
               onClick={() => setMobileMenuOpen(false)}
               className={`relative flex items-center gap-3 px-3.5 py-2.5 rounded-[10px] text-sm font-semibold transition-colors duration-150 ${
                 active
@@ -278,6 +298,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            {me && <NotificationsButton />}
             <span className="hidden sm:inline-flex items-center px-2.5 py-1 rounded-full bg-[#EAF6FA] border border-[#7FBBDD]/60 text-xs font-semibold text-[#0F2236]">
               {isAdmin
                 ? "Quản trị viên"

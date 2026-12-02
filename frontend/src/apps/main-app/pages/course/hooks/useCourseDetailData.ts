@@ -14,7 +14,7 @@ import type { CourseDetail, CourseStatus, LOResponse } from "../../../../../type
 import type { QuestionBankResponse, QuestionResponse, QuizSummaryResponse } from "../../../../../types/examination";
 import { showToast } from "../../../components/Toast";
 
-export type DetailTab = "overview" | "assignments" | "roster";
+export type DetailTab = "overview" | "materials" | "assignments" | "roster";
 
 export const STATUS_CONFIRM_COPY: Record<CourseStatus, { title: string; desc: string }> = {
   PUBLISHED: {
@@ -53,9 +53,11 @@ export function useCourseDetailData(courseId: string) {
   const [loading, setLoading] = useState(true);
 
   const resolveTabFromUrl = useCallback((): DetailTab => {
+    if (location.pathname.endsWith("/materials")) return "materials";
     if (location.pathname.endsWith("/assignments")) return "assignments";
     if (location.pathname.endsWith("/roster")) return "roster";
     const tabParam = searchParams.get("tab");
+    if (tabParam === "materials" || searchParams.has("tutorMaterial")) return "materials";
     if (tabParam === "assignments" || tabParam === "roster") return tabParam;
     return "overview";
   }, [location.pathname, searchParams]);

@@ -6,10 +6,12 @@
 import React from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import {
+  Activity,
   BookOpen,
   Calendar,
   ClipboardList,
   FolderTree,
+  Layers,
   LayoutDashboard,
   Sparkles,
   User,
@@ -43,6 +45,25 @@ export const AppSidebar: React.FC = () => {
             location.pathname === `/courses/${currentCourseId}` &&
             !location.search.includes("tab="),
         },
+        {
+          label: "Học liệu & Bài giảng",
+          to: `/courses/${currentCourseId}/materials`,
+          icon: Layers,
+          active:
+            location.pathname.includes("/materials") ||
+            location.search.includes("tab=materials") ||
+            location.search.includes("tutorMaterial"),
+        },
+        ...(isInstructorInCourse
+          ? [
+              {
+                label: "Chẩn đoán Sư phạm",
+                to: `/courses/${currentCourseId}/heatmap`,
+                icon: Activity,
+                active: location.pathname.includes("/heatmap"),
+              },
+            ]
+          : []),
         {
           label: "Bài tập",
           to: `/courses/${currentCourseId}?tab=assignments`,

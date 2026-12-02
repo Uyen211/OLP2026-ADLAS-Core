@@ -27,7 +27,9 @@ import { CourseLoSection } from "./components/CourseLoSection";
 import { CourseSyllabusSection } from "./components/CourseSyllabusSection";
 import { STATUS_CONFIRM_COPY, useCourseDetailData } from "./hooks/useCourseDetailData";
 import { LoFormModal } from "./LoFormModal";
+import { StudentDashboard } from "./StudentDashboard";
 import { StudentRosterPage } from "./StudentRosterPage";
+import { CourseMaterialsTab } from "../learning/CourseMaterialsTab";
 
 const STATUS_BADGE: Record<CourseStatus, { label: string; className: string }> = {
   UNPUBLISHED: {
@@ -65,7 +67,7 @@ export const CourseDetailPage: React.FC = () => {
   const statusConfirmCopy = STATUS_CONFIRM_COPY;
 
   return (
-    <CourseWorkspaceLayout course={course} activeSegment={activeTab === "assignments" ? "assignments" : activeTab === "roster" ? "roster" : "overview"}>
+    <CourseWorkspaceLayout course={course} activeSegment={activeTab === "materials" ? "materials" : activeTab === "assignments" ? "assignments" : activeTab === "roster" ? "roster" : "overview"}>
       {loading ? (
         <div className="space-y-4">
           <div className="h-10 w-64 animate-pulse rounded-mm-btn bg-mm-divider" />
@@ -166,18 +168,30 @@ export const CourseDetailPage: React.FC = () => {
           )}
 
           {activeTab === "overview" && (
-            <CourseSyllabusSection
-              courseCode={course.course_code}
-              name={name}
-              credits={credits}
-              syllabusHtml={syllabusHtml}
+            <>
+              {course.my_role === "STUDENT" && <StudentDashboard key={course.id} courseId={course.id} />}
+              <CourseSyllabusSection
+                courseCode={course.course_code}
+                name={name}
+                credits={credits}
+                syllabusHtml={syllabusHtml}
+                canEdit={canEdit}
+                savingSyllabus={savingSyllabus}
+                onNameChange={setName}
+                onCreditsChange={setCredits}
+                onSyllabusChange={setSyllabusHtml}
+                onOpenImportTemplate={() => setImportTplOpen(true)}
+                onSubmit={(e) => void handleSaveSyllabus(e)}
+              />
+            </>
+          )}
+
+          {activeTab === "materials" && (
+            <CourseMaterialsTab
+              courseId={course.id}
               canEdit={canEdit}
-              savingSyllabus={savingSyllabus}
-              onNameChange={setName}
-              onCreditsChange={setCredits}
-              onSyllabusChange={setSyllabusHtml}
-              onOpenImportTemplate={() => setImportTplOpen(true)}
-              onSubmit={(e) => void handleSaveSyllabus(e)}
+              socraticRole={course.my_role}
+              availableLos={course.learning_objectives}
             />
           )}
 

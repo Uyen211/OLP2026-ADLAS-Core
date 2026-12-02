@@ -180,12 +180,13 @@ export interface RequestOptions {
   headers?: Record<string, string>;
   skipAuth?: boolean;
   skipAuthRefresh?: boolean;
+  signal?: AbortSignal;
 }
 
-export async function httpRequest<T>(
+export async function httpRawRequest(
   path: string,
   options: RequestOptions = {}
-): Promise<T> {
+): Promise<Response> {
   const url = path.startsWith("http")
     ? path
     : `${API_BASE_URL}${path.startsWith("/") ? path : `/${path}`}`;
@@ -223,8 +224,12 @@ export async function httpRequest<T>(
         method: options.method ?? "GET",
         headers,
         body: bodyPayload,
+        signal: options.signal,
       });
-    } catch {
+    } catch (err) {
+      if (options.signal?.aborted || (err instanceof DOMException && err.name === "AbortError")) {
+        throw err;
+      }
       throw new ApiError({
         status: 0,
         code: "NETWORK_ERROR",
@@ -251,6 +256,15 @@ export async function httpRequest<T>(
     throw await parseErrorResponse(response);
   }
 
+  return response;
+}
+
+export async function httpRequest<T>(
+  path: string,
+  options: RequestOptions = {}
+): Promise<T> {
+  const response = await httpRawRequest(path, options);
+
   if (response.status === 204) {
     return undefined as T;
   }
@@ -261,6 +275,15 @@ export async function httpRequest<T>(
   }
 
   return (await response.text()) as unknown as T;
+}
+
+export async function httpFetchBlob(
+  path: string
+): Promise<{ blob: Blob; contentType: string }> {
+  const response = await httpRawRequest(path, { method: "GET" });
+  const blob = await response.blob();
+  const contentType = response.headers.get("content-type") ?? "";
+  return { blob, contentType };
 }
 
 export async function httpDownloadBlob(path: string, filename: string): Promise<void> {

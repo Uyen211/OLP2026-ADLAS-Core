@@ -7,6 +7,8 @@ export {
   API_BASE_URL,
   ApiError,
   httpDownloadBlob,
+  httpFetchBlob,
+  httpRawRequest,
   httpRequest,
   registerAuthSessionBridge,
   type RequestOptions,

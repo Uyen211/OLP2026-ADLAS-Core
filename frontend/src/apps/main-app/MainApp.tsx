@@ -7,6 +7,7 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import { authService } from "../../services/authService";
 import { useAuthStore } from "../../stores/authStore";
 import { ToastContainer } from "./components/Toast";
+import { TutorWidget } from "./components/TutorWidget";
 
 const ForgotPasswordPage = React.lazy(() =>
   import("./pages/auth/ForgotPasswordPage").then((m) => ({ default: m.ForgotPasswordPage }))
@@ -90,6 +91,9 @@ const MyGradesPage = React.lazy(() =>
 const GradeReportPage = React.lazy(() =>
   import("./pages/reports/GradeReportPage").then((m) => ({ default: m.GradeReportPage }))
 );
+const ClassHeatmapPage = React.lazy(() =>
+  import("./pages/analytics/ClassHeatmapPage").then((m) => ({ default: m.ClassHeatmapPage }))
+);
 
 const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const accessToken = useAuthStore((s) => s.accessToken);
@@ -118,6 +122,7 @@ export const MainApp: React.FC = () => {
   return (
     <div className="min-h-screen bg-[#F5FBFD] text-[#0F2236]">
       <ToastContainer />
+      <TutorWidget />
       <React.Suspense
         fallback={
           <div role="status" className="min-h-screen grid place-items-center text-sm text-[#4A5F75]">
@@ -134,6 +139,8 @@ export const MainApp: React.FC = () => {
           <Route path="/profile" element={<ProtectedRoute><ProfileSettingsPage /></ProtectedRoute>} />
           <Route path="/courses" element={<ProtectedRoute><CourseListPage /></ProtectedRoute>} />
           <Route path="/courses/:courseId" element={<ProtectedRoute><CourseDetailPage /></ProtectedRoute>} />
+          <Route path="/courses/:courseId/materials" element={<ProtectedRoute><CourseDetailPage /></ProtectedRoute>} />
+          <Route path="/courses/:courseId/heatmap" element={<ProtectedRoute><ClassHeatmapPage /></ProtectedRoute>} />
           <Route path="/courses/:courseId/assignments" element={<ProtectedRoute><CourseDetailPage /></ProtectedRoute>} />
           <Route path="/courses/:courseId/roster" element={<ProtectedRoute><StudentRosterPage /></ProtectedRoute>} />
           <Route path="/courses/:courseId/attendance" element={<ProtectedRoute><AttendancePage /></ProtectedRoute>} />
