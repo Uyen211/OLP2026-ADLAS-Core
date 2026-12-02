@@ -127,3 +127,13 @@ There are no destructive down migrations for scripts 16–17 or 20–24. If depl
 - Commit Convention: Conventional Commits (`feat`, `fix`, `docs`, `refactor`, `test`, `chore`).
 - Documentation Style: Academic engineering standard without emojis or informal icons.
 - License Compliance: Every source file contains standard copyright and license headers.
+
+---
+
+## License
+
+This project (**ADLAS**) is released as Free and Open Source Software under the **MIT License** (an OSI-approved permissive open-source license) to encourage unrestricted educational use, study, modification, redistribution, and community collaboration.
+
+- Full license text: [LICENSE](./LICENSE)
+- Third-party open-source notices and font asset attributions (including SIL OFL-1.1 fonts): [docs/THIRD_PARTY_NOTICES.md](./docs/THIRD_PARTY_NOTICES.md)
+
