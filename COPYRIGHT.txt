@@ -86,8 +86,8 @@ repomix                             0.2.43         MIT                  Reposito
 kong                                3.9            Apache-2.0           Open-source API Gateway for edge routing                         https://github.com/Kong/kong
 pgvector/pgvector                   pg16           PostgreSQL           PostgreSQL 16 with pgvector similarity search extension          https://github.com/pgvector/pgvector
 supabase/gotrue                     v2.158.1       MIT                  Open-source JWT and TOTP authentication service                  https://github.com/supabase/auth
-supabase/studio                     20250217-d77d0a6  Apache-2.0        Database management web UI                                       https://github.com/supabase/supabase
-zenko/cloudserver                   8.7.0          Apache-2.0           S3-compatible object storage (replaces MinIO AGPL)               https://github.com/scality/cloudserver
+supabase/studio                     2026.11.30-sha-2135b29  Apache-2.0   Database management web UI                                       https://github.com/supabase/supabase
+zenko/cloudserver                   latest-7.10.19 Apache-2.0           S3-compatible object storage (replaces MinIO AGPL)               https://github.com/scality/cloudserver
 
 DATA & FONT ASSETS:
 Name                                Version        License              Description                                                      Url

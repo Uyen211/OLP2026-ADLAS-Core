@@ -91,7 +91,7 @@ services:
 
   # Tier 1: Supabase Studio Management Web UI (Port 54323)
   studio:
-    image: supabase/studio:20250217-d77d0a6
+    image: supabase/studio:2026.11.30-sha-2135b29
     container_name: adlas-studio
     restart: unless-stopped
     depends_on:
@@ -113,7 +113,7 @@ services:
 
   # Tier 1: S3-Compatible Object Storage (Zenko CloudServer - Apache-2.0)
   storage:
-    image: zenko/cloudserver:8.7.0
+    image: zenko/cloudserver:latest-7.10.19
     container_name: adlas-storage
     restart: unless-stopped
     environment:

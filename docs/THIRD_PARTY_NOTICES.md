@@ -103,8 +103,8 @@ This project strictly adheres to **OSI-approved open-source licensing** (zero pr
 | 1 | `kong` | `3.9` | `Apache-2.0` | API Gateway mã nguồn mở điều phối định tuyến & bảo mật dịch vụ — [GitHub](https://github.com/Kong/kong) |
 | 2 | `pgvector/pgvector` | `pg16` | `PostgreSQL` | PostgreSQL 16 tích hợp phần mở rộng tìm kiếm vector `pgvector` — [GitHub](https://github.com/pgvector/pgvector) |
 | 3 | `supabase/gotrue` | `v2.158.1` | `MIT` | Dịch vụ xác thực người dùng JWT / TOTP mã nguồn mở — [GitHub](https://github.com/supabase/auth) |
-| 4 | `supabase/studio` | `20250217-d77d0a6` | `Apache-2.0` | Giao diện quản trị cơ sở dữ liệu Supabase Studio — [GitHub](https://github.com/supabase/supabase) |
-| 5 | `zenko/cloudserver` | `8.7.0` | `Apache-2.0` | Dịch vụ lưu trữ đối tượng tương thích S3 (thay thế hoàn toàn MinIO AGPL) — [GitHub](https://github.com/scality/cloudserver) |
+| 4 | `supabase/studio` | `2026.11.30-sha-2135b29` | `Apache-2.0` | Giao diện quản trị cơ sở dữ liệu Supabase Studio — [GitHub](https://github.com/supabase/supabase) |
+| 5 | `zenko/cloudserver` | `latest-7.10.19` | `Apache-2.0` | Dịch vụ lưu trữ đối tượng tương thích S3 (thay thế hoàn toàn MinIO AGPL) — [GitHub](https://github.com/scality/cloudserver) |
 | 6 | `python` | `3.11-slim` | `PSF-2.0` | Base image runtime Python 3.11 cho Backend — [GitHub](https://github.com/python/cpython) |
 | 7 | `node` | `22-alpine` / `20-alpine` | `MIT` | Base image runtime Node.js cho Frontend & Repomix — [GitHub](https://github.com/nodejs/node) |
 | 8 | `nginx` | `alpine` | `BSD-2-Clause` | Web server tĩnh phục vụ bản build React SPA cho Frontend — [GitHub](https://github.com/nginx/nginx) |

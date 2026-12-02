@@ -45,7 +45,7 @@ ADLAS is an open-source educational platform designed to address academic integr
 
 - Kong API Gateway 3.9 (declarative routing)
 - Supabase GoTrue `v2.158.1` (JWT/TOTP auth) & Supabase Studio
-- Zenko CloudServer 8.7.0 (S3-compatible object storage)
+- Zenko CloudServer `latest-7.10.19` (S3-compatible object storage)
 - Node.js 20+ & Repomix 0.2.43 (repository AST packer microservice)
 
 ---
