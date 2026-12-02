@@ -1,0 +1,97 @@
+﻿/* Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track */
+/* SPDX-License-Identifier: MIT */
+
+import { httpRequest } from "../httpClient";
+import type {
+  ActiveSessionResponse,
+  AttemptResultResponse,
+  AttemptReviewSummaryResponse,
+  AttemptStartRequest,
+  AttemptStartResponse,
+  AutosaveRequest,
+  AutosaveResponse,
+  FinalizeReviewRequest,
+  ForceStopAttemptResponse,
+  SubmitAttemptRequest,
+  SubmitAttemptResponse,
+  ViolationRecordRequest,
+  ViolationRecordResponse,
+} from "../../types/examination";
+
+export const examinationAttemptService = {
+  startOrResumeAttempt(
+    quizId: string,
+    payload: AttemptStartRequest = {}
+  ): Promise<AttemptStartResponse> {
+    return httpRequest<AttemptStartResponse>(
+      `/examinations/quizzes/${quizId}/attempts/start`,
+      { method: "POST", body: payload }
+    );
+  },
+
+  autosaveAttempt(
+    submissionId: string,
+    payload: AutosaveRequest
+  ): Promise<AutosaveResponse> {
+    return httpRequest<AutosaveResponse>(
+      `/examinations/attempts/${submissionId}/autosave`,
+      { method: "POST", body: payload }
+    );
+  },
+
+  submitAttempt(
+    submissionId: string,
+    payload?: SubmitAttemptRequest
+  ): Promise<SubmitAttemptResponse> {
+    return httpRequest<SubmitAttemptResponse>(
+      `/examinations/attempts/${submissionId}/submit`,
+      { method: "POST", body: payload ?? {} }
+    );
+  },
+
+  getActiveSession(quizId: string): Promise<ActiveSessionResponse> {
+    return httpRequest<ActiveSessionResponse>(
+      `/examinations/quizzes/${quizId}/active-session`
+    );
+  },
+
+  getAttemptResult(submissionId: string): Promise<AttemptResultResponse> {
+    return httpRequest<AttemptResultResponse>(
+      `/examinations/attempts/${submissionId}/result`
+    );
+  },
+
+  recordViolation(
+    submissionId: string,
+    payload: ViolationRecordRequest
+  ): Promise<ViolationRecordResponse> {
+    return httpRequest<ViolationRecordResponse>(
+      `/examinations/attempts/${submissionId}/violations`,
+      { method: "POST", body: payload }
+    );
+  },
+
+  listQuizAttempts(quizId: string, flaggedOnly?: boolean): Promise<AttemptReviewSummaryResponse[]> {
+    const qs = flaggedOnly ? "?flagged_only=true" : "";
+    return httpRequest<AttemptReviewSummaryResponse[]>(
+      `/examinations/quizzes/${quizId}/attempts${qs}`
+    );
+  },
+
+  forceStopAttempt(submissionId: string, reason: string): Promise<ForceStopAttemptResponse> {
+    return httpRequest<ForceStopAttemptResponse>(
+      `/examinations/attempts/${submissionId}/force-stop`,
+      { method: "POST", body: { reason } }
+    );
+  },
+
+  finalizeAttemptReview(
+    submissionId: string,
+    payload: FinalizeReviewRequest
+  ): Promise<AttemptReviewSummaryResponse> {
+    return httpRequest<AttemptReviewSummaryResponse>(
+      `/examinations/attempts/${submissionId}/finalize-review`,
+      { method: "POST", body: payload }
+    );
+  },
+};

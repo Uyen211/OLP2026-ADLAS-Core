@@ -3,40 +3,40 @@
  * SPDX-License-Identifier: MIT
  */
 
-/* MiniMax Design System tokens scoped strictly to .mm-root so Admin Console styles stay untouched */
+/* Harmonized Theme tokens for edu-frontend-design (Crisp Sky & Solar Academy) */
 .mm-root {
   --mm-bg: #ffffff;
-  --mm-btn-secondary: #f0f0f0;
-  --mm-divider: #f2f3f5;
-  --mm-border: #e5e7eb;
-  --mm-success-bg: #e8ffea;
+  --mm-btn-secondary: #f5fbfd;
+  --mm-divider: rgba(15, 34, 54, 0.08);
+  --mm-border: rgba(15, 34, 54, 0.12);
+  --mm-success-bg: #ecfdf5;
   --mm-success: #15803d;
-  --mm-dark: #181e25;
+  --mm-dark: #0f2236;
 
-  --mm-blue-primary: #1456f0;
-  --mm-blue-sky: #3daeff;
-  --mm-blue-light: #bfdbfe;
-  --mm-blue-400: #60a5fa;
-  --mm-blue-500: #3b82f6;
-  --mm-blue-hover: #2563eb;
-  --mm-blue-active: #1d4ed8;
-  --mm-blue-deep: #17437d;
+  --mm-blue-primary: #0f2236;
+  --mm-blue-sky: #7fbbdd;
+  --mm-blue-light: #c4e9f2;
+  --mm-blue-400: #7fbbdd;
+  --mm-blue-500: #0f2236;
+  --mm-blue-hover: #1a334d;
+  --mm-blue-active: #091522;
+  --mm-blue-deep: #091522;
 
-  --mm-text: #222222;
-  --mm-heading: #18181b;
-  --mm-text-secondary: #45515e;
-  --mm-text-muted: #8e8e93;
-  --mm-text-helper: #5f5f5f;
+  --mm-text: #0f2236;
+  --mm-heading: #0f2236;
+  --mm-text-secondary: #4a5f75;
+  --mm-text-muted: #7a8b9e;
+  --mm-text-helper: #4a5f75;
 
-  --mm-danger: #d92d20;
+  --mm-danger: #b91c1c;
   --mm-danger-bg: #fef2f2;
-  --mm-warning-bg: #fff7e6;
-  --mm-warning: #b54708;
+  --mm-warning-bg: #fffbeb;
+  --mm-warning: #f58b05;
 
-  --mm-shadow-standard: 0 4px 6px rgba(0, 0, 0, 0.08);
-  --mm-shadow-ambient: 0 0 22.576px rgba(0, 0, 0, 0.08);
-  --mm-shadow-brand: 0 0 15px rgba(44, 30, 116, 0.16);
-  --mm-shadow-elevated: 0 12px 16px -4px rgba(36, 36, 36, 0.08);
+  --mm-shadow-standard: 0 1px 3px rgba(15, 34, 54, 0.06);
+  --mm-shadow-ambient: 0 4px 20px -2px rgba(15, 34, 54, 0.08);
+  --mm-shadow-brand: 0 8px 24px rgba(127, 187, 221, 0.2);
+  --mm-shadow-elevated: 0 10px 25px -5px rgba(15, 34, 54, 0.12);
 
   background-color: var(--mm-bg);
   color: var(--mm-text);
@@ -46,7 +46,7 @@
 }
 
 .mm-root .mm-logo-dot {
-  background-color: #ea5ec1;
+  background-color: #f58b05;
 }
 
 .mm-root .mm-hero-title {

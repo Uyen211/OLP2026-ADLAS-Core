@@ -1,9 +1,43 @@
 # Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
 # SPDX-License-Identifier: MIT
 
+from datetime import datetime
 import uuid
 from typing import List, Literal, Optional
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, EmailStr, Field, field_validator
+
+
+class RegisterRequest(BaseModel):
+    """User self-registration payload (T2-P-M1-01)."""
+
+    email: EmailStr = Field(..., max_length=150)
+    password: str = Field(..., min_length=8, max_length=128)
+    full_name: str = Field(..., min_length=2, max_length=150)
+    user_code: Optional[str] = Field(default=None, max_length=50)
+    role: Literal["STUDENT", "INSTRUCTOR"] = "STUDENT"
+
+    @field_validator("password")
+    @classmethod
+    def validate_password_strength(cls, value: str) -> str:
+        if len(value) < 8:
+            raise ValueError("Mat khau phai co it nhat 8 ky tu.")
+        has_upper = any(c.isupper() for c in value)
+        has_lower = any(c.islower() for c in value)
+        has_digit = any(c.isdigit() for c in value)
+        if not (has_upper and has_lower and has_digit):
+            raise ValueError("Mat khau phai chua ca chu hoa, chu thuong va chu so.")
+        return value
+
+
+class RegisterResponse(BaseModel):
+    """User self-registration response (T2-P-M1-01)."""
+
+    id: uuid.UUID
+    email: str
+    full_name: str
+    role: str
+    status: str
+    created_at: datetime
 
 
 class CourseRoleClaim(BaseModel):
@@ -24,9 +58,17 @@ class MeResponse(BaseModel):
     full_name: str
     avatar_url: Optional[str] = None
     system_role: str
-    mfa_enabled: bool = False
     course_roles: List[CourseRoleClaim] = Field(default_factory=list)
     landing: Literal["ADMIN_CONSOLE", "TEACHING", "LEARNING"]
+    force_password_change: bool = False
+
+
+class UpdateProfileRequest(BaseModel):
+    """Payload to update personal profile information (T2-P-M1-01 A-2)."""
+
+    full_name: Optional[str] = Field(None, min_length=2, max_length=150)
+    user_code: Optional[str] = Field(None, max_length=50)
+    avatar_url: Optional[str] = Field(None, max_length=500)
 
 
 class LoginRequest(BaseModel):
@@ -46,22 +88,13 @@ class LoginRequest(BaseModel):
 
 
 class LoginResponse(BaseModel):
-    """Response from POST /api/v1/auth/login (direct session or MFA step)."""
+    """Response from POST /api/v1/auth/login."""
 
-    requires_mfa: bool
-    mfa_token: Optional[str] = None
     access_token: Optional[str] = None
     refresh_token: Optional[str] = None
     token_type: str = "bearer"
     expires_in: int = 0
     user: Optional[MeResponse] = None
-
-
-class MfaVerifyRequest(BaseModel):
-    """Step-2 MFA verification payload."""
-
-    mfa_token: str = Field(..., min_length=1)
-    code: str = Field(..., pattern=r"^\d{6}$")
 
 
 class TokenResponse(BaseModel):
@@ -78,19 +111,6 @@ class RefreshRequest(BaseModel):
     """Token refresh payload."""
 
     refresh_token: str = Field(..., min_length=1)
-
-
-class MfaSetupResponse(BaseModel):
-    """TOTP enrollment payload containing Base32 secret and otpauth URI."""
-
-    secret: str
-    otpauth_uri: str
-
-
-class MfaCodeRequest(BaseModel):
-    """6-digit TOTP confirmation payload for enabling or disabling MFA."""
-
-    code: str = Field(..., pattern=r"^\d{6}$")
 
 
 class ForgotPasswordRequest(BaseModel):
@@ -119,3 +139,9 @@ class ResetPasswordRequest(BaseModel):
     token: str = Field(..., min_length=1)
     new_password: str = Field(..., min_length=1, max_length=128)
     confirm_password: str = Field(..., min_length=1, max_length=128)
+
+
+class FirstPasswordChangeRequest(BaseModel):
+    current_password: str = Field(..., min_length=1, max_length=128)
+    new_password: str = Field(..., min_length=8, max_length=128)
+    confirm_password: str = Field(..., min_length=8, max_length=128)

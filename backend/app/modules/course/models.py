@@ -44,6 +44,8 @@ class Course(Base):
     end_date = Column(Date, nullable=False)
     syllabus_text = Column(Text, nullable=True)
     join_code = Column(String(10), unique=True, nullable=True)
+    join_code_hash = Column(String(128), nullable=True, index=True)
+    join_code_expires_at = Column(DateTime(timezone=True), nullable=True)
     is_enrollment_open = Column(Boolean, nullable=False, default=True)
     is_template = Column(Boolean, nullable=False, default=False)
     status = Column(String(30), nullable=False, default="UNPUBLISHED")

@@ -3,13 +3,14 @@
 
 """Unit tests for Viva Sandbox examination sessions, paste-lock, blur bẫy, and word counts."""
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from unittest.mock import AsyncMock, MagicMock
 import uuid
 import pytest
 from app.modules.assessment.exceptions import (
     VivaAnswerWordCountException,
     VivaSessionPreparingException,
+    VivaTimeoutNotReachedException,
 )
 from app.modules.assessment.models import AssignmentSubmission, VivaTranscript
 from app.modules.assessment.schemas import VivaAnswerSubmitRequest, VivaTimeoutRequest
@@ -47,6 +48,7 @@ async def test_viva_start_session_duration_calculation():
     mock_transcript.submission = mock_sub
 
     db = AsyncMock()
+    db.scalar = AsyncMock(return_value=None)
     mock_res = MagicMock()
     mock_res.scalar_one_or_none.return_value = mock_transcript
     db.execute.return_value = mock_res
@@ -78,6 +80,7 @@ async def test_viva_answer_enforces_minimum_50_words():
     mock_transcript.submission = mock_sub
 
     db = AsyncMock()
+    db.scalar = AsyncMock(return_value=None)
     mock_res = MagicMock()
     mock_res.scalar_one_or_none.return_value = mock_transcript
     db.execute.return_value = mock_res
@@ -116,6 +119,7 @@ async def test_viva_sequential_answers_and_final_completion():
     mock_transcript.submission = mock_sub
 
     db = AsyncMock()
+    db.scalar = AsyncMock(return_value=None)
     mock_res = MagicMock()
     mock_res.scalar_one_or_none.return_value = mock_transcript
     db.execute.return_value = mock_res
@@ -133,6 +137,16 @@ async def test_viva_sequential_answers_and_final_completion():
     assert res_1.next_question.id == "q2"
     assert mock_transcript.questions_answers["current_index"] == 2
 
+    # An exact retry returns the same progression without duplicating or advancing evidence.
+    replay = await service.submit_answer(
+        db=db,
+        submission_id=submission_id,
+        user_id=user_id,
+        payload=VivaAnswerSubmitRequest(question_id="q1", answer_text=valid_answer),
+    )
+    assert replay.next_question.id == "q2"
+    assert len(mock_transcript.questions_answers["answers"]) == 1
+
     # 2. Submit answer for Question 2 -> Final question! Should complete session
     res_2 = await service.submit_answer(
         db=db,
@@ -144,6 +158,27 @@ async def test_viva_sequential_answers_and_final_completion():
     assert res_2.next_question is None
     assert mock_transcript.status == "COMPLETED"
     assert mock_sub.status == "VIVA_COMPLETED"
+    assert mock_transcript.sealed_at is not None
+    assert len(mock_transcript.evidence_checksum) == 64
+
+    # A duplicate final request is acknowledged but cannot rewrite the sealed transcript.
+    replay_final = await service.submit_answer(
+        db=db,
+        submission_id=submission_id,
+        user_id=user_id,
+        payload=VivaAnswerSubmitRequest(question_id="q2", answer_text=valid_answer),
+    )
+    assert replay_final.is_completed is True
+    assert len(mock_transcript.evidence_checksum) == 64
+    recorded_after_seal = await service.record_security_violation(
+        db=db,
+        submission_id=submission_id,
+        user_id=user_id,
+        violation_type="WINDOW_BLUR",
+        details={},
+    )
+    assert recorded_after_seal is False
+    assert len(mock_transcript.violation_logs) == 0
 
 
 @pytest.mark.asyncio
@@ -164,6 +199,7 @@ async def test_viva_record_security_violations():
     mock_transcript.submission = mock_sub
 
     db = AsyncMock()
+    db.scalar = AsyncMock(return_value=None)
     mock_res = MagicMock()
     mock_res.scalar_one_or_none.return_value = mock_transcript
     db.execute.return_value = mock_res
@@ -191,6 +227,7 @@ async def test_viva_record_security_violations():
     assert len(mock_transcript.violation_logs) == 2
     assert mock_transcript.violation_logs[0]["type"] == "PASTE_ATTEMPT"
     assert mock_transcript.violation_logs[1]["type"] == "WINDOW_BLUR"
+    assert [log["sequence"] for log in mock_transcript.violation_logs] == [1, 2]
 
 
 @pytest.mark.asyncio
@@ -203,14 +240,16 @@ async def test_viva_preparing_raises_409_and_timeout_seals_session():
     mock_transcript = VivaTranscript(
         id=uuid.uuid4(),
         submission_id=submission_id,
-        questions_answers={"total_questions": 3, "current_index": 1, "questions": [], "answers": {}},
+        questions_answers={"total_questions": 3, "current_index": 1, "questions": [{"id": "q1"}], "answers": {}},
         violation_logs=[],
-        started_at=datetime.now(timezone.utc),
+        started_at=datetime.now(timezone.utc) - timedelta(seconds=901),
+        duration_seconds=900,
         status="PREPARING"
     )
     mock_transcript.submission = mock_sub
 
     db = AsyncMock()
+    db.scalar = AsyncMock(return_value=None)
     mock_res = MagicMock()
     mock_res.scalar_one_or_none.return_value = mock_transcript
     db.execute.return_value = mock_res
@@ -230,3 +269,31 @@ async def test_viva_preparing_raises_409_and_timeout_seals_session():
     assert mock_transcript.status == "TIMEOUT"
     assert mock_sub.status == "VIVA_COMPLETED"
     assert mock_transcript.questions_answers["answers"]["q1"]["auto_saved_on_timeout"] is True
+    assert mock_transcript.sealed_at is not None
+    assert len(mock_transcript.evidence_checksum) == 64
+
+
+@pytest.mark.asyncio
+async def test_viva_timeout_endpoint_cannot_seal_before_server_deadline():
+    service = VivaSandboxService()
+    user_id = uuid.uuid4()
+    submission_id = uuid.uuid4()
+    transcript = VivaTranscript(
+        id=uuid.uuid4(),
+        submission_id=submission_id,
+        questions_answers={"total_questions": 1, "current_index": 1, "questions": [{"id": "q1"}], "answers": {}},
+        violation_logs=[],
+        started_at=datetime.now(timezone.utc),
+        duration_seconds=300,
+        status="IN_PROGRESS",
+    )
+    transcript.submission = AssignmentSubmission(id=submission_id, user_id=user_id, status="IN_VIVA")
+    db = AsyncMock()
+    db.scalar = AsyncMock(return_value=None)
+    result = MagicMock()
+    result.scalar_one_or_none.return_value = transcript
+    db.execute.return_value = result
+
+    with pytest.raises(VivaTimeoutNotReachedException):
+        await service.timeout_session(db, submission_id, user_id)
+    assert transcript.sealed_at is None

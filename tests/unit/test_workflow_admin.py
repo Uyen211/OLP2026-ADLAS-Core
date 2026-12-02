@@ -1,10 +1,12 @@
 # Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
 # SPDX-License-Identifier: MIT
 
+from datetime import datetime, timezone
+from types import SimpleNamespace
 import uuid
 import pytest
 from unittest.mock import AsyncMock, MagicMock
-from app.modules.system.models import User
+from app.modules.system.models import OutboxEvent, User
 from app.modules.system.workflow_service import WorkflowAdminService
 
 
@@ -13,116 +15,123 @@ def mock_db_session():
     session = AsyncMock()
     session.add = MagicMock()
     session.commit = AsyncMock()
-    session.delete = AsyncMock()
-
-    # Mock default execute result
-    mock_result = MagicMock()
-    mock_result.scalar_one_or_none.return_value = None
-    mock_result.scalars.return_value.all.return_value = []
-    mock_result.scalar.return_value = 0
-    session.execute.return_value = mock_result
-
+    session.flush = AsyncMock()
+    session.get = AsyncMock()
+    result = MagicMock()
+    result.scalar_one_or_none.return_value = None
+    result.scalars.return_value.all.return_value = []
+    result.scalar.return_value = 0
+    result.all.return_value = []
+    session.execute.return_value = result
     return session
 
 
 @pytest.fixture
 def mock_admin_user():
     return User(
-        id=uuid.UUID("00000000-0000-0000-0000-000000000001"),
-        email="admin@adlas.edu.vn",
-        user_code="SYSADMIN",
-        full_name="Platform System Administrator",
-        password_hash="system_managed",
-        system_role="ADMIN",
-        is_active=True,
+        id=uuid.uuid4(), email="admin@adlas.edu.vn", user_code="SYSADMIN",
+        full_name="Platform System Administrator", password_hash="system_managed",
+        system_role="ADMIN", is_active=True,
     )
 
 
 @pytest.mark.asyncio
-async def test_get_outbox_events_zero_loss(mock_db_session):
-    service = WorkflowAdminService(mock_db_session)
-    events = await service.get_outbox_events(limit=10)
-
-    assert len(events) >= 1
-    for ev in events:
-        assert ev.event_type in ["STUDENT_SUBMITTED", "VIVA_SANDBOX_COMPLETED", "GRADEBOOK_LOCKED"]
-        assert ev.aggregate_type is not None
-        assert isinstance(ev.payload, dict)
-        assert ev.created_at is not None
+async def test_outbox_events_are_empty_when_database_has_none(mock_db_session):
+    events = await WorkflowAdminService(mock_db_session).get_outbox_events(limit=10)
+    assert events == []
 
 
 @pytest.mark.asyncio
-async def test_get_active_background_tasks(mock_db_session):
-    service = WorkflowAdminService(mock_db_session)
-    tasks = await service.get_active_tasks()
+async def test_task_summary_uses_persisted_event_statuses(mock_db_session):
+    now = datetime.now(timezone.utc)
+    result = MagicMock()
+    result.all.return_value = [
+        ("assessment.assignment_submitted", "PENDING", 2, 3, now),
+        ("assessment.assignment_submitted", "FAILED", 1, 4, None),
+        ("assessment.viva_member_completed", "PROCESSING", 1, 0, now),
+    ]
+    mock_db_session.execute.return_value = result
 
-    assert len(tasks) >= 3
-    categories = {t.category for t in tasks}
-    assert "AI_EXTRACTION" in categories
-    assert "RUBRIC_CALCULATION" in categories
-
-    for t in tasks:
-        assert 0 <= t.progress_pct <= 100
-        assert t.eta_seconds >= 0
-        assert t.status == "RUNNING"
-
-
-@pytest.mark.asyncio
-async def test_dead_letter_queue_and_retry(mock_db_session, mock_admin_user):
-    service = WorkflowAdminService(mock_db_session)
-
-    # 1. Fetch DLQ
-    dlq_items = await service.get_dlq_events()
-    assert len(dlq_items) >= 1
-    target = dlq_items[0]
-    assert target.retry_attempts == 3
-    assert target.status in ["DEAD_LETTER", "RETRYING", "RESOLVED"]
-
-    # 2. Retry event
-    retry_res = await service.retry_dlq_event(target.id, mock_admin_user)
-    assert retry_res.dlq_id == target.id
-    assert retry_res.status == "RESOLVED"
-    assert mock_db_session.add.called
-    assert mock_db_session.commit.called
+    summaries = await WorkflowAdminService(mock_db_session).get_active_tasks()
+    by_type = {item.event_type: item for item in summaries}
+    assert by_type["assessment.assignment_submitted"].pending_count == 2
+    assert by_type["assessment.assignment_submitted"].failed_count == 1
+    assert by_type["assessment.assignment_submitted"].retry_count == 7
+    assert by_type["assessment.viva_member_completed"].processing_count == 1
 
 
 @pytest.mark.asyncio
-async def test_dead_letter_queue_discard(mock_db_session, mock_admin_user):
-    service = WorkflowAdminService(mock_db_session)
-    fake_id = uuid.uuid4()
-
-    await service.discard_dlq_event(fake_id, mock_admin_user)
-    assert mock_db_session.add.called
-    assert mock_db_session.commit.called
+async def test_dlq_is_empty_instead_of_synthetic(mock_db_session):
+    items = await WorkflowAdminService(mock_db_session).get_dlq_events()
+    assert items == []
 
 
 @pytest.mark.asyncio
-async def test_core_infrastructure_health_probes(mock_db_session):
-    service = WorkflowAdminService(mock_db_session)
-    health_list = await service.get_core_infrastructure_health()
+async def test_health_probe_persists_measured_dependencies(mock_db_session, monkeypatch):
+    class FakeResponse:
+        status_code = 200
 
-    assert len(health_list) == 6
-    component_ids = {c.component_id for c in health_list}
-    expected_components = {
-        "kong-gateway",
-        "postgres-db",
-        "gotrue-auth",
-        "s3-storage",
-        "gemini-ai-adapter",
-        "inprocess-event-bus",
+    class FakeClient:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_args):
+            return None
+
+        async def get(self, _url):
+            return FakeResponse()
+
+    monkeypatch.setattr("app.modules.system.workflow_service.httpx.AsyncClient", lambda **_kwargs: FakeClient())
+    monkeypatch.setenv("GEMINI_API_KEY", "configured-for-test")
+    health = await WorkflowAdminService(mock_db_session).get_core_infrastructure_health()
+    assert {item.component_id for item in health} == {
+        "application-api", "postgres-db", "gotrue-auth", "kong-gateway", "object-storage", "ai-provider",
     }
-    assert component_ids == expected_components
+    assert all(item.status == "HEALTHY" for item in health)
+    assert all(item.threshold_ms > 0 and item.stale_after_seconds > 0 for item in health)
+    assert mock_db_session.execute.await_count >= 13
 
-    for c in health_list:
-        assert c.status in ["HEALTHY", "DEGRADED", "UNHEALTHY"]
-        assert c.latency_ms >= 0
+
+@pytest.mark.asyncio
+async def test_health_probe_marks_unconfigured_ai_as_unknown(mock_db_session, monkeypatch):
+    class FakeResponse:
+        status_code = 200
+
+    class FakeClient:
+        async def __aenter__(self): return self
+        async def __aexit__(self, *_args): return None
+        async def get(self, _url): return FakeResponse()
+
+    monkeypatch.setattr("app.modules.system.workflow_service.httpx.AsyncClient", lambda **_kwargs: FakeClient())
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    health = await WorkflowAdminService(mock_db_session).get_core_infrastructure_health()
+    ai = next(item for item in health if item.component_id == "ai-provider")
+    assert ai.status == "UNKNOWN"
+    assert ai.details["reason"] == "provider_credentials_not_configured"
+
+
+@pytest.mark.asyncio
+async def test_retry_dlq_requeues_linked_failed_outbox_and_audits(mock_db_session, mock_admin_user):
+    dlq_id, event_id = uuid.uuid4(), uuid.uuid4()
+    record = SimpleNamespace(id=dlq_id, outbox_event_id=event_id, status="DEAD_LETTER", resolved_at=None)
+    event = OutboxEvent(id=event_id, event_type="worker.failed", aggregate_type="TEST", aggregate_id=uuid.uuid4(), payload={}, status="FAILED", retry_count=3, last_error="temporary")
+    query_result = MagicMock()
+    query_result.scalar_one_or_none.return_value = record
+    mock_db_session.execute.return_value = query_result
+    mock_db_session.get.return_value = event
+
+    response = await WorkflowAdminService(mock_db_session).retry_dlq_event(dlq_id, mock_admin_user)
+    assert response.status == "PENDING"
+    assert event.status == "PENDING" and event.retry_count == 0 and event.last_error is None
+    assert record.status == "RESOLVED"
+    mock_db_session.commit.assert_awaited_once()
 
 
 @pytest.mark.asyncio
 async def test_audit_logs_pagination_and_immutability(mock_db_session):
-    service = WorkflowAdminService(mock_db_session)
-    paginated = await service.get_audit_logs(page=1, page_size=10)
-
+    paginated = await WorkflowAdminService(mock_db_session).get_audit_logs(page=1, page_size=10)
     assert paginated.page == 1
     assert paginated.page_size == 10
     assert isinstance(paginated.items, list)

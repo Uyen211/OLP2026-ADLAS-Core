@@ -14,7 +14,7 @@ from app.modules.learning import tutor, tutor_index_cli
 from app.modules.learning.models import MaterialCheckpoint
 from sqlalchemy import select, text, update
 from test_socratic_dialogue_api import auth, socratic_api, socratic_database, tcp_client
-from test_socratic_dialogue_flow import INIT_SCRIPTS
+from test_socratic_dialogue_flow import MIGRATIONS_DIR
 
 __all__ = ["socratic_api", "socratic_database", "tcp_client"]
 
@@ -188,7 +188,7 @@ async def test_legacy_exam_locks_dual_role_until_grace_ends(socratic_api):
         await db.execute(text("UPDATE learning.modules SET course_id=:course WHERE id=:module"),
                          {"course": ids["exam_course"], "module": ids["module"]})
 
-    migration = INIT_SCRIPTS / "09-learning-socratic-tutor.sql"
+    migration = MIGRATIONS_DIR / "0022_tv2_learning_schema.sql"
     async with sessions.begin() as db:
         connection = await db.connection()
         raw = await connection.get_raw_connection()

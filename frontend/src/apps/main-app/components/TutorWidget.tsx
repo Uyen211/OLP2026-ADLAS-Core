@@ -226,7 +226,7 @@ function Chat({ course, title, actor }: { course: string; title: string; actor: 
               {(turn.answer.sources ?? (turn.answer.source ? [turn.answer.source] : [])).map((source) => (
                 <Link key={`${source.id}:${source.position}`} onClick={close} className="mt-2 block text-blue-700 underline"
                   to={source.id === "syllabus" ? `/courses/${course}` :
-                    `/courses/${course}?tutorMaterial=${encodeURIComponent(source.id)}&position=${source.position}`}>
+                    `/courses/${course}/materials?tutorMaterial=${encodeURIComponent(source.id)}&position=${source.position}`}>
                   {source.title}{source.id !== "syllabus" && ` · Vị trí ${source.position}`}
                 </Link>
               ))}
@@ -261,6 +261,6 @@ export function TutorWidget() {
   const routeCourse = /^\/courses\/([^/]+)(?:\/|$)/.exec(pathname)?.[1];
   const course = routeCourse ?? (pathname === "/courses" ? latestExamCourse(actor) : undefined);
   const role = me?.course_roles.find((item) => item.course_id === course && item.role === "STUDENT");
-  if (!actor || !course || !role || locked || pathname.endsWith("/take")) return null;
+  if (!actor || !course || !role || locked || pathname.endsWith("/take") || pathname.endsWith("/take-strict") || pathname.startsWith("/viva/")) return null;
   return <Chat key={`${actor}:${course}`} actor={actor} course={course} title={role.course_name ?? role.course_code ?? "của bạn"} />;
 }

@@ -37,7 +37,7 @@ export const GroupPartitionModal: React.FC<GroupPartitionModalProps> = ({
   onClose,
   onSaved,
 }) => {
-  const [groupSetName, setGroupSetName] = useState("Nhóm Đồ án cuối kỳ");
+  const [groupSetName, setGroupSetName] = useState("Nhóm Bài tập nhóm cuối kỳ");
   const [mode, setMode] = useState<GroupingMode>("RANDOM");
   const [groupSize, setGroupSize] = useState(4);
   const [draftGroups, setDraftGroups] = useState<GroupItemResponse[] | null>(null);

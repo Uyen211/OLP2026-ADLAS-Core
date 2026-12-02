@@ -1,0 +1,19 @@
+{
+  "course_code": "SE-GOLDEN-01",
+  "groups": {
+    "attendance": { "category_scope": "PROCESS", "weight_percent": 10, "distribution_mode": "EQUAL", "drop_lowest_count": 1 },
+    "assignments": { "category_scope": "PROCESS", "weight_percent": 30, "distribution_mode": "CUSTOM", "weights": { "assignment_1": 40, "project_m1": 12, "project_m2": 18, "project_m3": 30 } },
+    "midterm": { "category_scope": "PROCESS", "weight_percent": 20, "distribution_mode": "MULTIPLIER", "multipliers": { "quiz_1": 1, "midterm_exam": 2 } },
+    "final": { "category_scope": "FINAL", "weight_percent": 40, "distribution_mode": "EQUAL", "is_hurdle": true, "hurdle_min_score": "4.00" }
+  },
+  "students": [
+    { "email": "student1@adlas.edu.vn", "scores": { "attendance_1": "9.00", "attendance_2": "10.00", "assignment_1": "8.00", "project_m1": "8.00", "project_m2": "9.00", "project_m3": "10.00", "quiz_1": "7.00", "midterm_exam": "9.00", "final_exam": "8.20" }, "expected": { "total_score_10": "8.6", "letter_grade": "A", "is_provisional": false, "hurdle_status": "PASSED" } },
+    { "email": "student2@adlas.edu.vn", "scores": { "attendance_1": "10.00", "attendance_2": "9.00", "assignment_1": "8.00", "project_m1": "8.00", "project_m2": "8.00", "quiz_1": "6.00", "midterm_exam": "7.00", "final_exam": "7.00" }, "expected": { "total_score_10": "None", "letter_grade": null, "is_provisional": true, "hurdle_status": "PASSED" } },
+    { "email": "student3@adlas.edu.vn", "scores": { "attendance_1": "10.00", "attendance_2": "10.00", "assignment_1": "10.00", "project_m1": "10.00", "project_m2": "10.00", "project_m3": "10.00", "quiz_1": "10.00", "midterm_exam": "10.00", "final_exam": "3.50" }, "expected": { "total_score_10": "7.4", "letter_grade": "F", "is_provisional": false, "hurdle_status": "FAILED" } },
+    { "email": "student4@adlas.edu.vn", "scores": { "attendance_1": "8.00", "attendance_2": "8.05", "assignment_1": "8.05", "project_m1": "8.05", "project_m2": "8.05", "project_m3": "8.05", "quiz_1": "8.05", "midterm_exam": "8.05", "final_exam": "8.05" }, "expected": { "total_score_10": "8.1", "letter_grade": "B+", "is_provisional": false, "hurdle_status": "PASSED" } },
+    { "email": "student5@adlas.edu.vn", "scores": { "attendance_1": "0.00", "attendance_2": "0.00", "assignment_1": "0.00", "project_m1": "0.00", "project_m2": "0.00", "project_m3": "0.00", "quiz_1": "0.00", "midterm_exam": "0.00", "final_exam": "0.00" }, "expected": { "total_score_10": "0.0", "letter_grade": "F", "is_provisional": false, "hurdle_status": "FAILED" } },
+    { "email": "student6@adlas.edu.vn", "scores": { "attendance_1": "7.00", "attendance_2": "7.00", "assignment_1": "7.00", "project_m1": "7.00", "project_m2": "7.00", "project_m3": "7.00", "quiz_1": "7.00", "midterm_exam": "7.00", "final_exam": "4.00" }, "expected": { "total_score_10": "5.8", "letter_grade": "C", "is_provisional": false, "hurdle_status": "PASSED" } },
+    { "email": "student7@adlas.edu.vn", "scores": { "attendance_1": "10.00", "attendance_2": "10.00", "assignment_1": "10.00", "project_m1": "10.00", "project_m2": "10.00", "project_m3": "10.00", "quiz_1": "10.00", "midterm_exam": "10.00", "final_exam": "10.00" }, "expected": { "total_score_10": "10.0", "letter_grade": "A", "is_provisional": false, "hurdle_status": "PASSED" } },
+    { "email": "student8@adlas.edu.vn", "scores": {}, "expected": { "total_score_10": "None", "letter_grade": null, "is_provisional": true, "hurdle_status": "PASSED" } }
+  ]
+}

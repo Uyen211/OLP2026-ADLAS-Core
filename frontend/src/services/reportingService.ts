@@ -6,13 +6,30 @@
 import type { ExportPreviewResponse } from "../types/reporting";
 import { httpDownloadBlob, httpRequest } from "./httpClient";
 
+export interface ReportExportOptions {
+  schoolName?: string;
+  facultyName?: string;
+}
+
+function buildExportQuery(confirmDraft: boolean, opts?: ReportExportOptions): string {
+  const params = new URLSearchParams();
+  params.set("confirm_draft", confirmDraft ? "true" : "false");
+  if (opts?.schoolName?.trim()) params.set("school_name", opts.schoolName.trim());
+  if (opts?.facultyName?.trim()) params.set("faculty_name", opts.facultyName.trim());
+  return `?${params.toString()}`;
+}
+
 export const reportingService = {
   /**
    * Lấy dữ liệu xem trước bảng điểm, hồ sơ năng lực LO và trạng thái khóa sổ điểm
    */
-  getExportPreview(courseId: string): Promise<ExportPreviewResponse> {
+  getExportPreview(courseId: string, opts?: ReportExportOptions): Promise<ExportPreviewResponse> {
+    const params = new URLSearchParams();
+    if (opts?.schoolName?.trim()) params.set("school_name", opts.schoolName.trim());
+    if (opts?.facultyName?.trim()) params.set("faculty_name", opts.facultyName.trim());
+    const qs = params.toString() ? `?${params.toString()}` : "";
     return httpRequest<ExportPreviewResponse>(
-      `/analytics/reports/courses/${courseId}/export-preview`
+      `/analytics/reports/courses/${courseId}/export-preview${qs}`
     );
   },
 
@@ -22,11 +39,11 @@ export const reportingService = {
   downloadExcel(
     courseId: string,
     confirmDraft = false,
-    filename = "bang-diem.xlsx"
+    filename = "bang-diem.xlsx",
+    opts?: ReportExportOptions
   ): Promise<void> {
-    const query = confirmDraft ? "?confirm_draft=true" : "?confirm_draft=false";
     return httpDownloadBlob(
-      `/analytics/reports/courses/${courseId}/export/excel${query}`,
+      `/analytics/reports/courses/${courseId}/export/excel${buildExportQuery(confirmDraft, opts)}`,
       filename
     );
   },
@@ -37,11 +54,11 @@ export const reportingService = {
   downloadCsv(
     courseId: string,
     confirmDraft = false,
-    filename = "bang-diem.csv"
+    filename = "bang-diem.csv",
+    opts?: ReportExportOptions
   ): Promise<void> {
-    const query = confirmDraft ? "?confirm_draft=true" : "?confirm_draft=false";
     return httpDownloadBlob(
-      `/analytics/reports/courses/${courseId}/export/csv${query}`,
+      `/analytics/reports/courses/${courseId}/export/csv${buildExportQuery(confirmDraft, opts)}`,
       filename
     );
   },
@@ -52,11 +69,11 @@ export const reportingService = {
   downloadPdf(
     courseId: string,
     confirmDraft = false,
-    filename = "bang-diem.pdf"
+    filename = "bang-diem.pdf",
+    opts?: ReportExportOptions
   ): Promise<void> {
-    const query = confirmDraft ? "?confirm_draft=true" : "?confirm_draft=false";
     return httpDownloadBlob(
-      `/analytics/reports/courses/${courseId}/export/pdf${query}`,
+      `/analytics/reports/courses/${courseId}/export/pdf${buildExportQuery(confirmDraft, opts)}`,
       filename
     );
   },

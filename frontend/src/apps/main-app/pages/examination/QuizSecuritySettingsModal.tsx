@@ -4,11 +4,12 @@
  */
 
 import React, { useEffect, useState } from "react";
-import { AlertCircle, Copy, RefreshCw } from "lucide-react";
+import { AlertCircle } from "lucide-react";
 import { examinationService } from "../../../../services/examinationService";
 import { ApiError } from "../../../../services/httpClient";
 import type {
   GradeReleasePolicy,
+  LateEntryPolicy,
   QuizDetailResponse,
   QuizSummaryResponse,
   SecurityMode,
@@ -17,6 +18,7 @@ import { FormField, mmInputClass } from "../../components/FormField";
 import { MmButton } from "../../components/MmButton";
 import { MmModal } from "../../components/MmModal";
 import { showToast } from "../../components/Toast";
+import { QuizPasscodeSection } from "./components/QuizPasscodeSection";
 import {
   fromLocalDateTimeInput,
   GRADE_RELEASE_LABELS,
@@ -31,22 +33,23 @@ export interface QuizSecuritySettingsModalProps {
   onUpdated: (updated: QuizDetailResponse) => void;
 }
 
-export const QuizSecuritySettingsModal: React.FC<
-  QuizSecuritySettingsModalProps
-> = ({ open, quiz, onClose, onUpdated }) => {
+export const QuizSecuritySettingsModal: React.FC<QuizSecuritySettingsModalProps> = ({ open, quiz, onClose, onUpdated }) => {
   const [title, setTitle] = useState("");
   const [timeLimitMins, setTimeLimitMins] = useState(45);
   const [availableFrom, setAvailableFrom] = useState("");
   const [availableUntil, setAvailableUntil] = useState("");
+  const [lateEntryMinutes, setLateEntryMinutes] = useState(0);
+  const [lateEntryPolicy, setLateEntryPolicy] = useState<LateEntryPolicy>("SHRINK_TO_CLOSE");
   const [passcode, setPasscode] = useState("");
-  const [ipFilterRange, setIpFilterRange] = useState("");
+  const [removePasscode, setRemovePasscode] = useState(false);
   const [securityMode, setSecurityMode] = useState<SecurityMode>("CONTROLLED");
   const [maxAttempts, setMaxAttempts] = useState(1);
-  const [gradeReleasePolicy, setGradeReleasePolicy] =
-    useState<GradeReleasePolicy>("AFTER_CLOSE");
-  const [isAiLocked, setIsAiLocked] = useState(true);
+  const [gradeReleasePolicy, setGradeReleasePolicy] = useState<GradeReleasePolicy>("AFTER_CLOSE");
+  const [strictModeEnabled, setStrictModeEnabled] = useState(true);
   const [shuffleQuestions, setShuffleQuestions] = useState(true);
   const [shuffleOptions, setShuffleOptions] = useState(true);
+  const [gradeCategory, setGradeCategory] = useState<"assignments" | "midterm" | "final" | "practice">("midterm");
+  const [weightPercent, setWeightPercent] = useState("");
   const [loading, setLoading] = useState(false);
   const [regenerating, setRegenerating] = useState(false);
   const [bannerError, setBannerError] = useState<string | null>(null);
@@ -57,14 +60,18 @@ export const QuizSecuritySettingsModal: React.FC<
     setTimeLimitMins(quiz.time_limit_mins);
     setAvailableFrom(toLocalDateTimeInput(quiz.available_from));
     setAvailableUntil(toLocalDateTimeInput(quiz.available_until));
+    setLateEntryMinutes(quiz.late_entry_minutes);
+    setLateEntryPolicy(quiz.late_entry_policy);
     setPasscode(quiz.passcode ?? "");
-    setIpFilterRange(quiz.ip_filter_range ?? "");
+    setRemovePasscode(false);
     setSecurityMode(quiz.security_mode);
     setMaxAttempts(quiz.max_attempts);
     setGradeReleasePolicy(quiz.grade_release_policy);
-    setIsAiLocked(quiz.is_ai_locked);
+    setStrictModeEnabled(quiz.strict_mode_enabled);
     setShuffleQuestions(quiz.shuffle_questions);
     setShuffleOptions(quiz.shuffle_options);
+    setGradeCategory((quiz.grade_category as "assignments" | "midterm" | "final" | "practice") || (quiz.grade_group_id ? "midterm" : "practice"));
+    setWeightPercent(quiz.weight_percent != null ? String(quiz.weight_percent) : "");
     setBannerError(null);
   }, [open, quiz]);
 
@@ -74,17 +81,12 @@ export const QuizSecuritySettingsModal: React.FC<
     try {
       const res = await examinationService.regeneratePasscode(quiz.id);
       setPasscode(res.passcode);
-      showToast(
-        "success",
-        `Đã đổi mật khẩu phòng thi khẩn cấp thành: ${res.passcode}`
-      );
+      setRemovePasscode(false);
+      const detail = await examinationService.getQuizDetail(quiz.id);
+      onUpdated(detail);
+      showToast("success", `Đã đổi mật khẩu phòng thi khẩn cấp thành: ${res.passcode}`);
     } catch (err) {
-      showToast(
-        "error",
-        err instanceof ApiError
-          ? err.message
-          : "Không thể đổi mật khẩu phòng thi khẩn cấp."
-      );
+      showToast("error", err instanceof ApiError ? err.message : "Không thể đổi mật khẩu phòng thi khẩn cấp.");
     } finally {
       setRegenerating(false);
     }
@@ -122,14 +124,19 @@ export const QuizSecuritySettingsModal: React.FC<
         time_limit_mins: timeLimitMins,
         available_from: fromLocalDateTimeInput(availableFrom),
         available_until: fromLocalDateTimeInput(availableUntil),
+        late_entry_minutes: lateEntryMinutes,
+        late_entry_policy: lateEntryPolicy,
         passcode: passcode.trim() || null,
-        ip_filter_range: ipFilterRange.trim() || null,
+        remove_passcode: removePasscode,
         security_mode: securityMode,
         max_attempts: securityMode === "PRACTICE" ? maxAttempts : 1,
         grade_release_policy: gradeReleasePolicy,
-        is_ai_locked: isAiLocked,
+        strict_mode_enabled: strictModeEnabled,
         shuffle_questions: shuffleQuestions,
         shuffle_options: shuffleOptions,
+        grade_category: gradeCategory,
+        is_graded: gradeCategory !== "practice",
+        weight_percent: gradeCategory !== "practice" && weightPercent.trim() !== "" ? Number(weightPercent) : null,
       });
 
       showToast("success", "Đã lưu cấu hình phòng thi và an ninh.");
@@ -197,102 +204,56 @@ export const QuizSecuritySettingsModal: React.FC<
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <FormField label="Thời lượng (phút)" htmlFor="set-duration" required>
-            <input
-              id="set-duration"
-              type="number"
-              min={1}
-              max={600}
-              value={timeLimitMins}
-              onChange={(e) => setTimeLimitMins(Number(e.target.value))}
-              className={mmInputClass(false)}
-            />
+            <input id="set-duration" type="number" min={1} max={600} value={timeLimitMins} onChange={(e) => setTimeLimitMins(Number(e.target.value))} className={mmInputClass(false)} />
           </FormField>
-
           <FormField label="Mở đề từ" htmlFor="set-from" required>
-            <input
-              id="set-from"
-              type="datetime-local"
-              value={availableFrom}
-              onChange={(e) => setAvailableFrom(e.target.value)}
-              className={mmInputClass(false)}
-            />
+            <input id="set-from" type="datetime-local" value={availableFrom} onChange={(e) => setAvailableFrom(e.target.value)} className={mmInputClass(false)} />
           </FormField>
-
           <FormField label="Đóng đề lúc" htmlFor="set-until" required>
-            <input
-              id="set-until"
-              type="datetime-local"
-              value={availableUntil}
-              onChange={(e) => setAvailableUntil(e.target.value)}
-              className={mmInputClass(false)}
-            />
+            <input id="set-until" type="datetime-local" value={availableUntil} onChange={(e) => setAvailableUntil(e.target.value)} className={mmInputClass(false)} />
           </FormField>
-        </div>
-
-        <div className="rounded-mm-panel border border-mm-border bg-mm-divider/30 p-4">
-          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-            <span className="font-mm-ui text-sm font-medium text-mm-heading">
-              Mật khẩu phòng thi (Passcode)
-            </span>
-            <div className="flex items-center gap-2">
-              {passcode && (
-                <MmButton
-                  variant="secondary"
-                  size="sm"
-                  onClick={handleCopyPasscode}
-                >
-                  <Copy className="h-3.5 w-3.5" />
-                  <span>Sao chép</span>
-                </MmButton>
-              )}
-              <MmButton
-                variant="danger"
-                size="sm"
-                loading={regenerating}
-                onClick={handleRegeneratePasscode}
-              >
-                <RefreshCw className="h-3.5 w-3.5" />
-                <span>Đổi Passcode khẩn cấp</span>
-              </MmButton>
-            </div>
-          </div>
-          <input
-            type="text"
-            value={passcode}
-            onChange={(e) => setPasscode(e.target.value)}
-            placeholder="Để trống nếu không yêu cầu mật khẩu"
-            className={`${mmInputClass(false)} font-mm-mono`}
-          />
-          <p className="mt-1.5 font-mm-ui text-xs text-mm-text-helper">
-            Khi bấm Đổi Passcode khẩn cấp, mã mới 6 ký tự sẽ có hiệu lực ngay với các thí sinh chưa vào phòng thi.
-          </p>
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <FormField
-            label="Dải IP phòng Lab (CIDR)"
-            htmlFor="set-cidr"
-            helper="Ví dụ: 10.20.0.0/16 hoặc để trống"
-          >
-            <input
-              id="set-cidr"
-              type="text"
-              value={ipFilterRange}
-              onChange={(e) => setIpFilterRange(e.target.value)}
-              placeholder="Không giới hạn IP"
-              className={`${mmInputClass(false)} font-mm-mono`}
-            />
+          <FormField label="Thời gian cho phép vào muộn (phút)" htmlFor="set-late-entry" helper="Số phút bổ sung sau giờ đóng để bắt đầu lượt thi; tối đa 120 phút.">
+            <input id="set-late-entry" type="number" min={0} max={120} value={lateEntryMinutes} onChange={(e)=>setLateEntryMinutes(Number(e.target.value))} className={mmInputClass(false)} />
           </FormField>
+          <FormField label="Thời điểm kết thúc lượt vào muộn" htmlFor="set-late-policy" required>
+            <select id="set-late-policy" value={lateEntryPolicy} onChange={(e)=>setLateEntryPolicy(e.target.value as LateEntryPolicy)} className={mmInputClass(false)}>
+              <option value="SHRINK_TO_CLOSE">Co tới giờ đóng + phút cho phép</option>
+              <option value="FULL_DURATION">Cấp đủ thời lượng làm bài</option>
+            </select>
+          </FormField>
+        </div>
 
+        <QuizPasscodeSection
+          hasPasscode={Boolean(quiz?.has_passcode)} passcode={passcode} setPasscode={setPasscode}
+          removePasscode={removePasscode} setRemovePasscode={setRemovePasscode} regenerating={regenerating}
+          onCopy={() => void handleCopyPasscode()} onRegenerate={() => void handleRegeneratePasscode()}
+        />
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <FormField label="Số lượt làm bài tối đa" htmlFor="set-attempts">
+            <input id="set-attempts" type="number" min={1} max={100} disabled={securityMode !== "PRACTICE"} value={securityMode === "PRACTICE" ? maxAttempts : 1} onChange={(e) => setMaxAttempts(Number(e.target.value))} className={mmInputClass(false)} />
+          </FormField>
+          <FormField label="Tính vào loại điểm" htmlFor="set-grade-cat">
+            <select id="set-grade-cat" value={gradeCategory} onChange={(e) => setGradeCategory(e.target.value as "assignments" | "midterm" | "final" | "practice")} className={mmInputClass(false)}>
+              <option value="assignments">Điểm bài tập</option>
+              <option value="midterm">Điểm giữa kỳ</option>
+              <option value="final">Điểm cuối kỳ</option>
+              <option value="practice">Không tính điểm (Luyện tập)</option>
+            </select>
+          </FormField>
+          <FormField label="Trọng số (%) trong nhóm điểm" htmlFor="set-weight-pct">
             <input
-              id="set-attempts"
+              id="set-weight-pct"
               type="number"
-              min={1}
+              min={0}
               max={100}
-              disabled={securityMode !== "PRACTICE"}
-              value={securityMode === "PRACTICE" ? maxAttempts : 1}
-              onChange={(e) => setMaxAttempts(Number(e.target.value))}
+              step="1"
+              disabled={gradeCategory === "practice"}
+              value={gradeCategory === "practice" ? "0" : weightPercent}
+              onChange={(e) => setWeightPercent(e.target.value)}
+              placeholder="Để trống để chia đều"
               className={mmInputClass(false)}
             />
           </FormField>
@@ -360,11 +321,11 @@ export const QuizSecuritySettingsModal: React.FC<
           <label className="inline-flex cursor-pointer items-center gap-2 font-mm-ui text-sm text-mm-heading">
             <input
               type="checkbox"
-              checked={isAiLocked}
-              onChange={(e) => setIsAiLocked(e.target.checked)}
+              checked={strictModeEnabled}
+              onChange={(e) => setStrictModeEnabled(e.target.checked)}
               className="h-4 w-4 accent-mm-blue-hover"
             />
-            <span>Khóa Gia sư AI (E-13)</span>
+            <span>Bật giám sát nghiêm ngặt 3 cảnh báo</span>
           </label>
         </div>
       </form>

@@ -2,14 +2,14 @@
 # SPDX-License-Identifier: MIT
 
 # Stage 1: Build production bundle
-FROM node:20-alpine AS builder
+FROM node:22-alpine AS builder
 
 WORKDIR /app
 
 RUN npm install -g pnpm
 
 COPY package.json pnpm-lock.yaml ./
-RUN pnpm install --frozen-lockfile --dangerously-allow-all-builds
+RUN pnpm install --no-frozen-lockfile --dangerously-allow-all-builds
 
 COPY . .
 RUN pnpm run build
@@ -25,7 +25,7 @@ RUN echo 'server { \
     server_name localhost; \
     client_max_body_size 50M; \
     location /api/ { \
-        proxy_pass http://backend:8080; \
+        proxy_pass http://kong:8000; \
         proxy_http_version 1.1; \
         proxy_set_header Host $host; \
         proxy_set_header X-Real-IP $remote_addr; \

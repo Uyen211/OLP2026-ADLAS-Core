@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
  * SPDX-License-Identifier: MIT
  */
@@ -10,17 +10,10 @@ import {
   CheckCircle2,
   Clock,
   Globe,
-  Network,
-  Plus,
   RefreshCw,
-  RotateCw,
-  Shield,
-  ShieldAlert,
   Sliders,
-  Trash2,
   Zap,
 } from "lucide-react";
-import { Badge } from "../../../components/ui/Badge";
 import { GatewayService } from "../../../services/gatewayService";
 import {
   GatewayMetrics,
@@ -29,6 +22,8 @@ import {
   ServiceModuleHealth,
 } from "../../../types/gateway";
 import { AddIpWhitelistModal } from "../components/AddIpWhitelistModal";
+import { GatewayRateLimitPanel } from "../components/GatewayRateLimitPanel";
+import { GatewayServiceModulesTable } from "../components/GatewayServiceModulesTable";
 import { RateLimitModal } from "../components/RateLimitModal";
 
 export const GatewayMonitoring: React.FC = () => {
@@ -41,7 +36,6 @@ export const GatewayMonitoring: React.FC = () => {
   // UI & Loading States
   const [isLoading, setIsLoading] = useState(false);
   const [isAutoRefresh, setIsAutoRefresh] = useState(true);
-  const [restartingModuleId, setRestartingModuleId] = useState<string | null>(null);
 
   // Modals
   const [isRateLimitModalOpen, setIsRateLimitModalOpen] = useState(false);
@@ -93,33 +87,14 @@ export const GatewayMonitoring: React.FC = () => {
     return () => clearInterval(interval);
   }, [isAutoRefresh, loadAllGatewayData]);
 
-  const handleRestartModule = async (module: ServiceModuleHealth) => {
-    if (!window.confirm(`Initiate emergency restart for service module '${module.name}'?`)) {
-      return;
-    }
-
-    setRestartingModuleId(module.module_id);
-    try {
-      const res = await GatewayService.restartModule(module.module_id);
-      showNotification("success", res.message);
-      loadAllGatewayData();
-    } catch (err: unknown) {
-      if (err instanceof Error) {
-        showNotification("error", err.message);
-      }
-    } finally {
-      setRestartingModuleId(null);
-    }
-  };
-
   const handleDeleteWhitelist = async (entry: IpWhitelistEntry) => {
-    if (!window.confirm(`Remove exam subnet '${entry.cidr}' (${entry.description}) from the whitelist?`)) {
+    if (!window.confirm(`Xóa dải IP '${entry.cidr}' (${entry.description}) khỏi danh sách cho phép?`)) {
       return;
     }
 
     try {
-      await GatewayService.deleteIpWhitelist(entry.id);
-      showNotification("success", `Subnet ${entry.cidr} removed from exam whitelist.`);
+      await GatewayService.deleteIpWhitelist(entry.cidr);
+      showNotification("success", `Đã xóa dải IP ${entry.cidr} khỏi danh sách phòng thi.`);
       loadAllGatewayData();
     } catch (err: unknown) {
       if (err instanceof Error) {
@@ -143,11 +118,11 @@ export const GatewayMonitoring: React.FC = () => {
           <div className="flex items-center gap-2">
             <Globe className="w-6 h-6 text-blue-600" />
             <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
-              Kong API Gateway & Edge Traffic Console
+              Giám sát Cổng API Gateway &amp; Lưu lượng
             </h1>
           </div>
           <p className="text-sm text-slate-500 mt-1">
-            Real-time proxy telemetry, dynamic rate limiting, and exam room IP subnet protection (Use Case T1-C-M0-02).
+            Giám sát proxy thời gian thực, giới hạn lưu lượng động và bảo vệ dải mạng phòng thi (T1-C-M0-02).
           </p>
         </div>
 
@@ -159,7 +134,7 @@ export const GatewayMonitoring: React.FC = () => {
               onChange={(e) => setIsAutoRefresh(e.target.checked)}
               className="w-3.5 h-3.5 text-blue-600 rounded focus:ring-blue-500"
             />
-            <span>Auto-refresh (5s)</span>
+            <span>Tự làm mới (5s)</span>
           </label>
 
           <button
@@ -168,7 +143,7 @@ export const GatewayMonitoring: React.FC = () => {
             className="inline-flex items-center gap-2 px-3.5 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-pill shadow-sm transition-colors"
           >
             <RefreshCw className={`w-4 h-4 ${isLoading ? "animate-spin" : ""}`} />
-            Refresh
+            Làm mới
           </button>
 
           <button
@@ -177,7 +152,7 @@ export const GatewayMonitoring: React.FC = () => {
             className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-pill shadow-brand transition-all"
           >
             <Sliders className="w-4 h-4" />
-            Configure Rate Limits
+            Cấu hình Rate Limit
           </button>
         </div>
       </div>
@@ -213,20 +188,20 @@ export const GatewayMonitoring: React.FC = () => {
           </div>
           <div className="mt-3 flex items-baseline gap-2">
             <span className="text-2xl font-bold text-slate-900 tracking-tight">
-              {metrics?.status || "ONLINE"}
+              {metrics?.status || "UNKNOWN"}
             </span>
             <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${
               metrics?.telemetry_source === "KONG_LIVE"
                 ? "text-emerald-700 bg-emerald-50 border-emerald-200"
                 : "text-amber-700 bg-amber-50 border-amber-200"
             }`}>
-              {metrics?.telemetry_source === "KONG_LIVE" ? "Kong Live" : "Resilient Fallback"}
+              {metrics?.telemetry_source === "KONG_LIVE" ? "Kong Trực tuyến" : "Chưa có telemetry"}
             </span>
           </div>
           <p className="text-[11px] text-slate-400 mt-1">
             {metrics?.kong_telemetry?.is_live
               ? `Kong Port 8001 trực tiếp (${metrics.kong_telemetry.total_requests} reqs)`
-              : "Kong Declarative In-Memory Proxy"}
+              : "Không kết nối được Kong Admin API; số liệu đang để trống."}
           </p>
         </div>
 
@@ -238,258 +213,71 @@ export const GatewayMonitoring: React.FC = () => {
           </div>
           <div className="mt-3 flex items-baseline gap-2">
             <span className="text-2xl font-bold text-slate-900 tracking-tight">
-              {metrics?.total_rps ? `${metrics.total_rps} req/s` : "342 req/s"}
+              {metrics?.total_rps == null ? "Chưa có telemetry" : `${metrics.total_rps} req/s`}
             </span>
           </div>
           <p className="text-[11px] text-slate-400 mt-1">
             {metrics?.kong_telemetry?.is_live
               ? `${metrics.kong_telemetry.connections_active} active (R:${metrics.kong_telemetry.connections_reading} W:${metrics.kong_telemetry.connections_writing})`
-              : `${metrics?.active_connections || 1840} active edge connections`}
+              : "Không có số liệu kết nối từ Kong."}
           </p>
         </div>
 
         {/* Card 3: Average Latency */}
         <div className="p-5 bg-white rounded-2xl border border-slate-200 shadow-card">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Average Latency</span>
+            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Độ trễ trung bình</span>
             <Clock className="w-4 h-4 text-slate-400" />
           </div>
           <div className="mt-3 flex items-baseline gap-2">
             <span className="text-2xl font-bold text-slate-900 tracking-tight">
-              {metrics?.average_latency_ms ? `${metrics.average_latency_ms} ms` : "45.2 ms"}
+              {metrics?.average_latency_ms == null ? "—" : `${metrics.average_latency_ms} ms`}
             </span>
             <span
               className={`text-xs px-2 py-0.5 rounded-full font-medium border ${getLatencyBadgeColor(
-                metrics?.average_latency_ms || 45
+                metrics?.average_latency_ms ?? 999
               )}`}
             >
-              p95: {metrics?.p95_latency_ms || 81} ms
+              p95: {metrics?.p95_latency_ms == null ? "—" : `${metrics.p95_latency_ms} ms`}
             </span>
           </div>
-          <p className="text-[11px] text-slate-400 mt-1">Green: &lt;100ms | Amber: 100-300ms</p>
+          <p className="text-[11px] text-slate-400 mt-1">Xanh: &lt;100ms | Vàng: 100-300ms</p>
         </div>
 
         {/* Card 4: Success Rate */}
         <div className="p-5 bg-white rounded-2xl border border-slate-200 shadow-card">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Success Rate</span>
+            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Tỷ lệ thành công</span>
             <Activity className="w-4 h-4 text-emerald-500" />
           </div>
           <div className="mt-3 flex items-baseline gap-2">
             <span className="text-2xl font-bold text-slate-900 tracking-tight">
-              {metrics?.success_rate_pct ? `${metrics.success_rate_pct}%` : "99.8%"}
+              {metrics?.success_rate_pct == null ? "—" : `${metrics.success_rate_pct}%`}
             </span>
             <span className="text-xs text-slate-500 font-mono">HTTP 2xx/3xx</span>
           </div>
-          <p className="text-[11px] text-slate-400 mt-1">Edge 4xx/5xx rejection: 0.2%</p>
+          <p className="text-[11px] text-slate-400 mt-1">
+            Tỷ lệ từ chối biên 4xx/5xx:{" "}
+            {metrics?.success_rate_pct == null
+              ? "—"
+              : `${Number((100 - metrics.success_rate_pct).toFixed(1))}%`}
+          </p>
         </div>
       </div>
 
-      {/* Modular Subsystems Health Probes (AC-03 / Main Flow Step 2.c) */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-card overflow-hidden">
-        <div className="p-4 border-b border-slate-100 bg-slate-50/50 flex items-center justify-between">
-          <div>
-            <h3 className="text-sm font-bold text-slate-900">Service Modules Health & Upstream Telemetry</h3>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Live heartbeats across bounded business subsystems with automated high-load mitigation (Rule E-GATEWAY-01).
-            </p>
-          </div>
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="bg-slate-50 text-slate-600 text-xs uppercase tracking-wider font-semibold border-b border-slate-100">
-              <tr>
-                <th className="px-6 py-3.5">Subsystem Module</th>
-                <th className="px-6 py-3.5">Route Prefix</th>
-                <th className="px-6 py-3.5">Tình Trạng Sức Khỏe</th>
-                <th className="px-6 py-3.5">Load (Req/min)</th>
-                <th className="px-6 py-3.5">Response Latency</th>
-                <th className="px-6 py-3.5">Error Rate</th>
-                <th className="px-6 py-3.5 text-right">Emergency Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {modules.map((mod) => (
-                <tr key={mod.module_id} className="hover:bg-slate-50/70 transition-colors">
-                  <td className="px-6 py-4">
-                    <span className="font-semibold text-slate-900">{mod.name}</span>
-                    <span className="block font-mono text-xs text-slate-400 mt-0.5">{mod.module_id}</span>
-                  </td>
-                  <td className="px-6 py-4 font-mono text-xs text-slate-600">{mod.route_prefix}</td>
-                  <td className="px-6 py-4">
-                    <Badge
-                      variant={
-                        mod.status === "HEALTHY"
-                          ? "success"
-                          : mod.status === "HIGH_LOAD"
-                          ? "warning"
-                          : "danger"
-                      }
-                    >
-                      {mod.status}
-                    </Badge>
-                  </td>
-                  <td className="px-6 py-4 font-mono text-xs text-slate-700">
-                    {mod.req_per_min} req/min
-                  </td>
-                  <td className="px-6 py-4">
-                    <span
-                      className={`text-xs font-mono font-medium px-2 py-0.5 rounded ${getLatencyBadgeColor(
-                        mod.latency_ms
-                      )}`}
-                    >
-                      {mod.latency_ms} ms
-                    </span>
-                  </td>
-                  <td className="px-6 py-4 font-mono text-xs text-slate-600">
-                    {mod.error_rate_pct.toFixed(2)}%
-                  </td>
-                  <td className="px-6 py-4 text-right">
-                    <button
-                      type="button"
-                      disabled={restartingModuleId === mod.module_id}
-                      onClick={() => handleRestartModule(mod)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-pill text-xs font-medium text-slate-700 bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:text-slate-900 transition-colors disabled:opacity-50"
-                      title="Trigger hot restart (AC-03)"
-                    >
-                      <RotateCw
-                        className={`w-3.5 h-3.5 ${
-                          restartingModuleId === mod.module_id ? "animate-spin text-blue-600" : ""
-                        }`}
-                      />
-                      {restartingModuleId === mod.module_id ? "Restarting..." : "Restart Module"}
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
+      <GatewayServiceModulesTable
+        modules={modules}
+        getLatencyBadgeColor={getLatencyBadgeColor}
+      />
 
       {/* Two Column Layout: Rate Limiting & Exam IP Whitelist */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Left Column: Active Rate Limit Settings */}
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-card p-6 flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <div className="flex items-center gap-2">
-                <Sliders className="w-5 h-5 text-blue-600" />
-                <h3 className="font-bold text-slate-900 text-sm">Edge Rate Limiting Policy</h3>
-              </div>
-              <Badge variant={rateLimits?.exam_mode_enabled ? "primary" : "neutral"}>
-                {rateLimits?.exam_mode_enabled ? "EXAM MODE ACTIVE" : "STANDARD MODE"}
-              </Badge>
-            </div>
-
-            <div className="mt-4 space-y-3">
-              <div className="flex justify-between items-center p-3 bg-slate-50 rounded-xl">
-                <div>
-                  <p className="text-xs font-semibold text-slate-800">Regular Member Rate Limit</p>
-                  <p className="text-[11px] text-slate-500">Student & Lecturer standard traffic</p>
-                </div>
-                <span className="font-mono text-sm font-bold text-slate-900">
-                  {rateLimits?.standard_rpm || 120} req/min
-                </span>
-              </div>
-
-              <div className="flex justify-between items-center p-3 bg-blue-50/60 border border-blue-100 rounded-xl">
-                <div>
-                  <p className="text-xs font-semibold text-blue-900">Exam Room Guaranteed Limit (BR-GATEWAY-01)</p>
-                  <p className="text-[11px] text-blue-700">Autosave throughput priority (&gt;= 300 req/min)</p>
-                </div>
-                <span className="font-mono text-sm font-bold text-blue-900">
-                  {rateLimits?.exam_rpm || 300} req/min
-                </span>
-              </div>
-
-              <div className="flex justify-between items-center p-3 bg-slate-50 rounded-xl">
-                <div>
-                  <p className="text-xs font-semibold text-slate-800">Firewall IP Ban Duration</p>
-                  <p className="text-[11px] text-slate-500">Temporary drop period for abnormal spam</p>
-                </div>
-                <span className="font-mono text-sm font-bold text-slate-900">
-                  {rateLimits?.ip_block_duration_minutes || 5} minutes
-                </span>
-              </div>
-            </div>
-          </div>
-
-          <div className="pt-4 mt-4 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-            <span>Last policy sync: {rateLimits ? new Date(rateLimits.updated_at).toLocaleTimeString() : "Recent"}</span>
-            <button
-              type="button"
-              onClick={() => setIsRateLimitModalOpen(true)}
-              className="text-xs font-semibold text-blue-600 hover:text-blue-700"
-            >
-              Modify Policy &rarr;
-            </button>
-          </div>
-        </div>
-
-        {/* Right Column: Exam Room IP Whitelist */}
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-card p-6 flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <div className="flex items-center gap-2">
-                <Network className="w-5 h-5 text-blue-600" />
-                <h3 className="font-bold text-slate-900 text-sm">Exam Room Subnets (CIDR Whitelist)</h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsAddWhitelistModalOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-pill shadow-sm transition-all"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                Add Subnet
-              </button>
-            </div>
-
-            <div className="mt-4">
-              {ipWhitelist.length === 0 ? (
-                <div className="p-8 text-center bg-slate-50 rounded-xl border border-dashed border-slate-200">
-                  <Shield className="w-8 h-8 text-slate-300 mx-auto mb-2" />
-                  <p className="text-xs font-medium text-slate-600">No exam subnets registered</p>
-                  <p className="text-[11px] text-slate-400 mt-0.5">
-                    Register laboratory CIDR blocks (Rule BR-SYS-04) to isolate high-stakes exams from outside traffic.
-                  </p>
-                </div>
-              ) : (
-                <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
-                  {ipWhitelist.map((item) => (
-                    <div
-                      key={item.id}
-                      className="flex items-center justify-between p-3 bg-slate-50 hover:bg-slate-100/80 rounded-xl border border-slate-200 transition-colors"
-                    >
-                      <div>
-                        <span className="font-mono text-xs font-bold text-slate-900">{item.cidr}</span>
-                        <p className="text-[11px] text-slate-500 mt-0.5">{item.description}</p>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <Badge variant="success">AUTHORIZED</Badge>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteWhitelist(item)}
-                          className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
-                          title="Remove subnet"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-
-          <div className="pt-4 mt-4 border-t border-slate-100 text-xs text-slate-500 flex items-center gap-2">
-            <ShieldAlert className="w-4 h-4 text-amber-500 flex-shrink-0" />
-            <span>Outside traffic submitting to /examination routes is rejected with HTTP 403 Forbidden.</span>
-          </div>
-        </div>
-      </div>
+      <GatewayRateLimitPanel
+        rateLimits={rateLimits}
+        whitelists={ipWhitelist}
+        onOpenRateLimitModal={() => setIsRateLimitModalOpen(true)}
+        onOpenAddWhitelistModal={() => setIsAddWhitelistModalOpen(true)}
+        onDeleteWhitelist={(item) => void handleDeleteWhitelist(item)}
+      />
 
       {/* Modals */}
       <RateLimitModal
@@ -497,7 +285,7 @@ export const GatewayMonitoring: React.FC = () => {
         onClose={() => setIsRateLimitModalOpen(false)}
         currentConfig={rateLimits}
         onSuccess={() => {
-          showNotification("success", "Rate limit thresholds applied successfully across all gateway proxies.");
+          showNotification("success", "Đã áp dụng hạn mức lưu lượng trên cổng API Gateway.");
           loadAllGatewayData();
         }}
       />
@@ -506,7 +294,7 @@ export const GatewayMonitoring: React.FC = () => {
         isOpen={isAddWhitelistModalOpen}
         onClose={() => setIsAddWhitelistModalOpen(false)}
         onSuccess={() => {
-          showNotification("success", "CIDR subnet successfully registered to exam firewall whitelist.");
+          showNotification("success", "Đã thêm dải IP phòng thi vào danh sách cho phép.");
           loadAllGatewayData();
         }}
       />

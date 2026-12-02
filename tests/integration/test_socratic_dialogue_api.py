@@ -25,7 +25,7 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select, text as sql_text, update
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
-from test_socratic_dialogue_flow import INIT_SCRIPTS, socratic_database
+from test_socratic_dialogue_flow import INIT_SCRIPTS, MIGRATIONS_DIR, socratic_database
 
 __all__ = ["socratic_database"]
 
@@ -43,9 +43,9 @@ def auth(user_id):
 @pytest_asyncio.fixture
 async def socratic_api(socratic_database, tmp_path, monkeypatch):
     connection, dsn, name = socratic_database
-    scripts = sorted(INIT_SCRIPTS.glob("0[1-9]-*.sql"))
-    assert len(scripts) == 9
-    for script in scripts:
+    scripts = sorted(INIT_SCRIPTS.glob("*.sql"))
+    migrations = sorted(MIGRATIONS_DIR.glob("*.sql"))
+    for script in [*scripts, *migrations]:
         await connection.execute(script.read_text(encoding="utf-8"))
 
     users = {role: uuid4() for role in ("teacher", "student", "peer", "admin")}
@@ -300,9 +300,16 @@ async def test_assigned_socratic_evidence_survives_revision_concurrency_and_retr
     second = parse_events(
         await client.post(stream_path, headers=student, json=turn_input(current, turn_index=2, answer=second_answer))
     )
-    assert second[-1][1]["state"] == "CLOSED"
+    assert second[-1][1]["state"] == "AWAITING_FOLLOW_UP"
     assert len(inputs) == 2
-    assert inputs[-1]["previous_answer"] == ANSWER
+    assert inputs[-1]["previous_turns"][0]["student_message"] == ANSWER
+
+    third_answer = "Em đã kiểm tra điều kiện hết hạn để tránh dữ liệu cũ."
+    third = parse_events(
+        await client.post(stream_path, headers=student, json=turn_input(current, turn_index=3, answer=third_answer))
+    )
+    assert third[-1][1]["state"] == "CLOSED"
+    assert len(inputs) == 3
     closed = (await client.get(session_path, headers=student)).json()
     assert closed["confidence_level"] is None
     for _ in range(2):
@@ -326,7 +333,7 @@ async def test_assigned_socratic_evidence_survives_revision_concurrency_and_retr
     assert (evidence["total_submissions"], evidence["active_submissions"], evidence["active_students"]) == (1, 1, 2)
     row = evidence["items"][0]
     assert row["exercise_revision"] == current["exercise_revision"]
-    assert [turn["student_message"] for turn in row["turns"]] == [ANSWER, second_answer]
+    assert [turn["student_message"] for turn in row["turns"]] == [ANSWER, second_answer, third_answer]
     assert row["turns"][0]["criterion_observations"][0]["quote"] == ANSWER
     assert all("criterion_observations" not in turn for turn in (await client.get(session_path, headers=student)).json()["turns"])
     for forbidden in (peer, auth(users["admin"])):
@@ -411,38 +418,15 @@ async def test_socratic_feedback_streams_before_provider_completion(socratic_api
 
 
 @pytest.mark.asyncio
-async def test_student_can_discard_a_selection_without_ai_or_submitting(socratic_api, monkeypatch):
+async def test_selectable_text_and_selection_mode_are_removed(socratic_api):
     api, _, prefix, _, users, _ = socratic_api
     student = auth(users["student"])
-    provider = asyncio.Event()
-
-    async def unexpected_provider(payload):
-        provider.set()
-
-    monkeypatch.setattr(SocraticService, "evaluate_feedback", staticmethod(unexpected_provider))
     selectable = await api.get(f"{prefix}/sections/1/selectable-text", headers=student)
-    assert selectable.status_code == 200
-    source = selectable.json()["text"]
-    assert "Dữ liệu đọc lặp lại" in source
+    assert selectable.status_code == 404
     invalid = await api.post(
-        f"{prefix}/sessions", headers=student, json={"section_index": 1, "selected_text": "Văn bản ngoài nguồn."},
-    )
-    assert invalid.status_code == 422
-    first = await api.post(
         f"{prefix}/sessions", headers=student, json={"section_index": 1, "selected_text": "Dữ liệu đọc lặp lại"},
     )
-    assert first.status_code == 200
-    session_id = first.json()["id"]
-    new_selection = {"section_index": 1, "selected_text": "có thể được đưa vào bộ đệm"}
-    conflict = await api.post(f"{prefix}/sessions", headers=student, json=new_selection)
-    assert conflict.status_code == 409
-    assert conflict.json()["detail"]["session_id"] == session_id
-    discarded = await api.patch(f"{prefix}/sessions/{session_id}", headers=student, json={"action": "discard"})
-    assert discarded.status_code == 200
-    assert discarded.json()["state"] == "CLOSED"
-    opened = await api.post(f"{prefix}/sessions", headers=student, json=new_selection)
-    assert opened.status_code == 200 and opened.json()["id"] != session_id
-    assert not provider.is_set()
+    assert invalid.status_code == 422
 
 
 @pytest.mark.asyncio

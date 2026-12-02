@@ -47,6 +47,8 @@ yarn-error.log*
 pnpm-debug.log*
 .vite/
 frontend/dist/
+frontend/test-results/
+frontend/playwright-report/
 
 # Operating Systems & IDEs
 .DS_Store

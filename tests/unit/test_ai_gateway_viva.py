@@ -9,6 +9,30 @@ import pytest
 from app.modules.ai_gateway.service import AIGatewayService
 
 
+def test_viva_difficulty_rejects_questions_outside_word_budget():
+    easy_long = [{"id": "q1", "question_text": " ".join(["từ"] * 36)}]
+    easy_short = [{"id": "q1", "question_text": " ".join(["từ"] * 35)}]
+    assert AIGatewayService._normalize_questions(easy_long, 1, "EASY") is None
+    assert AIGatewayService._normalize_questions(easy_short, 1, "EASY") is not None
+
+
+@pytest.mark.asyncio
+async def test_viva_retries_once_when_live_question_exceeds_difficulty_budget():
+    ai = AIGatewayService()
+    ai.gemini_key = "test-key"
+    invalid = json.dumps([{"id": "q1", "question_text": " ".join(["từ"] * 36)}])
+    repaired = json.dumps([{"id": "q1", "question_text": " ".join(["từ"] * 30)}])
+    with patch.object(ai, "_call_gemini_raw", new=AsyncMock(side_effect=[invalid, repaired])) as call:
+        questions = await ai.generate_viva_questions(
+            assignment_title="Bài kiểm tra parser", assignment_instructions="Kiểm tra parser",
+            digest_type="DOCUMENT", digest_content="Bộ đệm theo luồng", ai_disclosure={},
+            question_count=1, difficulty="EASY",
+        )
+    assert call.await_count == 2
+    assert ai.last_generation_source == "gemini_live"
+    assert len(questions[0]["question_text"].split()) == 30
+
+
 @pytest.mark.asyncio
 async def test_ai_gateway_two_call_live_pipeline():
     ai = AIGatewayService()

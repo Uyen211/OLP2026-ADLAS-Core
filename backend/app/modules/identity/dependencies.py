@@ -9,7 +9,7 @@ import uuid
 from fastapi import Depends, Header
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db
-from app.core.security import decode_access_token
+from app.core.security import decode_access_token, token_identifier
 from app.modules.identity.exceptions import UnauthorizedTokenException
 from app.modules.identity.repository import IdentityRepository
 from app.modules.system.models import User
@@ -42,7 +42,7 @@ async def get_current_user(
     db: AsyncSession = Depends(get_db),
 ) -> CurrentUser:
     """
-    Validate Bearer JWT, strictly rejecting non-access tokens (e.g. mfa_pending, refresh, pwd_reset),
+    Validate Bearer JWT, strictly rejecting non-access tokens (e.g. refresh, pwd_reset),
     and load the active user record from identity.users.
     """
     payload = decode_access_token(token)
@@ -55,6 +55,8 @@ async def get_current_user(
         raise UnauthorizedTokenException() from exc
 
     repo = IdentityRepository(db)
+    if await repo.is_token_revoked(token_identifier(token, payload), token=token):
+        raise UnauthorizedTokenException()
     user = await repo.get_by_id(user_id)
     if user is None or not user.is_active:
         raise UnauthorizedTokenException()

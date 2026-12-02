@@ -125,7 +125,7 @@ export const RevokeSessionModal: React.FC<RevokeSessionModalProps> = ({
             className="inline-flex items-center gap-2 px-5 py-2 text-sm font-medium text-white bg-rose-600 hover:bg-rose-700 disabled:opacity-50 rounded-pill transition-all"
           >
             <ShieldAlert className="w-4 h-4" />
-            {isSubmitting ? "Revoking..." : "Confirm Revocation"}
+            {isSubmitting ? "Đang thu hồi..." : "Xác nhận thu hồi"}
           </button>
         </div>
       </form>

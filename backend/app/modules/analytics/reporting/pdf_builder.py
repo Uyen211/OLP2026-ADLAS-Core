@@ -68,8 +68,6 @@ class _Canvas:
         self.page = self.doc.new_page(width=PAGE_W, height=PAGE_H)
         if self.font_path:
             self.page.insert_font(fontname=FONT_NAME, fontfile=self.font_path)
-        if not self.is_locked:
-            self._watermark()
 
     def _watermark(self) -> None:
         content = WATERMARK_TEXT if self.font_path else _fold(WATERMARK_TEXT)

@@ -3,16 +3,21 @@
 
 """Public service contract exposed by Examination Context for TV1 (Gradebook) and TV2 (AI Tutor)."""
 
+from collections import defaultdict
 from dataclasses import dataclass
-from datetime import UTC, datetime, timezone
+from datetime import UTC, datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Optional
 import uuid
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import func, select
 from sqlalchemy.exc import SQLAlchemyError
-from app.modules.examination.enums import SecurityMode
+from sqlalchemy.ext.asyncio import AsyncSession
+from app.modules.course.public_api import CoursePublicService
+from app.modules.examination.enums import QuestionType, QuizStatus, SecurityMode, SubmissionStatus
 from app.modules.examination.exceptions import ExamAiLockedException
+from app.modules.examination.models import Question, Quiz, QuizAttemptQuestion, QuizSubmission
 from app.modules.examination.repository import ExaminationRepository
+from app.modules.examination.security_rules import GRACE_PERIOD_MINUTES
 
 
 @dataclass(frozen=True)
@@ -124,3 +129,130 @@ class ExaminationPublicService:
     ) -> Optional[Decimal]:
         """Return the highest graded `final_score` for a student across all attempts (max_attempts)."""
         return await self.repo.get_best_score_for_user(quiz_id, user_id)
+
+
+async def is_lo_referenced_by_examination(db: AsyncSession, lo_id: uuid.UUID) -> bool:
+    """BR-LO-01 callback: block deletion of LOs referenced by active examination questions."""
+    stmt = select(Question.id).where(Question.lo_id == lo_id, Question.is_active.is_(True)).limit(1)
+    return (await db.execute(stmt)).scalar_one_or_none() is not None
+
+
+def register_examination_hooks() -> None:
+    """Register cross-module hooks with CoursePublicService."""
+    CoursePublicService.register_lo_reference_checker(
+        "examination",
+        is_lo_referenced_by_examination,
+    )
+
+
+register_examination_hooks()
+
+
+async def read_dashboard_quizzes(db: AsyncSession, course_id: uuid.UUID, student_id: uuid.UUID):
+    attempts = select(QuizSubmission.id).where(
+        QuizSubmission.quiz_id == Quiz.id, QuizSubmission.user_id == student_id,
+    ).correlate(Quiz)
+    completed = attempts.where(QuizSubmission.submitted_at.is_not(None)).exists()
+    grace = timedelta(minutes=GRACE_PERIOD_MINUTES)
+    expires = func.coalesce(QuizSubmission.expires_at, Quiz.available_until)
+    active = attempts.where(
+        QuizSubmission.status == SubmissionStatus.IN_PROGRESS.value,
+        (expires > func.now())
+        | ((func.coalesce(QuizSubmission.tutor_security_mode, Quiz.security_mode) != SecurityMode.PRACTICE.value)
+           & (expires + grace >= func.now())),
+    ).exists()
+    result = await db.execute(
+        select(
+            Quiz.id, Quiz.title, Quiz.available_from, Quiz.available_until,
+            Quiz.status == QuizStatus.PUBLISHED.value, completed, active,
+        ).where(Quiz.course_id == course_id, Quiz.status.in_([QuizStatus.PUBLISHED.value, QuizStatus.CLOSED.value]))
+    )
+    return result.all()
+
+
+async def read_heatmap_exam_signals(db: AsyncSession, course_id: uuid.UUID) -> dict:
+    """Collect objective quiz answers by submission week and frozen learning objective."""
+    from app.modules.examination.scoring import score_question_from_snapshot
+
+    start_date = await CoursePublicService(db).get_course_start_date(course_id)
+    if start_date is None:
+        return {"cells": {}, "unmapped_lo_count": 0, "average_scores": {}}
+
+    rows = (await db.execute(
+        select(QuizAttemptQuestion, QuizSubmission)
+        .join(QuizSubmission, QuizAttemptQuestion.submission_id == QuizSubmission.id)
+        .join(Quiz, QuizSubmission.quiz_id == Quiz.id)
+        .where(
+            Quiz.course_id == course_id,
+            Quiz.status.in_([QuizStatus.PUBLISHED.value, QuizStatus.CLOSED.value]),
+            QuizSubmission.submitted_at.is_not(None),
+        )
+    )).all()
+    cells = defaultdict(lambda: {
+        "attempts": 0, "wrong": 0, "student_ids": set(),
+        "struggling_student_ids": set(), "questions": {},
+    })
+    scores = defaultdict(dict)
+    unmapped = set()
+    for question, submission in rows:
+        score = submission.final_score if submission.final_score is not None else submission.auto_score
+        if score is not None:
+            best = scores[submission.user_id]
+            best[submission.quiz_id] = max(score, best.get(submission.quiz_id, score))
+
+        if question.question_type not in (QuestionType.MULTIPLE_CHOICE.value, QuestionType.MULTI_SELECT.value):
+            continue
+        question_key = question.question_id or question.question_text
+        if question.lo_id is None:
+            unmapped.add(question_key)
+            continue
+        week = max(1, (submission.submitted_at.date() - start_date).days // 7 + 1)
+        cell = cells[(week, question.lo_id)]
+        answer = (submission.student_answers or {}).get(str(question.id))
+        values = answer if isinstance(answer, list) else [answer]
+        selected = [str(value).strip().upper() for value in values if value is not None]
+        wrong = score_question_from_snapshot(
+            question.question_type, question.options_snapshot, selected, 1,
+        ) < 1
+        cell["attempts"] += 1
+        cell["wrong"] += int(wrong)
+        cell["student_ids"].add(submission.user_id)
+        if wrong:
+            cell["struggling_student_ids"].add(submission.user_id)
+        stats = cell["questions"].setdefault(question_key, {
+            "question_text": question.question_text, "total": 0, "wrong": 0,
+            "distractors": defaultdict(int),
+        })
+        stats["total"] += 1
+        stats["wrong"] += int(wrong)
+        for option in question.options_snapshot:
+            key = str(option.get("key") or option.get("id") or "")
+            if key and key in selected and not option.get("is_correct"):
+                stats["distractors"][option.get("text") or key] += 1
+
+    for cell in cells.values():
+        ranked = sorted(
+            cell.pop("questions").values(),
+            key=lambda item: item["wrong"] / item["total"],
+            reverse=True,
+        )
+        cell["top_questions"] = [
+            {
+                "question_text": item["question_text"],
+                "source": "EXAM",
+                "wrong_rate": round(item["wrong"] / item["total"] * 100, 2),
+                "distractor_rates": {
+                    option: round(count / item["total"] * 100, 2)
+                    for option, count in item["distractors"].items()
+                },
+            }
+            for item in ranked[:3] if item["wrong"]
+        ]
+
+    return {
+        "cells": dict(cells),
+        "unmapped_lo_count": len(unmapped),
+        "average_scores": {
+            user_id: sum(best.values()) / len(best) for user_id, best in scores.items()
+        },
+    }

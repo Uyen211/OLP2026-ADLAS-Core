@@ -33,13 +33,13 @@ export const AddIpWhitelistModal: React.FC<AddIpWhitelistModalProps> = ({
     const cleanDesc = description.trim();
 
     if (!cleanCidr || !cleanDesc) {
-      setErrorMessage("Please fill in both CIDR subnet and description.");
+      setErrorMessage("Vui lòng nhập đầy đủ dải mạng CIDR và mô tả phòng máy.");
       return;
     }
 
     // Basic client validation (full validation on backend via ipaddress)
     if (!cleanCidr.includes("/")) {
-      setErrorMessage("Network block must include CIDR prefix length, e.g. 192.168.10.0/24 (Rule E-SYS-02).");
+      setErrorMessage("Dải mạng phải kèm tiền tố CIDR, ví dụ: 192.168.10.0/24 (E-SYS-02).");
       return;
     }
 
@@ -59,7 +59,7 @@ export const AddIpWhitelistModal: React.FC<AddIpWhitelistModalProps> = ({
       if (err instanceof Error) {
         setErrorMessage(err.message);
       } else {
-        setErrorMessage("Failed to add CIDR whitelist.");
+        setErrorMessage("Không thể thêm dải IP vào danh sách cho phép.");
       }
     } finally {
       setIsSubmitting(false);
@@ -74,7 +74,7 @@ export const AddIpWhitelistModal: React.FC<AddIpWhitelistModalProps> = ({
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={handleClose} title="Authorize Exam Room Subnet (CIDR Whitelist)" maxWidth="md">
+    <Modal isOpen={isOpen} onClose={handleClose} title="Cấp quyền dải IP phòng thi (CIDR Whitelist)" maxWidth="md">
       <form onSubmit={handleSubmit} className="space-y-4">
         {errorMessage && (
           <div className="flex items-start gap-2.5 p-3.5 bg-rose-50 border border-rose-200 rounded-xl text-rose-700 text-sm">
@@ -85,7 +85,7 @@ export const AddIpWhitelistModal: React.FC<AddIpWhitelistModalProps> = ({
 
         <div>
           <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-            CIDR Network Block <span className="text-rose-500">*</span>
+            Dải mạng CIDR <span className="text-rose-500">*</span>
           </label>
           <div className="relative">
             <input
@@ -93,26 +93,26 @@ export const AddIpWhitelistModal: React.FC<AddIpWhitelistModalProps> = ({
               required
               value={cidr}
               onChange={(e) => setCidr(e.target.value)}
-              placeholder="e.g. 192.168.10.0/24 or 10.0.50.0/22"
+              placeholder="Ví dụ: 192.168.10.0/24 hoặc 10.0.50.0/22"
               className="w-full pl-9 pr-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all font-mono"
             />
             <Network className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
           </div>
           <p className="text-[11px] text-slate-500 mt-1">
-            Exam candidates will only be permitted to submit attempts from these verified hardware subnets (Rule BR-SYS-04).
+            Thí sinh trong dải mạng này sẽ được ưu tiên thông suốt khi làm bài thi (BR-SYS-04).
           </p>
         </div>
 
         <div>
           <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-            Hall / Location Description <span className="text-rose-500">*</span>
+            Mô tả phòng máy / Vị trí <span className="text-rose-500">*</span>
           </label>
           <input
             type="text"
             required
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            placeholder="e.g. Computer Science Lab Hall B3-201"
+            placeholder="Ví dụ: Phòng thực hành Tin học B3-201"
             className="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
           />
         </div>
@@ -123,7 +123,7 @@ export const AddIpWhitelistModal: React.FC<AddIpWhitelistModalProps> = ({
             onClick={handleClose}
             className="px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 rounded-pill transition-colors"
           >
-            Cancel
+            Hủy bỏ
           </button>
           <button
             type="submit"
@@ -131,7 +131,7 @@ export const AddIpWhitelistModal: React.FC<AddIpWhitelistModalProps> = ({
             className="inline-flex items-center gap-2 px-5 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50 rounded-pill shadow-brand transition-all"
           >
             <ShieldPlus className="w-4 h-4" />
-            {isSubmitting ? "Registering..." : "Register CIDR"}
+            {isSubmitting ? "Đang đăng ký..." : "Đăng ký CIDR"}
           </button>
         </div>
       </form>

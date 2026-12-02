@@ -373,3 +373,55 @@ async def test_structured_content_extracts_pdf_pages_and_caches_png(mock_db, ids
         ids["course_id"], ids["material_id"], 2, ids["instructor_id"]
     )
     assert img_path.endswith("page_2.png")
+
+
+@pytest.mark.asyncio
+async def test_upsert_checkpoint_attempt_freezes_count_after_pass(ids):
+    """Once a student passes a checkpoint, subsequent retries must not increment attempt_count."""
+    db = AsyncMock()
+    repo = LearningRepository(db)
+    chk_id = uuid.uuid4()
+    user_id = ids["student_id"]
+
+    # 1. First attempt: wrong -> creates new attempt with attempt_count=1, passed_at=None
+    first_res = MagicMock()
+    first_res.scalar_one_or_none.return_value = None
+    db.execute = AsyncMock(return_value=first_res)
+
+    attempt = await repo.upsert_checkpoint_attempt(
+        user_id=user_id,
+        checkpoint_id=chk_id,
+        selected_option="B",
+        is_correct=False,
+    )
+    assert attempt.attempt_count == 1
+    assert attempt.is_correct is False
+    assert attempt.passed_at is None
+
+    # 2. Second attempt: correct -> attempt_count=2, is_correct=True, passed_at set
+    existing_res = MagicMock()
+    existing_res.scalar_one_or_none.return_value = attempt
+    db.execute = AsyncMock(return_value=existing_res)
+
+    attempt = await repo.upsert_checkpoint_attempt(
+        user_id=user_id,
+        checkpoint_id=chk_id,
+        selected_option="A",
+        is_correct=True,
+    )
+    assert attempt.attempt_count == 2
+    assert attempt.is_correct is True
+    assert attempt.passed_at is not None
+    passed_ts = attempt.passed_at
+
+    # 3. Third attempt (post-pass retry with wrong option): attempt_count stays 2, passed_at & is_correct preserved
+    attempt = await repo.upsert_checkpoint_attempt(
+        user_id=user_id,
+        checkpoint_id=chk_id,
+        selected_option="C",
+        is_correct=False,
+    )
+    assert attempt.attempt_count == 2
+    assert attempt.is_correct is True
+    assert attempt.passed_at == passed_ts
+    assert attempt.selected_option == "A"

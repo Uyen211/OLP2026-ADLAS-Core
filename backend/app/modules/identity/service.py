@@ -1,12 +1,14 @@
 # Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
 # SPDX-License-Identifier: MIT
 
-"""Core authentication, MFA, brute-force protection, and password recovery services."""
+"""Core authentication, session protection, and password recovery services."""
 
 from collections import defaultdict, deque
 from datetime import datetime, timedelta, timezone
 from typing import Awaitable, Callable, Deque, Dict, List, Literal, Optional
 import uuid
+from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings
 from app.core.security import (
@@ -14,38 +16,33 @@ from app.core.security import (
     decode_access_token,
     hash_password,
     revoke_token,
+    token_identifier,
     verify_password,
 )
 from app.modules.identity.exceptions import (
-    AccountLockedException,
+    AccountDisabledException,
     InvalidCredentialsWithAttemptsException,
-    InvalidMfaCodeException,
-    MfaStoreUnavailableException,
     PasswordMismatchException,
     ResetTokenInvalidException,
     UnauthorizedTokenException,
+    UserAlreadyExistsException,
+    UserCodeDuplicateException,
     WeakPasswordException,
 )
-from app.modules.identity.mfa_store import IMfaSecretStore, default_mfa_store
 from app.modules.identity.repository import IdentityRepository
 from app.modules.identity.schemas import (
     CourseRoleClaim,
     ForgotPasswordResponse,
     LoginResponse,
     MeResponse,
-    MfaSetupResponse,
+    RegisterRequest,
+    RegisterResponse,
     TokenResponse,
 )
-from app.modules.identity.totp import (
-    build_otpauth_uri,
-    generate_secret,
-    verify_totp,
-)
-from app.modules.system.models import User
+from app.modules.identity.services.account_service import AccountRecoveryMixin
+from app.modules.system.models import SystemAuthSession, User
 
-MAX_FAILED_ATTEMPTS = 5
-LOCK_DURATION_SECONDS = 900  # 15 minutes (BR-02)
-MFA_TOKEN_EXPIRE_MINUTES = 5
+BURST_WINDOW_SECONDS = 60
 RESET_TOKEN_EXPIRE_MINUTES = 15
 REFRESH_SHORT_HOURS = 12
 REFRESH_REMEMBER_DAYS = 7
@@ -66,7 +63,7 @@ def register_course_roles_provider(provider: Optional[CourseRolesProvider]) -> N
 class IpRateLimiter:
     """In-process sliding window rate limiter for failed auth attempts per client IP."""
 
-    def __init__(self, max_attempts: int = 15, window_seconds: int = LOCK_DURATION_SECONDS):
+    def __init__(self, max_attempts: int = 15, window_seconds: int = BURST_WINDOW_SECONDS):
         self.max_attempts = max_attempts
         self.window_seconds = window_seconds
         self._attempts: Dict[str, Deque[float]] = defaultdict(deque)
@@ -79,14 +76,7 @@ class IpRateLimiter:
         return bucket
 
     def check_blocked(self, ip: Optional[str]) -> Optional[int]:
-        """Return remaining retry_after seconds if IP is currently blocked, else None."""
-        if not ip:
-            return None
-        now_ts = datetime.now(timezone.utc).timestamp()
-        bucket = self._prune(ip, now_ts)
-        if len(bucket) >= self.max_attempts:
-            retry_after = int(self.window_seconds - (now_ts - bucket[0]))
-            return max(1, retry_after)
+        """IP hard-lockout is disabled so shared campus Wi-Fi/NAT users are never blocked."""
         return None
 
     def record_failure(self, ip: Optional[str]) -> None:
@@ -130,20 +120,18 @@ def resolve_landing(
     return "LEARNING"
 
 
-class AuthService:
+class AuthService(AccountRecoveryMixin):
     """End-user authentication and account security service (T2-P-M1-01)."""
 
     def __init__(
         self,
         db: AsyncSession,
         repo: Optional[IdentityRepository] = None,
-        mfa_store: Optional[IMfaSecretStore] = None,
         ip_limiter: Optional[IpRateLimiter] = None,
         course_roles_provider: Optional[CourseRolesProvider] = None,
     ):
         self.db = db
         self.repo = repo or IdentityRepository(db)
-        self.mfa_store = mfa_store or default_mfa_store
         self.ip_limiter = ip_limiter or default_ip_rate_limiter
         self._course_roles_provider = course_roles_provider
 
@@ -153,23 +141,8 @@ class AuthService:
             return []
         return await provider(self.db, user_id)
 
-    def _assert_not_locked(self, user: User) -> None:
-        if user.locked_until is None:
-            return
-        now = datetime.now(timezone.utc)
-        locked_until = user.locked_until
-        if locked_until.tzinfo is None:
-            locked_until = locked_until.replace(tzinfo=timezone.utc)
-        if locked_until > now:
-            retry_after = int((locked_until - now).total_seconds())
-            raise AccountLockedException(
-                retry_after_seconds=max(1, retry_after),
-                locked_until=locked_until,
-            )
-
     async def _build_me_response(self, user: User) -> MeResponse:
         course_roles = await self._resolve_course_roles(user.id)
-        mfa_state = await self.mfa_store.get_state(self.db, user.id)
         return MeResponse(
             id=user.id,
             email=user.email,
@@ -177,12 +150,15 @@ class AuthService:
             full_name=user.full_name,
             avatar_url=user.avatar_url,
             system_role=user.system_role,
-            mfa_enabled=mfa_state.enabled,
             course_roles=course_roles,
             landing=resolve_landing(user.system_role, course_roles),
+            force_password_change=bool(getattr(user, "force_password_change", False)),
         )
 
-    async def _issue_token_pair(self, user: User, remember_me: bool = False) -> TokenResponse:
+    async def _issue_token_pair(
+        self, user: User, remember_me: bool = False,
+        client_ip: Optional[str] = None, user_agent: Optional[str] = None,
+    ) -> TokenResponse:
         me = await self._build_me_response(user)
         course_roles_map = {str(item.course_id): item.role for item in me.course_roles}
 
@@ -210,6 +186,19 @@ class AuthService:
             },
             expires_delta=refresh_expires,
         )
+        access_claims = decode_access_token(access_token) or {}
+        refresh_claims = decode_access_token(refresh_token) or {}
+        self.db.add(SystemAuthSession(
+            access_jti=token_identifier(access_token, access_claims),
+            refresh_jti=token_identifier(refresh_token, refresh_claims),
+            user_id=user.id,
+            ip_address=client_ip,
+            user_agent=user_agent,
+            issued_at=datetime.fromtimestamp(int(access_claims["iat"]), tz=timezone.utc),
+            access_expires_at=datetime.fromtimestamp(int(access_claims["exp"]), tz=timezone.utc),
+            refresh_expires_at=datetime.fromtimestamp(int(refresh_claims["exp"]), tz=timezone.utc),
+        ))
+        await self.db.flush()
         return TokenResponse(
             access_token=access_token,
             refresh_token=refresh_token,
@@ -218,61 +207,68 @@ class AuthService:
             user=me,
         )
 
+    async def register_user(self, payload: RegisterRequest) -> RegisterResponse:
+        """Self-register a new user account with bcrypt password hashing (T2-P-M1-01)."""
+        existing = await self.repo.get_by_email(payload.email)
+        if existing:
+            raise UserAlreadyExistsException(identifier=payload.email)
+
+        clean_code = payload.user_code.strip().upper() if payload.user_code and payload.user_code.strip() else None
+        if clean_code:
+            existing_code = await self.repo.get_by_identifier(clean_code)
+            if existing_code:
+                raise UserAlreadyExistsException(identifier=clean_code)
+
+        pwd_hash = hash_password(payload.password)
+        role = "TEACHER" if payload.role == "INSTRUCTOR" else "USER"
+        user = await self.repo.create_user(
+            email=payload.email,
+            password_hash=pwd_hash,
+            full_name=payload.full_name,
+            system_role=role,
+            user_code=clean_code,
+        )
+
+        return RegisterResponse(
+            id=user.id,
+            email=user.email,
+            full_name=user.full_name,
+            role=payload.role,
+            status="ACTIVE" if user.is_active else "INACTIVE",
+            created_at=user.created_at,
+        )
+
     async def authenticate(
         self,
         identifier: str,
         password: str,
         remember_me: bool = False,
         client_ip: Optional[str] = None,
+        user_agent: Optional[str] = None,
     ) -> LoginResponse:
-        """Validate credentials, enforce BR-02 brute-force lock, and handle MFA step."""
-        ip_retry = self.ip_limiter.check_blocked(client_ip)
-        if ip_retry is not None:
-            raise AccountLockedException(retry_after_seconds=ip_retry)
+        """Validate credentials and authenticate user (without hard IP lockout)."""
 
         user = await self.repo.get_by_identifier(identifier)
         if user is None:
             # Constant-time defense against email/code enumeration
             verify_password(password, _DUMMY_PASSWORD_HASH)
-            self.ip_limiter.record_failure(client_ip)
             raise InvalidCredentialsWithAttemptsException()
 
-        self._assert_not_locked(user)
+        if not user.is_active:
+            raise AccountDisabledException()
 
-        if not user.is_active or not verify_password(password, user.password_hash):
+        if not verify_password(password, user.password_hash):
             self.ip_limiter.record_failure(client_ip)
-            new_count, locked_until = await self.repo.increment_failed_login(
-                user_id=user.id,
-                lock_threshold=MAX_FAILED_ATTEMPTS,
-                lock_duration_seconds=LOCK_DURATION_SECONDS,
-            )
-            if locked_until is not None:
-                raise AccountLockedException(
-                    retry_after_seconds=LOCK_DURATION_SECONDS,
-                    locked_until=locked_until,
-                )
-            remaining = max(0, MAX_FAILED_ATTEMPTS - new_count)
-            raise InvalidCredentialsWithAttemptsException(remaining_attempts=remaining)
+            user.failed_login_count = (user.failed_login_count or 0) + 1
+            await self.repo.record_login_attempt(user.id, success=False, client_ip=client_ip)
+            await self.db.commit()
+            raise InvalidCredentialsWithAttemptsException()
 
-        await self.repo.reset_failed_login(user.id)
+        user.failed_login_count = 0
+        await self.repo.record_login_attempt(user.id, success=True, client_ip=client_ip)
 
-        mfa_state = await self.mfa_store.get_state(self.db, user.id)
-        if mfa_state.enabled and mfa_state.secret:
-            mfa_delta = timedelta(minutes=MFA_TOKEN_EXPIRE_MINUTES)
-            mfa_token = create_access_token(
-                subject=str(user.id),
-                claims={"type": "mfa_pending", "remember_me": remember_me},
-                expires_delta=mfa_delta,
-            )
-            return LoginResponse(
-                requires_mfa=True,
-                mfa_token=mfa_token,
-                expires_in=int(mfa_delta.total_seconds()),
-            )
-
-        tokens = await self._issue_token_pair(user, remember_me=remember_me)
+        tokens = await self._issue_token_pair(user, remember_me=remember_me, client_ip=client_ip, user_agent=user_agent)
         return LoginResponse(
-            requires_mfa=False,
             access_token=tokens.access_token,
             refresh_token=tokens.refresh_token,
             token_type=tokens.token_type,
@@ -280,54 +276,28 @@ class AuthService:
             user=tokens.user,
         )
 
-    async def verify_mfa(
-        self,
-        mfa_token: str,
-        code: str,
-        client_ip: Optional[str] = None,
-    ) -> TokenResponse:
-        """Complete step-2 TOTP verification using a pending MFA token."""
-        payload = decode_access_token(mfa_token)
-        if payload is None or payload.get("type") != "mfa_pending" or "sub" not in payload:
-            raise InvalidMfaCodeException()
-
-        try:
-            user_id = uuid.UUID(str(payload["sub"]))
-        except (ValueError, TypeError) as exc:
-            raise InvalidMfaCodeException() from exc
-
-        user = await self.repo.get_by_id(user_id)
-        if user is None or not user.is_active:
-            raise InvalidMfaCodeException()
-
-        self._assert_not_locked(user)
-
-        mfa_state = await self.mfa_store.get_state(self.db, user.id)
-        if not mfa_state.enabled or not mfa_state.secret or not verify_totp(mfa_state.secret, code):
-            self.ip_limiter.record_failure(client_ip)
-            new_count, locked_until = await self.repo.increment_failed_login(
-                user_id=user.id,
-                lock_threshold=MAX_FAILED_ATTEMPTS,
-                lock_duration_seconds=LOCK_DURATION_SECONDS,
-            )
-            if locked_until is not None:
-                raise AccountLockedException(
-                    retry_after_seconds=LOCK_DURATION_SECONDS,
-                    locked_until=locked_until,
-                )
-            remaining = max(0, MAX_FAILED_ATTEMPTS - new_count)
-            raise InvalidMfaCodeException(remaining_attempts=remaining)
-
-        await self.repo.reset_failed_login(user.id)
-        revoke_token(mfa_token)
-        remember_me = bool(payload.get("remember_me", False))
-        return await self._issue_token_pair(user, remember_me=remember_me)
+    async def change_initial_password(self, user: User, current_password: str,
+                                      new_password: str, confirm_password: str) -> None:
+        if not verify_password(current_password, user.password_hash):
+            raise InvalidCredentialsWithAttemptsException()
+        if new_password != confirm_password or not validate_password_strength(new_password):
+            raise InvalidCredentialsWithAttemptsException()
+        await self.repo.update_password_hash(user.id, hash_password(new_password))
+        user.force_password_change = False
+        user.updated_at = datetime.now(timezone.utc)
+        await self.db.commit()
 
     async def refresh_tokens(self, refresh_token: str) -> TokenResponse:
         """Rotate refresh token and issue a fresh access token with updated roles."""
         payload = decode_access_token(refresh_token)
         if payload is None or payload.get("type") != "refresh" or "sub" not in payload:
             raise UnauthorizedTokenException("Refresh token khong hop le hoac da het han.")
+        refresh_jti = token_identifier(refresh_token, payload)
+        await self.db.execute(select(func.pg_advisory_xact_lock(
+            func.hashtextextended(f"identity-refresh:{refresh_jti}", 0)
+        )))
+        if await self.repo.is_token_revoked(refresh_jti, token=refresh_token):
+            raise UnauthorizedTokenException("Refresh token đã bị thu hồi.")
 
         try:
             user_id = uuid.UUID(str(payload["sub"]))
@@ -338,7 +308,12 @@ class AuthService:
         if user is None or not user.is_active:
             raise UnauthorizedTokenException()
 
-        self._assert_not_locked(user)
+        await self.repo.persist_token_revocation(refresh_token, payload, "Refresh token rotated")
+        prior_session = (await self.db.execute(select(SystemAuthSession).where(
+            SystemAuthSession.refresh_jti == refresh_jti
+        ))).scalar_one_or_none()
+        if prior_session:
+            prior_session.revoked_at = datetime.now(timezone.utc)
         revoke_token(refresh_token)
         remember_me = bool(payload.get("remember_me", False))
         return await self._issue_token_pair(user, remember_me=remember_me)
@@ -348,89 +323,13 @@ class AuthService:
         return await self._build_me_response(user)
 
     async def logout(self, access_token: str) -> None:
-        """Revoke the current access token via core.security token blacklist."""
+        """Persist revocation so logout remains effective across API workers/restarts."""
+        payload = decode_access_token(access_token)
+        if payload and payload.get("type") == "access":
+            await self.repo.persist_token_revocation(access_token, payload, "User logout")
+            session = (await self.db.execute(select(SystemAuthSession).where(
+                SystemAuthSession.access_jti == token_identifier(access_token, payload)
+            ))).scalar_one_or_none()
+            if session:
+                session.revoked_at = datetime.now(timezone.utc)
         revoke_token(access_token)
-
-    async def setup_mfa(self, user: User) -> MfaSetupResponse:
-        """Generate and store a pending TOTP secret for enrollment."""
-        if not await self.mfa_store.is_available(self.db):
-            raise MfaStoreUnavailableException()
-        secret = generate_secret()
-        await self.mfa_store.save_secret(self.db, user.id, secret=secret, enabled=False)
-        uri = build_otpauth_uri(secret=secret, account_name=user.email, issuer="ADLAS")
-        return MfaSetupResponse(secret=secret, otpauth_uri=uri)
-
-    async def enable_mfa(self, user: User, code: str) -> None:
-        """Verify initial TOTP code and activate MFA for the user."""
-        if not await self.mfa_store.is_available(self.db):
-            raise MfaStoreUnavailableException()
-        state = await self.mfa_store.get_state(self.db, user.id)
-        if not state.secret or not verify_totp(state.secret, code):
-            raise InvalidMfaCodeException()
-        await self.mfa_store.set_enabled(self.db, user.id, enabled=True)
-
-    async def disable_mfa(self, user: User, code: str) -> None:
-        """Verify current TOTP code and disable MFA for the user."""
-        if not await self.mfa_store.is_available(self.db):
-            raise MfaStoreUnavailableException()
-        state = await self.mfa_store.get_state(self.db, user.id)
-        if not state.enabled or not state.secret or not verify_totp(state.secret, code):
-            raise InvalidMfaCodeException()
-        await self.mfa_store.clear_mfa(self.db, user.id)
-
-    async def forgot_password(self, email: str) -> ForgotPasswordResponse:
-        """
-        Issue a 15-minute password reset token and enqueue an outbox event.
-        Always returns a neutral response to prevent account enumeration.
-        """
-        user = await self.repo.get_by_email(email)
-        if user is not None and user.is_active:
-            reset_token = create_access_token(
-                subject=str(user.id),
-                claims={"type": "pwd_reset", "email": user.email},
-                expires_delta=timedelta(minutes=RESET_TOKEN_EXPIRE_MINUTES),
-            )
-            await self.repo.enqueue_outbox_event(
-                event_type="identity.password_reset_requested",
-                aggregate_type="USER",
-                aggregate_id=user.id,
-                payload={
-                    "user_id": str(user.id),
-                    "email": user.email,
-                    "full_name": user.full_name,
-                    "reset_token": reset_token,
-                    "expires_in_minutes": RESET_TOKEN_EXPIRE_MINUTES,
-                },
-            )
-        return ForgotPasswordResponse(
-            message="Neu email ton tai trong he thong, lien ket dat lai mat khau co hieu luc 15 phut da duoc gui."
-        )
-
-    async def reset_password(
-        self,
-        token: str,
-        new_password: str,
-        confirm_password: str,
-    ) -> None:
-        """Complete password reset using a valid 15-minute reset token."""
-        if new_password != confirm_password:
-            raise PasswordMismatchException()
-
-        if not validate_password_strength(new_password):
-            raise WeakPasswordException()
-
-        payload = decode_access_token(token)
-        if payload is None or payload.get("type") != "pwd_reset" or "sub" not in payload:
-            raise ResetTokenInvalidException()
-
-        try:
-            user_id = uuid.UUID(str(payload["sub"]))
-        except (ValueError, TypeError) as exc:
-            raise ResetTokenInvalidException() from exc
-
-        user = await self.repo.get_by_id(user_id)
-        if user is None or not user.is_active:
-            raise ResetTokenInvalidException()
-
-        await self.repo.update_password_hash(user.id, hash_password(new_password))
-        revoke_token(token)

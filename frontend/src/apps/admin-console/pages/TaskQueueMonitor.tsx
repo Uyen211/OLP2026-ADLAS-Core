@@ -19,14 +19,14 @@ import {
 import { Badge } from "../../../components/ui/Badge";
 import { WorkflowService } from "../../../services/workflowService";
 import {
-  ActiveBackgroundTask,
+  TaskQueueSummary,
   DeadLetterItem,
   OutboxEventItem,
 } from "../../../types/workflow";
 
 export const TaskQueueMonitor: React.FC = () => {
   const [events, setEvents] = useState<OutboxEventItem[]>([]);
-  const [tasks, setTasks] = useState<ActiveBackgroundTask[]>([]);
+  const [tasks, setTasks] = useState<TaskQueueSummary[]>([]);
   const [dlqItems, setDlqItems] = useState<DeadLetterItem[]>([]);
 
   const [isLoading, setIsLoading] = useState(false);
@@ -83,13 +83,13 @@ export const TaskQueueMonitor: React.FC = () => {
 
   // Handle Discard DLQ Event
   const handleDiscardDlq = async (item: DeadLetterItem) => {
-    if (!window.confirm(`Discard failed dead-letter event '${item.event_type}' (${item.id})?`)) {
+    if (!window.confirm(`Hủy bỏ sự kiện lỗi '${item.event_type}' (${item.id})?`)) {
       return;
     }
 
     try {
       await WorkflowService.discardDlqEvent(item.id);
-      showNotification("success", `Dead-letter event ${item.id.slice(0, 8)} discarded.`);
+      showNotification("success", `Đã loại bỏ sự kiện lỗi ${item.id.slice(0, 8)}.`);
       loadAllQueueData();
     } catch (err: unknown) {
       if (err instanceof Error) {
@@ -106,11 +106,11 @@ export const TaskQueueMonitor: React.FC = () => {
           <div className="flex items-center gap-2">
             <Radio className="w-6 h-6 text-blue-600" />
             <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
-              Event Bus & Background Workers Monitor
+              Giám sát Hàng đợi Sự kiện &amp; Tiến trình Nền
             </h1>
           </div>
           <p className="text-sm text-slate-500 mt-1">
-            Transactional Outbox stream, heavy AI worker task pools, and Dead-Letter Queue failure recovery (Use Case T1-A-M0-04).
+            Hàng đợi outbox trong cơ sở dữ liệu, trạng thái retry/DLQ và số lượng tác vụ theo event type.
           </p>
         </div>
 
@@ -121,7 +121,7 @@ export const TaskQueueMonitor: React.FC = () => {
             className="inline-flex items-center gap-2 px-3.5 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-pill shadow-sm transition-colors"
           >
             <RefreshCw className={`w-4 h-4 ${isLoading ? "animate-spin" : ""}`} />
-            Refresh
+            Làm mới
           </button>
         </div>
       </div>
@@ -149,10 +149,10 @@ export const TaskQueueMonitor: React.FC = () => {
         <div className="flex items-center justify-between pb-3 border-b border-slate-100">
           <div className="flex items-center gap-2">
             <AlertTriangle className="w-5 h-5 text-rose-600" />
-            <h3 className="font-bold text-slate-900 text-sm">Dead-Letter Queue (DLQ) Failure Isolation</h3>
+            <h3 className="font-bold text-slate-900 text-sm">Hàng đợi Sự kiện Lỗi (DLQ)</h3>
           </div>
           <Badge variant={dlqItems.length > 0 ? "danger" : "success"}>
-            {dlqItems.length > 0 ? `${dlqItems.length} FAILED EVENTS` : "QUEUE CLEAR"}
+            {dlqItems.length > 0 ? `${dlqItems.length} SỰ KIỆN LỖI` : "HÀNG ĐỢI SẠCH"}
           </Badge>
         </div>
 
@@ -160,9 +160,9 @@ export const TaskQueueMonitor: React.FC = () => {
           {dlqItems.length === 0 ? (
             <div className="p-6 text-center bg-slate-50 rounded-xl border border-dashed border-slate-200">
               <CheckCircle2 className="w-8 h-8 text-emerald-500 mx-auto mb-2" />
-              <p className="text-xs font-semibold text-slate-700">No events currently isolated in DLQ</p>
+              <p className="text-xs font-semibold text-slate-700">Hiện không có sự kiện lỗi nào trong DLQ</p>
               <p className="text-[11px] text-slate-400 mt-0.5">
-                Failed messages exceeding 3 Exponential Backoff retries (Rule BR-SYS-09) will be routed here for technical inspection.
+                Các thông điệp lỗi vượt quá 3 lần thử lại (Quy tắc BR-SYS-09) sẽ được cách ly tại đây để xử lý.
               </p>
             </div>
           ) : (
@@ -176,12 +176,12 @@ export const TaskQueueMonitor: React.FC = () => {
                     <div className="flex items-center gap-2">
                       <span className="font-mono text-xs font-bold text-rose-900">{item.event_type}</span>
                       <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-rose-100 text-rose-800">
-                        Attempts: {item.retry_attempts}/3
+                        Số lần thử: {item.retry_attempts}/3
                       </span>
                     </div>
                     <p className="text-xs text-rose-700 font-mono">{item.error_message}</p>
                     <div className="text-[11px] text-slate-500">
-                      ID: <span className="font-mono text-slate-700">{item.id}</span> | Isolated at:{" "}
+                      ID: <span className="font-mono text-slate-700">{item.id}</span> | Cách ly lúc:{" "}
                       {new Date(item.created_at).toLocaleTimeString()}
                     </div>
                   </div>
@@ -194,13 +194,13 @@ export const TaskQueueMonitor: React.FC = () => {
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-pill shadow-sm transition-all disabled:opacity-50"
                     >
                       <RotateCw className={`w-3.5 h-3.5 ${retryingId === item.id ? "animate-spin" : ""}`} />
-                      {retryingId === item.id ? "Re-dispatching..." : "Retry Event"}
+                      {retryingId === item.id ? "Đang gửi lại..." : "Thử lại sự kiện"}
                     </button>
                     <button
                       type="button"
                       onClick={() => handleDiscardDlq(item)}
                       className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-100 transition-colors"
-                      title="Discard event"
+                      title="Loại bỏ sự kiện"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -212,37 +212,38 @@ export const TaskQueueMonitor: React.FC = () => {
         </div>
       </div>
 
-      {/* Two Column Layout: Active Background Tasks & Live Outbox Stream */}
+      {/* Two Column Layout: Persisted outbox work & recent events */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Left Column: Active Background Tasks */}
         <div className="bg-white rounded-2xl border border-slate-200 shadow-card p-6">
           <div className="flex items-center justify-between pb-3 border-b border-slate-100">
             <div className="flex items-center gap-2">
               <Cpu className="w-5 h-5 text-blue-600" />
-              <h3 className="font-bold text-slate-900 text-sm">Active Asynchronous Worker Tasks</h3>
+              <h3 className="font-bold text-slate-900 text-sm">Outbox work theo trạng thái</h3>
             </div>
-            <span className="text-xs font-mono text-slate-500">{tasks.length} executing</span>
+            <span className="text-xs font-mono text-slate-500">
+              {tasks.reduce((count, task) => count + task.pending_count + task.processing_count, 0)} đang chờ/xử lý
+            </span>
           </div>
 
           <div className="mt-4 space-y-4">
-            {tasks.map((t) => (
-              <div key={t.task_id} className="p-3.5 bg-slate-50 rounded-xl border border-slate-100 space-y-2">
-                <div className="flex justify-between items-center text-xs">
-                  <span className="font-semibold text-slate-800">{t.name}</span>
-                  <Badge variant="primary">{t.category}</Badge>
+            {tasks.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-6 text-center text-xs text-slate-500">
+                Hiện không có outbox event ở trạng thái chờ, đang xử lý hoặc lỗi.
+              </div>
+            ) : tasks.map((task) => (
+              <div key={task.event_type} className="p-3.5 bg-slate-50 rounded-xl border border-slate-100 space-y-2">
+                <div className="flex justify-between items-center gap-3 text-xs">
+                  <span className="font-semibold text-slate-800 break-all">{task.event_type}</span>
+                  <span className="shrink-0 text-[10px] text-slate-400">{new Date(task.snapshot_at).toLocaleTimeString()}</span>
                 </div>
-
-                <div className="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
-                  <div
-                    style={{ width: `${t.progress_pct}%` }}
-                    className="h-full bg-blue-600 rounded-full transition-all duration-500"
-                  />
+                <div className="grid grid-cols-2 gap-2 text-[11px] font-mono">
+                  <span>Pending: <b>{task.pending_count}</b></span>
+                  <span>Processing: <b>{task.processing_count}</b></span>
+                  <span className={task.failed_count ? "text-rose-700" : ""}>Failed: <b>{task.failed_count}</b></span>
+                  <span>Retries: <b>{task.retry_count}</b></span>
                 </div>
-
-                <div className="flex justify-between items-center text-[11px] text-slate-500 font-mono">
-                  <span>Progress: {t.progress_pct}%</span>
-                  <span>ETA: ~{t.eta_seconds}s</span>
-                </div>
+                {task.oldest_pending_at && <p className="text-[10px] text-slate-500">Pending lâu nhất: {new Date(task.oldest_pending_at).toLocaleString()}</p>}
               </div>
             ))}
           </div>
@@ -254,9 +255,9 @@ export const TaskQueueMonitor: React.FC = () => {
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div className="flex items-center gap-2">
                 <Zap className="w-5 h-5 text-blue-600" />
-                <h3 className="font-bold text-slate-900 text-sm">Transactional Outbox Stream (SSE)</h3>
+              <h3 className="font-bold text-slate-900 text-sm">Sự kiện Outbox gần đây</h3>
               </div>
-              <Badge variant="success">ZERO LOSS</Badge>
+              <Badge variant="neutral">Ảnh chụp DB</Badge>
             </div>
 
             <div className="mt-4 divide-y divide-slate-100 max-h-80 overflow-y-auto pr-1">
@@ -270,7 +271,7 @@ export const TaskQueueMonitor: React.FC = () => {
                       </span>
                     </div>
                     <p className="text-[11px] text-slate-400 font-mono truncate max-w-xs">
-                      {JSON.stringify(ev.payload)}
+                      Nội dung payload được ẩn trong màn hình quản trị.
                     </p>
                   </div>
                   <div className="text-right flex-shrink-0">
@@ -278,7 +279,7 @@ export const TaskQueueMonitor: React.FC = () => {
                       {new Date(ev.created_at).toLocaleTimeString()}
                     </span>
                     <div className="mt-0.5">
-                      <Badge variant="success">{ev.status}</Badge>
+                      <Badge variant={ev.status === "FAILED" ? "danger" : ev.status === "COMPLETED" ? "success" : "warning"}>{ev.status}</Badge>
                     </div>
                   </div>
                 </div>
@@ -288,7 +289,7 @@ export const TaskQueueMonitor: React.FC = () => {
 
           <div className="pt-3 mt-3 border-t border-slate-100 text-[11px] text-slate-400 flex items-center gap-1.5">
             <Activity className="w-3.5 h-3.5 text-emerald-500" />
-            <span>Guaranteed at-least-once delivery via ACID transaction piggybacking (Rule BR-SYS-08).</span>
+            <span>Trạng thái phản ánh bản ghi outbox đã lưu; không bao gồm queue AI chưa có persistence.</span>
           </div>
         </div>
       </div>

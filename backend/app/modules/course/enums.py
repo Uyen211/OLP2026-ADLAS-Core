@@ -29,6 +29,7 @@ class EnrollmentStatus(str, Enum):
     ACTIVE = "ACTIVE"
     DROPPED = "DROPPED"
     COMPLETED = "COMPLETED"
+    EXAM_BANNED = "EXAM_BANNED"
 
 
 class BloomLevel(str, Enum):

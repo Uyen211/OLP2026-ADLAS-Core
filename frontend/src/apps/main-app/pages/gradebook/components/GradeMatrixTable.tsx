@@ -1,0 +1,127 @@
+// Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
+// SPDX-License-Identifier: MIT
+
+import React from "react";
+import { Eye, Pencil, Search } from "lucide-react";
+import type { GradeCategory, GradebookPageData, StudentGrade } from "../../../../../types/gradebook";
+import { MmButton } from "../../../components/MmButton";
+import { MmCard } from "../../../components/MmCard";
+import { CATEGORY_LABELS, scoreText } from "../hooks/useGradebook";
+
+interface GradeMatrixTableProps {
+  data: GradebookPageData | null;
+  students: StudentGrade[];
+  orderedCategories: GradeCategory[];
+  query: string;
+  onQueryChange: (q: string) => void;
+  busy: boolean;
+  isLocked: boolean;
+  onShowBreakdown: (student: StudentGrade) => void;
+  onEditStudent: (student: StudentGrade) => void;
+}
+
+export const GradeMatrixTable: React.FC<GradeMatrixTableProps> = ({
+  data,
+  students,
+  orderedCategories,
+  query,
+  onQueryChange,
+  busy,
+  isLocked,
+  onShowBreakdown,
+  onEditStudent,
+}) => (
+  <MmCard padding="none" className="!overflow-hidden !rounded-xl">
+    <div className="flex flex-col justify-between gap-3 border-b border-mm-border p-4 sm:flex-row sm:items-center">
+      <div>
+        <h2 className="font-mm-display text-lg font-semibold text-[#0F2236]">Danh sách sinh viên</h2>
+        <p className="mt-1 text-sm text-mm-text-secondary">
+          Trọng số hiện tại: <strong className="tabular-nums">{data?.total_weight ?? 0}%</strong>
+          {data && !data.is_ready && " · Cần hoàn chỉnh cấu trúc 100% để tính tổng kết."}
+        </p>
+      </div>
+      <label className="relative block w-full sm:max-w-xs">
+        <span className="sr-only">Tìm sinh viên</span>
+        <Search size={16} className="absolute left-3 top-3 text-mm-text-muted" />
+        <input
+          value={query}
+          onChange={(e) => onQueryChange(e.target.value)}
+          placeholder="Tìm tên, mã hoặc email"
+          className="min-h-11 w-full rounded-lg border border-mm-border bg-white pl-9 pr-3 text-base text-[#0F2236] placeholder:text-mm-text-muted focus:border-[#7FBBDD] focus:outline-none focus:ring-2 focus:ring-[#7FBBDD]/30"
+        />
+      </label>
+    </div>
+
+    {busy && !data ? (
+      <div className="p-10 text-center text-sm text-mm-text-secondary" role="status">
+        Đang tải sổ điểm…
+      </div>
+    ) : !students.length ? (
+      <div className="p-10 text-center">
+        <p className="font-semibold text-[#0F2236]">
+          {query ? "Không tìm thấy sinh viên" : "Chưa có sinh viên đang học"}
+        </p>
+        <p className="mt-1 text-sm text-mm-text-secondary">
+          {query ? "Thử tìm theo tên hoặc mã sinh viên khác." : "Sinh viên trong danh sách môn học sẽ xuất hiện tại đây."}
+        </p>
+      </div>
+    ) : (
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[780px] border-separate border-spacing-0 text-left text-sm">
+          <thead className="bg-[#f5fbfd] text-xs text-mm-text-secondary">
+            <tr>
+              <th scope="col" className="min-w-52 border-b border-r border-mm-border px-4 py-3">
+                Sinh viên
+              </th>
+              {orderedCategories.map((category) => (
+                <th scope="col" key={category.category_key} className="min-w-28 border-b border-mm-border px-3 py-3">
+                  <span className="block font-semibold text-[#0F2236]">{CATEGORY_LABELS[category.category_key]}</span>
+                  <span className="mt-0.5 block">({category.weight_percent}%)</span>
+                </th>
+              ))}
+              <th scope="col" className="min-w-28 border-b border-l border-mm-border px-3 py-3">
+                Tổng kết
+              </th>
+              <th scope="col" className="min-w-44 border-b border-l border-mm-border px-3 py-3 text-right">
+                Thao tác
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {students.map((student) => (
+              <tr key={student.user_id} className="group hover:bg-[#f5fbfd]">
+                <th scope="row" className="border-b border-r border-mm-border bg-white px-4 py-3 text-left group-hover:bg-[#f5fbfd]">
+                  <span className="block font-semibold text-[#0F2236]">{student.full_name}</span>
+                  <span className="mt-0.5 block text-xs font-normal text-mm-text-secondary">
+                    {student.user_code || student.email}
+                  </span>
+                </th>
+                {orderedCategories.map((category) => (
+                  <td key={category.category_key} className="border-b border-mm-border px-3 py-3 tabular-nums text-[#0F2236]">
+                    {scoreText(student.category_scores[category.category_key])}
+                  </td>
+                ))}
+                <td className="border-b border-l border-mm-border bg-white px-3 py-3 group-hover:bg-[#f5fbfd]">
+                  <span className="font-semibold tabular-nums text-[#0F2236]">{scoreText(student.total_score_10)}</span>
+                  <span className="mt-0.5 block text-xs text-mm-text-secondary">
+                    {student.is_provisional ? "Tạm tính" : student.letter_grade ?? "Đã tính"}
+                  </span>
+                </td>
+                <td className="border-b border-l border-mm-border px-3 py-3 text-right">
+                  <div className="inline-flex items-center justify-end gap-2">
+                    <MmButton variant="secondary" size="sm" onClick={() => onShowBreakdown(student)}>
+                      <Eye size={14} /> Bằng chứng
+                    </MmButton>
+                    <MmButton variant="secondary" size="sm" disabled={isLocked} onClick={() => onEditStudent(student)}>
+                      <Pencil size={14} /> Sửa điểm
+                    </MmButton>
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    )}
+  </MmCard>
+);

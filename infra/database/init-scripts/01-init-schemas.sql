@@ -1,7 +1,8 @@
 -- Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
 -- SPDX-License-Identifier: MIT
 
--- Create 7 Bounded Context Schemas
+-- Create 7 Bounded Context Schemas + Supabase GoTrue auth schema
+CREATE SCHEMA IF NOT EXISTS auth;
 CREATE SCHEMA IF NOT EXISTS identity;
 CREATE SCHEMA IF NOT EXISTS course;
 CREATE SCHEMA IF NOT EXISTS learning;

@@ -101,6 +101,7 @@ class IdentityPublicService:
                 full_name=item.full_name.strip(),
                 password_hash=hash_password(_generate_random_password()),
                 system_role="USER",
+                force_password_change=True,
             )
             by_email[created_user.email.lower()] = created_user
             if created_user.user_code:

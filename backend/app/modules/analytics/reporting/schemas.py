@@ -11,11 +11,11 @@ from typing import Dict, List, Optional, Tuple
 import uuid
 from pydantic import BaseModel, Field
 
-WATERMARK_TEXT = "BẢNG ĐIỂM DỰ KIẾN - CHƯA KHÓA"
+WATERMARK_TEXT = ""
 SHEET_GRADES = "Diem_Tin_Chi_TT08"
 SHEET_LO = "Ho_So_Nang_Luc_LO"
-DEFAULT_SCHOOL_NAME = "TRƯỜNG ĐẠI HỌC ADLAS"
-DEFAULT_FACULTY_NAME = "KHOA CÔNG NGHỆ THÔNG TIN"
+DEFAULT_SCHOOL_NAME = ""
+DEFAULT_FACULTY_NAME = ""
 
 
 class ExportFormat(str, Enum):
@@ -36,14 +36,19 @@ class StudentGradeRow:
     scale4: Optional[Decimal]
     hurdle_failed: bool
     missing: bool
+    unconfigured: bool = False
     lo_attainment: Dict[str, Optional[Decimal]] = field(default_factory=dict)
 
     @property
     def remark(self) -> str:
+        if self.unconfigured:
+            return "Chưa cấu hình cột điểm"
         if self.missing:
             return "Thiếu điểm"
         if self.hurdle_failed:
             return "Điểm liệt"
+        if not self.letter_grade or self.total_score is None:
+            return "Chưa có điểm"
         return "Đạt" if self.letter_grade != "F" else "Không đạt"
 
 
@@ -71,6 +76,7 @@ class ReportData:
     school_name: str = DEFAULT_SCHOOL_NAME
     faculty_name: str = DEFAULT_FACULTY_NAME
     generated_at: datetime = field(default_factory=datetime.now)
+    calculation_version: Optional[int] = None
 
     @property
     def missing_count(self) -> int:
@@ -78,6 +84,7 @@ class ReportData:
 
 
 class GradeRowPreview(BaseModel):
+    user_id: uuid.UUID
     user_code: str
     full_name: str
     group_scores: Dict[str, Optional[float]]
@@ -86,6 +93,7 @@ class GradeRowPreview(BaseModel):
     scale4: Optional[float] = None
     hurdle_failed: bool = False
     missing: bool = False
+    unconfigured: bool = False
 
 
 class LoRowPreview(BaseModel):
@@ -113,6 +121,9 @@ class ExportPreviewResponse(BaseModel):
     grade_rows: List[GradeRowPreview]
     lo_rows: List[LoRowPreview]
     filenames: Dict[str, str]
+    unsupported_evidence_notice: str = (
+        "Chưa hỗ trợ Sheet 3 nhật ký minh chứng/điểm danh; file chỉ gồm Sheet 1 và Sheet 2."
+    )
 
 
 @dataclass(frozen=True)

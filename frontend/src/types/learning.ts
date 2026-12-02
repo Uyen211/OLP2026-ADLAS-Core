@@ -12,9 +12,19 @@ export interface SocraticCriterion {
   hint: string;
 }
 
+export type SocraticBloomLevel =
+  | "REMEMBER"
+  | "UNDERSTAND"
+  | "APPLY"
+  | "ANALYZE"
+  | "EVALUATE"
+  | "CREATE";
+
 export interface SocraticExerciseInput {
   section_index: number;
   lo_id: string;
+  bloom_level: SocraticBloomLevel;
+  is_required: boolean;
   question_text: string;
   criteria: SocraticCriterion[];
 }
@@ -23,6 +33,8 @@ export interface SocraticExercise {
   id: string;
   section_index: number;
   lo_id: string | null;
+  bloom_level: SocraticBloomLevel;
+  is_required: boolean;
   question_text: string;
   revision: number;
   criteria?: SocraticCriterion[];

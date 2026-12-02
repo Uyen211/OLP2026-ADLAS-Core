@@ -3,6 +3,7 @@
 
 """Academic report service (T2-P-M6-03): authorization, grade calculation, export orchestration."""
 
+from dataclasses import replace
 from decimal import Decimal
 from typing import Any, Dict, List, Optional
 import uuid
@@ -23,6 +24,8 @@ from app.modules.analytics.reporting.exceptions import (
 from app.modules.analytics.reporting.pdf_builder import build_pdf
 from app.modules.analytics.reporting.sanitizer import build_filename, convert_grade, round_score
 from app.modules.analytics.reporting.schemas import (
+    DEFAULT_FACULTY_NAME,
+    DEFAULT_SCHOOL_NAME,
     WATERMARK_TEXT,
     ExportFormat,
     ExportPreviewResponse,
@@ -36,6 +39,9 @@ from app.modules.analytics.reporting.schemas import (
 from app.modules.course.enums import ContextualRole
 from app.modules.course.exceptions import CourseForbiddenException
 from app.modules.course.public_api import CoursePublicService
+from app.modules.gradebook.calculation import ColumnInput, GroupInput, calculate_final_grade
+from app.modules.gradebook.repository import GradebookRepository
+from app.modules.system.models import SystemAuditLog
 
 ADMIN_ROLES = {"ADMIN", "SUPER_ADMIN"}
 MEDIA_TYPES = {
@@ -49,100 +55,7 @@ def _float(value: Optional[Decimal]) -> Optional[float]:
     return None if value is None else float(value)
 
 
-def _extract_lo_scores(rubric_scores: Any) -> Dict[str, Decimal]:
-    """Best-effort: accept {lo_id: score} or [{lo_id, score}] structures."""
-    result: Dict[str, Decimal] = {}
-    try:
-        if isinstance(rubric_scores, dict):
-            items = [(str(k), v) for k, v in rubric_scores.items()]
-        elif isinstance(rubric_scores, list):
-            items = [(str(i.get("lo_id")), i.get("score")) for i in rubric_scores if isinstance(i, dict)]
-        else:
-            return result
-        for key, value in items:
-            if isinstance(value, (int, float, Decimal, str)) and not isinstance(value, bool):
-                result[key] = Decimal(str(value))
-    except (ArithmeticError, ValueError):
-        return {}
-    return result
-
-
-def compute_student_rows(
-    matrix: CourseGradeMatrixDTO, lo_profile: List[LoCompetencyDTO]
-) -> tuple[List[str], List[StudentGradeRow]]:
-    """Pure grade calculation: weighted groups on scale 10, Hurdle detection, TT08 conversion."""
-    groups: Dict[uuid.UUID, Dict[str, Any]] = {}
-    for column in matrix.columns:
-        group = groups.setdefault(
-            column.group_id,
-            {
-                "name": column.group_name,
-                "weight": Decimal(column.weight_percent),
-                "is_hurdle": column.is_hurdle,
-                "hurdle_min": column.hurdle_min_score,
-                "columns": [],
-            },
-        )
-        group["columns"].append(column)
-    cells = {(c.column_id, c.user_id): c for c in matrix.cells}
-    lo_by_id = {p.lo.id: p for p in lo_profile}
-    total_weight = sum((g["weight"] for g in groups.values()), Decimal("0"))
-
-    rows: List[StudentGradeRow] = []
-    for student in matrix.students:
-        group_scores: Dict[str, Optional[Decimal]] = {}
-        weighted = Decimal("0")
-        missing = False
-        hurdle_failed = False
-        lo_sums: Dict[str, Decimal] = {}
-        for group in groups.values():
-            normalized: List[Decimal] = []
-            for column in group["columns"]:
-                cell = cells.get((column.column_id, student.user_id))
-                if cell is not None and cell.rubric_scores:
-                    for key, score in _extract_lo_scores(cell.rubric_scores).items():
-                        lo_sums[key] = lo_sums.get(key, Decimal("0")) + score
-                if cell is None or cell.official_score is None or column.max_points <= 0:
-                    normalized = []
-                    break
-                normalized.append(cell.official_score / column.max_points * Decimal("10"))
-            if not normalized:
-                group_scores[group["name"]] = None
-                missing = True
-                continue
-            score = round_score(sum(normalized, Decimal("0")) / len(normalized))
-            group_scores[group["name"]] = score
-            weighted += score * group["weight"]
-            if group["is_hurdle"] and group["hurdle_min"] is not None and score < group["hurdle_min"]:
-                hurdle_failed = True
-        total: Optional[Decimal] = None
-        if not missing and total_weight > 0:
-            total = round_score(weighted / total_weight)
-        conversion = convert_grade(total, hurdle_failed and not missing)
-        lo_attainment: Dict[str, Optional[Decimal]] = {}
-        for lo_id, profile in lo_by_id.items():
-            raw = lo_sums.get(str(lo_id))
-            if raw is None or profile.criterion_max_points <= 0:
-                lo_attainment[profile.lo.code] = None
-            else:
-                lo_attainment[profile.lo.code] = round_score(raw / profile.criterion_max_points * 100)
-        rows.append(
-            StudentGradeRow(
-                user_id=student.user_id,
-                user_code=student.user_code or "",
-                full_name=student.full_name,
-                email=student.email,
-                group_scores=group_scores,
-                total_score=conversion.score10,
-                letter_grade=conversion.letter,
-                scale4=conversion.scale4,
-                hurdle_failed=hurdle_failed and not missing,
-                missing=missing,
-                lo_attainment=lo_attainment,
-            )
-        )
-    group_names = [g["name"] for g in groups.values()]
-    return group_names, rows
+from app.modules.analytics.reporting.calculator import compute_student_rows  # noqa: E402
 
 
 class ReportingService:
@@ -168,16 +81,59 @@ class ReportingService:
         except CourseForbiddenException as exc:
             raise ReportAccessDeniedException() from exc
 
-    async def build_report_data(self, course_id: uuid.UUID) -> ReportData:
+    async def build_report_data(
+        self,
+        course_id: uuid.UUID,
+        *,
+        school_name: Optional[str] = None,
+        faculty_name: Optional[str] = None,
+    ) -> ReportData:
         course = await self.course_service.get_course_info(course_id)
         if course is None:
             raise ReportDataUnavailableException("Course not found.")
         lock = await self.provider.get_lock_status(course_id)
         matrix = await self.provider.get_grade_matrix(course_id)
-        if not matrix.columns or not matrix.students:
-            raise ReportDataUnavailableException()
         lo_profile = await self.provider.get_lo_competency_profile(course_id)
-        group_names, rows = compute_student_rows(matrix, lo_profile)
+
+        category_weights = None
+        group_meta = None
+        column_meta = None
+        if isinstance(self.provider, DefaultGradebookExportProvider):
+            repo = GradebookRepository(self.db)
+            cats = await repo.list_categories(course_id)
+            if cats:
+                category_weights = {c.category_key: Decimal(str(c.weight_percent)) for c in cats if c.is_active}
+            grps = await repo.list_groups(course_id)
+            group_meta = {
+                g.id: {
+                    "category_key": g.category_key,
+                    "distribution_mode": g.distribution_mode,
+                    "drop_lowest_count": g.drop_lowest_count,
+                }
+                for g in grps
+            }
+            cols = await repo.list_columns(course_id)
+            column_meta = {
+                c.id: {
+                    "weight_within_group": None if c.weight_within_group is None else Decimal(str(c.weight_within_group)),
+                    "multiplier": None if c.multiplier is None else Decimal(str(c.multiplier)),
+                }
+                for c in cols
+            }
+
+        try:
+            group_names, rows = compute_student_rows(
+                matrix, lo_profile,
+                category_weights=category_weights,
+                group_meta=group_meta,
+                column_meta=column_meta,
+            )
+        except Exception as exc:
+            from app.modules.gradebook.calculation import GradeCalculationError
+            from fastapi import HTTPException
+            if isinstance(exc, GradeCalculationError):
+                raise HTTPException(status_code=422, detail={"code": "E-REP-UNCONFIGURED", "message": str(exc)}) from exc
+            raise
         lo_rows = [
             LoRow(
                 code=p.lo.code,
@@ -188,6 +144,8 @@ class ReportingService:
             )
             for p in lo_profile
         ]
+        resolved_school = (school_name or "").strip() or DEFAULT_SCHOOL_NAME
+        resolved_faculty = (faculty_name or "").strip() or DEFAULT_FACULTY_NAME
         return ReportData(
             course_code=course.course_code,
             section_code=course.section_code,
@@ -199,6 +157,9 @@ class ReportingService:
             group_names=group_names,
             rows=rows,
             lo_rows=lo_rows,
+            school_name=resolved_school,
+            faculty_name=resolved_faculty,
+            calculation_version=matrix.calculation_version,
         )
 
     @staticmethod
@@ -208,9 +169,16 @@ class ReportingService:
             for fmt in ExportFormat
         }
 
-    async def preview(self, course_id: uuid.UUID, user: Any) -> ExportPreviewResponse:
+    async def preview(
+        self,
+        course_id: uuid.UUID,
+        user: Any,
+        *,
+        school_name: Optional[str] = None,
+        faculty_name: Optional[str] = None,
+    ) -> ExportPreviewResponse:
         await self._authorize(course_id, user)
-        data = await self.build_report_data(course_id)
+        data = await self.build_report_data(course_id, school_name=school_name, faculty_name=faculty_name)
         return ExportPreviewResponse(
             course_id=course_id,
             course_code=data.course_code,
@@ -220,11 +188,12 @@ class ReportingService:
             locked_at=data.locked_at,
             total_students=len(data.rows),
             missing_grade_students_count=data.missing_count,
-            requires_confirmation=(not data.is_locked and data.missing_count > 0),
-            watermark_text=None if data.is_locked else WATERMARK_TEXT,
+            requires_confirmation=not data.is_locked,
+            watermark_text=None,
             group_names=data.group_names,
             grade_rows=[
                 GradeRowPreview(
+                    user_id=r.user_id,
                     user_code=r.user_code,
                     full_name=r.full_name,
                     group_scores={k: _float(v) for k, v in r.group_scores.items()},
@@ -233,6 +202,7 @@ class ReportingService:
                     scale4=_float(r.scale4),
                     hurdle_failed=r.hurdle_failed,
                     missing=r.missing,
+                    unconfigured=r.unconfigured,
                 )
                 for r in data.rows
             ],
@@ -247,6 +217,9 @@ class ReportingService:
                 for lo in data.lo_rows
             ],
             filenames=self._filenames(data),
+            unsupported_evidence_notice=(
+                "Chưa hỗ trợ Sheet 3 nhật ký minh chứng/điểm danh; hệ thống không tuyên bố đã xuất dữ liệu này."
+            ),
         )
 
     async def export(
@@ -255,18 +228,42 @@ class ReportingService:
         user: Any,
         fmt: ExportFormat,
         confirm_draft: bool = False,
+        *,
+        school_name: Optional[str] = None,
+        faculty_name: Optional[str] = None,
     ) -> ExportResult:
         await self._authorize(course_id, user)
-        data = await self.build_report_data(course_id)
-        if not data.is_locked and data.missing_count > 0 and not confirm_draft:
+        data = await self.build_report_data(course_id, school_name=school_name, faculty_name=faculty_name)
+        if not data.is_locked and not confirm_draft:
             raise MissingGradesConfirmationRequiredException(data.missing_count)
         builders = {
             ExportFormat.EXCEL: build_excel,
             ExportFormat.CSV: build_csv,
             ExportFormat.PDF: build_pdf,
         }
+        content = builders[fmt](data)
+        # Export is an auditable academic action. The report is generated from
+        # one in-memory matrix/lock snapshot; record that exact state and the
+        # draft confirmation decision in the same transaction.
+        self.db.add(SystemAuditLog(
+            actor_id=user.id,
+            action="ACADEMIC_REPORT_EXPORTED",
+            module="analytics.reporting",
+            details={
+                "course_id": str(course_id),
+                "format": fmt.value,
+                "filename": build_filename(data.section_code, data.course_code, data.is_locked, fmt.value),
+                "is_locked": data.is_locked,
+                "confirm_draft": confirm_draft,
+                "student_count": len(data.rows),
+                "missing_grade_count": data.missing_count,
+                "lo_count": len(data.lo_rows),
+                "calculation_version": data.calculation_version,
+            },
+        ))
+        await self.db.commit()
         return ExportResult(
-            content=builders[fmt](data),
+            content=content,
             media_type=MEDIA_TYPES[fmt],
             filename=build_filename(data.section_code, data.course_code, data.is_locked, fmt.value),
         )

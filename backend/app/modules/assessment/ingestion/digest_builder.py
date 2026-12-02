@@ -61,6 +61,19 @@ class UniversalDigestBuilder:
         # 1. Git Repository Submission
         if git_repo_url:
             pack_res = await self.repomix_client.pack_source_code(git_url=git_repo_url, max_tokens=45000)
+            if (
+                pack_res.get("source") == "in_process_fallback"
+                and int(pack_res.get("file_count", 0)) <= 1
+                and file_path
+                and os.path.exists(file_path)
+                and os.path.splitext(file_path)[1].lower() in {".zip", ".tar", ".gz", ".tgz"}
+            ):
+                extract_dir = self._safe_extract_archive(file_path, os.path.splitext(file_path)[1].lower())
+                try:
+                    pack_res = await self.repomix_client.pack_source_code(source_path=extract_dir, max_tokens=45000)
+                finally:
+                    if extract_dir and os.path.exists(extract_dir):
+                        shutil.rmtree(extract_dir, ignore_errors=True)
             packed_xml = pack_res.get("packed_xml", "")
             summary, mode = await self.ai_gateway.summarize_submission(
                 digest_type="CODE",

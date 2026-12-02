@@ -21,11 +21,25 @@ from app.modules.learning.service import LearningMaterialService
 from app.modules.learning.socratic_service import (
     FALLBACK,
     REFUSAL,
-    SELECTION_CRITERIA,
     WRAP_UP,
     normalize_socratic_text,
     select_socratic_feedback,
 )
+
+SAMPLE_CRITERIA = [
+    {
+        "id": "application",
+        "label": "Vận dụng",
+        "description": "Nêu một tình huống phù hợp với ý chính của đoạn đọc.",
+        "hint": "Em thử chọn một tình huống gần gũi có đặc điểm giống đoạn đang đọc được không?",
+    },
+    {
+        "id": "reasoning",
+        "label": "Lập luận",
+        "description": "Giải thích điểm tương đồng giữa tình huống và khái niệm.",
+        "hint": "Chi tiết nào trong đoạn đọc giúp em giải thích lựa chọn của mình?",
+    },
+]
 from docx import Document
 from pptx import Presentation
 from pptx.util import Inches
@@ -205,26 +219,62 @@ async def test_socratic_exam_lookup_checks_only_qualifying_nonexpired_attempts_a
     assert ["CONTROLLED", "REMOTE_PROCTORED"] in statement.params.values()
 
 
-def test_socratic_feedback_uses_the_authored_hint_for_the_missing_criterion():
+def test_socratic_feedback_uses_dynamic_guidance_when_valid_and_falls_back_to_hint():
     answer = "Ví dụ của em là phân trang danh sách."
-    result = {"asks_for_solution": False, "observations": [
-        {"criterion_id": "application", "status": "demonstrated", "evidence": "phân trang danh sách"},
-        {"criterion_id": "reasoning", "status": "partial", "evidence": None},
-    ]}
-    response, observations, status, follow_up = select_socratic_feedback(result, SELECTION_CRITERIA, answer, 1)
-    assert response == SELECTION_CRITERIA[1]["hint"]
+    result = {
+        "asks_for_solution": False,
+        "observations": [
+            {"criterion_id": "application", "status": "demonstrated", "evidence": "phân trang danh sách"},
+            {"criterion_id": "reasoning", "status": "partial", "evidence": None},
+        ],
+        "feedback": "Ví dụ phân trang rất hợp lý.",
+        "follow_up_question": "Vì sao phân trang lại giúp giảm tải ở tình huống này?",
+    }
+    response, observations, status, follow_up = select_socratic_feedback(result, SAMPLE_CRITERIA, answer, 1)
+    assert "Ví dụ phân trang rất hợp lý." in response
+    assert "Vì sao phân trang lại giúp giảm tải ở tình huống này?" in response
     assert [item["status"] for item in observations] == ["demonstrated", "partial"]
     assert status == "ready" and follow_up
 
+    # When AI omits dynamic feedback, it safely falls back to the authored hint
+    static_result = {
+        "asks_for_solution": False,
+        "observations": [
+            {"criterion_id": "application", "status": "demonstrated", "evidence": "phân trang danh sách"},
+            {"criterion_id": "reasoning", "status": "partial", "evidence": None},
+        ],
+    }
+    response_hint, _, status_hint, follow_up_hint = select_socratic_feedback(
+        static_result, SAMPLE_CRITERIA, answer, 2
+    )
+    assert response_hint == SAMPLE_CRITERIA[1]["hint"]
+    assert status_hint == "ready" and follow_up_hint
 
-def test_socratic_feedback_keeps_model_text_private_and_closes_on_second_turn():
-    result = {"asks_for_solution": False, "observations": [
-        {"criterion_id": "application", "status": "not_demonstrated"},
-        {"criterion_id": "reasoning", "status": "not_demonstrated"},
-    ], "response": "Untrusted provider text"}
-    response, _, status, follow_up = select_socratic_feedback(result, SELECTION_CRITERIA, "Em chưa hiểu.", 2)
-    assert response == WRAP_UP
+
+def test_socratic_feedback_closes_on_third_turn_with_dynamic_or_wrap_up():
+    result = {
+        "asks_for_solution": False,
+        "observations": [
+            {"criterion_id": "application", "status": "not_demonstrated", "evidence": None},
+            {"criterion_id": "reasoning", "status": "not_demonstrated", "evidence": None},
+        ],
+        "feedback": "Em cần xem lại phần điều kiện dừng trong bài học trước khi tiếp tục.",
+        "follow_up_question": None,
+    }
+    response, _, status, follow_up = select_socratic_feedback(result, SAMPLE_CRITERIA, "Em chưa hiểu.", 3)
+    assert response == "Em cần xem lại phần điều kiện dừng trong bài học trước khi tiếp tục."
     assert status == "ready" and not follow_up
+
+    fallback_turn3 = {
+        "asks_for_solution": False,
+        "observations": [
+            {"criterion_id": "application", "status": "not_demonstrated"},
+            {"criterion_id": "reasoning", "status": "not_demonstrated"},
+        ],
+    }
+    response3, _, status3, follow_up3 = select_socratic_feedback(fallback_turn3, SAMPLE_CRITERIA, "Em chưa hiểu.", 3)
+    assert response3 == WRAP_UP
+    assert status3 == "ready" and not follow_up3
 
 
 def test_socratic_feedback_rejects_fabricated_evidence_and_declines_solutions():
@@ -232,11 +282,14 @@ def test_socratic_feedback_rejects_fabricated_evidence_and_declines_solutions():
         {"criterion_id": "application", "status": "demonstrated", "evidence": "fabricated evidence"},
         {"criterion_id": "reasoning", "status": "not_demonstrated"},
     ]}
-    assert select_socratic_feedback(result, SELECTION_CRITERIA, "Em chưa hiểu.", 1) == (
+    assert select_socratic_feedback(result, SAMPLE_CRITERIA, "Em chưa hiểu.", 1) == (
         FALLBACK, None, "unavailable", True,
     )
-    assert select_socratic_feedback({"asks_for_solution": True}, SELECTION_CRITERIA, "Giải hộ em.", 1) == (
+    assert select_socratic_feedback({"asks_for_solution": True}, SAMPLE_CRITERIA, "Giải hộ em.", 1) == (
         REFUSAL, None, "ready", True,
+    )
+    assert select_socratic_feedback({"asks_for_solution": True}, SAMPLE_CRITERIA, "Giải hộ em.", 3) == (
+        REFUSAL, None, "ready", False,
     )
     assert normalize_socratic_text("Ca\u0300i\n\t đặt") == "Cài đặt"
 

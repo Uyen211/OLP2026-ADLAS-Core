@@ -1,27 +1,25 @@
 # Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
 # SPDX-License-Identifier: MIT
 
-import ipaddress
 import logging
-import random
 import uuid
-from datetime import datetime
-from typing import Dict, List, Literal, Optional
+import inspect
+from datetime import datetime, timezone
+from typing import Dict, List, Optional
 import httpx
 from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import text
 from app.core.config import settings
 from app.modules.system.gateway_schemas import (
-    AddIpWhitelistRequest,
     GatewayMetricsResponse,
-    IpWhitelistEntry,
     KongLiveTelemetry,
     ModuleRestartResponse,
     RateLimitConfig,
     RateLimitUpdateRequest,
     ServiceModuleHealth,
 )
-from app.modules.system.models import SystemAuditLog, User
+from app.modules.system.models import GatewayRateLimitPolicy, SystemAuditLog, User
 
 logger = logging.getLogger(__name__)
 
@@ -33,62 +31,7 @@ class GatewayAdminService:
     """
 
     # In-memory storage for declarative gateway state
-    _current_rate_limits: RateLimitConfig = RateLimitConfig(
-        standard_rpm=120,
-        exam_rpm=300,
-        ip_block_duration_minutes=5,
-        exam_mode_enabled=False,
-    )
-
-    _ip_whitelist: Dict[uuid.UUID, IpWhitelistEntry] = {}
-
-    _modules_health: Dict[str, ServiceModuleHealth] = {
-        "course": ServiceModuleHealth(
-            module_id="course",
-            name="Course & Class Management",
-            route_prefix="/api/v1/course",
-            status="HEALTHY",
-            req_per_min=420,
-            error_rate_pct=0.02,
-            latency_ms=28.5,
-        ),
-        "learning": ServiceModuleHealth(
-            module_id="learning",
-            name="Interactive Learning Materials",
-            route_prefix="/api/v1/learning",
-            status="HEALTHY",
-            req_per_min=680,
-            error_rate_pct=0.05,
-            latency_ms=35.2,
-        ),
-        "assessment": ServiceModuleHealth(
-            module_id="assessment",
-            name="Examination & Testing",
-            route_prefix="/api/v1/assessment",
-            status="HEALTHY",
-            req_per_min=310,
-            error_rate_pct=0.01,
-            latency_ms=42.0,
-        ),
-        "gradebook": ServiceModuleHealth(
-            module_id="gradebook",
-            name="Gradebook & SpeedGrader",
-            route_prefix="/api/v1/gradebook",
-            status="HEALTHY",
-            req_per_min=190,
-            error_rate_pct=0.00,
-            latency_ms=24.1,
-        ),
-        "ai": ServiceModuleHealth(
-            module_id="ai",
-            name="AI Socratic & Viva Sandbox",
-            route_prefix="/api/v1/ai",
-            status="HEALTHY",
-            req_per_min=145,
-            error_rate_pct=0.08,
-            latency_ms=88.4,
-        ),
-    }
+    _modules_health: Dict[str, ServiceModuleHealth] = {}
 
     def __init__(self, db: AsyncSession):
         self.db = db
@@ -99,13 +42,8 @@ class GatewayAdminService:
         Attempts to query Kong Admin API directly; falls back seamlessly to
         resilient telemetry if Kong Admin API is unreachable.
         """
-        jitter = random.uniform(-2.0, 2.0)
-        base_rps = 342.0 + jitter
-        base_latency = 45.2 + (jitter * 0.5)
-
         kong_telemetry: Optional[KongLiveTelemetry] = None
-        source: Literal["KONG_LIVE", "FALLBACK_RESILIENT"] = "FALLBACK_RESILIENT"
-        active_conns = 1840 + int(jitter * 10)
+        source = "UNAVAILABLE"
 
         # Attempt to probe Kong Admin API status endpoint
         try:
@@ -133,20 +71,36 @@ class GatewayAdminService:
                         database_reachable=db_reachable,
                     )
                     source = "KONG_LIVE"
-                    active_conns = live_active if live_active > 0 else active_conns
         except Exception as exc:
             logger.debug(f"Kong Admin API not reachable at {settings.KONG_ADMIN_URL}/status: {exc}")
 
+        is_live = kong_telemetry is not None
+        measured_at = datetime.now(timezone.utc)
+        await self.db.execute(text("""INSERT INTO system.service_health_probes
+            (component_id,name,endpoint,status,latency_ms,checked_at,last_success_at,threshold_ms,details)
+            VALUES ('kong-gateway','Kong API Gateway',:endpoint,:status,:latency,:checked,:success,1500,
+                    CAST(:details AS jsonb))
+            ON CONFLICT (component_id) DO UPDATE SET status=EXCLUDED.status,
+              latency_ms=EXCLUDED.latency_ms,checked_at=EXCLUDED.checked_at,
+              last_success_at=EXCLUDED.last_success_at,details=EXCLUDED.details"""), {
+            "endpoint": f"{settings.KONG_ADMIN_URL}/status",
+            "status": "HEALTHY" if is_live else "UNHEALTHY",
+            "latency": 0,
+            "checked": measured_at,
+            "success": measured_at if is_live else None,
+            "details": '{"source":"KONG_ADMIN_STATUS"}',
+        })
+        await self.db.commit()
         return GatewayMetricsResponse(
-            status="ONLINE",
+            status="ONLINE" if is_live else "DEGRADED",
             telemetry_source=source,
-            total_rps=round(base_rps, 1),
-            average_latency_ms=round(base_latency, 1),
-            success_rate_pct=99.8,
-            p95_latency_ms=round(base_latency * 1.8, 1),
-            p99_latency_ms=round(base_latency * 2.6, 1),
-            active_connections=active_conns,
-            timestamp=datetime.utcnow(),
+            total_rps=None,
+            average_latency_ms=None,
+            success_rate_pct=None,
+            p95_latency_ms=None,
+            p99_latency_ms=None,
+            active_connections=kong_telemetry.connections_active if is_live else None,
+            timestamp=measured_at,
             kong_telemetry=kong_telemetry,
         )
 
@@ -154,7 +108,31 @@ class GatewayAdminService:
         """
         Probe health status across all modular business subsystems.
         """
-        return list(self._modules_health.values())
+        modules = (
+            ("course", "Course & roster", "/api/v1/courses"),
+            ("learning", "Learning materials", "/api/v1/learning"),
+            ("examination", "Examination", "/api/v1/examination"),
+            ("gradebook", "Gradebook & grading", "/api/v1/gradebook"),
+            ("ai", "AI services", "/api/v1/ai"),
+        )
+        result = await self.db.execute(text("""SELECT component_id,status,latency_ms,checked_at,
+            EXTRACT(EPOCH FROM (NOW()-checked_at))::INTEGER AS freshness_seconds
+            FROM system.service_health_probes
+            WHERE component_id IN ('course','learning','examination','gradebook','ai')"""))
+        mapped = result.mappings()
+        if inspect.isawaitable(mapped):
+            mapped = await mapped
+        all_rows = mapped.all()
+        rows = await all_rows if inspect.isawaitable(all_rows) else all_rows
+        by_id = {row["component_id"]: row for row in rows}
+        return [ServiceModuleHealth(
+            module_id=module_id, name=name, route_prefix=route_prefix,
+            status=(by_id[module_id]["status"] if module_id in by_id and by_id[module_id]["status"] in {"HEALTHY", "DEGRADED"} else "UNKNOWN"),
+            latency_ms=None if module_id not in by_id else by_id[module_id]["latency_ms"],
+            source="system.service_health_probes" if module_id in by_id else "NOT_MEASURED",
+            measured_at=None if module_id not in by_id else by_id[module_id]["checked_at"],
+            freshness_seconds=None if module_id not in by_id else by_id[module_id]["freshness_seconds"],
+        ) for module_id, name, route_prefix in modules]
 
     async def restart_module(
         self,
@@ -166,17 +144,13 @@ class GatewayAdminService:
         """
         Emergency restart process for a specific backend service module (AC-03).
         """
-        if module_id not in self._modules_health:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"Service module '{module_id}' not found.",
-            )
-
-        mod = self._modules_health[module_id]
-        mod.status = "HEALTHY"
-        mod.latency_ms = 25.0
-        mod.error_rate_pct = 0.00
-        mod.last_restart = datetime.utcnow()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": "E-GATEWAY-01",
+                "message": "Không thể khởi động lại từng module đơn lẻ vì các module chạy chung tiến trình API.",
+            },
+        )
 
         # Audit trail (BR-SYS-03)
         audit = SystemAuditLog(
@@ -201,7 +175,15 @@ class GatewayAdminService:
 
     async def get_rate_limits(self) -> RateLimitConfig:
         """Get current dynamic rate limit configuration."""
-        return self._current_rate_limits
+        policy = await self.db.get(GatewayRateLimitPolicy, 1)
+        if policy is None:
+            return RateLimitConfig()
+        return RateLimitConfig(
+            standard_rpm=policy.standard_rpm,
+            exam_rpm=policy.exam_rpm,
+            exam_mode_enabled=policy.exam_mode_enabled,
+            updated_at=policy.updated_at,
+        )
 
     async def update_rate_limits(
         self,
@@ -218,36 +200,40 @@ class GatewayAdminService:
         if not (10 <= payload.standard_rpm <= 10000):
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail="Rate limit value must be between 10 and 10,000 req/min (Rule E-GATEWAY-02).",
+                detail={
+                    "code": "E-GATEWAY-02",
+                    "message": "Giới hạn lưu lượng chuẩn phải nằm trong khoảng 10 đến 10.000 lượt/phút.",
+                },
             )
 
         # Rule BR-GATEWAY-01: Exam room rate limit must be at least 300 req/min
         if payload.exam_rpm < 300:
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail="Exam room rate limit must be at least 300 req/min to guarantee uninterrupted autosave (Rule BR-GATEWAY-01).",
+                detail={
+                    "code": "BR-GATEWAY-01",
+                    "message": "Giới hạn phòng thi phải đạt tối thiểu 300 lượt/phút để đảm bảo tự động lưu bài.",
+                },
             )
 
         if not (10 <= payload.exam_rpm <= 10000):
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail="Exam rate limit must be between 300 and 10,000 req/min (Rule E-GATEWAY-02).",
+                detail={
+                    "code": "E-GATEWAY-02",
+                    "message": "Giới hạn phòng thi phải nằm trong khoảng 300 đến 10.000 lượt/phút.",
+                },
             )
 
-        if payload.ip_block_duration_minutes not in [1, 5, 15]:
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail="Block duration must be 1, 5, or 15 minutes.",
-            )
-
-        self._current_rate_limits = RateLimitConfig(
-            standard_rpm=payload.standard_rpm,
-            exam_rpm=payload.exam_rpm,
-            ip_block_duration_minutes=payload.ip_block_duration_minutes,
-            exam_mode_enabled=bool(payload.exam_mode_enabled),
-            updated_at=datetime.utcnow(),
-        )
-
+        policy = await self.db.get(GatewayRateLimitPolicy, 1)
+        if policy is None:
+            policy = GatewayRateLimitPolicy(id=1)
+            self.db.add(policy)
+        policy.standard_rpm = payload.standard_rpm
+        policy.exam_rpm = payload.exam_rpm
+        policy.exam_mode_enabled = bool(payload.exam_mode_enabled)
+        policy.updated_by = actor.id
+        policy.updated_at = datetime.now(timezone.utc)
         # Audit trail (BR-SYS-03)
         audit = SystemAuditLog(
             actor_id=actor.id,
@@ -258,7 +244,6 @@ class GatewayAdminService:
             details={
                 "standard_rpm": payload.standard_rpm,
                 "exam_rpm": payload.exam_rpm,
-                "ip_block_duration_minutes": payload.ip_block_duration_minutes,
                 "exam_mode_enabled": payload.exam_mode_enabled,
             },
             ip_address=ip_address,
@@ -267,87 +252,4 @@ class GatewayAdminService:
         self.db.add(audit)
         await self.db.commit()
 
-        return self._current_rate_limits
-
-    async def list_ip_whitelist(self) -> List[IpWhitelistEntry]:
-        """List all exam room CIDR whitelists."""
-        return list(self._ip_whitelist.values())
-
-    async def add_ip_whitelist(
-        self,
-        payload: AddIpWhitelistRequest,
-        actor: User,
-        ip_address: Optional[str] = None,
-        user_agent: Optional[str] = None,
-    ) -> IpWhitelistEntry:
-        """
-        Register a new CIDR block for exam room security (BR-SYS-04).
-        Validates CIDR using standard ipaddress library (Rule E-SYS-02).
-        """
-        clean_cidr = payload.cidr.strip()
-        try:
-            # Validate CIDR format
-            network = ipaddress.ip_network(clean_cidr, strict=False)
-            normalized_cidr = str(network)
-        except ValueError:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Invalid CIDR address format '{clean_cidr}' (Rule E-SYS-02).",
-            )
-
-        entry_id = uuid.uuid4()
-        entry = IpWhitelistEntry(
-            id=entry_id,
-            cidr=normalized_cidr,
-            description=payload.description.strip(),
-            created_at=datetime.utcnow(),
-            created_by=actor.email,
-            is_active=True,
-        )
-        self._ip_whitelist[entry_id] = entry
-
-        # Audit trail
-        audit = SystemAuditLog(
-            actor_id=actor.id,
-            actor_email=actor.email,
-            action="ADD_IP_WHITELIST",
-            module="gateway",
-            severity="WARNING",
-            details={"cidr": normalized_cidr, "description": entry.description},
-            ip_address=ip_address,
-            user_agent=user_agent,
-        )
-        self.db.add(audit)
-        await self.db.commit()
-
-        return entry
-
-    async def delete_ip_whitelist(
-        self,
-        entry_id: uuid.UUID,
-        actor: User,
-        ip_address: Optional[str] = None,
-        user_agent: Optional[str] = None,
-    ) -> None:
-        """Remove a CIDR block from the exam whitelist."""
-        if entry_id not in self._ip_whitelist:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="IP whitelist entry not found.",
-            )
-
-        removed = self._ip_whitelist.pop(entry_id)
-
-        # Audit trail
-        audit = SystemAuditLog(
-            actor_id=actor.id,
-            actor_email=actor.email,
-            action="DELETE_IP_WHITELIST",
-            module="gateway",
-            severity="WARNING",
-            details={"cidr": removed.cidr, "description": removed.description},
-            ip_address=ip_address,
-            user_agent=user_agent,
-        )
-        self.db.add(audit)
-        await self.db.commit()
+        return await self.get_rate_limits()

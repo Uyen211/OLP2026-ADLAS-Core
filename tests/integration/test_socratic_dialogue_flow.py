@@ -14,7 +14,8 @@ import pytest_asyncio
 
 
 INIT_SCRIPTS = Path(__file__).resolve().parents[2] / "infra" / "database" / "init-scripts"
-MIGRATION = INIT_SCRIPTS / "08-learning-socratic-exercises.sql"
+MIGRATIONS_DIR = Path(__file__).resolve().parents[2] / "infra" / "database" / "migrations"
+MIGRATION = MIGRATIONS_DIR / "0022_tv2_learning_schema.sql"
 
 
 @pytest_asyncio.fixture
@@ -88,9 +89,11 @@ async def _seed_material(connection):
 @pytest.mark.parametrize("upgrade", [False, True], ids=["fresh", "upgrade"])
 async def test_socratic_migration_keeps_evidence_and_existing_dialogue(socratic_database, upgrade):
     connection, dsn, database_name = socratic_database
-    scripts = sorted(INIT_SCRIPTS.glob("0[1-7]-*.sql"))
-    assert len(scripts) == 7
-    for script in scripts:
+    scripts = sorted(INIT_SCRIPTS.glob("*.sql"))
+    base_migrations = sorted(
+        m for m in MIGRATIONS_DIR.glob("*.sql") if m.name < "0022_"
+    )
+    for script in [*scripts, *base_migrations]:
         await connection.execute(script.read_text(encoding="utf-8"))
 
     legacy_id = None

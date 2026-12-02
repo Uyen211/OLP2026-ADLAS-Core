@@ -7,8 +7,10 @@ import uuid
 from typing import Optional
 from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
-from app.core.security import hash_password, revoke_token
-from app.modules.system.models import User
+from datetime import datetime, timezone
+from sqlalchemy import select
+from app.core.security import decode_access_token, hash_password, revoke_token, token_identifier
+from app.modules.system.models import RevokedToken, SystemAuthSession, User
 from app.modules.system.repository import SystemRepository
 from app.modules.system.schemas import (
     CourseRoleAssignRequest,
@@ -44,6 +46,7 @@ class SystemAuthService:
     """Business logic service for technical admin user and session management."""
 
     def __init__(self, db: AsyncSession):
+        self.db = db
         self.repo = SystemRepository(db)
 
     async def list_users(
@@ -76,7 +79,7 @@ class SystemAuthService:
         if not user:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
-                detail={"error_code": "E-404", "message": "User not found in system."}
+                detail={"code": "E-404", "message": "Không tìm thấy người dùng trong hệ thống."}
             )
         return UserResponse.model_validate(user)
 
@@ -94,9 +97,9 @@ class SystemAuthService:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail={
-                    "error_code": "E-4",
+                    "code": "E-4",
                     "field": "email",
-                    "message": f"Email address '{payload.email}' is already registered in the system."
+                    "message": f"Địa chỉ email '{payload.email}' đã tồn tại trong hệ thống."
                 }
             )
 
@@ -107,9 +110,9 @@ class SystemAuthService:
                 raise HTTPException(
                     status_code=status.HTTP_400_BAD_REQUEST,
                     detail={
-                        "error_code": "E-4",
+                        "code": "E-4",
                         "field": "user_code",
-                        "message": f"User code '{payload.user_code}' is already registered in the system."
+                        "message": f"Mã định danh '{payload.user_code}' đã được đăng ký trong hệ thống."
                     }
                 )
 
@@ -123,7 +126,8 @@ class SystemAuthService:
             full_name=payload.full_name.strip(),
             password_hash=hashed,
             system_role=payload.system_role.upper().strip(),
-            is_active=True
+            is_active=True,
+            force_password_change=payload.force_password_change,
         )
 
         user = await self.repo.create_user(new_user)
@@ -160,7 +164,7 @@ class SystemAuthService:
         if not target_user:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
-                detail={"error_code": "E-404", "message": "Target user not found."}
+                detail={"code": "E-404", "message": "Không tìm thấy tài khoản người dùng."}
             )
 
         # E-SYS-01 / E-ADMIN-01: Admin cannot deactivate own account
@@ -168,8 +172,8 @@ class SystemAuthService:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail={
-                    "error_code": "E-SYS-01",
-                    "message": "System does not allow administrators to deactivate their own account."
+                    "code": "E-SYS-01",
+                    "message": "Quản trị viên không thể tự khóa tài khoản của chính mình."
                 }
             )
 
@@ -180,8 +184,8 @@ class SystemAuthService:
                 raise HTTPException(
                     status_code=status.HTTP_400_BAD_REQUEST,
                     detail={
-                        "error_code": "BR-03",
-                        "message": "Cannot deactivate the last active system administrator."
+                        "code": "BR-03",
+                        "message": "Không thể khóa tài khoản quản trị viên cuối cùng đang hoạt động."
                     }
                 )
 
@@ -218,11 +222,38 @@ class SystemAuthService:
         user_agent: Optional[str] = None
     ) -> dict:
         """Assign or update a contextual role for a user in a specific course."""
+        from app.modules.course.enums import EnrollmentStatus
+        from app.modules.course.models import CourseEnrollment
+        from app.modules.course.repository import CourseRepository
+
         target_user = await self.repo.get_user_by_id(payload.user_id)
         if not target_user:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
-                detail={"error_code": "E-404", "message": "Target user not found."}
+                detail={"code": "E-USER-NOT-FOUND", "message": "Không tìm thấy người dùng mục tiêu."}
+            )
+
+        course_repo = CourseRepository(self.db)
+        course = await course_repo.get_course_by_id(payload.course_id)
+        if not course:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail={"code": "E-COURSE-NOT-FOUND", "message": "Không tìm thấy môn học mục tiêu."}
+            )
+
+        existing = await course_repo.get_enrollment(payload.course_id, payload.user_id)
+        if existing:
+            existing.contextual_role = payload.contextual_role
+            existing.enrollment_status = EnrollmentStatus.ACTIVE.value
+            await self.db.flush()
+        else:
+            await course_repo.create_enrollment(
+                CourseEnrollment(
+                    course_id=payload.course_id,
+                    user_id=payload.user_id,
+                    contextual_role=payload.contextual_role,
+                    enrollment_status=EnrollmentStatus.ACTIVE.value,
+                )
             )
 
         await self.repo.log_audit(
@@ -242,18 +273,59 @@ class SystemAuthService:
 
         return {
             "status": "success",
-            "message": f"Assigned role {payload.contextual_role} to user {target_user.email} successfully."
+            "message": f"Đã phân quyền {payload.contextual_role} cho {target_user.email} thành công."
         }
 
     async def revoke_session(
         self,
-        payload: RevokeSessionRequest,
+        request_payload: RevokeSessionRequest,
         actor: User,
         ip_address: Optional[str] = None,
         user_agent: Optional[str] = None
     ) -> dict:
-        """Revoke a user session immediately via in-memory blacklist and audit logging."""
-        revoke_token(payload.session_id)
+        """Persist revocation so all API workers reject the session immediately."""
+        token = request_payload.session_id
+        tracked = (await self.db.execute(select(SystemAuthSession).where(
+            SystemAuthSession.access_jti == token,
+            SystemAuthSession.revoked_at.is_(None),
+            SystemAuthSession.access_expires_at > datetime.now(timezone.utc),
+        ))).scalar_one_or_none()
+        if tracked:
+            for jti, expires_at in (
+                (tracked.access_jti, tracked.access_expires_at),
+                (tracked.refresh_jti, tracked.refresh_expires_at),
+            ):
+                existing = await self.db.execute(select(RevokedToken.jti).where(RevokedToken.jti == jti))
+                if existing.scalar_one_or_none() is None:
+                    self.db.add(RevokedToken(jti=jti, user_id=tracked.user_id, expires_at=expires_at, reason=request_payload.reason))
+            tracked.revoked_at = datetime.now(timezone.utc)
+            await self.db.flush()
+            await self.repo.log_audit(
+                actor_id=actor.id, actor_email=actor.email, action="SESSION_REVOKED", module="identity",
+                details={"revoked_session_id": tracked.access_jti, "reason": request_payload.reason},
+                ip_address=ip_address, user_agent=user_agent, severity="WARNING",
+            )
+            return {"status": "success", "message": "Session has been revoked immediately."}
+
+        claims = decode_access_token(token)
+        if claims is None or claims.get("type") not in {"access", "refresh"} or "sub" not in claims or "exp" not in claims:
+            raise HTTPException(status_code=422, detail={"code": "INVALID_SESSION", "message": "Session token không hợp lệ hoặc đã hết hạn."})
+        try:
+            user_id = uuid.UUID(str(claims["sub"]))
+            expires_at = datetime.fromtimestamp(int(claims["exp"]), tz=timezone.utc)
+        except (ValueError, TypeError, OSError) as exc:
+            raise HTTPException(status_code=422, detail={"code": "INVALID_SESSION", "message": "Session token không hợp lệ."}) from exc
+        jti = token_identifier(token, claims)
+        exists = await self.db.execute(select(RevokedToken.jti).where(RevokedToken.jti == jti))
+        if exists.scalar_one_or_none() is None:
+            self.db.add(RevokedToken(
+                jti=jti,
+                user_id=user_id,
+                expires_at=expires_at,
+                reason=request_payload.reason,
+            ))
+            await self.db.flush()
+        revoke_token(token)
 
         await self.repo.log_audit(
             actor_id=actor.id,
@@ -261,8 +333,8 @@ class SystemAuthService:
             action="SESSION_REVOKED",
             module="identity",
             details={
-                "revoked_session_id": payload.session_id,
-                "reason": payload.reason
+                "revoked_session_id": jti,
+                "reason": request_payload.reason
             },
             ip_address=ip_address,
             user_agent=user_agent,
@@ -273,3 +345,48 @@ class SystemAuthService:
             "status": "success",
             "message": "Session has been revoked immediately."
         }
+
+    async def revoke_user_sessions(
+        self, user_id: uuid.UUID, actor: User, ip_address: Optional[str] = None,
+        user_agent: Optional[str] = None,
+    ) -> dict:
+        """Revoke every active access/refresh session for a user (M0-01)."""
+        now = datetime.now(timezone.utc)
+        sessions = (await self.db.execute(select(SystemAuthSession).where(
+            SystemAuthSession.user_id == user_id,
+            SystemAuthSession.revoked_at.is_(None),
+            SystemAuthSession.access_expires_at > now,
+        ).with_for_update())).scalars().all()
+        for tracked in sessions:
+            for jti, expires_at in ((tracked.access_jti, tracked.access_expires_at),
+                                    (tracked.refresh_jti, tracked.refresh_expires_at)):
+                exists = await self.db.execute(select(RevokedToken.jti).where(RevokedToken.jti == jti))
+                if exists.scalar_one_or_none() is None:
+                    self.db.add(RevokedToken(jti=jti, user_id=user_id, expires_at=expires_at,
+                                             reason="ADMIN_REVOKE_ALL_SESSIONS"))
+            tracked.revoked_at = now
+        await self.repo.log_audit(
+            actor_id=actor.id, actor_email=actor.email, action="USER_SESSIONS_REVOKED",
+            module="identity", details={"target_user_id": str(user_id), "count": len(sessions)},
+            ip_address=ip_address, user_agent=user_agent, severity="WARNING",
+        )
+        await self.db.commit()
+        return {"status": "success", "user_id": str(user_id), "revoked_count": len(sessions)}
+
+    async def list_active_sessions(self):
+        """Return unexpired sessions issued after session tracking was enabled."""
+        from app.modules.system.schemas import ActiveSessionResponse
+        now = datetime.now(timezone.utc)
+        result = await self.db.execute(
+            select(SystemAuthSession, User)
+            .join(User, User.id == SystemAuthSession.user_id)
+            .where(SystemAuthSession.revoked_at.is_(None), SystemAuthSession.access_expires_at > now)
+            .order_by(SystemAuthSession.issued_at.desc())
+            .limit(500)
+        )
+        return [ActiveSessionResponse(
+            session_id=session.access_jti, user_id=user.id, email=user.email,
+            user_code=user.user_code, full_name=user.full_name, system_role=user.system_role,
+            ip_address=session.ip_address, user_agent=session.user_agent,
+            issued_at=session.issued_at, expires_at=session.access_expires_at, status="ACTIVE",
+        ) for session, user in result.all()]

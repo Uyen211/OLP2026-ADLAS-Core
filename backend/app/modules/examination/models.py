@@ -24,6 +24,36 @@ import app.modules.course.models  # noqa: F401 - register course.* tables in Bas
 import app.modules.system.models  # noqa: F401 - register identity.users in Base.metadata
 
 
+class QuestionFolder(Base):
+    """Hierarchical folder organization in examination.question_folders."""
+
+    __tablename__ = "question_folders"
+    __table_args__ = ({"schema": "examination"},)
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    course_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("course.courses.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    folder_name = Column(String(150), nullable=False)
+    parent_folder_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("examination.question_folders.id", ondelete="CASCADE"),
+        nullable=True,
+    )
+    created_by = Column(
+        UUID(as_uuid=True),
+        ForeignKey("identity.users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    created_at = Column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
+    )
+
+
 class QuestionBank(Base):
     """Categorized question bank container in examination.question_banks."""
 
@@ -59,12 +89,19 @@ class Question(Base):
         ForeignKey("examination.question_banks.id", ondelete="CASCADE"),
         nullable=False,
     )
+    folder_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("examination.question_folders.id", ondelete="SET NULL"),
+        nullable=True,
+    )
     lo_id = Column(
         UUID(as_uuid=True),
         ForeignKey("course.learning_objectives.id", ondelete="SET NULL"),
         nullable=True,
     )
     bloom_level = Column(String(30), nullable=False, default="UNDERSTAND")
+    difficulty = Column(String(20), nullable=False, default="MEDIUM")  # EASY, MEDIUM, HARD
+    source_ref = Column(String(255), nullable=True)
     question_text = Column(Text, nullable=False)
     question_type = Column(String(30), nullable=False, default="MULTIPLE_CHOICE")
     default_points = Column(Numeric(4, 2), nullable=False, default=Decimal("1.00"))
@@ -92,6 +129,8 @@ class Quiz(Base):
         CheckConstraint("available_until > available_from", name="chk_quiz_availability"),
         CheckConstraint("time_limit_mins > 0", name="chk_exam_quiz_time_limit_positive"),
         CheckConstraint("max_attempts >= 1", name="chk_exam_quiz_max_attempts_positive"),
+        CheckConstraint("late_entry_minutes BETWEEN 0 AND 120", name="chk_quiz_late_entry_minutes"),
+        CheckConstraint("late_entry_policy IN ('SHRINK_TO_CLOSE', 'FULL_DURATION')", name="chk_quiz_late_entry_policy"),
         {"schema": "examination"},
     )
 
@@ -105,13 +144,25 @@ class Quiz(Base):
     time_limit_mins = Column(Integer, nullable=False, default=45)
     available_from = Column(DateTime(timezone=True), nullable=False)
     available_until = Column(DateTime(timezone=True), nullable=False)
+    late_entry_minutes = Column(Integer, nullable=False, default=0)
+    late_entry_policy = Column(String(30), nullable=False, default="SHRINK_TO_CLOSE")
     passcode = Column(String(50), nullable=True)
+    passcode_hash = Column(String(160), nullable=True)
+    passcode_encrypted = Column(Text, nullable=True)
+    # Legacy compatibility column; current exam contract has no IP whitelist
+    # enforcement and no API exposes this field.
     ip_filter_range = Column(String(100), nullable=True)
     grade_release_policy = Column(String(30), nullable=False, default="AFTER_CLOSE")
     is_ai_locked = Column(Boolean, nullable=False, default=True)
     status = Column(String(30), nullable=False, default="DRAFT")
     security_mode = Column(String(30), nullable=False, default="CONTROLLED")
     max_attempts = Column(Integer, nullable=False, default=1)
+    grade_group_id = Column(UUID(as_uuid=True), nullable=True)
+    grade_multiplier = Column(Numeric(3, 2), nullable=False, default=Decimal("1.00"))
+    selection_mode = Column(String(20), nullable=False, default="manual")  # manual, random_draw
+    draw_rules_json = Column(JSONB, nullable=False, default=list)
+    strict_mode_enabled = Column(Boolean, nullable=False, default=True)
+    max_strikes = Column(Integer, nullable=False, default=3)
     shuffle_questions = Column(Boolean, nullable=False, default=True)
     shuffle_options = Column(Boolean, nullable=False, default=True)
     snapshot_mode = Column(Boolean, nullable=False, default=True)
@@ -166,6 +217,7 @@ class QuizQuestion(Base):
     options_snapshot = Column(JSONB, nullable=False)
     explanation_snapshot = Column(Text, nullable=True)
     default_points = Column(Numeric(4, 2), nullable=False, default=Decimal("1.00"))
+    bloom_level = Column(String(30), nullable=True)
     created_at = Column(
         DateTime(timezone=True),
         nullable=False,
@@ -202,18 +254,24 @@ class QuizSubmission(Base):
         default=lambda: datetime.now(timezone.utc),
     )
     expires_at = Column(DateTime(timezone=True), nullable=True)
-    tutor_security_mode = Column(Text, nullable=True)
     submitted_at = Column(DateTime(timezone=True), nullable=True)
     seq_num = Column(Integer, nullable=False, default=0)
     student_answers = Column(JSONB, nullable=False, default=dict)
     flagged_questions = Column(JSONB, nullable=False, default=list)
     auto_score = Column(Numeric(4, 2), nullable=True)
     final_score = Column(Numeric(4, 2), nullable=True)
+    manual_scores = Column(JSONB, nullable=False, default=dict)
     client_ip = Column(String(45), nullable=True)
     tab_blur_count = Column(Integer, nullable=False, default=0)
     fullscreen_exit_count = Column(Integer, nullable=False, default=0)
+    strike_count = Column(Integer, nullable=False, default=0)
+    is_flagged = Column(Boolean, nullable=False, default=False)
     violation_logs = Column(JSONB, nullable=False, default=list)
+    violation_logs_json = Column(JSONB, nullable=False, default=list)
+    review_decision = Column(String(30), nullable=True)
+    instructor_note = Column(Text, nullable=True)
     status = Column(String(30), nullable=False, default="IN_PROGRESS")
+    tutor_security_mode = Column(Text, nullable=True)
 
 
 class QuizAttemptQuestion(Base):
@@ -249,6 +307,7 @@ class QuizAttemptQuestion(Base):
     options_snapshot = Column(JSONB, nullable=False)
     explanation_snapshot = Column(Text, nullable=True)
     default_points = Column(Numeric(4, 2), nullable=False, default=Decimal("1.00"))
+    bloom_level = Column(String(30), nullable=True)
 
 
 class QuizRegrade(Base):
@@ -293,3 +352,19 @@ class QuizRegrade(Base):
         nullable=False,
         default=lambda: datetime.now(timezone.utc),
     )
+
+
+class ManualScoreAdjustment(Base):
+    """Append-only single-attempt instructor correction without a student appeal."""
+
+    __tablename__ = "manual_score_adjustments"
+    __table_args__ = {"schema": "examination"}
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    quiz_submission_id = Column(UUID(as_uuid=True), ForeignKey("examination.quiz_submissions.id", ondelete="RESTRICT"), nullable=False)
+    actor_id = Column(UUID(as_uuid=True), ForeignKey("identity.users.id", ondelete="RESTRICT"), nullable=False)
+    old_score = Column(Numeric(4, 2), nullable=False)
+    new_score = Column(Numeric(4, 2), nullable=False)
+    reason = Column(Text, nullable=False)
+    feedback = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))

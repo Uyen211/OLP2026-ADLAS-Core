@@ -27,8 +27,8 @@ def _num(value: Any) -> Any:
     return None if value is None else float(value)
 
 
-def _write_banner(ws: Worksheet, data: ReportData, title: str, span: int) -> int:
-    """Write title (+ watermark when unlocked). Returns the next free row."""
+def _write_banner(ws: Worksheet, data: ReportData, title: str, _span: int) -> int:
+    """Write title banner without draft watermark. Returns the next free row."""
     ws.cell(row=1, column=1, value=sanitize_cell(title)).font = Font(bold=True, size=14)
     row = 2
     ws.cell(
@@ -39,12 +39,6 @@ def _write_banner(ws: Worksheet, data: ReportData, title: str, span: int) -> int
         ),
     )
     row += 1
-    if not data.is_locked:
-        cell = ws.cell(row=row, column=1, value=WATERMARK_TEXT)
-        cell.font = WATERMARK_FONT
-        ws.merge_cells(start_row=row, start_column=1, end_row=row, end_column=max(span, 2))
-        ws.oddHeader.center.text = WATERMARK_TEXT
-        row += 1
     return row + 1
 
 
@@ -96,12 +90,13 @@ def _build_lo_sheet(ws: Worksheet, data: ReportData) -> None:
             if isinstance(value, float):
                 cell.number_format = SCORE_FORMAT
     row += 2
-    matrix_headers = ["MSSV", "Họ và tên"] + [f"{lo.code} (%)" for lo in data.lo_rows]
+    matrix_headers = ["MSSV", "Họ và tên"] + [f"{lo.code} (thang 10)" for lo in data.lo_rows]
     _write_header(ws, row, matrix_headers)
     for student in data.rows:
         row += 1
         values = [student.user_code, student.full_name] + [
-            _num(student.lo_attainment.get(lo.code)) for lo in data.lo_rows
+            _num(student.lo_attainment.get(lo.code)) if student.lo_attainment.get(lo.code) is not None
+            else "Chưa đánh giá (N/A)" for lo in data.lo_rows
         ]
         for col, value in enumerate(values, start=1):
             cell = ws.cell(row=row, column=col, value=sanitize_cell(value) if value is not None else None)
@@ -115,7 +110,7 @@ def build_excel(data: ReportData) -> bytes:
     grade_sheet = workbook.active
     grade_sheet.title = SHEET_GRADES
     _build_grade_sheet(grade_sheet, data)
-    lo_sheet = workbook.create_sheet(SHEET_LO)
+    lo_sheet = workbook.create_sheet(title=SHEET_LO)
     _build_lo_sheet(lo_sheet, data)
     buffer = io.BytesIO()
     workbook.save(buffer)

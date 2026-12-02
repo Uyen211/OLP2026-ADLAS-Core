@@ -35,6 +35,17 @@ export const HealthDashboard: React.FC = () => {
   const [currentPage, setCurrentPage] = useState(1);
 
   const [isLoading, setIsLoading] = useState(false);
+  const [clockTick, setClockTick] = useState(Date.now());
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setClockTick(Date.now()), 5000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const statusOf = (probe: CoreInfrastructureHealth) =>
+    clockTick - new Date(probe.last_heartbeat).getTime() > probe.stale_after_seconds * 1000
+      ? "STALE"
+      : probe.status;
 
   const loadData = useCallback(async () => {
     setIsLoading(true);
@@ -75,7 +86,7 @@ export const HealthDashboard: React.FC = () => {
             </h1>
           </div>
           <p className="text-sm text-slate-500 mt-1">
-            Real-time status probes for 6 core platform services and tamper-evident administrative audit trail (Use Case T1-A-M0-05).
+            Đo latency/status từ các dependency đang cấu hình; lần probe và lần thành công gần nhất lấy từ máy chủ.
           </p>
         </div>
 
@@ -89,17 +100,22 @@ export const HealthDashboard: React.FC = () => {
         </button>
       </div>
 
-      {/* 6 Core Components Health Grid (Rule BR-SYS-10) */}
+      {/* Runtime dependency health grid */}
       <div>
         <div className="flex items-center justify-between mb-3">
           <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-            Layer-1 Core Platform Services (Heartbeat Probes)
+            Runtime dependency probes
           </h2>
-          <span className="text-xs font-mono text-emerald-600 font-medium">All 6 Subsystems Operational</span>
+          <span className="text-xs font-mono text-slate-600 font-medium">
+            {healthList.filter((probe) => statusOf(probe) === "HEALTHY").length} khỏe · {healthList.filter((probe) => statusOf(probe) === "DEGRADED").length} chậm · {healthList.filter((probe) => statusOf(probe) === "UNHEALTHY").length} lỗi · {healthList.filter((probe) => statusOf(probe) === "UNKNOWN").length} chưa cấu hình · {healthList.filter((probe) => statusOf(probe) === "STALE").length} cũ
+          </span>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {healthList.map((probe) => (
+            (() => {
+              const status = statusOf(probe);
+              return (
             <div
               key={probe.component_id}
               className="p-5 bg-white rounded-2xl border border-slate-200 shadow-card flex flex-col justify-between"
@@ -110,27 +126,27 @@ export const HealthDashboard: React.FC = () => {
                     <Server className="w-4 h-4 text-blue-600" />
                     <span className="font-bold text-sm text-slate-900">{probe.name}</span>
                   </div>
-                  <span className="flex h-2.5 w-2.5 relative">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500" />
+                    <span className={`inline-flex h-2.5 w-2.5 rounded-full ${status === "HEALTHY" ? "bg-emerald-500" : status === "DEGRADED" || status === "STALE" ? "bg-amber-500" : status === "UNKNOWN" ? "bg-slate-400" : "bg-rose-500"}`}>
                   </span>
                 </div>
 
                 <p className="text-xs font-mono text-slate-400 mt-1 truncate">{probe.endpoint}</p>
 
                 <div className="mt-3 flex items-center gap-2 text-xs">
-                  <Badge variant={probe.status === "HEALTHY" ? "success" : "danger"}>
-                    {probe.status}
+                  <Badge variant={status === "HEALTHY" ? "success" : status === "DEGRADED" || status === "STALE" ? "warning" : status === "UNKNOWN" ? "neutral" : "danger"}>
+                    {status}
                   </Badge>
-                  <span className="font-mono text-slate-500">{probe.latency_ms} ms</span>
+                  <span className="font-mono text-slate-500">{probe.latency_ms} ms / ngưỡng {probe.threshold_ms} ms</span>
                 </div>
               </div>
 
               <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-400 font-mono">
-                <span>Heartbeat: {new Date(probe.last_heartbeat).toLocaleTimeString()}</span>
-                <span>Active</span>
+                <span>Kiểm tra: {new Date(probe.last_heartbeat).toLocaleString()}</span>
+                <span>{probe.last_success_at ? `Thành công: ${new Date(probe.last_success_at).toLocaleTimeString()}` : "Chưa từng thành công"}</span>
               </div>
             </div>
+              );
+            })()
           ))}
         </div>
       </div>

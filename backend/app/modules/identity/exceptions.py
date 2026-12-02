@@ -7,6 +7,41 @@ from fastapi import status
 from app.core.exceptions import ADLASException
 
 
+class UserAlreadyExistsException(ADLASException):
+    """E-AUTH-02: User with the specified email or identifier already exists."""
+
+    def __init__(self, identifier: Optional[str] = None):
+        super().__init__(
+            code="E-AUTH-02",
+            detail=f"Tai khoan voi email '{identifier}' da ton tai." if identifier else "Email nay da duoc su dung.",
+            status_code=status.HTTP_409_CONFLICT,
+        )
+
+
+class UserCodeDuplicateException(ADLASException):
+    """E-AUTH-02: MSSV / Ma giang vien da ton tai trong he thong."""
+
+    def __init__(self, user_code: Optional[str] = None):
+        super().__init__(
+            code="E-AUTH-02",
+            detail=f"Ma dinh danh '{user_code}' da duoc su dung boi tai khoan khac."
+            if user_code
+            else "Ma dinh danh nay da duoc su dung.",
+            status_code=status.HTTP_409_CONFLICT,
+        )
+
+
+class AccountDisabledException(ADLASException):
+    """E-AUTH-04: Tai khoan bi quan tri vien khoa vo thoi han."""
+
+    def __init__(self):
+        super().__init__(
+            code="E-AUTH-04",
+            detail="Tai khoan cua ban da bi quan tri vien khoa. Vui long lien he bo phan ho tro.",
+            status_code=status.HTTP_403_FORBIDDEN,
+        )
+
+
 class InvalidCredentialsWithAttemptsException(ADLASException):
     """E-5: Invalid credentials with remaining attempts metadata."""
 
@@ -18,49 +53,6 @@ class InvalidCredentialsWithAttemptsException(ADLASException):
         )
         if remaining_attempts is not None and isinstance(self.detail, dict):
             self.detail["remaining_attempts"] = remaining_attempts
-
-
-class AccountLockedException(ADLASException):
-    """E-6: Account or client IP temporarily locked due to brute-force attempts (BR-02)."""
-
-    def __init__(
-        self,
-        retry_after_seconds: int,
-        locked_until: Optional[datetime] = None,
-    ):
-        super().__init__(
-            code="E-6",
-            detail="Tai khoan tam thoi bi khoa do nhap sai qua 5 lan lien tiep. Vui long thu lai sau 15 phut.",
-            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-        )
-        if isinstance(self.detail, dict):
-            self.detail["retry_after_seconds"] = max(1, int(retry_after_seconds))
-            if locked_until is not None:
-                self.detail["locked_until"] = locked_until.isoformat()
-
-
-class InvalidMfaCodeException(ADLASException):
-    """E-AUTH-03: Invalid or expired 6-digit TOTP code."""
-
-    def __init__(self, remaining_attempts: Optional[int] = None):
-        super().__init__(
-            code="E-AUTH-03",
-            detail="Ma xac thuc 2 lop khong hop le hoac da het han.",
-            status_code=status.HTTP_401_UNAUTHORIZED,
-        )
-        if remaining_attempts is not None and isinstance(self.detail, dict):
-            self.detail["remaining_attempts"] = remaining_attempts
-
-
-class MfaStoreUnavailableException(ADLASException):
-    """409: MFA storage columns are not yet provisioned in identity.users."""
-
-    def __init__(self):
-        super().__init__(
-            code="E-MFA-UNAVAILABLE",
-            detail="Kho luu tru MFA chua duoc khoi tao trong co so du lieu.",
-            status_code=status.HTTP_409_CONFLICT,
-        )
 
 
 class PasswordMismatchException(ADLASException):
@@ -99,9 +91,9 @@ class ResetTokenInvalidException(ADLASException):
 class UnauthorizedTokenException(ADLASException):
     """401: Missing, malformed, wrong-type, or revoked bearer token."""
 
-    def __init__(self, detail: str = "Phien dang nhap khong hop le hoac da het han."):
+    def __init__(self, detail: str = "Phiên đăng nhập không hợp lệ hoặc đã hết hạn."):
         super().__init__(
-            code="E-5",
+            code="E-AUTH-EXPIRED",
             detail=detail,
             status_code=status.HTTP_401_UNAUTHORIZED,
         )

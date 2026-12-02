@@ -4,6 +4,9 @@
 """Pure security and timing rules for Examination Context (BR-08, BR-AUTOSAVE-02, E-SEC-01..03)."""
 
 from datetime import datetime, timedelta, timezone
+import asyncio
+import hashlib
+import hmac
 import ipaddress
 import secrets
 from typing import Optional
@@ -13,11 +16,13 @@ from app.modules.examination.exceptions import (
     InvalidExamWindowException,
     IpNotAllowedException,
 )
+from app.modules.examination.enums import LateEntryPolicy
 
 GRACE_PERIOD_MINUTES = 5
 PASSCODE_LENGTH = 6
 # Unambiguous uppercase alphanumeric characters (excludes 0/O and 1/I)
 PASSCODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+PASSCODE_HASH_ITERATIONS = 310_000
 
 
 def _ensure_utc(dt: datetime) -> datetime:
@@ -59,6 +64,8 @@ def compute_effective_deadline(
     started_at: datetime,
     time_limit_mins: int,
     available_until: datetime,
+    late_entry_minutes: int = 0,
+    late_entry_policy: LateEntryPolicy | str = LateEntryPolicy.SHRINK_TO_CLOSE,
 ) -> datetime:
     """
     Enforce BR-08 (late entry time shrinkage):
@@ -70,12 +77,21 @@ def compute_effective_deadline(
 
     start_utc = _ensure_utc(started_at)
     until_utc = _ensure_utc(available_until)
+    if late_entry_minutes < 0 or late_entry_minutes > 120:
+        raise InvalidExamWindowException("Khoảng vào muộn phải nằm trong 0 đến 120 phút.")
+    try:
+        policy = LateEntryPolicy(late_entry_policy)
+    except ValueError as exc:
+        raise InvalidExamWindowException("Chính sách vào muộn không hợp lệ.") from exc
+    entry_deadline = until_utc + timedelta(minutes=late_entry_minutes)
 
-    if start_utc >= until_utc:
+    if start_utc >= entry_deadline:
         raise ExamClosedException("Ky thi da dong, khong the bat dau luot thi moi.")
 
     nominal_deadline = start_utc + timedelta(minutes=time_limit_mins)
-    return min(nominal_deadline, until_utc)
+    if policy is LateEntryPolicy.FULL_DURATION:
+        return nominal_deadline
+    return min(nominal_deadline, entry_deadline)
 
 
 def is_within_grace_period(
@@ -168,3 +184,36 @@ def generate_passcode(length: int = PASSCODE_LENGTH) -> str:
     if length < 4:
         raise ValueError("Passcode length must be at least 4 characters.")
     return "".join(secrets.choice(PASSCODE_ALPHABET) for _ in range(length))
+
+
+def _hash_passcode_sync(passcode: str) -> str:
+    salt = secrets.token_bytes(16)
+    digest = hashlib.pbkdf2_hmac("sha256", passcode.encode("utf-8"), salt, PASSCODE_HASH_ITERATIONS)
+    return f"pbkdf2_sha256${PASSCODE_HASH_ITERATIONS}${salt.hex()}${digest.hex()}"
+
+
+async def hash_exam_passcode(passcode: Optional[str]) -> Optional[str]:
+    """Hash room credentials with a per-code random salt off the async event loop."""
+    if passcode is None or not passcode.strip():
+        return None
+    return await asyncio.to_thread(_hash_passcode_sync, passcode.strip().upper())
+
+
+def _verify_passcode_sync(encoded_hash: str, candidate: str) -> bool:
+    try:
+        algorithm, iterations_text, salt_hex, expected_hex = encoded_hash.split("$", 3)
+        iterations = int(iterations_text)
+        if algorithm != "pbkdf2_sha256" or not 100_000 <= iterations <= 1_000_000:
+            return False
+        salt = bytes.fromhex(salt_hex)
+        expected = bytes.fromhex(expected_hex)
+    except (ValueError, TypeError):
+        return False
+    actual = hashlib.pbkdf2_hmac("sha256", candidate.strip().upper().encode("utf-8"), salt, iterations)
+    return hmac.compare_digest(actual, expected)
+
+
+async def verify_exam_passcode(encoded_hash: Optional[str], candidate: str) -> bool:
+    if not encoded_hash:
+        return False
+    return await asyncio.to_thread(_verify_passcode_sync, encoded_hash, candidate)

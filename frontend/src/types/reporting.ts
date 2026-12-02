@@ -6,6 +6,7 @@
 export type ExportFormat = "xlsx" | "csv" | "pdf";
 
 export interface GradeRowPreview {
+  user_id: string;
   user_code: string;
   full_name: string;
   group_scores: Record<string, number | null>;
@@ -14,6 +15,7 @@ export interface GradeRowPreview {
   scale4: number | null;
   hurdle_failed: boolean;
   missing: boolean;
+  unconfigured?: boolean;
 }
 
 export interface LoRowPreview {

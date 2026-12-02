@@ -1,0 +1,189 @@
+// Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
+// SPDX-License-Identifier: MIT
+
+import React, { useState } from "react";
+import { clsx } from "clsx";
+import { FileText, GitBranch, History } from "lucide-react";
+import type { Submission } from "../../../../../types/assessment";
+import { MarkdownRenderer } from "../../../components/MarkdownRenderer";
+import { MmModal } from "../../../components/MmModal";
+
+export const SubmissionHistorySection: React.FC<{ submissions: Submission[] }> = ({ submissions }) => {
+  const [selected, setSelected] = useState<Submission | null>(null);
+
+  return (
+    <>
+      <div className="rounded-2xl border border-[#e5e7eb] bg-white p-6 shadow-xs">
+        <div className="mb-4 flex items-center justify-between border-b border-[#f3f4f6] pb-3">
+          <div className="flex items-center gap-2">
+            <History className="h-4 w-4 text-mm-blue-primary" />
+            <h3 className="font-mm-display text-sm font-bold text-mm-dark">
+              Lịch sử nộp bài ({submissions.length})
+            </h3>
+          </div>
+        </div>
+
+        {submissions.length > 0 ? (
+          <div className="space-y-3">
+            {submissions.map((sub) => (
+              <div
+                key={sub.id}
+                className="rounded-xl border border-[#e5e7eb] p-3.5 transition-colors hover:border-gray-300"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="font-mm-display text-xs font-bold text-mm-dark">
+                    Phiên bản v{sub.version}
+                  </span>
+                  <span
+                    className={clsx(
+                      "rounded-full px-2 py-0.5 font-mm-mono text-[10px] font-semibold",
+                      sub.is_late
+                        ? "bg-rose-50 text-rose-700 border border-rose-200"
+                        : "bg-[#ecfdf5] text-[#047857] border border-[#a7f3d0]"
+                    )}
+                  >
+                    {sub.is_late ? `Trễ (-${sub.late_penalty_applied} điểm)` : "Đúng hạn"}
+                  </span>
+                </div>
+
+                {sub.project_title && (
+                  <p className="mt-1.5 text-xs font-medium text-mm-dark line-clamp-1">{sub.project_title}</p>
+                )}
+
+                <div className="mt-1 text-[11px] text-[#9ca3af] font-mm-mono">
+                  {new Date(sub.submitted_at).toLocaleString("vi-VN")}
+                </div>
+
+                <div className="mt-2 text-xs truncate">
+                  {sub.git_repo_url ? (
+                    <div className="flex items-center gap-1.5 text-mm-blue-primary text-[11px]">
+                      <GitBranch className="h-3 w-3 flex-shrink-0" />
+                      <span className="truncate">{sub.git_repo_url}</span>
+                    </div>
+                  ) : sub.file_url ? (
+                    <div className="flex items-center gap-1.5 text-[#6b7280] text-[11px]">
+                      <FileText className="h-3 w-3 flex-shrink-0" />
+                      <span className="truncate">Tệp bài nộp đính kèm</span>
+                    </div>
+                  ) : null}
+                </div>
+
+                {sub.teacher_score != null && (
+                  <div className="mt-2 rounded-lg bg-emerald-50 border border-emerald-200 px-2.5 py-1.5 text-xs text-emerald-900">
+                    <span className="font-bold">Điểm: {sub.teacher_score}</span>
+                    {sub.teacher_feedback && <p className="mt-0.5 text-[11px] line-clamp-2">{sub.teacher_feedback}</p>}
+                  </div>
+                )}
+
+                <div className="mt-2.5 flex items-center justify-between border-t border-[#f3f4f6] pt-2 text-[10px] text-[#6b7280]">
+                  <span>Tự làm: {sub.self_contribution_pct}%</span>
+                  <span className="font-medium text-mm-dark">{sub.status}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelected(sub)}
+                  className="mt-3 min-h-10 w-full rounded-lg border border-[#cfe4ee] bg-[#f5fbfd] px-3 text-xs font-semibold text-[#0f4c6e] hover:bg-[#e8f6fc]"
+                >
+                  Xem hồ sơ phiên bản v{sub.version}
+                </button>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="py-6 text-center text-xs text-[#9ca3af]">Chưa có lượt nộp bài nào.</div>
+        )}
+      </div>
+
+      <MmModal
+        open={Boolean(selected)}
+        onClose={() => setSelected(null)}
+        title={selected ? `Hồ sơ bài nộp phiên bản v${selected.version}` : "Hồ sơ bài nộp"}
+        maxWidthClass="max-w-3xl"
+      >
+        {selected && (
+          <div className="max-h-[70vh] space-y-5 overflow-y-auto pr-1 text-sm">
+            <section className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+              <h3 className="font-semibold text-mm-dark">Thông tin phiên bản</h3>
+              <dl className="mt-2 grid gap-2 text-xs sm:grid-cols-2">
+                <div><dt className="text-slate-500">Đã nộp lúc</dt><dd className="font-medium">{new Date(selected.submitted_at).toLocaleString("vi-VN")}</dd></div>
+                <div><dt className="text-slate-500">Trạng thái</dt><dd className="font-medium">{selected.status}</dd></div>
+                <div><dt className="text-slate-500">Hạn nộp</dt><dd className="font-medium">{selected.is_late ? `Nộp trễ · trừ ${selected.late_penalty_applied} điểm` : "Đúng hạn"}</dd></div>
+                <div><dt className="text-slate-500">Đóng góp tự thực hiện</dt><dd className="font-medium">{selected.self_contribution_pct}%</dd></div>
+              </dl>
+              {selected.ai_proposed_score != null && (
+                <p className="mt-3 border-t border-slate-200 pt-3 text-xs font-medium text-blue-800">
+                  AI đề xuất: {selected.ai_proposed_score}{selected.ai_feedback ? ` · Nhận xét AI: ${selected.ai_feedback}` : ""}
+                </p>
+              )}
+              {selected.teacher_score != null && (
+                <p className="mt-2 border-t border-slate-200 pt-2 text-xs font-semibold text-emerald-800">
+                  Điểm giảng viên chốt: {selected.teacher_score}{selected.teacher_feedback ? ` · Nhận xét: ${selected.teacher_feedback}` : ""}
+                </p>
+              )}
+              {selected.comments && (
+                <p className="mt-3 whitespace-pre-wrap border-t border-slate-200 pt-3 text-xs leading-5">Ghi chú: {selected.comments}</p>
+              )}
+            </section>
+            <section>
+              <h3 className="font-semibold text-mm-dark">Tệp và liên kết đã nộp</h3>
+              {selected.git_repo_url && (
+                <a className="mt-2 block break-all text-sm font-medium text-blue-700 underline" href={selected.git_repo_url} target="_blank" rel="noreferrer">
+                  Mở kho mã nguồn GitHub
+                </a>
+              )}
+              {(selected.artifacts ?? []).length > 0 ? (
+                <ul className="mt-2 space-y-2">
+                  {selected.artifacts?.map((artifact) => (
+                    <li key={artifact.id} className="rounded-lg border border-slate-200 p-3 text-xs">
+                      <span className="font-medium">{artifact.original_name || artifact.artifact_type}</span>
+                      <span className="ml-2 text-slate-500">
+                        {artifact.media_type || artifact.artifact_type}
+                        {artifact.byte_size ? ` · ${(artifact.byte_size / 1024).toFixed(0)} KB` : ""}
+                      </span>
+                      {artifact.artifact_type === "LINK" && artifact.source_url && (
+                        <a className="mt-1 block break-all text-blue-700 underline" href={artifact.source_url} target="_blank" rel="noreferrer">
+                          {artifact.source_url}
+                        </a>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                !selected.git_repo_url && <p className="mt-2 text-xs text-slate-500">Phiên bản này chưa lưu thông tin tệp đính kèm.</p>
+              )}
+            </section>
+            <section>
+              <h3 className="font-semibold text-mm-dark">Bản tóm tắt đã lưu</h3>
+              {selected.history_evidence?.summary_text ? (
+                <div className="mt-2 rounded-lg bg-slate-50 p-3">
+                  <MarkdownRenderer content={selected.history_evidence.summary_text} />
+                </div>
+              ) : (
+                <p className="mt-2 text-xs text-slate-500">Phiên bản này không có bản tóm tắt AI đã lưu.</p>
+              )}
+            </section>
+            <section>
+              <h3 className="font-semibold text-mm-dark">Câu hỏi và câu trả lời Viva của bạn</h3>
+              {(selected.history_evidence?.questions ?? []).length > 0 ? (
+                <div className="mt-2 space-y-3">
+                  {selected.history_evidence?.questions.map((question, index) => (
+                    <article key={question.id || index} className="rounded-lg border border-slate-200 p-3">
+                      <p className="text-xs font-semibold">
+                        Câu {question.question_index || index + 1}{question.category ? ` · ${question.category}` : ""}: {question.question_text}
+                      </p>
+                      <p className="mt-2 whitespace-pre-wrap rounded-md bg-slate-50 p-3 text-xs leading-5">
+                        {selected.history_evidence?.answers[question.id || ""]?.answer_text || "Chưa có câu trả lời được lưu."}
+                      </p>
+                    </article>
+                  ))}
+                </div>
+              ) : (
+                <p className="mt-2 text-xs text-slate-500">Phiên bản này chưa có câu hỏi Viva.</p>
+              )}
+            </section>
+          </div>
+        )}
+      </MmModal>
+    </>
+  );
+};
