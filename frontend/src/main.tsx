@@ -26,6 +26,7 @@ import "@fontsource/outfit/700.css";
 import "@fontsource/jetbrains-mono/400.css";
 import "@fontsource/jetbrains-mono/500.css";
 import "@fontsource/jetbrains-mono/600.css";
+import "@fontsource/patrick-hand/400.css";
 import { RootRouter } from "./RootRouter";
 import "./index.css";
 
