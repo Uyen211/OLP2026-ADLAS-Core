@@ -181,6 +181,8 @@ $env:GEMINI_API_KEY = "YOUR_GEMINI_API_KEY"   # Optional: omit to use determinis
 ```bash
 cp .env.example .env
 export DATABASE_URL="postgresql+asyncpg://adlas_admin:adlas_secure_password@localhost:5432/adlas_db"
+export MINIO_ENDPOINT="http://localhost:9000"
+export REPOMIX_SERVICE_URL="http://localhost:3000"
 export UPLOAD_DIR="$(pwd)/uploads"
 export GEMINI_API_KEY="YOUR_GEMINI_API_KEY"   # Optional: omit to use deterministic offline fallback
 ```
@@ -229,7 +231,7 @@ pnpm run lint
 pnpm run dev
 ```
 
-Application available at: **http://localhost:3000** (or **http://localhost:5174** in Docker)
+Application available at: **http://localhost:5173** (or **http://localhost:5174** in Docker)
 
 ---
 
@@ -281,9 +283,14 @@ You should see:
 
 ### 4. Database Migrations, Seed Data & Testing
 
-Apply database migrations and load demo data:
+Apply database migrations and load demo data (for Docker deployment, run inside the `backend` container):
 
 ```bash
+# Using Docker (recommended):
+docker compose exec backend python infra/database/migrations/runner.py auto-upgrade
+docker compose exec backend python scripts/seed_clean_demo.py
+
+# Or using local Python environment:
 python infra/database/migrations/runner.py --database-url "$DATABASE_URL" auto-upgrade
 python scripts/seed_data.py --profile demo
 python scripts/seed_data.py --profile verify
