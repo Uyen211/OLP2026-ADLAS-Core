@@ -9,7 +9,7 @@
 // @see       https://github.com/Uyen211/OLP2026-ADLAS-Core
 // This software is open-source under the MIT License for unrestricted educational reuse.
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, FileText, Loader2, Lock, Presentation } from "lucide-react";
 import { learningService } from "../../../../services/learningService";
 import type { MaterialPageItem } from "../../../../types/learning";
@@ -35,6 +35,7 @@ export const SlidePdfStage: React.FC<SlidePdfStageProps> = ({
 }) => {
   const [pageImgUrl, setPageImgUrl] = useState<string | null>(null);
   const [imgLoading, setImgLoading] = useState(false);
+  const pageCacheRef = useRef<Map<string, string>>(new Map());
 
   const currentItem = items.find((i) => i.index === currentIndex) || items[0];
   const total = items.length;
@@ -42,34 +43,60 @@ export const SlidePdfStage: React.FC<SlidePdfStageProps> = ({
     lockedFromIndex !== undefined && currentIndex > lockedFromIndex;
 
   useEffect(() => {
+    const cache = pageCacheRef.current;
+    return () => {
+      cache.forEach((url) => URL.revokeObjectURL(url));
+      cache.clear();
+    };
+  }, [courseId, materialId]);
+
+  useEffect(() => {
     if (contentKind !== "PDF_PAGES" || !currentItem || isCurrentLocked) {
       setPageImgUrl(null);
       return;
     }
 
-    let cancelled = false;
-    let objUrl: string | null = null;
-    setImgLoading(true);
+    const cacheKey = `${courseId}:${materialId}:${currentItem.index}`;
+    const cachedUrl = pageCacheRef.current.get(cacheKey);
+    if (cachedUrl) {
+      setPageImgUrl(cachedUrl);
+      setImgLoading(false);
+    } else {
+      let cancelled = false;
+      setImgLoading(true);
+      learningService
+        .fetchPageImageBlob(courseId, materialId, currentItem.index)
+        .then(({ blob }) => {
+          if (cancelled) return;
+          const objUrl = URL.createObjectURL(blob);
+          pageCacheRef.current.set(cacheKey, objUrl);
+          setPageImgUrl(objUrl);
+        })
+        .catch(() => {
+          if (!cancelled) setPageImgUrl(null);
+        })
+        .finally(() => {
+          if (!cancelled) setImgLoading(false);
+        });
+      return () => {
+        cancelled = true;
+      };
+    }
 
-    learningService
-      .fetchPageImageBlob(courseId, materialId, currentItem.index)
-      .then(({ blob }) => {
-        if (cancelled) return;
-        objUrl = URL.createObjectURL(blob);
-        setPageImgUrl(objUrl);
-      })
-      .catch(() => {
-        if (!cancelled) setPageImgUrl(null);
-      })
-      .finally(() => {
-        if (!cancelled) setImgLoading(false);
-      });
-
-    return () => {
-      cancelled = true;
-      if (objUrl) URL.revokeObjectURL(objUrl);
-    };
-  }, [courseId, materialId, contentKind, currentItem?.index, isCurrentLocked]);
+    const nextIdx = currentItem.index + 1;
+    const nextLocked = lockedFromIndex !== undefined && nextIdx > lockedFromIndex;
+    const nextKey = `${courseId}:${materialId}:${nextIdx}`;
+    if (nextIdx <= total && !nextLocked && !pageCacheRef.current.has(nextKey)) {
+      void learningService
+        .fetchPageImageBlob(courseId, materialId, nextIdx)
+        .then(({ blob }) => {
+          if (!pageCacheRef.current.has(nextKey)) {
+            pageCacheRef.current.set(nextKey, URL.createObjectURL(blob));
+          }
+        })
+        .catch(() => {});
+    }
+  }, [courseId, materialId, contentKind, currentItem?.index, isCurrentLocked, lockedFromIndex, total]);
 
   if (!currentItem) {
     return (
