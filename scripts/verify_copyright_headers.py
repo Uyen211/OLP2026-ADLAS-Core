@@ -68,7 +68,7 @@ def _build_header(style: str, is_sql_data: bool = False) -> str:
         inner = "\n".join(f" * {ln}".rstrip() for ln in lines)
         body = f"/*\n{inner}\n */"
     elif style == "html":
-        inner = "\n".join(ln for ln in lines if ln).rstrip()
+        inner = "\n".join(ln.rstrip() for ln in lines)
         body = f"<!--\n{inner}\n-->"
     else:
         raise ValueError(f"Unsupported style: {style}")
@@ -194,13 +194,13 @@ def fix_file(path: Path, style: str, is_sql_data: bool) -> bool:
         lines = lines[1:]
         while lines and not lines[0].strip():
             lines = lines[1:]
-    elif style == "html" and lines and lines[0].lstrip().lower().startswith("<!doctype"):
-        shebang = lines[0] + "\n"
-        lines = lines[1:]
-        while lines and not lines[0].strip():
-            lines = lines[1:]
 
-    remaining = _strip_existing_header(lines, style)
+    if style == "html" and lines and lines[0].lstrip().lower().startswith("<!doctype"):
+        doctype = lines[0]
+        rest = _strip_existing_header(lines[1:], style)
+        remaining = [doctype] + rest
+    else:
+        remaining = _strip_existing_header(lines, style)
     new_header = _build_header(style, is_sql_data=is_sql_data)
     body = "\n".join(remaining)
     if body and not body.endswith("\n"):
