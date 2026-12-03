@@ -19,6 +19,7 @@ import {
   FolderKanban,
   Layers,
   LayoutDashboard,
+  Megaphone,
   QrCode,
   Shield,
   UserCircle,
@@ -69,6 +70,11 @@ export function buildAppShellNavItems(
         icon: <BookOpen className="w-4 h-4" />,
       },
       {
+        label: "Bảng tin & Thông báo",
+        to: `${base}?tab=announcements`,
+        icon: <Megaphone className="w-4 h-4" />,
+      },
+      {
         label: "Học liệu & Bài giảng",
         to: `${base}/materials`,
         icon: <Layers className="w-4 h-4" />,
@@ -114,6 +120,11 @@ export function buildAppShellNavItems(
       label: "Tổng quan & Đề cương",
       to: base,
       icon: <BookOpen className="w-4 h-4" />,
+    },
+    {
+      label: "Bảng tin & Thông báo",
+      to: `${base}?tab=announcements`,
+      icon: <Megaphone className="w-4 h-4" />,
     },
     {
       label: "Học liệu & Bài giảng",

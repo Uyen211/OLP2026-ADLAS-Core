@@ -34,6 +34,10 @@ from app.modules.assessment.exceptions import (
 )
 from app.modules.assessment.models import Assignment, AssignmentMilestone, AssignmentSubmission
 from app.modules.assessment.repository import AssessmentRepository
+from app.modules.assessment.services.weight_validator import (
+    sync_assignment_gradebook_columns,
+    validate_grade_group_weights,
+)
 from app.modules.course.enums import ContextualRole
 from app.modules.course.public_api import CoursePublicService
 
@@ -103,85 +107,8 @@ class AssignmentAuthoringService:
             raise AssessmentNotFoundException(str(assignment_id))
         return assignment
 
-    async def _resolve_or_create_group(self, course_id: uuid.UUID, category_raw: Optional[str], has_weight: bool):
-        from sqlalchemy import select
-        from app.modules.gradebook.models import GradebookGroup
-        expected_scope = {
-            "ASSIGNMENT": "assignments",
-            "HOMEWORK": "assignments",
-            "MIDTERM": "midterm",
-            "FINAL": "final",
-        }.get((category_raw or "").upper(), "assignments")
-        group = await self.db.scalar(
-            select(GradebookGroup)
-            .where(
-                GradebookGroup.course_id == course_id,
-                GradebookGroup.category_scope == expected_scope,
-                GradebookGroup.is_active.is_(True),
-            )
-            .order_by(GradebookGroup.id.asc())
-            .limit(1)
-        )
-        if not isinstance(group, GradebookGroup):
-            labels = {"assignments": "Bài tập", "midterm": "Giữa kỳ", "final": "Cuối kỳ"}
-            group = GradebookGroup(
-                course_id=course_id,
-                group_name=labels.get(expected_scope, "Bài tập"),
-                category_scope=expected_scope,
-                category_key=expected_scope,
-                weight_percent=Decimal("100"),
-                distribution_mode="CUSTOM" if has_weight else "EQUAL",
-                is_active=True,
-                version=1,
-            )
-            self.db.add(group)
-            await self.db.flush()
-        return group
-
     async def _sync_gradebook_column(self, assignment: Assignment) -> None:
-        from sqlalchemy import select
-        from app.modules.gradebook.models import GradebookGroup
-        from app.modules.gradebook.public_api import GradebookPublicService
-        public_gb = GradebookPublicService(self.db)
-        if (assignment.submission_schedule_mode or "SINGLE").upper() == "MILESTONES":
-            ms_rows = list((await self.db.execute(
-                select(AssignmentMilestone)
-                .where(AssignmentMilestone.assignment_id == assignment.id)
-                .order_by(AssignmentMilestone.sort_order.asc())
-            )).scalars().all())
-            for ms in ms_rows:
-                if not ms.is_graded or (ms.grade_category or "").upper() == "PRACTICE":
-                    continue
-                grp = await self._resolve_or_create_group(assignment.course_id, ms.grade_category, ms.weight_percent is not None)
-                w = Decimal(str(ms.weight_percent)) if ms.weight_percent is not None and ms.weight_percent > 0 else None
-                await public_gb.register_source_column(
-                    course_id=assignment.course_id,
-                    group_id=grp.id,
-                    item_type="ASSIGNMENT",
-                    item_id=ms.id,
-                    title=f"{assignment.title} — {ms.title}",
-                    max_points=Decimal(str(assignment.max_points or 10)),
-                    weight_within_group=w,
-                )
-            return
-        if not (assignment.is_graded and assignment.grade_category != "PRACTICE"):
-            return
-        if not assignment.grade_group_id:
-            group = await self._resolve_or_create_group(assignment.course_id, assignment.grade_category, assignment.weight_percent is not None)
-            assignment.grade_group_id = group.id
-        group = await self.db.get(GradebookGroup, assignment.grade_group_id)
-        if group is None or group.course_id != assignment.course_id:
-            raise HTTPException(status_code=422, detail="Nhóm điểm đã chọn không hợp lệ cho lớp học phần này.")
-        weight = Decimal(str(assignment.weight_percent)) if assignment.weight_percent is not None else None
-        await public_gb.register_source_column(
-            course_id=assignment.course_id,
-            group_id=assignment.grade_group_id,
-            item_type="ASSIGNMENT",
-            item_id=assignment.id,
-            title=assignment.title,
-            max_points=Decimal(str(assignment.max_points)),
-            weight_within_group=weight,
-        )
+        await sync_assignment_gradebook_columns(self.db, assignment)
 
     async def _emit_published(self, assignment: Assignment, actor_id: uuid.UUID) -> None:
         if not assignment.instructions or not assignment.instructions.strip():
@@ -220,6 +147,19 @@ class AssignmentAuthoringService:
         if payload.grade_category:
             data["grade_category"] = _canonical_grade_category(payload.grade_category)
             data["is_graded"] = payload.grade_category != "PRACTICE"
+        if data.get("is_group_assignment") and data.get("assignment_type") in (None, "standard", "INDIVIDUAL"):
+            data["assignment_type"] = "GROUP"
+        elif not data.get("is_group_assignment") and data.get("assignment_type") == "GROUP":
+            data["assignment_type"] = "standard"
+        if (
+            (data.get("submission_schedule_mode") or "SINGLE").upper() == "SINGLE"
+            and data["is_graded"]
+            and payload.weight_percent is not None
+            and payload.weight_percent > 0
+        ):
+            await validate_grade_group_weights(
+                self.db, course_id, [(data.get("grade_category") or "ASSIGNMENT", payload.weight_percent)]
+            )
         assignment = Assignment(
             id=uuid.uuid4(),
             course_id=course_id,
@@ -270,6 +210,23 @@ class AssignmentAuthoringService:
             changes.get("due_date", assignment.due_date),
             changes.get("until_date", assignment.until_date),
         )
+        next_is_group = changes.get("is_group_assignment", assignment.is_group_assignment)
+        next_type = changes.get("assignment_type", assignment.assignment_type)
+        if next_is_group and next_type in (None, "standard", "INDIVIDUAL"):
+            changes["assignment_type"] = "GROUP"
+        elif not next_is_group and next_type == "GROUP":
+            changes["assignment_type"] = "standard"
+        next_mode = (changes.get("submission_schedule_mode") or assignment.submission_schedule_mode or "SINGLE").upper()
+        next_graded = changes.get("is_graded", assignment.is_graded)
+        next_weight = changes.get("weight_percent", assignment.weight_percent)
+        next_cat = changes.get("grade_category", assignment.grade_category) or "ASSIGNMENT"
+        if next_mode == "SINGLE" and next_graded and next_weight is not None and Decimal(str(next_weight)) > 0:
+            await validate_grade_group_weights(
+                self.db,
+                assignment.course_id,
+                [(next_cat, Decimal(str(next_weight)))],
+                exclude_ids={assignment.id},
+            )
         await self.repo.update_assignment(assignment, **changes)
         if assignment.is_published:
             await self.db.flush()
@@ -309,15 +266,12 @@ class AssignmentAuthoringService:
         user: Any,
         payload: MilestonesBatchCreateRequest,
     ) -> list[MilestoneResponse]:
-        """Configure milestones for an assignment with sum(weights)==100%."""
+        """Configure milestones for an assignment and validate per-group remaining weights."""
         assignment = await self._load_assignment(assignment_id)
         await self._assert_instructor(assignment.course_id, user)
 
-        total_weight = sum(m.weight_percent for m in payload.milestones if m.is_graded)
         if any(not m.is_graded and m.weight_percent != 0 for m in payload.milestones):
-            raise InvalidMilestoneWeightsException(float(total_weight))
-        if any(m.is_graded for m in payload.milestones) and total_weight != 100:
-            raise InvalidMilestoneWeightsException(float(total_weight))
+            raise InvalidMilestoneWeightsException(0.0)
 
         for m in payload.milestones:
             due = _aware(m.due_date)
@@ -332,6 +286,16 @@ class AssignmentAuthoringService:
             .with_for_update()
         )
         existing = {row.id: row for row in existing_result.scalars().all()}
+        await validate_grade_group_weights(
+            self.db,
+            assignment.course_id,
+            [
+                (m.grade_category or "ASSIGNMENT", m.weight_percent)
+                for m in payload.milestones
+                if m.is_graded and m.weight_percent > 0
+            ],
+            exclude_ids={assignment.id, *existing.keys()},
+        )
         supplied_ids = {m.id for m in payload.milestones if m.id is not None}
         removed_ids = set(existing) - supplied_ids
         for removed_id in removed_ids:

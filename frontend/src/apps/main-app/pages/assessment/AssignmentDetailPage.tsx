@@ -310,17 +310,25 @@ export const AssignmentDetailPage: React.FC = () => {
               <div className="lg:col-span-4 space-y-6">
                 <AssignmentSidebarCards
                   assignment={assignment} vivaCardVisible={vivaCardVisible}
+                  milestones={milestones} submissions={assignment.submissions ?? []}
                   latestSubmission={latestSubmission} latestSubmissionMilestone={latestSubmissionMilestone}
                   deadlineStatus={deadlineStatus} onEnterViva={(id) => navigate(`/viva/${id}`)}
                 />
-                <SubmissionHistorySection submissions={assignment.submissions ?? []} />
+                <SubmissionHistorySection submissions={assignment.submissions ?? []} milestones={milestones} />
               </div>
             </div>
 
             <MmModal open={showResubmitConfirm} onClose={() => setShowResubmitConfirm(false)} title="Xác nhận nộp phiên bản bài làm mới" maxWidthClass="max-w-md">
               <div className="space-y-4 text-xs font-mm-ui text-mm-dark">
                 <p className="leading-relaxed text-[#4b5563]">
-                  Bạn đang nộp phiên bản mới (<span className="font-semibold text-mm-dark">v{(assignment.submissions?.length || 0) + 1}</span>). Phiên bản trước đó vẫn được lưu trữ nguyên vẹn trong lịch sử để Giảng viên đối soát. Bạn có chắc chắn muốn tiếp tục?
+                  Bạn đang nộp phiên bản mới (
+                  <span className="font-semibold text-mm-dark">
+                    v
+                    {assignment.submission_schedule_mode === "MILESTONES"
+                      ? (assignment.submissions?.filter((s) => s.milestone_id === selectedMilestoneId).length || 0) + 1
+                      : (assignment.submissions?.length || 0) + 1}
+                  </span>
+                  ). Phiên bản trước đó vẫn được lưu trữ nguyên vẹn trong lịch sử để Giảng viên đối soát. Bạn có chắc chắn muốn tiếp tục?
                 </p>
                 <div className="flex justify-end gap-3 border-t border-[#f3f4f6] pt-3">
                   <MmButton variant="ghost" onClick={() => setShowResubmitConfirm(false)}>Hủy bỏ</MmButton>

@@ -34,8 +34,8 @@ def group(key, scope, weight, columns, *, mode="EQUAL", drop=0, hurdle=False, hu
 
 
 def test_rounding_and_tt08_thresholds():
-    assert round_score("7.45") == Decimal("7.5")
-    assert round_score("7.44") == Decimal("7.4")
+    assert round_score("7.455") == Decimal("7.46")
+    assert round_score("7.454") == Decimal("7.45")
     assert letter_and_gpa(Decimal("8.5")) == ("A", Decimal("4.0"), True)
 
 
@@ -43,8 +43,8 @@ def test_equal_drop_lowest_and_missing_source_never_becomes_an_official_zero():
     result = calculate_final_grade([
         group("p", "PROCESS", "100", [col("a", "9"), col("b", "2"), col("c", None)], drop=1)
     ])
-    # The missing score is dropped for evidence, but the course total remains provisional.
-    assert result.total_score_10 is None
+    # The missing score is dropped for evidence, provisional total is computed, and official letter/GPA stay None.
+    assert result.total_score_10 == Decimal("5.5")
     assert result.letter_grade is None and result.gpa_4 is None
     assert result.is_provisional and result.missing_columns_count == 1
     assert result.groups[0].dropped_column_ids == ("c",)
@@ -71,7 +71,7 @@ def test_hurdle_and_exam_ban_force_failure():
         group("p", "PROCESS", "60", [col("p1", "10")]),
         group("f", "FINAL", "40", [col("f1", "3.9")], hurdle=True),
     ])
-    assert hurdle.total_score_10 == Decimal("7.6")
+    assert hurdle.total_score_10 == Decimal("7.56")
     assert hurdle.letter_grade == "F" and hurdle.gpa_4 == Decimal("0")
     assert hurdle.hurdle_failed and not hurdle.is_passed
 

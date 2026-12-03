@@ -178,7 +178,7 @@ def test_hurdle_failure_preserves_numeric_total_and_forces_f() -> None:
         ]
     )
 
-    assert result.total_score_10 == Decimal("7.6")
+    assert result.total_score_10 == Decimal("7.56")
     assert result.hurdle_failed is True
     assert result.letter_grade == "F"
     assert result.gpa_4 == Decimal("0")
@@ -206,7 +206,7 @@ def test_missing_column_remains_provisional_when_dropped() -> None:
 
 @pytest.mark.parametrize(
     ("scores", "expected"),
-    [(('7.45',), "7.5"), (('7.44',), "7.4")],
+    [(('7.45',), "7.45"), (('7.44',), "7.44")],
     ids=("half-up-boundary", "below-half-boundary"),
 )
 def test_golden_rounding_vectors(scores: tuple[str], expected: str) -> None:

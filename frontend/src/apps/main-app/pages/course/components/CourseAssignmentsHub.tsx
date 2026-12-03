@@ -11,7 +11,7 @@
 
 import React from "react";
 import { Link } from "react-router-dom";
-import { Clock, FileCheck, FolderGit2, Plus, Send, Users } from "lucide-react";
+import { Clock, FileCheck, FolderGit2, Plus, Send, Settings, Users } from "lucide-react";
 import type { AssignmentSummaryItem } from "../../../../../types/assessment";
 import type { QuizSummaryResponse } from "../../../../../types/examination";
 
@@ -25,6 +25,7 @@ interface CourseAssignmentsHubProps {
   publishingAssignmentId: string | null;
   onChangeFilter: (f: "ALL" | "ASSIGNMENT" | "QUIZ") => void;
   onOpenCreateAssignment: () => void;
+  onEditAssignment?: (assignmentId: string) => void;
   onPublishAssignment: (assignmentId: string) => void;
 }
 
@@ -38,6 +39,7 @@ export const CourseAssignmentsHub: React.FC<CourseAssignmentsHubProps> = ({
   publishingAssignmentId,
   onChangeFilter,
   onOpenCreateAssignment,
+  onEditAssignment,
   onPublishAssignment,
 }) => {
   return (
@@ -145,7 +147,9 @@ export const CourseAssignmentsHub: React.FC<CourseAssignmentsHubProps> = ({
               assignments.map((item) => {
                 const isDraft = item.is_published === false;
                 const isGroup =
-                  item.assignment_type === "GROUP" || item.assignment_type === "group_project";
+                  Boolean(item.is_group_assignment) ||
+                  item.assignment_type === "GROUP" ||
+                  item.assignment_type === "group_project";
                 return (
                   <div
                     key={`asg-${item.id}`}
@@ -216,6 +220,16 @@ export const CourseAssignmentsHub: React.FC<CourseAssignmentsHubProps> = ({
                         >
                           <Send className="h-4 w-4 text-[#F58B05]" />
                           <span>Xuất bản</span>
+                        </button>
+                      )}
+                      {canEdit && onEditAssignment && (
+                        <button
+                          type="button"
+                          onClick={() => onEditAssignment(item.id)}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[10px] font-semibold text-xs border border-[rgba(15,34,54,0.15)] bg-white text-[#0F2236] hover:bg-[#F1F5F9] transition-colors shadow-xs"
+                        >
+                          <Settings className="h-3.5 w-3.5 text-[#4A5F75]" />
+                          <span>Chỉnh sửa</span>
                         </button>
                       )}
                       <Link to={`/courses/${courseId}/assignments/${item.id}`}>

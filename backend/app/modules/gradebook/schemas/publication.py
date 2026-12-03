@@ -48,13 +48,22 @@ class StudentPublishedGradeColumn(BaseModel):
     graded_at: Optional[datetime] = None
 
 
+class StudentCategorySummary(BaseModel):
+    category_key: str
+    label: str
+    weight_percent: Decimal
+    score_10: Optional[Decimal] = None
+
+
 class StudentGradebookResponse(BaseModel):
     course_id: uuid.UUID
     course_name: str
     is_locked: bool
     final_grade_visible: bool
+    is_provisional: bool = True
     total_score_10: Optional[Decimal] = None
     letter_grade: Optional[str] = None
+    category_summaries: List[StudentCategorySummary] = Field(default_factory=list)
     columns: List[StudentPublishedGradeColumn] = Field(default_factory=list)
     hidden_column_count: int = 0
     message: Optional[str] = None

@@ -14,7 +14,7 @@ import { assessmentService } from "../../../../../services/assessmentService";
 import { gradebookService } from "../../../../../services/gradebookService";
 import { httpDownloadBlob } from "../../../../../services/httpClient";
 import type {
-  RubricResponse, SubmissionArtifactFilePreview, SubmissionArtifactItem,
+  MilestoneResponse, RubricResponse, SubmissionArtifactFilePreview, SubmissionArtifactItem,
   SubmissionReviewDetailResponse, SubmissionReviewSummaryItem,
 } from "../../../../../types/assessment";
 import { toast } from "../../../components/Toast";
@@ -52,8 +52,15 @@ function makeTree(paths: SubmissionArtifactItem["paths"]): TreeNode[] {
 
 export const draftKey = (submissionId: string) => `adlas-speedgrader-draft-${submissionId}`;
 
-export function useSpeedGrader(courseId: string, assignmentId: string, requestedSubmissionId: string | null) {
+export function useSpeedGrader(
+  courseId: string,
+  assignmentId: string,
+  requestedSubmissionId: string | null,
+  requestedMilestoneId: string | null = null
+) {
   const [submissions, setSubmissions] = useState<SubmissionReviewSummaryItem[]>([]);
+  const [milestones, setMilestones] = useState<MilestoneResponse[]>([]);
+  const [milestoneFilter, setMilestoneFilter] = useState<string>(requestedMilestoneId || "ALL");
   const [detail, setDetail] = useState<SubmissionReviewDetailResponse | null>(null);
   const [rubric, setRubric] = useState<RubricResponse | null>(null);
   const [artifacts, setArtifacts] = useState<SubmissionArtifactItem[]>([]);
@@ -66,6 +73,7 @@ export function useSpeedGrader(courseId: string, assignmentId: string, requested
   const [score, setScore] = useState("");
   const [feedback, setFeedback] = useState("");
   const [rubricScores, setRubricScores] = useState<Record<string, string>>({});
+  const [memberScores, setMemberScores] = useState<Record<string, string>>({});
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -79,7 +87,15 @@ export function useSpeedGrader(courseId: string, assignmentId: string, requested
     score, feedback, rubricScores, savedAt: Date.now(), expected_graded_at: detail.graded_at ?? null,
   } : null;
 
-  const visibleSubmissions = useMemo(() => submissions.filter((item) => {
+  const milestoneScopedSubmissions = useMemo(
+    () =>
+      milestoneFilter === "ALL"
+        ? submissions
+        : submissions.filter((item) => item.milestone_id === milestoneFilter),
+    [milestoneFilter, submissions]
+  );
+
+  const visibleSubmissions = useMemo(() => milestoneScopedSubmissions.filter((item) => {
     const query = search.trim().toLocaleLowerCase();
     const matchesQuery = !query || `${item.student_name} ${item.student_email} ${item.project_title || ""}`.toLocaleLowerCase().includes(query);
     const matchesFilter = filter === "ALL" ||
@@ -87,17 +103,22 @@ export function useSpeedGrader(courseId: string, assignmentId: string, requested
       (filter === "GRADED" && item.teacher_score != null) ||
       (filter === "REVIEW" && (item.violation_count > 0 || item.viva_status === "TIMEOUT"));
     return matchesQuery && matchesFilter;
-  }), [filter, search, submissions]);
+  }), [filter, milestoneScopedSubmissions, search]);
 
   const selectedIndex = visibleSubmissions.findIndex((item) => item.id === selectedId);
-  const gradedCount = submissions.filter((item) => item.teacher_score != null).length;
+  const gradedCount = milestoneScopedSubmissions.filter((item) => item.teacher_score != null).length;
   const trees = useMemo(() => Object.fromEntries(artifacts.map((a) => [a.id, makeTree(a.paths)])), [artifacts]);
 
   const openArtifactPath = useCallback(async (submissionId: string, artifact: SubmissionArtifactItem, path?: string) => {
     setFileLoading(true);
     try {
       const file = await assessmentService.getSubmissionArtifactFile(submissionId, artifact.id, path);
-      setPreview(file);
+      if (file.previewable === false) {
+        setPreview(null);
+        toast.info(file.message || "File vượt giới hạn preview 512 KB; hãy tải artifact gốc.");
+      } else {
+        setPreview(file);
+      }
     } catch (error: any) {
       setPreview(null);
       toast.error(resolveErrorMessage(error?.code, error?.message || "Không thể xem trước file này. Dùng nút tải tệp gốc."));
@@ -152,6 +173,12 @@ export function useSpeedGrader(courseId: string, assignmentId: string, requested
       setScore(nextDraft.score);
       setFeedback(nextDraft.feedback);
       setRubricScores(nextDraft.rubricScores || {});
+      const penalty = Number(review.late_penalty_applied || 0);
+      setMemberScores(
+        Object.fromEntries(
+          Object.entries(review.member_scores || {}).map(([k, v]) => [k, String(Number(v) + penalty)])
+        )
+      );
     } catch (error: any) {
       toast.error(resolveErrorMessage(error?.code, error?.message || "Không thể tải hồ sơ SpeedGrader."));
     }
@@ -164,12 +191,31 @@ export function useSpeedGrader(courseId: string, assignmentId: string, requested
       assessmentService.listAssignmentSubmissions(assignmentId),
       assessmentService.getRubric(assignmentId),
       gradebookService.getPublicationStatus(courseId),
-    ]).then(([list, rubricData, publication]) => {
+      assessmentService.listMilestones
+        ? assessmentService.listMilestones(assignmentId).catch(() => [] as MilestoneResponse[])
+        : Promise.resolve([] as MilestoneResponse[]),
+    ]).then(([list, rubricData, publication, msList]) => {
       if (!active) return;
       setSubmissions(list);
+      setMilestones(msList);
       setRubric(rubricData.exists ? rubricData : null);
       setGradebookLocked(publication.is_locked);
-      if (list.length) void loadSubmission(list.find((item) => item.id === requestedSubmissionId)?.id ?? list[0].id);
+      const defaultMilestoneId =
+        requestedMilestoneId && msList.some((m) => m.id === requestedMilestoneId)
+          ? requestedMilestoneId
+          : msList.length > 0
+            ? msList[0].id
+            : "ALL";
+      setMilestoneFilter(defaultMilestoneId);
+      const initialScope =
+        defaultMilestoneId !== "ALL"
+          ? list.filter((item) => item.milestone_id === defaultMilestoneId)
+          : list;
+      const targetSub =
+        list.find((item) => item.id === requestedSubmissionId) ??
+        initialScope[0] ??
+        list[0];
+      if (targetSub) void loadSubmission(targetSub.id);
     }).catch((error: any) => {
       toast.error(resolveErrorMessage(error?.code, error?.message || "Không thể mở SpeedGrader."));
     }).finally(() => { if (active) setLoading(false); });
@@ -254,14 +300,35 @@ export function useSpeedGrader(courseId: string, assignmentId: string, requested
 
   const saveGrade = async (advance = false): Promise<boolean> => {
     if (gradebookLocked) { toast.error("Sổ điểm đã niêm phong; SpeedGrader đang ở chế độ chỉ đọc."); return false; }
-    if (!detail || score.trim() === "" || !Number.isFinite(Number(score))) {
-      toast.error("Nhập điểm hợp lệ trước khi lưu."); return false;
+    if (!detail) return false;
+    const rawMemberScores = Object.fromEntries(
+      Object.entries(memberScores)
+        .filter(([, v]) => v.trim() !== "" && Number.isFinite(Number(v)))
+        .map(([k, v]) => [k, Number(v)])
+    );
+    const memberValues = Object.values(rawMemberScores);
+    const hasMemberScores = memberValues.length > 0;
+    const isGroupSubmission = Boolean(detail.group_id && detail.group_beneficiary_snapshot && detail.group_beneficiary_snapshot.length > 0);
+    if (isGroupSubmission && !hasMemberScores && score.trim() === "") {
+      toast.error("Vui lòng nhập điểm riêng cho từng thành viên nhóm trước khi lưu."); return false;
+    }
+    const effectiveScore =
+      isGroupSubmission && hasMemberScores
+        ? Number((memberValues.reduce((a, b) => a + b, 0) / memberValues.length).toFixed(2))
+        : score.trim() !== "" && Number.isFinite(Number(score))
+          ? Number(score)
+          : hasMemberScores
+            ? Number((memberValues.reduce((a, b) => a + b, 0) / memberValues.length).toFixed(2))
+            : NaN;
+    if (!Number.isFinite(effectiveScore)) {
+      toast.error("Nhập điểm chung hoặc điểm riêng từng thành viên trước khi lưu."); return false;
     }
     const rawRubricScores = Object.fromEntries(Object.entries(rubricScores).filter(([, v]) => v.trim() !== "").map(([k, v]) => [k, Number(v)]));
     try {
       setSaving(true);
       const result = await assessmentService.gradeSubmission(detail.submission_id, {
-        score: Number(score), feedback: feedback.trim() || null, rubric_scores: rawRubricScores,
+        score: effectiveScore, feedback: feedback.trim() || null, rubric_scores: rawRubricScores,
+        member_scores: hasMemberScores ? rawMemberScores : undefined,
         expected_graded_at: detail.graded_at ?? null,
       });
       localStorage.removeItem(draftKey(detail.submission_id));
@@ -272,7 +339,8 @@ export function useSpeedGrader(courseId: string, assignmentId: string, requested
       setFeedback(result.feedback || "");
       setRubricScores(Object.fromEntries(Object.entries(result.rubric_scores).map(([k, v]) => [k, String(v)])));
       setSubmissions((items) => items.map((item) => item.id === detail.submission_id ? { ...item, teacher_score: result.score, teacher_feedback: result.feedback, graded_at: result.graded_at } : item));
-      toast.success(`Đã lưu điểm cho ${detail.student_name}.`);
+      const targetLabel = detail.group_name ? `nhóm ${detail.group_name}` : detail.student_name;
+      toast.success(`Đã lưu điểm cho ${targetLabel}.`);
       if (advance) {
         const next = visibleSubmissions[selectedIndex + 1];
         if (next) void loadSubmission(next.id);
@@ -297,10 +365,11 @@ export function useSpeedGrader(courseId: string, assignmentId: string, requested
   };
 
   return {
-    submissions, visibleSubmissions, selectedIndex, gradedCount, detail, rubric,
+    submissions, milestoneScopedSubmissions, milestones, milestoneFilter, setMilestoneFilter,
+    visibleSubmissions, selectedIndex, gradedCount, detail, rubric,
     artifacts, selectedArtifact, setSelectedArtifact, preview, setPreview, fileLoading,
     selectedId, filter, setFilter, search, setSearch, score, setScore, feedback, setFeedback,
-    rubricScores, setRubricScores, dirty, setDirty, saving, loading, draftSavedAt, setDraftSavedAt,
+    rubricScores, setRubricScores, memberScores, setMemberScores, dirty, setDirty, saving, loading, draftSavedAt, setDraftSavedAt,
     pendingSubmissionId, setPendingSubmissionId, staleDraft, setStaleDraft, gradebookLocked, trees,
     openArtifactPath, loadSubmission, navigateTo, changeBy, updateRubricScore,
     applyAiOfficialGrade, downloadArtifact, saveGrade, doPendingNavigation,

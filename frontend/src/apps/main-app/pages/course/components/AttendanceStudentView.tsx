@@ -9,9 +9,11 @@
 // @see       https://github.com/Uyen211/OLP2026-ADLAS-Core
 // This software is open-source under the MIT License for unrestricted educational reuse.
 
-import React from "react";
+import React, { useState } from "react";
+import { QrCode } from "lucide-react";
 import { attendanceService, type AttendanceSession } from "../../../../../services/attendanceService";
 import { showToast } from "../../../components/Toast";
+import { QrScannerModal } from "./QrScannerModal";
 
 interface AttendanceStudentViewProps {
   sessions: AttendanceSession[];
@@ -46,6 +48,32 @@ export const AttendanceStudentView: React.FC<AttendanceStudentViewProps> = ({
   onNotice,
   onError,
 }) => {
+  const [qrOpen, setQrOpen] = useState(false);
+
+  const handleQrScanned = async (rawValue: string) => {
+    let targetSessionId = "";
+    try {
+      const parsed = JSON.parse(rawValue) as { session_id?: string };
+      if (parsed && parsed.session_id) targetSessionId = parsed.session_id;
+    } catch {
+      const openSession = sessions.find(
+        (s) => (s.status === "ACTIVE" || s.status === "OPEN") && (!s.valid_until || Date.parse(s.valid_until) > Date.now())
+      );
+      if (openSession) targetSessionId = openSession.id;
+    }
+    if (!targetSessionId) {
+      onError("Mã QR không hợp lệ hoặc không tìm thấy phiên điểm danh đang mở.");
+      return;
+    }
+    try {
+      await attendanceService.checkIn(targetSessionId, "QR", rawValue);
+      onNotice("Điểm danh bằng mã QR thành công!");
+      await onReloadSessions();
+    } catch (e: any) {
+      onError(e?.message || "Mã QR không chính xác hoặc đã hết hiệu lực.");
+    }
+  };
+
   return (
     <div className="max-w-2xl mx-auto space-y-6">
       <div className="rounded-2xl border border-[#539189]/20 bg-white p-6 shadow-sm space-y-4 text-center">
@@ -88,8 +116,23 @@ export const AttendanceStudentView: React.FC<AttendanceStudentViewProps> = ({
           >
             Xác nhận PIN
           </button>
+
+          <button
+            type="button"
+            onClick={() => setQrOpen(true)}
+            className="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-xl font-bold text-xs border border-[#0284C7]/40 bg-[#F0F9FF] text-[#0369A1] hover:bg-[#E0F2FE]"
+          >
+            <QrCode className="h-4 w-4" />
+            <span>Quét mã QR điểm danh</span>
+          </button>
         </div>
       </div>
+
+      <QrScannerModal
+        open={qrOpen}
+        onClose={() => setQrOpen(false)}
+        onScanned={handleQrScanned}
+      />
 
       <div className="rounded-2xl border border-[#539189]/20 bg-white p-6 shadow-sm space-y-4">
         <h3 className="font-bold text-sm text-[#0f2236]">Lịch sử điểm danh của bạn ({sessions.length} buổi)</h3>

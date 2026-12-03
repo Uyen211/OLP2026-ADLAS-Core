@@ -19,6 +19,7 @@ import {
   FolderTree,
   GraduationCap,
   Layers,
+  Megaphone,
   Users,
 } from "lucide-react";
 import { useAuthStore } from "../../../stores/authStore";
@@ -27,6 +28,7 @@ import type { CourseDetail } from "../../../types/course";
 
 export type CourseNavSegment =
   | "overview"
+  | "announcements"
   | "materials"
   | "heatmap"
   | "assignments"
@@ -78,6 +80,13 @@ export const CourseSubNav: React.FC<CourseSubNavProps> = ({
       label: "Tổng quan & Đề cương",
       path: `/courses/${courseId}`,
       icon: BookOpen,
+      show: true,
+    },
+    {
+      id: "announcements" as const,
+      label: "Bảng tin & Thông báo",
+      path: `/courses/${courseId}?tab=announcements`,
+      icon: Megaphone,
       show: true,
     },
     {

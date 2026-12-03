@@ -9,7 +9,7 @@
 // @see       https://github.com/Uyen211/OLP2026-ADLAS-Core
 // This software is open-source under the MIT License for unrestricted educational reuse.
 
-import React from "react";
+import React, { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
   ArrowLeft,
@@ -17,6 +17,8 @@ import {
   Lock,
   Unlock,
 } from "lucide-react";
+import { assessmentService } from "../../../../services/assessmentService";
+import type { AssignmentDetail } from "../../../../types/assessment";
 import type { CourseStatus } from "../../../../types/course";
 import { ConfirmModal } from "../../components/ConfirmModal";
 import { MmButton } from "../../components/MmButton";
@@ -28,6 +30,7 @@ import { CreateQuizMatrixModal } from "../examination/CreateQuizMatrixModal";
 import { QuizAttemptReviewModal } from "../examination/QuizAttemptReviewModal";
 import { QuizSecuritySettingsModal } from "../examination/QuizSecuritySettingsModal";
 import { CloneTemplateModal } from "./CloneTemplateModal";
+import { CourseAnnouncementsTab } from "./components/CourseAnnouncementsTab";
 import { CourseAssignmentsHub } from "./components/CourseAssignmentsHub";
 import { CourseLoSection } from "./components/CourseLoSection";
 import { CourseSyllabusSection } from "./components/CourseSyllabusSection";
@@ -71,9 +74,20 @@ export const CourseDetailPage: React.FC = () => {
     handleSaveSyllabus, handleStatusTransition, handleDeleteLo, handleMoveLo, handlePublishAssignment,
   } = useCourseDetailData(courseId);
   const statusConfirmCopy = STATUS_CONFIRM_COPY;
+  const [editingAssignment, setEditingAssignment] = useState<AssignmentDetail | null>(null);
+
+  const handleEditAssignment = async (assignmentId: string) => {
+    try {
+      const detail = await assessmentService.getAssignmentDetail(assignmentId);
+      setEditingAssignment(detail);
+      setAssignmentModalOpen(true);
+    } catch {
+      // Non-blocking fallback
+    }
+  };
 
   return (
-    <CourseWorkspaceLayout course={course} activeSegment={activeTab === "materials" ? "materials" : activeTab === "assignments" ? "assignments" : activeTab === "roster" ? "roster" : "overview"}>
+    <CourseWorkspaceLayout course={course} activeSegment={activeTab === "announcements" ? "announcements" : activeTab === "materials" ? "materials" : activeTab === "assignments" ? "assignments" : activeTab === "roster" ? "roster" : "overview"}>
       {loading ? (
         <div className="space-y-4">
           <div className="h-10 w-64 animate-pulse rounded-mm-btn bg-mm-divider" />
@@ -173,6 +187,10 @@ export const CourseDetailPage: React.FC = () => {
             </div>
           )}
 
+          {activeTab === "announcements" && (
+            <CourseAnnouncementsTab courseId={course.id} isInstructor={isInstructor} />
+          )}
+
           {activeTab === "overview" && (
             <>
               {course.my_role === "STUDENT" && <StudentDashboard key={course.id} courseId={course.id} />}
@@ -223,7 +241,11 @@ export const CourseDetailPage: React.FC = () => {
               isInstructor={isInstructor}
               publishingAssignmentId={publishingAssignmentId}
               onChangeFilter={setHubFilter}
-              onOpenCreateAssignment={() => setAssignmentModalOpen(true)}
+              onOpenCreateAssignment={() => {
+                setEditingAssignment(null);
+                setAssignmentModalOpen(true);
+              }}
+              onEditAssignment={(id) => void handleEditAssignment(id)}
               onPublishAssignment={(id) => void handlePublishAssignment(id)}
             />
           )}
@@ -273,7 +295,11 @@ export const CourseDetailPage: React.FC = () => {
           <AssignmentFormModal
             open={assignmentModalOpen}
             courseId={course.id}
-            onClose={() => setAssignmentModalOpen(false)}
+            editingAssignment={editingAssignment}
+            onClose={() => {
+              setAssignmentModalOpen(false);
+              setEditingAssignment(null);
+            }}
             onSaved={() => void loadCourse()}
           />
           <CreateQuizMatrixModal

@@ -120,11 +120,22 @@ async function parseErrorResponse(response: Response): Promise<ApiError> {
       Array.isArray(first.loc) && first.loc.length > 0
         ? String(first.loc[first.loc.length - 1])
         : undefined;
+    const fieldPath = Array.isArray(first.loc)
+      ? first.loc.filter((part) => part !== "body").join(".")
+      : "";
+    const detailMsg = typeof first.msg === "string"
+      ? first.msg.replace(/^Value error,\s*/i, "").trim()
+      : "";
+    const message = detailMsg
+      ? fieldPath
+        ? `${detailMsg} (Trường: ${fieldPath})`
+        : detailMsg
+      : resolveErrorMessage(code);
 
     return new ApiError({
       status: response.status,
       code,
-      message: resolveErrorMessage(code),
+      message,
       field: lastLoc,
       rawDetail: detail,
     });

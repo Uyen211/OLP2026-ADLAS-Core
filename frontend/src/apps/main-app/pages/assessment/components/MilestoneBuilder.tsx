@@ -13,24 +13,48 @@ import React from "react";
 import { Plus, Trash2, AlertCircle } from "lucide-react";
 import { EduButton, EduCard, EduInput } from "../../../../../design-system";
 import type { MilestoneCreateRequest } from "../../../../../types/assessment";
+import type { GradebookPageData } from "../../../../../types/gradebook";
 import { assessmentService } from "../../../../../services/assessmentService";
+import { categoryToScope, getGroupRemainingInfo, validateMilestonesGroupWeights } from "../hooks/gradeGroupWeightUtils";
 
 export interface MilestoneBuilderProps {
   milestones: MilestoneCreateRequest[];
   onChange: (milestones: MilestoneCreateRequest[]) => void;
+  gradebookGroups?: GradebookPageData["groups"];
+  editingAssignmentId?: string | null;
   disabled?: boolean;
 }
 
 export const MilestoneBuilder: React.FC<MilestoneBuilderProps> = ({
   milestones,
   onChange,
+  gradebookGroups = [],
+  editingAssignmentId = null,
   disabled = false,
 }) => {
   const [uploadingIndex, setUploadingIndex] = React.useState<number | null>(null);
   const [uploadError, setUploadError] = React.useState<string | null>(null);
   const totalWeight = milestones.reduce((sum, m) => sum + (m.is_graded === false ? 0 : (Number(m.weight_percent) || 0)), 0);
-  const gradedMilestoneCount = milestones.filter((m) => m.is_graded !== false).length;
-  const isValidWeight = gradedMilestoneCount === 0 || Math.abs(totalWeight - 100) < 0.01;
+  const groupWeightError = validateMilestonesGroupWeights(milestones, gradebookGroups, editingAssignmentId);
+  const isValidWeight = !groupWeightError;
+
+  const getMilestoneRemainingText = (idx: number, category?: string | null) => {
+    const excludeIds = new Set<string>();
+    if (editingAssignmentId) excludeIds.add(editingAssignmentId);
+    milestones.forEach((item) => { if (item.id) excludeIds.add(item.id); });
+    const info = getGroupRemainingInfo(gradebookGroups, category || "ASSIGNMENT", excludeIds);
+    const scope = categoryToScope(category || "ASSIGNMENT");
+    const otherMilestonesSameScope = milestones.reduce((sum, item, i) => {
+      if (i === idx || item.is_graded === false) return sum;
+      return categoryToScope(item.grade_category || "ASSIGNMENT") === scope
+        ? sum + (Number(item.weight_percent) || 0)
+        : sum;
+    }, 0);
+    const usedByOthers = (info?.usedByOthers ?? 0) + otherMilestonesSameScope;
+    const remaining = Math.max(0, Math.round((100 - usedByOthers) * 100) / 100);
+    const label = info?.groupName || (scope === "midterm" ? "Giữa kỳ" : scope === "final" ? "Cuối kỳ" : "Bài tập");
+    return `Nhóm "${label}": đã dùng ${usedByOthers}% · còn trống ${remaining}% có thể điền`;
+  };
 
   const handleAdd = () => {
     const nextOrder = milestones.length + 1;
@@ -113,14 +137,14 @@ export const MilestoneBuilder: React.FC<MilestoneBuilderProps> = ({
           <h4 className="text-sm font-bold text-[#0f2236]">
             Cơ cấu các mốc nộp bài (Milestones)
           </h4>
-            <p className="text-xs text-[#4a5f75] mt-0.5">
-            Tổng trọng số các mốc đạt 100%. Hạn đóng mặc định sau hạn nộp 5 ngày và có thể chỉnh riêng.
+          <p className="text-xs text-[#4a5f75] mt-0.5">
+            Mỗi mốc chọn nhóm điểm và trọng số không vượt quá % còn trống của nhóm điểm đó. Hạn đóng mặc định sau hạn nộp 5 ngày.
           </p>
         </div>
 
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-2">
-            <span className="text-xs font-semibold text-[#4a5f75]">Tổng:</span>
+            <span className="text-xs font-semibold text-[#4a5f75]">Tổng các mốc:</span>
             <span
               className={`px-2.5 py-1 text-xs font-mono font-bold rounded-lg ${
                 isValidWeight
@@ -128,7 +152,7 @@ export const MilestoneBuilder: React.FC<MilestoneBuilderProps> = ({
                   : "bg-[#fffbeb] text-[#f58b05] border border-[#f58b05]/40"
               }`}
             >
-              {totalWeight.toFixed(1)}% / 100%
+              {totalWeight.toFixed(1)}%
             </span>
           </div>
 
@@ -144,14 +168,10 @@ export const MilestoneBuilder: React.FC<MilestoneBuilderProps> = ({
         </div>
       </div>
 
-      {!isValidWeight && (
-        <div className="flex items-center gap-2 p-3 text-xs font-semibold text-[#f58b05] bg-[#fffbeb] rounded-xl border border-[#f58b05]/30">
+      {groupWeightError && (
+        <div className="flex items-center gap-2 p-3 text-xs font-semibold text-[#b91c1c] bg-[#fef2f2] rounded-xl border border-[#b91c1c]/30">
           <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
-          <span>
-            {totalWeight < 100
-              ? gradedMilestoneCount === 0 ? "Chưa có mốc nào được bật tính điểm." : `Còn thiếu ${(100 - totalWeight).toFixed(1)}% nữa để đạt tổng 100%.`
-              : `Tổng trọng số đang vượt quá ${(totalWeight - 100).toFixed(1)}%. Vui lòng điều chỉnh lại.`}
-          </span>
+          <span>{groupWeightError}</span>
         </div>
       )}
 
@@ -269,17 +289,22 @@ export const MilestoneBuilder: React.FC<MilestoneBuilderProps> = ({
                         disabled={disabled} /> Mốc này được tính điểm
                     </label>
                     {m.is_graded !== false && (
-                      <label className="text-xs font-semibold text-[#0f2236] block">
-                        Nhóm điểm
-                        <select value={m.grade_category || "ASSIGNMENT"}
-                          onChange={(e) => handleUpdate(idx, { grade_category: e.target.value as "ASSIGNMENT" | "MIDTERM" | "FINAL" })}
-                          disabled={disabled}
-                          className="mt-1 w-full rounded-xl border border-slate-300 bg-white p-2.5 text-xs">
-                          <option value="ASSIGNMENT">Bài tập (assignments)</option>
-                          <option value="MIDTERM">Giữa kỳ (midterm)</option>
-                          <option value="FINAL">Cuối kỳ (final)</option>
-                        </select>
-                      </label>
+                      <div className="space-y-1">
+                        <label className="text-xs font-semibold text-[#0f2236] block">
+                          Nhóm điểm
+                          <select value={m.grade_category || "ASSIGNMENT"}
+                            onChange={(e) => handleUpdate(idx, { grade_category: e.target.value as "ASSIGNMENT" | "MIDTERM" | "FINAL" })}
+                            disabled={disabled}
+                            className="mt-1 w-full rounded-xl border border-slate-300 bg-white p-2.5 text-xs">
+                            <option value="ASSIGNMENT">Bài tập (assignments)</option>
+                            <option value="MIDTERM">Giữa kỳ (midterm)</option>
+                            <option value="FINAL">Cuối kỳ (final)</option>
+                          </select>
+                        </label>
+                        <p className="text-[11px] font-medium text-[#0284c7]">
+                          {getMilestoneRemainingText(idx, m.grade_category)}
+                        </p>
+                      </div>
                     )}
                   </div>
                 </div>

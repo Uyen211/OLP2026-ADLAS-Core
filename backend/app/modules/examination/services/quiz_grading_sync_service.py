@@ -232,11 +232,6 @@ class QuizGradingSyncServiceMixin:
             previous_score = submission.auto_score if submission.auto_score is not None else Decimal("0.00")
         previous_score = Decimal(str(previous_score))
         new_score = Decimal(str(payload.new_score)).quantize(Decimal("0.01"))
-        if previous_score == new_score:
-            raise ExaminationValidationException(
-                detail="Diem moi trung voi diem hien tai; khong co thay doi de ghi nhan.",
-                field="new_score",
-            )
 
         effective_reason = (
             (payload.reason or "").strip()
@@ -292,7 +287,11 @@ class QuizGradingSyncServiceMixin:
             reason=effective_reason,
             force_sync=True,
         )
-        await self.db.flush()
+        from app.modules.gradebook.services.calculation_service import GradebookCalculationService
+        await GradebookCalculationService(self.db).recalculate_student(
+            quiz.course_id, submission.user_id, triggered_by="EXAM_ADJUSTED"
+        )
+        await self.db.commit()
         return ManualScoreAdjustmentResponse(
             id=adjustment.id,
             quiz_submission_id=adjustment.quiz_submission_id,

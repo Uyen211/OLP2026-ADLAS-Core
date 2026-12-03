@@ -113,9 +113,23 @@ class SectionExtractor:
         page_word_counts: Dict[int, int] = {}
         paragraphs: List[IndexedParagraph] = []
 
-        for page_idx, page in enumerate(reader.pages, start=1):
-            raw_text = page.extract_text() or ""
-            blocks = [b.strip() for b in re.split(r"\n\s*\n", raw_text) if b.strip()]
+        pdfium_doc = None
+        try:
+            for page_idx, page in enumerate(reader.pages, start=1):
+                raw_text = page.extract_text() or ""
+                if sum(1 for ch in raw_text if ch.isalpha()) < 15:
+                    try:
+                        if pdfium_doc is None:
+                            import pypdfium2 as pdfium
+                            pdfium_doc = pdfium.PdfDocument(file_path)
+                        if page_idx - 1 < len(pdfium_doc):
+                            tp = pdfium_doc[page_idx - 1].get_textpage()
+                            alt_text = tp.get_text_range() or ""
+                            if sum(1 for ch in alt_text if ch.isalpha()) > sum(1 for ch in raw_text if ch.isalpha()):
+                                raw_text = alt_text
+                    except Exception:
+                        pass
+                blocks = [b.strip() for b in re.split(r"\n\s*\n", raw_text) if b.strip()]
             if not blocks:
                 lines = [ln.strip() for ln in raw_text.splitlines() if ln.strip()]
                 if lines:
@@ -139,6 +153,9 @@ class SectionExtractor:
                     )
                 )
             page_word_counts[page_idx] = p_words
+        finally:
+            if pdfium_doc is not None:
+                pdfium_doc.close()
 
         return ExtractedDocument(
             total_pages=total_pages,

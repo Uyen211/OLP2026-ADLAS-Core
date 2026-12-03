@@ -50,6 +50,30 @@ export function useVivaSession(submissionId?: string) {
       setLoading(true);
       setPreparingSession(false);
       setSessionError(null);
+      const state = await assessmentService.getVivaState(submissionId).catch(() => null);
+      if (state?.status === "PREPARING") {
+        preparingStartedAt.current ??= Date.now();
+        if (Date.now() - preparingStartedAt.current >= 120_000) {
+          setSessionError("Hệ thống chưa chuẩn bị xong bộ câu hỏi sau 2 phút. Bạn có thể thử tải lại hoặc quay về bài nộp.");
+          setPreparingSession(false);
+          return;
+        }
+        setPreparingSession(true);
+        return;
+      }
+      if (state?.status === "COMPLETED" || state?.status === "TIMEOUT" || state?.status === "EXPIRED") {
+        setIsCompleted(true);
+        setShowBriefingModal(false);
+        return;
+      }
+      if (state?.status === "FAILED") {
+        setSessionError("Hệ thống gặp lỗi khi chuẩn bị câu hỏi vấn đáp. Vui lòng thử lại hoặc liên hệ giảng viên.");
+        return;
+      }
+      if (state?.status === "HUMAN_REVIEW") {
+        setSessionError("Bài nộp đã được chuyển sang chế độ chờ giảng viên chấm thủ công.");
+        return;
+      }
       const data = await assessmentService.startVivaSession(submissionId);
       preparingStartedAt.current = null;
       setSessionData(data);
@@ -75,6 +99,7 @@ export function useVivaSession(submissionId?: string) {
       }
     } catch (err: any) {
       if (err?.code === "E-VIVA-03" || err?.code === "E-VIVA-04") {
+        setPreparingSession(false);
         setIsCompleted(true);
         setShowBriefingModal(false);
         return;
@@ -90,7 +115,7 @@ export function useVivaSession(submissionId?: string) {
         return;
       }
       setPreparingSession(false);
-      setSessionError(resolveErrorMessage(err?.code, "Không thể khởi tạo phiên vấn đáp Viva."));
+      setSessionError(resolveErrorMessage(err?.code, err?.message || "Không thể khởi tạo phiên vấn đáp Viva."));
     } finally {
       setLoading(false);
     }
@@ -102,7 +127,7 @@ export function useVivaSession(submissionId?: string) {
 
   useEffect(() => {
     if (!preparingSession) return;
-    const retryTimer = window.setTimeout(() => void initSession(), 2500);
+    const retryTimer = window.setTimeout(() => void initSession(), 4000);
     return () => window.clearTimeout(retryTimer);
   }, [preparingSession, initSession]);
 

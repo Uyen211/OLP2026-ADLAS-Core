@@ -26,7 +26,6 @@ import type {
   ResultQuestionAnalysis,
 } from "../../../../types/examination";
 import { MmCard } from "../../components/MmCard";
-import { showToast } from "../../components/Toast";
 import { StudentLayout } from "../../layouts/StudentLayout";
 import {
   formatCountdown,
@@ -45,10 +44,7 @@ export const ExamResultPage: React.FC = () => {
   }>();
   const [searchParams] = useSearchParams();
 
-  const submissionId =
-    searchParams.get("submissionId") ||
-    (quizId ? localStorage.getItem(getLastSubmissionStorageKey(quizId)) : null) ||
-    "";
+  const submissionId = searchParams.get("submissionId") || "";
 
   const [result, setResult] = useState<AttemptResultResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -58,27 +54,47 @@ export const ExamResultPage: React.FC = () => {
     useState<ResultQuestionAnalysis | null>(null);
 
   const loadResult = useCallback(async () => {
-    if (!submissionId) {
+    if (!submissionId && !quizId) {
       setLoading(false);
-      setErrorMsg("Không tìm thấy mã bài nộp để tra cứu kết quả.");
+      setErrorMsg("Không tìm thấy mã kỳ thi để tra cứu kết quả.");
       return;
     }
     setLoading(true);
     setErrorMsg(null);
     try {
-      const data = await examinationService.getAttemptResult(submissionId);
+      let data: AttemptResultResponse;
+      if (submissionId) {
+        try {
+          data = await examinationService.getAttemptResult(submissionId);
+        } catch (err) {
+          if (err instanceof ApiError && (err.status === 403 || err.status === 404) && quizId) {
+            localStorage.removeItem(getLastSubmissionStorageKey(quizId));
+            data = await examinationService.getMyLatestResult(quizId);
+          } else {
+            throw err;
+          }
+        }
+      } else {
+        data = await examinationService.getMyLatestResult(quizId);
+      }
       setResult(data);
     } catch (err) {
+      if (err instanceof ApiError && (err.status === 403 || err.status === 404) && quizId) {
+        localStorage.removeItem(getLastSubmissionStorageKey(quizId));
+      }
       const message =
-        err instanceof ApiError
-          ? err.message
-          : "Không thể tải kết quả bài thi.";
+        err instanceof ApiError && err.status === 404
+          ? "Bạn chưa thực hiện bài kiểm tra này."
+          : err instanceof ApiError && err.status === 403
+            ? "Bạn chưa được phép xem kết quả bài kiểm tra này."
+            : err instanceof ApiError
+              ? err.message
+              : "Không thể tải kết quả bài thi.";
       setErrorMsg(message);
-      showToast("error", message);
     } finally {
       setLoading(false);
     }
-  }, [submissionId]);
+  }, [submissionId, quizId]);
 
   useEffect(() => {
     void loadResult();

@@ -35,13 +35,19 @@ interface Props {
   vivaRequired?: boolean;
   vivaStatus?: string | null;
   onOfficialGradeUpdated?: (score: number | null, rubricScores: Record<string, number>) => void;
+  onApplyMemberScores?: (scores: Record<string, string>) => void;
 }
 
-export const AIRubricProposalPanel: React.FC<Props> = ({ submissionId, vivaRequired = false, vivaStatus, onOfficialGradeUpdated }) => {
+export const AIRubricProposalPanel: React.FC<Props> = ({
+  submissionId,
+  vivaRequired = false,
+  vivaStatus,
+  onOfficialGradeUpdated,
+  onApplyMemberScores,
+}) => {
   const [proposal, setProposal] = useState<AIRubricProposal | null>(null);
   const [loading, setLoading] = useState(true);
   const [working, setWorking] = useState(false);
-  const [editedScores, setEditedScores] = useState<Record<string, string>>({});
   const [preview, setPreview] = useState<{criteria_count:number;rubric_total:number;scaled_gradebook_score:number;late_penalty:number;final_score:number;grade_version:number} | null>(null);
   const vivaComplete = ["COMPLETED", "TIMEOUT"].includes(vivaStatus || "");
   const vivaPending = (vivaRequired && !vivaComplete) || Boolean(vivaStatus && !vivaComplete);
@@ -69,6 +75,22 @@ export const AIRubricProposalPanel: React.FC<Props> = ({ submissionId, vivaRequi
     } finally { setWorking(false); }
   };
 
+  const applySuggestedMembers = useCallback(
+    (sourceProposal: AIRubricProposal | null) => {
+      if (!onApplyMemberScores || !sourceProposal?.member_proposals?.length) return false;
+      const nextMap: Record<string, string> = {};
+      for (const mp of sourceProposal.member_proposals) {
+        if (mp.suggested_score !== null && mp.suggested_score !== undefined) {
+          nextMap[String(mp.student_id)] = String(mp.suggested_score);
+        }
+      }
+      if (Object.keys(nextMap).length === 0) return false;
+      onApplyMemberScores(nextMap);
+      return true;
+    },
+    [onApplyMemberScores],
+  );
+
   const decide = async (criterionId:string, action:"accept"|"reject", score?:number) => {
     if (!proposal) return;
     try {
@@ -79,10 +101,13 @@ export const AIRubricProposalPanel: React.FC<Props> = ({ submissionId, vivaRequi
       });
       setProposal(result.proposal);
       setPreview(null);
-      if (action === "accept") onOfficialGradeUpdated?.(
-        result.official_score,
-        Object.fromEntries(result.proposal.criteria.filter((item) => ["ACCEPTED", "EDITED"].includes(item.action) && item.final_score !== null).map((item) => [item.criterion_id, Number(item.final_score)])),
-      );
+      if (action === "accept") {
+        onOfficialGradeUpdated?.(
+          result.official_score,
+          Object.fromEntries(result.proposal.criteria.filter((item) => ["ACCEPTED", "EDITED"].includes(item.action) && item.final_score !== null).map((item) => [item.criterion_id, Number(item.final_score)])),
+        );
+        applySuggestedMembers(result.proposal);
+      }
       toast.success(action === "reject" ? "Đã bỏ đề xuất tiêu chí." : `Đã cập nhật điểm sổ điểm: ${result.official_score ?? "—"}.`);
     } catch (error: any) {
       toast.error(resolveErrorMessage(error?.code, error?.message || "Không thể cập nhật tiêu chí."));
@@ -110,6 +135,7 @@ export const AIRubricProposalPanel: React.FC<Props> = ({ submissionId, vivaRequi
         result.official_score,
         Object.fromEntries(result.proposal.criteria.filter((item) => ["ACCEPTED", "EDITED"].includes(item.action) && item.final_score !== null).map((item) => [item.criterion_id, Number(item.final_score)])),
       );
+      applySuggestedMembers(result.proposal);
       toast.success(`Đã lưu điểm do giảng viên xác nhận: ${result.official_score ?? "—"}.`);
     } catch (error: any) {
       toast.error(resolveErrorMessage(error?.code, error?.message || "Không thể chấp nhận đề xuất."));
@@ -155,49 +181,101 @@ export const AIRubricProposalPanel: React.FC<Props> = ({ submissionId, vivaRequi
         {proposal.evidence_status === "HUMAN_REVIEW" && <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700">Chưa có đủ bài nộp/Viva đã lưu để AI đưa ra đề xuất đáng tin cậy. Hãy mở artifact trong cột Bài nộp và chấm thủ công.</div>}
         {proposal.overall_summary && <p className="rounded-xl bg-slate-50 p-3 text-xs leading-relaxed text-slate-700">{proposal.overall_summary}</p>}
 
-        <div className="space-y-3">
-          {proposal.criteria.map((criterion) => <article key={criterion.criterion_id} className="rounded-xl border border-slate-200 p-4">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div><h4 className="text-sm font-semibold text-slate-900">{criterion.title}</h4><p className="mt-1 text-[11px] text-slate-500">Tối đa {criterion.max_points} điểm · Tin cậy {criterion.confidence.toLowerCase()}</p></div>
-              <div className="flex items-center gap-2">
-                <span className="font-mm-mono text-sm font-bold text-blue-800">{criterion.suggested_score ?? "—"}<span className="font-normal text-slate-500"> / {criterion.max_points}</span></span>
-                {criterion.action !== "REJECTED" && criterion.suggested_score !== null && <MmButton size="sm" variant="primary" disabled={working || !criterion.evidence_basis?.length || !criterion.rationale} onClick={() => void decide(criterion.criterion_id, "accept")}><Check className="h-3.5 w-3.5" />Chấp nhận</MmButton>}
-                {criterion.action === "PROPOSED" && <MmButton size="sm" variant="secondary" disabled={working} onClick={() => void decide(criterion.criterion_id, "reject")}><X className="h-3.5 w-3.5" />Bỏ qua</MmButton>}
-              </div>
+        {proposal.member_proposals && proposal.member_proposals.length > 0 && (
+          <div className="rounded-xl border border-indigo-200 bg-indigo-50/70 p-3.5 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h4 className="text-xs font-bold text-indigo-950">Đề xuất điểm từng thành viên</h4>
+              {onApplyMemberScores && (
+                <MmButton
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => {
+                    if (applySuggestedMembers(proposal)) {
+                      toast.success("Đã điền điểm AI đề xuất vào ô từng thành viên. Bấm Lưu điểm để xác nhận.");
+                    }
+                  }}
+                >
+                  <Check className="h-3.5 w-3.5" />
+                  Áp dụng cho từng thành viên
+                </MmButton>
+              )}
             </div>
-            {criterion.rationale && <p className="mt-3 text-xs leading-relaxed text-slate-700">{criterion.rationale}</p>}
-            {criterion.evidence_basis?.length ? <div className="mt-3 flex flex-wrap items-center gap-2" aria-label="Nguồn bằng chứng đã đối chiếu">{criterion.evidence_basis.map((source) => <span key={source} className="rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-[10px] font-medium text-blue-900">Đã đối chiếu: {source}</span>)}</div> : <p className="mt-3 text-xs text-amber-800">Chưa liên kết được tiêu chí này với bài nộp/Viva đã lưu; vui lòng chấm thủ công.</p>}
-            {criterion.suggested_score !== null && criterion.action !== "REJECTED" && <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
-              <label htmlFor={`edit-${criterion.criterion_id}`} className="text-[11px] font-medium text-slate-600">Chỉnh điểm trước khi áp dụng</label>
-              <input id={`edit-${criterion.criterion_id}`} type="number" min="0" max={criterion.max_points} step="0.01" value={editedScores[criterion.criterion_id] ?? String(criterion.suggested_score)} onChange={(e)=>setEditedScores(prev=>({...prev,[criterion.criterion_id]:e.target.value}))} className="w-24 rounded-lg border border-slate-300 px-2 py-1.5 text-xs text-slate-900 focus:border-blue-500 focus:outline-none" />
-              <MmButton
-                size="sm"
-                variant="secondary"
-                disabled={working || !criterion.evidence_basis?.length || !criterion.rationale}
-                onClick={() => {
-                  const rawValue = (editedScores[criterion.criterion_id] ?? String(criterion.suggested_score)).trim();
-                  const parsed = Number(rawValue);
-                  if (rawValue === "" || !Number.isFinite(parsed) || parsed < 0 || parsed > Number(criterion.max_points)) {
-                    toast.error(`Vui lòng nhập điểm hợp lệ từ 0 đến ${criterion.max_points}.`);
-                    return;
-                  }
-                  void decide(criterion.criterion_id, "accept", parsed);
-                }}
-              >
-                Áp dụng điểm đã chỉnh
-              </MmButton>
-              {criterion.action !== "PROPOSED" && <span className="text-[10px] font-medium text-emerald-700">Đã {criterion.action === "EDITED" ? "chỉnh sửa" : "chấp nhận"}: {criterion.final_score}</span>}
-            </div>}
-          </article>)}
-        </div>
+            <div className="space-y-2">
+              {proposal.member_proposals.map((mp) => (
+                <div key={mp.student_id} className="rounded-lg border border-indigo-100 bg-white px-3 py-2 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-slate-900">{mp.student_name}</span>
+                    <span className="font-mm-mono font-bold text-indigo-700">
+                      {mp.suggested_score != null ? `${mp.suggested_score} điểm` : "Chấm thủ công"}
+                    </span>
+                  </div>
+                  {mp.rationale && <p className="mt-1 text-[11px] leading-relaxed text-slate-600">{mp.rationale}</p>}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
-        <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-          {!preview ? <div className="flex flex-wrap items-center justify-between gap-3"><p className="max-w-xl text-xs leading-relaxed text-slate-600">Chấp nhận tất cả sẽ áp dụng các tiêu chí có rationale và nguồn bài nộp/Viva tương ứng. Hệ thống hiển thị điểm sau quy đổi và phạt trễ để giảng viên duyệt trước.</p><MmButton variant="secondary" size="sm" disabled={working} onClick={() => void previewAll()}>Xem trước chấp nhận tất cả</MmButton></div> : <div className="space-y-3">
-            <p className="text-xs font-semibold text-slate-800">Xem trước: {preview.criteria_count} tiêu chí · Tổng rubric {preview.rubric_total} · Điểm quy đổi {preview.scaled_gradebook_score} · Phạt trễ {preview.late_penalty} · Điểm sẽ lưu <strong className="text-blue-800">{preview.final_score}</strong></p>
-            <p className="text-[11px] text-slate-600">Xác nhận sẽ ghi điểm vào sổ điểm và lưu nhật ký thao tác của giảng viên.</p>
-            <div className="flex justify-end gap-2"><MmButton variant="secondary" size="sm" disabled={working} onClick={()=>setPreview(null)}>Quay lại</MmButton><MmButton variant="primary" size="sm" loading={working} onClick={()=>void acceptAll()}><Check className="h-3.5 w-3.5" />Xác nhận áp dụng</MmButton></div>
-          </div>}
-        </div>
+        {(!proposal.member_proposals || proposal.member_proposals.length === 0) && (
+          <>
+            <div className="space-y-3">
+              {proposal.criteria.map((criterion) => (
+                <article key={criterion.criterion_id} className="rounded-xl border border-slate-200 p-4">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <h4 className="text-sm font-semibold text-slate-900">{criterion.title}</h4>
+                      <p className="mt-1 text-[11px] text-slate-500">Tối đa {criterion.max_points} điểm · Tin cậy {criterion.confidence.toLowerCase()}</p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-mm-mono text-sm font-bold text-blue-800">{criterion.suggested_score ?? "—"}<span className="font-normal text-slate-500"> / {criterion.max_points}</span></span>
+                      {criterion.action !== "REJECTED" && criterion.suggested_score !== null && (
+                        <MmButton size="sm" variant="primary" disabled={working || !criterion.evidence_basis?.length || !criterion.rationale} onClick={() => void decide(criterion.criterion_id, "accept")}>
+                          <Check className="h-3.5 w-3.5" />Chấp nhận
+                        </MmButton>
+                      )}
+                      {criterion.action === "PROPOSED" && (
+                        <MmButton size="sm" variant="secondary" disabled={working} onClick={() => void decide(criterion.criterion_id, "reject")}>
+                          <X className="h-3.5 w-3.5" />Bỏ qua
+                        </MmButton>
+                      )}
+                    </div>
+                  </div>
+                  {criterion.rationale && <p className="mt-3 text-xs leading-relaxed text-slate-700">{criterion.rationale}</p>}
+                  {criterion.evidence_basis?.length ? (
+                    <div className="mt-3 flex flex-wrap items-center gap-2" aria-label="Nguồn bằng chứng đã đối chiếu">
+                      {criterion.evidence_basis.map((source) => (
+                        <span key={source} className="rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-[10px] font-medium text-blue-900">Đã đối chiếu: {source}</span>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="mt-3 text-xs text-amber-800">Chưa liên kết được tiêu chí này với bài nộp/Viva đã lưu; vui lòng chấm thủ công.</p>
+                  )}
+                  {criterion.action !== "PROPOSED" && criterion.final_score != null && (
+                    <p className="mt-2 text-[10px] font-medium text-emerald-700">Đã chấp nhận: {criterion.final_score}</p>
+                  )}
+                </article>
+              ))}
+            </div>
+
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+              {!preview ? (
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <p className="max-w-xl text-xs leading-relaxed text-slate-600">Chấp nhận tất cả sẽ áp dụng điểm đề xuất sau quy đổi và phạt trễ để giảng viên duyệt trước.</p>
+                  <MmButton variant="secondary" size="sm" disabled={working} onClick={() => void previewAll()}>Xem trước chấp nhận tất cả</MmButton>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  <p className="text-xs font-semibold text-slate-800">Xem trước: {preview.criteria_count} tiêu chí · Tổng {preview.rubric_total} · Điểm quy đổi {preview.scaled_gradebook_score} · Phạt trễ {preview.late_penalty} · Điểm sẽ lưu <strong className="text-blue-800">{preview.final_score}</strong></p>
+                  <p className="text-[11px] text-slate-600">Xác nhận sẽ ghi điểm vào sổ điểm và lưu nhật ký thao tác của giảng viên.</p>
+                  <div className="flex justify-end gap-2">
+                    <MmButton variant="secondary" size="sm" disabled={working} onClick={() => setPreview(null)}>Quay lại</MmButton>
+                    <MmButton variant="primary" size="sm" loading={working} onClick={() => void acceptAll()}><Check className="h-3.5 w-3.5" />Xác nhận áp dụng</MmButton>
+                  </div>
+                </div>
+              )}
+            </div>
+          </>
+        )}
       </>}
     </section>
   );

@@ -63,12 +63,20 @@ export const QuizPasscodeSection: React.FC<{
     </div>
     <input
       type={showPasscode ? "text" : "password"}
+      maxLength={6}
       value={passcode}
       disabled={removePasscode}
-      onChange={(e) => setPasscode(e.target.value)}
-      placeholder={hasPasscode ? "Nhập mã mới 6 ký tự nếu muốn đổi..." : "Để trống nếu không yêu cầu mật khẩu"}
-      className={`${mmInputClass(false)} font-mm-mono`}
+      onChange={(e) => setPasscode(e.target.value.toUpperCase())}
+      placeholder={
+        hasPasscode
+          ? "Để trống để giữ mã cũ, hoặc nhập đúng 6 ký tự (A-Z, 0-9)..."
+          : "Để trống nếu không đặt; nếu đặt phải đúng 6 ký tự (A-Z, 0-9)"
+      }
+      className={`${mmInputClass(false)} font-mm-mono uppercase`}
     />
+    <p className="mt-1 font-mm-ui text-[11px] text-mm-text-helper">
+      Quy chuẩn mật khẩu: đúng 6 chữ cái không dấu hoặc chữ số (A–Z, 0–9), không dấu cách/ký tự đặc biệt.
+    </p>
     {hasPasscode && (
       <label className="mt-3 inline-flex items-center gap-2 font-mm-ui text-xs text-mm-text-secondary">
         <input

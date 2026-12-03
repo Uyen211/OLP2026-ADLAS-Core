@@ -145,6 +145,7 @@ class SubmissionReviewMixin:
                     "evidence_checksum": member_session.evidence_checksum,
                     "sealed_at": member_session.sealed_at.isoformat() if member_session.sealed_at else None,
                 })
+        group_row = await db.get(StudentGroup, sub.group_id) if sub.group_id else None
         return SubmissionReviewDetailResponse(
             submission_id=sub.id,
             assignment_id=sub.assignment_id,
@@ -155,6 +156,7 @@ class SubmissionReviewMixin:
             student_name=student.full_name if student else "Sinh viên",
             student_email=student.email if student else "",
             group_id=sub.group_id,
+            group_name=group_row.group_name if group_row else None,
             group_beneficiary_snapshot=sub.group_beneficiary_snapshot or [],
             version=sub.version,
             project_title=sub.project_title,
@@ -193,6 +195,7 @@ class SubmissionReviewMixin:
             teacher_score=((sub.ai_disclosure_data or {}).get("_teacher_grade") or {}).get("score"),
             teacher_feedback=((sub.ai_disclosure_data or {}).get("_teacher_grade") or {}).get("feedback"),
             rubric_scores=((sub.ai_disclosure_data or {}).get("_teacher_grade") or {}).get("rubric_scores") or {},
+            member_scores=((sub.ai_disclosure_data or {}).get("_teacher_grade") or {}).get("member_scores") or {},
             graded_at=((sub.ai_disclosure_data or {}).get("_teacher_grade") or {}).get("graded_at"),
         )
 
@@ -245,8 +248,14 @@ class SubmissionReviewMixin:
                 if criterion_id not in limits or not value.is_finite() or not 0 <= value <= limits[criterion_id]:
                     raise InvalidSubmissionPayloadException("Tiêu chí hoặc điểm rubric không hợp lệ.")
 
-        if payload.score > float(sub.assignment.max_points or 10):
+        max_pts = float(sub.assignment.max_points or 10)
+        if payload.score > max_pts:
             raise InvalidSubmissionPayloadException("Grade exceeds the assignment maximum score.")
+        member_scores_after_penalty: Dict[str, float] = {}
+        for sid, raw_val in (payload.member_scores or {}).items():
+            if raw_val < 0 or raw_val > max_pts:
+                raise InvalidSubmissionPayloadException("Điểm thành viên vượt quá thang điểm tối đa.")
+            member_scores_after_penalty[str(sid)] = max(0.0, float(raw_val) - float(sub.late_penalty_applied or 0))
         grade_after_penalty = max(0.0, float(payload.score) - float(sub.late_penalty_applied or 0))
         graded_at = datetime.now(timezone.utc).isoformat()
         disclosure = dict(sub.ai_disclosure_data or {})
@@ -254,6 +263,7 @@ class SubmissionReviewMixin:
             "score": grade_after_penalty,
             "feedback": (payload.feedback or "").strip() or None,
             "rubric_scores": dict(payload.rubric_scores or {}),
+            "member_scores": member_scores_after_penalty,
             "graded_by": str(current_user.id),
             "graded_at": graded_at,
         }
@@ -269,6 +279,7 @@ class SubmissionReviewMixin:
                 if isinstance(item, dict) and item.get("student_id")
             ] or beneficiaries
         for beneficiary_id in beneficiaries:
+            target_score = member_scores_after_penalty.get(str(beneficiary_id), grade_after_penalty)
             gb = GradebookPublicService(db)
             synced = False
             if sub.milestone_id is not None:
@@ -276,7 +287,7 @@ class SubmissionReviewMixin:
                     course_id=sub.assignment.course_id,
                     assignment_id=sub.milestone_id,
                     user_id=beneficiary_id,
-                    score=Decimal(str(grade_after_penalty)),
+                    score=Decimal(str(target_score)),
                     rubric_scores={str(k): float(v) for k, v in (payload.rubric_scores or {}).items()},
                     actor_id=current_user.id,
                     submission_id=sub.id,
@@ -287,7 +298,7 @@ class SubmissionReviewMixin:
                     course_id=sub.assignment.course_id,
                     assignment_id=sub.assignment_id,
                     user_id=beneficiary_id,
-                    score=Decimal(str(grade_after_penalty)),
+                    score=Decimal(str(target_score)),
                     rubric_scores={str(k): float(v) for k, v in (payload.rubric_scores or {}).items()},
                     actor_id=current_user.id,
                     submission_id=sub.id,
@@ -302,5 +313,6 @@ class SubmissionReviewMixin:
             score=grade_after_penalty,
             feedback=(payload.feedback or "").strip() or None,
             rubric_scores=dict(payload.rubric_scores or {}),
+            member_scores=member_scores_after_penalty,
             graded_at=graded_at,
         )

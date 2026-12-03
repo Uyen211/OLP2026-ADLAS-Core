@@ -104,6 +104,7 @@ class SubmissionGradingContextDTO:
     submission_evidence_label: Optional[str]
     rubric: Optional[RubricDTO]
     viva: Optional[VivaEvidenceDTO]
+    milestone_id: Optional[uuid.UUID] = None
 
 
 class AssessmentPublicService:
@@ -331,6 +332,7 @@ class AssessmentPublicService:
         return SubmissionGradingContextDTO(
             submission_id=submission.id,
             assignment_id=assignment.id,
+            milestone_id=submission.milestone_id,
             course_id=assignment.course_id,
             student_id=submission.user_id,
             group_beneficiary_snapshot=tuple(

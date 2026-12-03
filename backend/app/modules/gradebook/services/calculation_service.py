@@ -323,6 +323,19 @@ class GradebookCalculationService(GradebookBaseHelper):
         if not self.categories_ready(categories, groups, columns):
             inputs = self.as_calc_inputs(groups, columns, grades)
             partial = calculate_provisional_category_scores(inputs)
+            non_null_cats = [v for v in partial.values() if v is not None]
+            provisional_total: Optional[Decimal] = None
+            if non_null_cats:
+                cat_weights = {c.category_key: Decimal(str(c.weight_percent)) for c in categories}
+                total_cat_w = sum(cat_weights.values(), ZERO)
+                if total_cat_w > ZERO:
+                    weighted_sum = sum(
+                        (partial[k] * cat_weights.get(k, ZERO) / HUNDRED for k in partial if partial[k] is not None),
+                        ZERO,
+                    )
+                    provisional_total = weighted_sum.quantize(Decimal("0.01"))
+                else:
+                    provisional_total = (sum(non_null_cats, ZERO) / Decimal(len(non_null_cats))).quantize(Decimal("0.01"))
             final = await self.db.get(CourseFinalGrade, (course_id, user_id))
             if final is None:
                 final = CourseFinalGrade(course_id=course_id, user_id=user_id, calculation_version=0)
@@ -332,8 +345,8 @@ class GradebookCalculationService(GradebookBaseHelper):
             final.attendance_score_10 = partial.get("attendance")
             final.midterm_score_10 = partial.get("midterm")
             final.final_category_score_10 = partial.get("final")
-            final.total_score_10 = None
-            final.system_total_score_10 = None
+            final.total_score_10 = provisional_total
+            final.system_total_score_10 = provisional_total
             final.official_total_score_10 = None
             final.letter_grade = None
             final.gpa_4 = None
@@ -361,13 +374,29 @@ class GradebookCalculationService(GradebookBaseHelper):
         groups = [g for g in await self.repo.list_groups(course_id) if g.is_active]
         columns_all = await self.repo.list_columns(course_id)
         columns = [c for c in columns_all if c.is_active and c.group_id in {g.id for g in groups}]
-        self.ensure_ready(categories, groups, columns)
         students = await self.course_public.list_active_students(course_id)
+        now = datetime.now(timezone.utc)
+        if not self.categories_ready(categories, groups, columns):
+            version = await self.repo.get_structure_version_for_update(course_id)
+            structure_version = version.structure_version if version else 1
+            for student in students:
+                await self.recalculate_student(course_id, student.user_id, triggered_by="RECALCULATE")
+            await self.repo.add_audit(
+                actor_id=actor.id, course_id=course_id, action_type="COURSE_RECALCULATED",
+                entity_name="CourseFinalGrade", entity_id=course_id, old_values=None,
+                new_values={"students_calculated": len(students), "provisional_only": True, "structure_version": structure_version},
+                reason="Recalculated provisional course grades",
+            )
+            await self.db.commit()
+            return RecalculateResponse(
+                course_id=course_id, students_calculated=len(students),
+                is_provisional_count=len(students), structure_version=structure_version, calculated_at=now,
+            )
+        self.ensure_ready(categories, groups, columns)
         all_grades = await self.repo.list_grades(course_id)
         grade_map: Dict[Tuple[uuid.UUID, uuid.UUID], Grade] = {
             (grade.user_id, grade.column_id): grade for grade in all_grades
         }
-        now = datetime.now(timezone.utc)
         version = await self.repo.get_structure_version_for_update(course_id)
         structure_version = version.structure_version if version else 1
         provisional = 0

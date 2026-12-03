@@ -79,7 +79,10 @@ export const SubmissionFormCard: React.FC<SubmissionFormCardProps> = ({
                   </span>
                 )}
                 <span className="rounded-full border border-[#e5e7eb] bg-[#f9fafb] px-3 py-1 font-mm-mono text-xs font-medium text-[#374151]">
-                  Lần nộp: v{(assignment.submissions?.length || 0) + 1}
+                  Lần nộp: v
+                  {assignment.submission_schedule_mode === "MILESTONES"
+                    ? (assignment.submissions?.filter((s) => s.milestone_id === selectedMilestoneId).length || 0) + 1
+                    : (assignment.submissions?.length || 0) + 1}
                 </span>
               </div>
             </div>

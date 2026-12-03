@@ -27,7 +27,12 @@ import { draftKey, type Filter, useSpeedGrader } from "./hooks/useSpeedGrader";
 export const SpeedGraderPage: React.FC = () => {
   const { courseId = "", assignmentId = "" } = useParams<{ courseId: string; assignmentId: string }>();
   const [searchParams] = useSearchParams();
-  const sg = useSpeedGrader(courseId, assignmentId, searchParams.get("submissionId"));
+  const sg = useSpeedGrader(
+    courseId,
+    assignmentId,
+    searchParams.get("submissionId"),
+    searchParams.get("milestoneId")
+  );
   const [mobilePanel, setMobilePanel] = useState<1 | 2>(1);
   const [rightTab, setRightTab] = useState<"VIVA" | "GRADE">("GRADE");
   const [leftCollapsed, setLeftCollapsed] = useState(false);
@@ -54,6 +59,31 @@ export const SpeedGraderPage: React.FC = () => {
               <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-slate-400" />
               <input value={sg.search} onChange={(e) => sg.setSearch(e.target.value)} placeholder="Tìm sinh viên" className="w-36 rounded-lg border border-slate-300 bg-white py-2 pl-8 pr-2 text-xs" />
             </label>
+            {sg.milestones.length > 0 && (
+              <select
+                aria-label="Chọn giai đoạn chấm"
+                value={sg.milestoneFilter}
+                onChange={(e) => {
+                  const nextMs = e.target.value;
+                  sg.setMilestoneFilter(nextMs);
+                  const firstInStage =
+                    nextMs === "ALL"
+                      ? sg.submissions[0]
+                      : sg.submissions.find((item) => item.milestone_id === nextMs);
+                  if (firstInStage && firstInStage.id !== sg.selectedId) {
+                    sg.navigateTo(firstInStage.id);
+                  }
+                }}
+                className="rounded-lg border border-sky-300 bg-sky-50 px-3 py-2 text-xs font-semibold text-[#0F2236]"
+              >
+                <option value="ALL">Tất cả giai đoạn</option>
+                {sg.milestones.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.title} ({m.weight_percent}%)
+                  </option>
+                ))}
+              </select>
+            )}
             <label className="sr-only" htmlFor="sg-filter">Lọc sinh viên</label>
             <select id="sg-filter" value={sg.filter} onChange={(e) => sg.setFilter(e.target.value as Filter)} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs">
               <option value="ALL">Tất cả</option>
@@ -73,7 +103,7 @@ export const SpeedGraderPage: React.FC = () => {
               </select>
               <MmButton variant="secondary" size="sm" disabled={sg.selectedIndex < 0 || sg.selectedIndex >= sg.visibleSubmissions.length - 1} onClick={() => sg.changeBy(1)} aria-label="Sinh viên tiếp theo"><ChevronRight className="h-4 w-4" /></MmButton>
             </div>
-            <span className="whitespace-nowrap text-xs font-semibold text-slate-600">Đã chấm {sg.gradedCount}/{sg.submissions.length}</span>
+            <span className="whitespace-nowrap text-xs font-semibold text-slate-600">Đã chấm {sg.gradedCount}/{sg.milestoneScopedSubmissions.length}</span>
           </div>
         </div>
       </header>
@@ -94,13 +124,15 @@ export const SpeedGraderPage: React.FC = () => {
         {sg.gradebookLocked && <div role="status" className="mb-3 flex items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-950"><LockKeyhole className="h-4 w-4" />Sổ điểm đã niêm phong. Điểm và nhận xét chỉ đọc cho tới khi có yêu cầu mở khóa được phê duyệt.</div>}
         {sg.detail?.group_beneficiary_snapshot?.length ? (
           <section aria-label="Thành viên nhận điểm nhóm" className="mb-3 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3">
-            <h2 className="text-xs font-bold text-indigo-950">Bài nộp nhóm · một điểm chung cho {sg.detail.group_beneficiary_snapshot.length} thành viên</h2>
+            <h2 className="text-xs font-bold text-indigo-950">
+              Bài nộp nhóm {sg.detail.group_name ? `"${sg.detail.group_name}"` : ""} · chấm điểm riêng cho {sg.detail.group_beneficiary_snapshot.length} thành viên
+            </h2>
             <div className="mt-2 flex flex-wrap gap-2">
               {sg.detail.group_beneficiary_snapshot.map((member) => (
                 <span key={member.student_id} className="rounded-full bg-white px-2.5 py-1 text-[11px] text-indigo-900">{member.student_name}{member.role ? ` · ${member.role}` : ""}</span>
               ))}
             </div>
-            <p className="mt-2 text-[10px] text-indigo-800">Điểm chính thức được đồng bộ cho toàn bộ danh sách thành viên đã chụp tại thời điểm nộp.</p>
+            <p className="mt-2 text-[10px] text-indigo-800">Mỗi thành viên được chấm và đồng bộ điểm riêng theo đóng góp và phần trả lời Viva cá nhân.</p>
           </section>
         ) : null}
         {sg.staleDraft && sg.detail && (
@@ -182,16 +214,48 @@ export const SpeedGraderPage: React.FC = () => {
                       <p className="mt-0.5 text-[11px] text-slate-500">Transcript đã niêm phong nếu có</p>
                       {sg.detail.ai_digest_summary ? <div className="prose prose-sm mt-3 max-h-64 overflow-auto rounded-lg bg-slate-50 p-3 text-xs"><MarkdownRenderer content={sg.detail.ai_digest_summary} /></div> : <div className="mt-3 rounded-lg border border-dashed border-slate-200 p-3 text-xs text-slate-500">Chưa có tóm tắt AI cho phiên này.</div>}
                       {sg.detail.viva_status && sg.detail.viva_status !== "COMPLETED" && sg.detail.viva_status !== "TIMEOUT" && <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">Sinh viên chưa hoàn thành phiên Viva. Có thể chấm bài nhưng cần cân nhắc trạng thái thẩm định.</div>}
-                      {(sg.detail.viva_status === "COMPLETED" || sg.detail.viva_status === "TIMEOUT") && (
-                        <div className="mt-3 space-y-2">
-                          {sg.detail.questions.map((q) => (
-                            <article key={q.id} className="rounded-lg border border-slate-200 p-3">
-                              <div className="text-[10px] font-bold uppercase tracking-wide text-blue-800">Câu {q.question_index} · {q.category}</div>
-                              <p className="mt-1 text-xs font-semibold leading-relaxed text-slate-800">{q.question_text}</p>
-                              <p className="mt-2 whitespace-pre-wrap rounded-md bg-slate-50 p-2.5 text-xs leading-relaxed text-slate-700">{sg.detail!.answers[q.id]?.answer_text || "Chưa có câu trả lời."}</p>
-                            </article>
-                          ))}
+                      {sg.detail.group_viva_members && sg.detail.group_viva_members.length > 0 ? (
+                        <div className="mt-3 space-y-3">
+                          {sg.detail.group_viva_members.map((member, mIdx) => {
+                            const mQuestions = member.questions || [];
+                            const mAnswers = member.answers || {};
+                            return (
+                              <div key={member.student_id || mIdx} className="rounded-xl border border-[#cfe4ee] bg-[#f5fbfd] p-3 space-y-2">
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="text-xs font-bold text-[#0F2236]">{member.student_name || `Thành viên ${mIdx + 1}`}</span>
+                                  <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-[#0f4c6e] border border-[#cfe4ee]">
+                                    Viva: {member.status}
+                                  </span>
+                                </div>
+                                {mQuestions.length > 0 ? (
+                                  <div className="space-y-2">
+                                    {mQuestions.map((q) => (
+                                      <article key={q.id} className="rounded-lg border border-slate-200 bg-white p-2.5">
+                                        <div className="text-[10px] font-bold uppercase tracking-wide text-blue-800">Câu {q.question_index} · {q.category}</div>
+                                        <p className="mt-1 text-xs font-semibold leading-relaxed text-slate-800">{q.question_text}</p>
+                                        <p className="mt-1.5 whitespace-pre-wrap rounded-md bg-slate-50 p-2 text-xs leading-relaxed text-slate-700">{mAnswers[q.id]?.answer_text || "Chưa có câu trả lời."}</p>
+                                      </article>
+                                    ))}
+                                  </div>
+                                ) : (
+                                  <p className="text-[11px] text-slate-500">Chưa có câu hỏi/câu trả lời Viva cho thành viên này.</p>
+                                )}
+                              </div>
+                            );
+                          })}
                         </div>
+                      ) : (
+                        sg.detail.questions.length > 0 && (
+                          <div className="mt-3 space-y-2">
+                            {sg.detail.questions.map((q) => (
+                              <article key={q.id} className="rounded-lg border border-slate-200 p-3">
+                                <div className="text-[10px] font-bold uppercase tracking-wide text-blue-800">Câu {q.question_index} · {q.category}</div>
+                                <p className="mt-1 text-xs font-semibold leading-relaxed text-slate-800">{q.question_text}</p>
+                                <p className="mt-2 whitespace-pre-wrap rounded-md bg-slate-50 p-2.5 text-xs leading-relaxed text-slate-700">{sg.detail!.answers[q.id]?.answer_text || "Chưa có câu trả lời."}</p>
+                              </article>
+                            ))}
+                          </div>
+                        )
                       )}
                     </div>
                     <div className="rounded-2xl border border-slate-200 bg-white p-4">
@@ -213,6 +277,8 @@ export const SpeedGraderPage: React.FC = () => {
                     <UnifiedGradingPanel
                       detail={sg.detail} rubric={sg.rubric} score={sg.score} setScore={sg.setScore}
                       feedback={sg.feedback} setFeedback={sg.setFeedback} rubricScores={sg.rubricScores}
+                      memberScores={sg.memberScores}
+                      onUpdateMemberScore={(sid, val) => { sg.setMemberScores((prev) => ({ ...prev, [sid]: val })); sg.setDirty(true); }}
                       dirty={sg.dirty} setDirty={sg.setDirty} saving={sg.saving} gradebookLocked={sg.gradebookLocked}
                       onUpdateRubricScore={sg.updateRubricScore} onApplyAiGrade={sg.applyAiOfficialGrade}
                       onDiscardDraft={() => { if (sg.detail) { localStorage.removeItem(draftKey(sg.detail.submission_id)); void sg.loadSubmission(sg.detail.submission_id); } }}

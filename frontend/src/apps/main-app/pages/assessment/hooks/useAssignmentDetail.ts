@@ -292,7 +292,11 @@ export function useAssignmentDetail(courseId?: string, assignmentId?: string) {
       return;
     }
 
-    if (assignment.submissions && assignment.submissions.length > 0) {
+    const hasExistingForScope =
+      assignment.submission_schedule_mode === "MILESTONES"
+        ? Boolean(assignment.submissions?.some((s) => s.milestone_id === selectedMilestoneId))
+        : Boolean(assignment.submissions && assignment.submissions.length > 0);
+    if (hasExistingForScope) {
       setShowResubmitConfirm(true);
       return;
     }

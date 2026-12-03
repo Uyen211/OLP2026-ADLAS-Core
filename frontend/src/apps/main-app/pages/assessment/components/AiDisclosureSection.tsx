@@ -54,20 +54,20 @@ export const AiDisclosureSection: React.FC<AiDisclosureSectionProps> = ({
 
       <div className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-          <span className="font-mm-ui font-medium text-mm-heading">Tỷ lệ tự thực hiện của bạn:</span>
+          <span className="font-mm-ui font-medium text-mm-heading">Mức độ sử dụng AI hỗ trợ:</span>
           <span className="rounded-full bg-mm-blue-light/35 px-3 py-0.5 font-mm-data text-xs font-semibold text-mm-blue-deep">
-            {selfContributionPct}% Tự làm ({100 - selfContributionPct}% AI hỗ trợ)
+            {100 - selfContributionPct}% AI hỗ trợ ({selfContributionPct}% Tự làm)
           </span>
         </div>
         <input
           type="range"
-          aria-label="Tỷ lệ tự thực hiện"
+          aria-label="Mức độ sử dụng AI hỗ trợ"
           min={0}
           max={100}
           step={5}
-          value={selfContributionPct}
+          value={100 - selfContributionPct}
           disabled={normalizedPolicy === "RED"}
-          onChange={(e) => onChangeSelfPct(Number(e.target.value))}
+          onChange={(e) => onChangeSelfPct(100 - Number(e.target.value))}
           className={clsx(
             "h-2 w-full appearance-none rounded-lg bg-mm-divider accent-mm-blue-primary",
             normalizedPolicy === "RED" ? "cursor-not-allowed opacity-60" : "cursor-pointer"
@@ -75,13 +75,13 @@ export const AiDisclosureSection: React.FC<AiDisclosureSectionProps> = ({
         />
         {normalizedPolicy === "RED" ? (
           <p className="font-mm-ui text-xs text-mm-danger">
-            Chính sách mức Đỏ khóa cố định tỷ lệ tự thực hiện ở 100% và không cho phép khai báo công cụ AI.
+            Chính sách mức Đỏ khóa cố định tỷ lệ sử dụng AI ở 0% (100% Tự làm) và không cho phép khai báo công cụ AI.
           </p>
         ) : (
           <div className="flex justify-between font-mm-data text-[11px] text-mm-text-muted">
-            <span>0%</span>
+            <span>0% (Tự làm 100%)</span>
             <span>50%</span>
-            <span>100% Tự làm</span>
+            <span>100% AI hỗ trợ</span>
           </div>
         )}
       </div>

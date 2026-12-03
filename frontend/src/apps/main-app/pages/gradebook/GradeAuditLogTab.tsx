@@ -24,7 +24,7 @@ interface GradeAuditLogTabProps {
 const ACTION_LABELS: Record<string, { label: string; badge: string }> = {
   SCORE_UPDATED: { label: "Cập nhật điểm", badge: "bg-sky-50 text-sky-700 border-sky-200" },
   SCORE_CLEARED: { label: "Xóa điểm ô", badge: "bg-slate-50 text-slate-700 border-slate-200" },
-  SOURCE_SCORE_PUBLISHED: { label: "Đồng bộ nguồn", badge: "bg-amber-50 text-amber-800 border-amber-200" },
+  SOURCE_SCORE_PUBLISHED: { label: "Chấm từ bài nộp / Bài thi", badge: "bg-amber-50 text-amber-800 border-amber-200" },
   SOURCE_SCORE_REVISED: { label: "Cập nhật nguồn", badge: "bg-amber-50 text-amber-800 border-amber-200" },
   AI_RUBRIC_ACCEPTED: { label: "Duyệt AI Rubric", badge: "bg-purple-50 text-purple-700 border-purple-200" },
   COURSE_RECALCULATED: { label: "Tính lại điểm", badge: "bg-indigo-50 text-indigo-700 border-indigo-200" },
@@ -252,7 +252,7 @@ export const GradeAuditLogTab: React.FC<GradeAuditLogTabProps> = ({
                     <td className="px-4 py-3 font-mono text-xs">
                       <div className="flex items-center gap-1.5">
                         <span className="text-[#4A5F75]">
-                          {formatFixedScore(item.old_score, 1)}
+                          {item.old_score == null && item.new_score != null ? "Chưa có" : formatFixedScore(item.old_score, 1)}
                         </span>
                         <span className="text-[#4A5F75]">→</span>
                         <strong className="text-sm text-[#0F2236]">

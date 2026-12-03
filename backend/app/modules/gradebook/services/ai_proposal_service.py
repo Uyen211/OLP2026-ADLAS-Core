@@ -26,7 +26,7 @@ from app.modules.ai_gateway.service import AIGatewayService
 from app.modules.assessment.public_api import AssessmentPublicService
 from app.modules.course.models import LearningObjective
 from app.modules.gradebook.models import AIGradingSuggestion, Grade, GradebookColumn
-from app.modules.gradebook.schemas.ai_proposal import AIGradingProposalResponse, CriterionProposal
+from app.modules.gradebook.schemas.ai_proposal import AIGradingProposalResponse, CriterionProposal, MemberScoreProposal
 from app.modules.gradebook.service import GradebookService
 from app.modules.system.models import User
 
@@ -83,9 +83,14 @@ class AIProposalService:
     @staticmethod
     def to_response(row: AIGradingSuggestion) -> AIGradingProposalResponse:
         criteria = [CriterionProposal.model_validate(item) for item in (row.criteria_proposals or [])]
+        member_proposals = [
+            MemberScoreProposal.model_validate(item)
+            for item in (getattr(row, "member_proposals", None) or [])
+        ]
         return AIGradingProposalResponse(
             id=row.id, submission_id=row.submission_id, evidence_status=row.evidence_status,
             status=row.status, overall_summary=row.overall_summary, criteria=criteria,
+            member_proposals=member_proposals,
             version=row.version, base_grade_version=row.base_grade_version, created_at=row.created_at,
             prompt_version=row.prompt_version, provider_model=row.provider_model,
             input_digest_sha256=row.input_digest_sha256,
@@ -99,12 +104,14 @@ class AIProposalService:
         return context
 
     async def current_grade_version(self, context: Any) -> int:
-        column_id = await self.db.scalar(select(GradebookColumn.id).where(
+        item_ids = [cid for cid in (getattr(context, "milestone_id", None), context.assignment_id) if cid is not None]
+        cols = (await self.db.execute(select(GradebookColumn.id, GradebookColumn.item_id).where(
             GradebookColumn.course_id == context.course_id,
             GradebookColumn.item_type == "ASSIGNMENT",
-            GradebookColumn.item_id == context.assignment_id,
+            GradebookColumn.item_id.in_(item_ids),
             GradebookColumn.is_active.is_(True),
-        ))
+        ))).all()
+        column_id = next((c.id for c in cols if c.item_id == getattr(context, "milestone_id", None)), cols[0].id if cols else None)
         if column_id is None:
             return 0
         beneficiary_ids = tuple(getattr(context, "group_beneficiary_snapshot", ()) or ()) or (context.student_id,)
@@ -136,7 +143,7 @@ class AIProposalService:
 
     async def generate(self, submission_id: uuid.UUID, actor: User) -> AIGradingProposalResponse:
         from types import SimpleNamespace
-        from app.modules.assessment.models import Assignment
+        from app.modules.assessment.models import Assignment, VivaMemberSession
         context = await self.authorize_submission(submission_id, actor, include_artifact_evidence=True)
         if context.is_viva_required and context.viva is None:
             raise self.error(409, "E-AIGRADE-VIVA-UNSEALED", "Phiên Viva chưa hoàn tất/niêm phong; vui lòng chấm thủ công hoặc thử lại sau.")
@@ -146,6 +153,40 @@ class AIProposalService:
             raise self.error(409, "E-AIGRADE-RUBRIC-VERSION", "Rubric chưa được đóng băng hoặc không khớp phiên bản bài nộp.")
 
         sources = self.build_sources(context)
+        beneficiary_ids = list(getattr(context, "group_beneficiary_snapshot", ()) or ())
+        group_members_payload: List[Dict[str, str]] = []
+        if beneficiary_ids:
+            u_rows = (
+                await self.db.execute(select(User).where(User.id.in_(beneficiary_ids)))
+            ).scalars().all()
+            user_name_map = {str(u.id): u.full_name for u in u_rows}
+            group_members_payload = [
+                {"student_id": str(sid), "student_name": user_name_map.get(str(sid), "Thành viên")}
+                for sid in beneficiary_ids
+            ]
+            member_viva_rows = (
+                await self.db.execute(
+                    select(VivaMemberSession).where(VivaMemberSession.submission_id == submission_id)
+                )
+            ).scalars().all()
+            for mv in member_viva_rows:
+                sname = user_name_map.get(str(mv.student_id), "Thành viên")
+                qa = mv.questions_answers or {}
+                answers = qa.get("answers", {}) if isinstance(qa, dict) else {}
+                questions = qa.get("questions", []) if isinstance(qa, dict) else []
+                q_by_id = {str(q.get("id")): q for q in questions if isinstance(q, dict)}
+                for aid, ans in answers.items():
+                    if not isinstance(ans, dict) or not str(ans.get("answer_text") or "").strip():
+                        continue
+                    q_obj = q_by_id.get(str(aid), {})
+                    q_idx = q_obj.get("question_index", aid)
+                    q_txt = str(q_obj.get("question_text") or "").strip()
+                    a_txt = str(ans.get("answer_text") or "").strip()[:3000]
+                    sources.append({
+                        "source_id": f"viva:member:{mv.student_id}:{aid}",
+                        "label": f"Viva {sname} · Câu {q_idx}",
+                        "text": f"Câu hỏi: {q_txt}\nTrả lời ({sname}): {a_txt}" if q_txt else a_txt,
+                    })
         assignment_row = await self.db.get(Assignment, context.assignment_id)
         assignment_weight = float(assignment_row.weight_percent) if assignment_row and assignment_row.weight_percent is not None else None
 
@@ -202,6 +243,11 @@ class AIProposalService:
             "assignment_weight_percent": assignment_weight,
             "criteria": criteria_payload,
         }
+        if group_members_payload:
+            rubric_payload["group_members"] = group_members_payload
+            rubric_payload["group_evaluation_instruction"] = (
+                "Day la bai tap nhom. Hay danh gia rieng tung thanh vien dua tren cau hoi/tra loi Viva cua tung nguoi trong `member_proposals` va `overall_summary`."
+            )
         evidence_bytes = json.dumps({"rubric": rubric_payload, "evidence": sources}, ensure_ascii=False, sort_keys=True).encode("utf-8")
         digest = hashlib.sha256(evidence_bytes).hexdigest()
         base_grade_version = await self.current_grade_version(context)
@@ -220,6 +266,12 @@ class AIProposalService:
         if not isinstance(raw, dict) or not isinstance(raw.get("criteria"), list):
             raw = None
         proposals = self._build_criterion_proposals(active_criteria, sources, raw)
+        member_proposals = self._build_member_proposals(
+            group_members_payload,
+            raw,
+            Decimal(str(assignment_row.max_points if assignment_row and assignment_row.max_points else "10.0")),
+            proposals=proposals,
+        )
         valid_count = sum(1 for item in proposals if item["suggested_score"] is not None)
         evidence_status = self._resolve_evidence_status(raw, sources, valid_count, len(active_criteria))
         row = AIGradingSuggestion(
@@ -229,9 +281,11 @@ class AIProposalService:
             rubric_id=context.rubric.id if using_rubric else None,
             rubric_version=context.rubric.version if using_rubric else None,
             evidence_status=evidence_status,
-            status="COMPLETED" if valid_count else "HUMAN_REVIEW",
-            overall_summary=(raw or {}).get("overall_summary") if valid_count else "Không có đủ minh chứng có thể kiểm chứng. Vui lòng chấm thủ công.",
-            criteria_proposals=proposals, input_digest_sha256=digest,
+            status="COMPLETED" if (valid_count or (raw and raw.get("overall_summary"))) else "HUMAN_REVIEW",
+            overall_summary=(raw or {}).get("overall_summary") or (
+                "Không có đủ minh chứng có thể kiểm chứng. Vui lòng chấm thủ công." if not valid_count else None
+            ),
+            criteria_proposals=proposals, member_proposals=member_proposals, input_digest_sha256=digest,
             provider_model=getattr(self.gateway, "gemini_model", None),
             base_grade_version=base_grade_version,
             requested_by=actor.id, completed_at=datetime.now(timezone.utc),
@@ -280,12 +334,46 @@ class AIProposalService:
         return proposals
 
     @staticmethod
+    def _build_member_proposals(
+        group_members: List[Dict[str, str]],
+        raw: Optional[Dict[str, Any]],
+        max_points: Decimal,
+        proposals: Optional[List[Dict[str, Any]]] = None,
+    ) -> List[Dict[str, Any]]:
+        if not group_members or not raw or not isinstance(raw.get("member_proposals"), list):
+            return []
+        by_id = {
+            str(item.get("student_id")): item
+            for item in raw["member_proposals"]
+            if isinstance(item, dict) and item.get("student_id")
+        }
+        result: List[Dict[str, Any]] = []
+        for m in group_members:
+            sid = m["student_id"]
+            item = by_id.get(sid, {})
+            score = None
+            raw_rationale = str(item.get("rationale") or "").strip()
+            try:
+                candidate = Decimal(str(item.get("suggested_score")))
+                if candidate.is_finite() and 0 <= candidate <= max_points:
+                    score = candidate.quantize(Decimal("0.01"))
+            except (InvalidOperation, TypeError, ValueError):
+                pass
+            result.append({
+                "student_id": sid,
+                "student_name": m["student_name"],
+                "suggested_score": None if score is None else str(score),
+                "rationale": raw_rationale[:1000],
+            })
+        return result
+
+    @staticmethod
     def _resolve_evidence_status(raw: Optional[Dict[str, Any]], sources: List[Dict[str, str]], valid_count: int, total_criteria: int) -> str:
+        requested = (raw or {}).get("evidence_status")
+        if requested == "CONFLICTING" and sources:
+            return "CONFLICTING"
         if not sources or not valid_count:
             return "HUMAN_REVIEW"
-        requested = (raw or {}).get("evidence_status")
-        if requested == "CONFLICTING":
-            return "CONFLICTING"
         if valid_count == total_criteria and requested == "SUFFICIENT":
             return "SUFFICIENT"
         return "INSUFFICIENT"

@@ -12,8 +12,11 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { AlertCircle } from "lucide-react";
 import { examinationService } from "../../../../services/examinationService";
+import { gradebookService } from "../../../../services/gradebookService";
 import { ApiError } from "../../../../services/httpClient";
+import type { GradebookPageData } from "../../../../types/gradebook";
 import type { LOResponse } from "../../../../types/course";
+import { getGroupRemainingInfo } from "../assessment/hooks/gradeGroupWeightUtils";
 import type {
   GradeReleasePolicy,
   LateEntryPolicy,
@@ -69,6 +72,7 @@ export const CreateQuizMatrixModal: React.FC<CreateQuizMatrixModalProps> = ({
   const [shuffleOptions, setShuffleOptions] = useState(true);
   const [gradeCategory, setGradeCategory] = useState<"assignments" | "midterm" | "final" | "NONE">("midterm");
   const [weightPercent, setWeightPercent] = useState(100);
+  const [gradebookGroups, setGradebookGroups] = useState<GradebookPageData["groups"]>([]);
   const [rows, setRows] = useState<MatrixRowDraft[]>([]);
   const [loading, setLoading] = useState(false);
   const [bannerError, setBannerError] = useState<string | null>(null);
@@ -90,6 +94,18 @@ export const CreateQuizMatrixModal: React.FC<CreateQuizMatrixModalProps> = ({
     setStrictModeEnabled(true);
     setShuffleQuestions(true);
     setShuffleOptions(true);
+    setGradeCategory("midterm");
+    setWeightPercent(100);
+    if (courseId) {
+      gradebookService
+        .get(courseId)
+        .then((gb) => {
+          setGradebookGroups(gb.groups || []);
+          const info = getGroupRemainingInfo(gb.groups || [], "MIDTERM");
+          if (info) setWeightPercent(info.remaining);
+        })
+        .catch(() => setGradebookGroups([]));
+    }
     setRows([
       {
         id: "row-1",
@@ -112,6 +128,12 @@ export const CreateQuizMatrixModal: React.FC<CreateQuizMatrixModalProps> = ({
       return true;
     }).length;
   };
+
+  const selectedGroupInfo = useMemo(() => {
+    if (gradeCategory === "NONE") return null;
+    const catMap = { assignments: "ASSIGNMENT", midterm: "MIDTERM", final: "FINAL" } as const;
+    return getGroupRemainingInfo(gradebookGroups, catMap[gradeCategory]);
+  }, [gradeCategory, gradebookGroups]);
 
   const totalQuestions = useMemo(
     () => rows.reduce((sum, r) => sum + (Number(r.count) || 0), 0),
@@ -157,6 +179,21 @@ export const CreateQuizMatrixModal: React.FC<CreateQuizMatrixModalProps> = ({
 
     if (rows.some((r) => !r.bank_id || r.count < 1)) {
       setBannerError("Vui lòng chọn danh mục và nhập số câu hợp lệ cho từng dòng ma trận.");
+      return;
+    }
+
+    const cleanedPasscode = passcode.trim().toUpperCase();
+    if (cleanedPasscode && !/^[A-Z0-9]{6}$/.test(cleanedPasscode)) {
+      setBannerError(
+        `Mật khẩu phòng thi không hợp lệ: yêu cầu đúng 6 chữ cái không dấu hoặc chữ số (A–Z, 0–9), không khoảng trắng/ký tự đặc biệt (hiện có ${cleanedPasscode.length} ký tự).`
+      );
+      return;
+    }
+
+    if (gradeCategory !== "NONE" && selectedGroupInfo && weightPercent > selectedGroupInfo.remaining + 0.001) {
+      setBannerError(
+        `Trọng số bài thi (${weightPercent}%) vượt quá phần còn trống của nhóm "${selectedGroupInfo.groupName}" (còn trống ${selectedGroupInfo.remaining}%).`
+      );
       return;
     }
 
@@ -249,9 +286,18 @@ export const CreateQuizMatrixModal: React.FC<CreateQuizMatrixModalProps> = ({
 
         <QuizGradeLinkStep
           gradeCategory={gradeCategory}
-          setGradeCategory={setGradeCategory}
+          setGradeCategory={(next) => {
+            setGradeCategory(next);
+            if (next !== "NONE") {
+              const catMap = { assignments: "ASSIGNMENT", midterm: "MIDTERM", final: "FINAL" } as const;
+              const info = getGroupRemainingInfo(gradebookGroups, catMap[next]);
+              if (info) setWeightPercent(info.remaining);
+            }
+          }}
           weightPercent={weightPercent}
           setWeightPercent={setWeightPercent}
+          remainingPercent={selectedGroupInfo?.remaining ?? null}
+          usedPercent={selectedGroupInfo?.usedByOthers ?? null}
         />
 
         <QuizBasicSettingsStep

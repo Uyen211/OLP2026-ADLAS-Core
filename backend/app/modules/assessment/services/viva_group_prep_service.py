@@ -101,6 +101,12 @@ class VivaGroupPrepMixin:
             assignment_title=assignment_title,
         )
         async with AsyncSessionLocal() as bg_db:
+            sub_row = await bg_db.get(AssignmentSubmission, submission_id)
+            los, weight_pct = (
+                await self._load_assignment_los_and_weight(bg_db, sub_row.assignment_id, sub_row.milestone_id)
+                if sub_row is not None
+                else ([], None)
+            )
             sessions = list((await bg_db.scalars(select(VivaMemberSession).where(
                 VivaMemberSession.submission_id == submission_id,
             ).order_by(VivaMemberSession.student_id))).all())
@@ -118,7 +124,22 @@ class VivaGroupPrepMixin:
                     }
                 await bg_db.commit()
                 return
+            focus_angles = [
+                "Focus on system architecture, core business flow, and key module/function choices.",
+                "Focus on data modeling, edge cases, error handling, and input validation.",
+                "Focus on testing, verification, performance trade-offs, and validating AI-assisted parts.",
+                "Focus on security, integration boundaries, alternative designs, and limitations.",
+            ]
+            used_questions: List[str] = []
             for index, session in enumerate(sessions, start=1):
+                angle = focus_angles[(index - 1) % len(focus_angles)]
+                avoid_block = ""
+                if used_questions:
+                    avoid_list = "\n".join(f"- {q}" for q in used_questions)
+                    avoid_block = (
+                        "\nCRITICAL UNIQUENESS RULE: Do NOT repeat, translate, or paraphrase any question "
+                        f"already assigned to another group member:\n{avoid_list}"
+                    )
                 questions = await self.ai_gateway.generate_viva_questions(
                     assignment_title=assignment_title,
                     assignment_instructions=assignment_instructions,
@@ -129,8 +150,18 @@ class VivaGroupPrepMixin:
                     course_name=course_name,
                     project_title=project_title,
                     difficulty=difficulty,
-                    member_variant=f"Question set variation {index}; use distinct angles without adding facts absent from the shared saved summary.",
+                    learning_objectives=los,
+                    weight_percent=weight_pct,
+                    member_variant=(
+                        f"Member #{index} distinct question set: {angle} "
+                        "Use different files, functions, or LO angles without inventing facts absent from the saved summary."
+                        f"{avoid_block}"
+                    ),
                 )
+                for q in questions:
+                    q_text = str(q.get("question_text") or "").strip()
+                    if q_text:
+                        used_questions.append(q_text)
                 if self.ai_gateway.last_generation_source != "gemini_live":
                     session.status = "HUMAN_REVIEW"
                     session.questions_answers = {

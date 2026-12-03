@@ -17,6 +17,8 @@ export interface QuizGradeLinkStepProps {
   setGradeCategory: (v: "assignments" | "midterm" | "final" | "NONE") => void;
   weightPercent: number;
   setWeightPercent: (v: number) => void;
+  remainingPercent?: number | null;
+  usedPercent?: number | null;
 }
 
 export const QuizGradeLinkStep: React.FC<QuizGradeLinkStepProps> = ({
@@ -24,7 +26,19 @@ export const QuizGradeLinkStep: React.FC<QuizGradeLinkStepProps> = ({
   setGradeCategory,
   weightPercent,
   setWeightPercent,
+  remainingPercent = null,
+  usedPercent = null,
 }) => {
+  const categoryLabels: Record<string, string> = {
+    assignments: "Điểm bài tập",
+    midterm: "Điểm giữa kỳ",
+    final: "Điểm cuối kỳ",
+  };
+  const helperText =
+    gradeCategory !== "NONE" && remainingPercent !== null
+      ? `Nhóm ${categoryLabels[gradeCategory] ?? gradeCategory} đã dùng ${usedPercent ?? 0}% · Còn trống ${remainingPercent}% (tổng 100%).`
+      : undefined;
+
   return (
     <div className="grid grid-cols-1 gap-4 rounded-xl border border-[#7FBBDD]/60 bg-[#F5FBFD] p-3.5 sm:grid-cols-2">
       <FormField label="Tính vào loại điểm" htmlFor="quiz-grade-category">
@@ -45,7 +59,11 @@ export const QuizGradeLinkStep: React.FC<QuizGradeLinkStepProps> = ({
         </select>
       </FormField>
 
-      <FormField label="Trọng số (%) trong nhóm điểm" htmlFor="quiz-weight-percent">
+      <FormField
+        label="Trọng số (%) trong nhóm điểm"
+        htmlFor="quiz-weight-percent"
+        helper={helperText}
+      >
         <input
           id="quiz-weight-percent"
           type="number"

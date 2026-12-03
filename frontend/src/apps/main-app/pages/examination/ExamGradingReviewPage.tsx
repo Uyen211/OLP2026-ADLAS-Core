@@ -66,6 +66,15 @@ export const ExamGradingReviewPage: React.FC = () => {
       return;
     }
     setLoadingDetail(true);
+    setAdjScore(
+      selectedAttempt.final_score != null
+        ? String(selectedAttempt.final_score)
+        : selectedAttempt.auto_score != null
+          ? String(selectedAttempt.auto_score)
+          : ""
+    );
+    setAdjReason("");
+    setAdjFeedback("");
     void examinationService
       .getAttemptResult(selectedAttempt.id)
       .then((res) => {
@@ -80,6 +89,10 @@ export const ExamGradingReviewPage: React.FC = () => {
   const handleSaveManualScore = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedAttempt) return;
+    if (adjScore.trim() === "") {
+      showToast("error", "Vui lòng nhập điểm mới từ 0 đến 10.");
+      return;
+    }
     const score = Number(adjScore);
     if (!Number.isFinite(score) || score < 0 || score > 10) {
       showToast("error", "Điểm phải nằm trong khoảng từ 0 đến 10.");

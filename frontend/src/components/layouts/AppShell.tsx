@@ -88,6 +88,13 @@ export const AppShell: React.FC<AppShellProps> = ({
       Boolean(courseId) &&
       location.pathname === `/courses/${courseId}` &&
       location.search.includes("tab=assignments");
+    const isAnnouncementsQuery =
+      Boolean(courseId) &&
+      location.pathname === `/courses/${courseId}` &&
+      location.search.includes("tab=announcements");
+    if (courseId && item.to === `/courses/${courseId}?tab=announcements`) {
+      return isAnnouncementsQuery;
+    }
     if (courseId && item.to === `/courses/${courseId}/materials`) {
       return isMaterialQuery || location.pathname.startsWith(item.to);
     }
@@ -99,7 +106,7 @@ export const AppShell: React.FC<AppShellProps> = ({
       );
     }
     if (courseId && item.to === `/courses/${courseId}`) {
-      return location.pathname === item.to && !isMaterialQuery && !isAssignmentsQuery;
+      return location.pathname === item.to && !isMaterialQuery && !isAssignmentsQuery && !isAnnouncementsQuery;
     }
     if (location.pathname === item.to) return true;
     if (item.matchPrefixes) {

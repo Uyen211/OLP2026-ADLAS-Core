@@ -11,12 +11,16 @@
 
 import React, { useState } from "react";
 import { Plus, Trash2, Calendar, Award, ChevronDown, ChevronRight, Edit3 } from "lucide-react";
-import type { MilestoneResponse, MilestoneCreateRequest } from "../../../../../../types/assessment";
+import type { MilestoneResponse, MilestoneCreateRequest, Submission } from "../../../../../../types/assessment";
 import { assessmentService } from "../../../../../../services/assessmentService";
+import { MilestoneSubmissionDetails } from "./MilestoneSubmissionDetails";
 
 interface MilestoneManagerProps {
+  courseId?: string;
   assignmentId?: string;
   milestones: MilestoneResponse[];
+  submissions?: Submission[];
+  maxPoints?: number;
   canEdit: boolean;
   onRefresh: () => void;
   onAddMilestone: (data: MilestoneCreateRequest) => Promise<void>;
@@ -24,8 +28,11 @@ interface MilestoneManagerProps {
 }
 
 export const MilestoneManager: React.FC<MilestoneManagerProps> = ({
+  courseId = "",
   assignmentId,
   milestones,
+  submissions = [],
+  maxPoints = 10,
   canEdit,
   onRefresh,
   onAddMilestone,
@@ -214,6 +221,12 @@ export const MilestoneManager: React.FC<MilestoneManagerProps> = ({
         <div className="space-y-2.5">
           {milestones.map((ms) => {
             const isExpanded = expandedId === ms.id;
+            const msSubs = submissions
+              .filter((s) => s.milestone_id === ms.id)
+              .sort((a, b) => (b.version || 0) - (a.version || 0));
+            const latestSub = msSubs[0] || null;
+            const gradedSub = msSubs.find((s) => s.teacher_score !== null && s.teacher_score !== undefined) || latestSub;
+            const hasScore = gradedSub?.teacher_score !== null && gradedSub?.teacher_score !== undefined;
             return (
               <div
                 key={ms.id}
@@ -257,17 +270,11 @@ export const MilestoneManager: React.FC<MilestoneManagerProps> = ({
                   </div>
 
                   <div className="flex items-center gap-2">
-                    <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
-                      Đạt: 0
+                    <span className={`rounded-md px-2.5 py-1 text-[11px] font-semibold ${latestSub ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>
+                      {latestSub ? `Đã nộp (v${latestSub.version})` : "Chưa nộp"}
                     </span>
-                    <span className="rounded-md bg-sky-50 px-2 py-0.5 text-[11px] font-semibold text-sky-700">
-                      Chờ duyệt: 0
-                    </span>
-                    <span className="rounded-md bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700">
-                      Cần sửa: 0
-                    </span>
-                    <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
-                      Chưa nộp: 0
+                    <span className={`rounded-md px-2.5 py-1 text-[11px] font-semibold ${hasScore ? "bg-blue-50 text-blue-800" : "bg-slate-100 text-slate-600"}`}>
+                      {hasScore ? `Điểm: ${gradedSub!.teacher_score} / ${maxPoints}` : "Không có điểm"}
                     </span>
 
                     {canEdit && (
@@ -297,10 +304,14 @@ export const MilestoneManager: React.FC<MilestoneManagerProps> = ({
                   </div>
                 </div>
 
-                {isExpanded && ms.note && (
-                  <div className="mt-3 pt-3 border-t border-slate-100 text-xs text-slate-600 bg-slate-50/60 p-2.5 rounded-lg">
-                    <strong className="text-slate-700">Chỉ dẫn cho sinh viên:</strong> {ms.note}
-                  </div>
+                {isExpanded && (
+                  <MilestoneSubmissionDetails
+                    courseId={courseId}
+                    assignmentId={assignmentId}
+                    note={ms.note}
+                    submissions={msSubs}
+                    maxPoints={maxPoints}
+                  />
                 )}
               </div>
             );

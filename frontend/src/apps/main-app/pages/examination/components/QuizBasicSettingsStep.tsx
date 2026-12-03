@@ -89,8 +89,20 @@ export const QuizBasicSettingsStep: React.FC<{
     </div>
 
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-      <FormField label="Mật khẩu phòng thi (Passcode)" htmlFor="quiz-passcode" helper="Để trống nếu không yêu cầu mật khẩu">
-        <input id="quiz-passcode" type="text" value={passcode} onChange={(e) => setPasscode(e.target.value)} placeholder="vd: LAB026" className={`${mmInputClass(false)} font-mm-mono`} />
+      <FormField
+        label="Mật khẩu phòng thi (Passcode)"
+        htmlFor="quiz-passcode"
+        helper="Để trống nếu không đặt. Nếu đặt: bắt buộc đúng 6 ký tự chữ không dấu hoặc số (A-Z, 0-9, vd: LAB026)."
+      >
+        <input
+          id="quiz-passcode"
+          type="text"
+          maxLength={6}
+          value={passcode}
+          onChange={(e) => setPasscode(e.target.value.toUpperCase())}
+          placeholder="vd: LAB026 (6 ký tự A-Z, 0-9)"
+          className={`${mmInputClass(false)} font-mm-mono uppercase`}
+        />
       </FormField>
       <FormField label="Số lượt làm bài tối đa" htmlFor="quiz-attempts" helper={securityMode === "PRACTICE" ? "Chế độ luyện tập cho phép nhiều lượt" : "Chế độ thi chính thức khóa 1 lượt"}>
         <input id="quiz-attempts" type="number" min={1} max={100} disabled={securityMode !== "PRACTICE"} value={securityMode === "PRACTICE" ? maxAttempts : 1} onChange={(e) => setMaxAttempts(Number(e.target.value))} className={mmInputClass(false)} />
