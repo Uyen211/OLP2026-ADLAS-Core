@@ -11,7 +11,7 @@
 
 import React from "react";
 import { Link } from "react-router-dom";
-import { Calculator, LockKeyhole, Upload } from "lucide-react";
+import { LockKeyhole, RefreshCw, Upload } from "lucide-react";
 import type { GradebookPageData } from "../../../../../types/gradebook";
 import { MmButton } from "../../../components/MmButton";
 
@@ -66,8 +66,14 @@ export const GradebookToolbar: React.FC<GradebookToolbarProps> = ({
           <Upload size={16} /> Nhập điểm (Excel/CSV)
         </MmButton>
       )}
-      <MmButton onClick={onRecalculate} disabled={busy || !data?.is_ready || isLocked}>
-        <Calculator size={16} /> {busy ? "Đang xử lý…" : "Tính lại điểm"}
+      <MmButton
+        variant="secondary"
+        onClick={onRecalculate}
+        disabled={busy || isLocked}
+        title="Tính lại điểm tổng kết"
+        aria-label="Tính lại điểm tổng kết"
+      >
+        <RefreshCw size={16} className={busy ? "animate-spin" : ""} />
       </MmButton>
       {isLocked ? (
         <MmButton variant="secondary" onClick={onOpenUnlock}>
