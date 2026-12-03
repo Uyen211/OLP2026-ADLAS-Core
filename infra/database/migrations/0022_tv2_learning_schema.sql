@@ -34,9 +34,6 @@ CREATE TABLE IF NOT EXISTS learning.student_checkpoint_attempts (
 CREATE INDEX IF NOT EXISTS idx_student_checkpoint_user
     ON learning.student_checkpoint_attempts(user_id, checkpoint_id);
 
--- Copyright (c) 2026 TLU-TNU - OLP 2026 Open Source Software Track
--- SPDX-License-Identifier: MIT
-
 -- ============================================================================
 -- Migration 07: AI Section Extraction Cache & Bloom/Citation on Checkpoints
 -- Task: T2-I-M2-04
@@ -53,10 +50,6 @@ ALTER TABLE learning.material_checkpoints
 
 ALTER TABLE learning.material_checkpoints
     ALTER COLUMN expected_concept DROP NOT NULL;
-
-
--- Copyright (c) 2026 TLU-TNU - OLP 2026 Open Source Software Track
--- SPDX-License-Identifier: MIT
 
 BEGIN;
 
@@ -154,9 +147,6 @@ CREATE TABLE IF NOT EXISTS learning.socratic_turns (
 );
 
 COMMIT;
-
--- Copyright (c) 2026 TLU-TNU - OLP 2026 Open Source Software Track
--- SPDX-License-Identifier: MIT
 
 ALTER TABLE examination.quiz_submissions ADD COLUMN IF NOT EXISTS tutor_security_mode text;
 
