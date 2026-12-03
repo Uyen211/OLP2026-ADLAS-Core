@@ -301,15 +301,45 @@ pnpm --dir frontend test
 
 ## Core REST API Endpoints
 
-Base URL (via Kong Gateway): **http://localhost:8002/api/v1** (or direct backend **http://localhost:8080/api/v1**). Interactive OpenAPI documentation is available at `/docs`.
+Base URL (via Kong Gateway): **http://localhost:8002/api/v1** (or direct backend **http://localhost:8080/api/v1**). Interactive OpenAPI/Swagger documentation is available at `/docs` and ReDoc at `/redoc`.
 
-- **Identity & Auth (`/auth`, `/identity`)**: User registration, login, JWT refresh, and profile activation.
-- **Courses & Attendance (`/courses`, `/attendance`)**: Course management, roster import, learning objective mapping, QR/code attendance sessions, and leave requests.
-- **Learning & Socratic Tutor (`/learning`)**: Material upload/preview, PDF page rendering, video checkpoints, and 3-turn grounded Socratic dialogue.
-- **Assessments & Viva (`/assessments`)**: Assignment authoring, group workflows, artifact submission, AI disclosure declarations, Viva sandbox, and SpeedGrader review.
-- **Examinations (`/examinations`)**: Question banks, timed quiz attempts, passcode verification, autosave, and manual score adjustments.
-- **Gradebook & Analytics (`/gradebook`, `/analytics`)**: Four-category weighted calculations, publication locking, Bayesian mastery heatmap, and official PDF/Excel/CSV exports.
-- **System Administration (`/system`)**: Kong gateway telemetry, storage backup/restore, and service health probes.
+### 1. System Health & Telemetry (`/health`, `/system`)
+
+- `GET /health` & `GET /api/v1/health` — Verify backend service status, active environment, and AI provider mode.
+- `GET /api/v1/system/infrastructure/health` — Inspect health status across PostgreSQL, Kong Gateway, Zenko CloudServer storage, and Repomix service.
+
+### 2. Identity & Authentication (`/auth`)
+
+- `POST /api/v1/auth/register` — Register a new user account (`email`, `password`, `full_name`, `role`).
+- `POST /api/v1/auth/login` — Authenticate and receive JWT access and refresh tokens.
+- `POST /api/v1/auth/refresh` — Refresh an expired access token.
+- `GET /api/v1/auth/me` & `PATCH /api/v1/auth/profile` — Retrieve or update the authenticated user's profile.
+
+### 3. Courses & Attendance (`/courses`, `/attendance`)
+
+- `GET /api/v1/courses` & `POST /api/v1/courses` — List enrolled/taught courses or create a new course.
+- `GET /api/v1/courses/{course_id}` & `PUT /api/v1/courses/{course_id}/syllabus` — Retrieve course details or update syllabus and learning objectives.
+- `POST /api/v1/courses/clone` — Clone a course from an existing template.
+- `POST /api/v1/attendance/sessions` & `POST /api/v1/attendance/check-in` — Create QR/code check-in sessions and record student attendance.
+
+### 4. Learning Materials & Socratic Tutor (`/learning`)
+
+- `GET /api/v1/learning/courses/{course_id}/materials` — List structured course learning materials (PDF, PPTX, DOCX, Markdown, video).
+- `POST /api/v1/learning/materials/{material_id}/tutor/dialogue` — Conduct a 3-turn grounded Socratic scaffolding dialogue without direct answer spoilers.
+
+### 5. Assessments, Repomix Ingestion & Viva (`/assessments`)
+
+- `GET /api/v1/assessments/courses/{course_id}/assignments` — List assignments in a course.
+- `POST /api/v1/assessments/milestones/{milestone_id}/submission-drafts` — Create a multi-artifact submission draft (file upload or public Git repository).
+- `POST /api/v1/assessments/submission-drafts/{draft_id}/submit` — Finalize submission with AI disclosure declaration and trigger Viva preparation.
+
+### 6. Examinations, Gradebook & Analytics (`/examinations`, `/gradebook`, `/courses/{course_id}/heatmap`)
+
+- `GET /api/v1/examinations/courses/{course_id}/exams` — List online examinations, question banks, and attempt policies.
+- `GET /api/v1/gradebook/courses/{course_id}` — Retrieve weighted four-category gradebook, publication lock status, and calculation provenance.
+- `GET /api/v1/courses/{course_id}/heatmap` & `POST /api/v1/courses/{course_id}/heatmap/recompute` — Query or recompute Bayesian mastery heatmaps across Learning Objectives.
+- `GET /api/v1/courses/{course_id}/at-risk` — List at-risk students flagged by Bayesian competency analytics.
+- `GET /api/v1/courses/{course_id}/analytics/student-dashboard` — Retrieve student progress and competency breakdown.
 
 ---
 
