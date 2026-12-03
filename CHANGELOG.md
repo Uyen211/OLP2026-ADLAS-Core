@@ -35,12 +35,34 @@ First official OLP 2026 open-source release of **ADLAS** (`DX-OS Open-Core` 2-ti
 ### Fixed
 - Fixed shared `/app/uploads` configuration, Nginx `/api/` proxy, Viva sandbox timer sync, and formula-injection sanitization in CSV/Excel exports.
 
+### Breaking Changes
+- Removed `PyMuPDF` (`fitz`) APIs; all PDF text extraction, rendering, and grade report generation now use `pypdf`, `pypdfium2`, and `reportlab`.
+- Renamed the Docker Compose object storage service from `minio` to `storage` (`zenko/cloudserver`) and replaced `/minio/health/live` with `/_/healthcheck`.
+- Removed `alembic`, `google-generativeai` SDK, `passlib`, `@supabase/supabase-js`, and `tailwind-merge` dependencies.
+
+### Migration Guide
+- **Environment & Storage**: Update `.env` to set `UPLOAD_DIR` and `MINIO_ENDPOINT=http://storage:8000` (in Docker) or `http://localhost:9000` (local).
+- **PDF & Fonts**: Ensure `backend/app/assets/fonts/DejaVuSans.ttf` is present for Vietnamese PDF exports; no OS-proprietary font installation is required.
+- **Repomix Microservice**: Run `pnpm install --frozen-lockfile --prod` inside `infra/repomix-service/` instead of `npm install`.
+
 ## [0.1.0-alpha] - 2026-11-21
+
+Initial alpha release of ADLAS (`DX-OS Open-Core` 2-tier architecture + `EBAF` framework).
 
 ### Added
 - Initial project structure aligned with DX-OS Open-Core architecture.
 - Tier 1 Headless PaaS orchestration with Kong Gateway, PostgreSQL 16 (`pgvector`), and S3-compatible object storage.
 - Core FastAPI application skeleton with 8 Bounded Contexts and React 18 SPA skeleton.
+
+**Technical Stack**
+- Backend: Python 3.11+, FastAPI 0.111.0, SQLAlchemy 2.0 (async), PostgreSQL 16 + `pgvector`
+- Frontend: React 18.3.1, TypeScript 5.9, Vite 5.4, Tailwind CSS 3.4, Zustand 5.1, Tiptap 2.27
+- Infrastructure: Kong 3.9, GoTrue `v2.158.1`, Zenko CloudServer, Node.js 20 + Repomix `0.2.43`
+
+### Known Limitations
+- `GEMINI_API_KEY` is optional; when omitted, AI Gateway operates in deterministic offline fallback mode.
+- PostgreSQL 16 with `pgvector` extension must be running and initialized before starting the FastAPI backend.
+- Viva oral defense sandbox enforces server-side timers and requires synchronized system clocks in distributed deployments.
 
 [Unreleased]: https://github.com/Uyen211/OLP2026-ADLAS-Core/compare/v1.0.0...HEAD
 [v1.0.0]: https://github.com/Uyen211/OLP2026-ADLAS-Core/releases/tag/v1.0.0
