@@ -185,7 +185,14 @@ class ArtifactServiceMixin:
                         raise KeyError(safe_name)
                     info = archive.getinfo(actual_name)
                     if info.file_size > 512 * 1024:
-                        raise HTTPException(status_code=413, detail={"code": "E-VIEW-03", "message": "File vượt giới hạn preview 512 KB; hãy tải artifact gốc."})
+                        return SubmissionArtifactFileResponse(
+                            artifact_id=artifact.id,
+                            path=safe_name,
+                            size_bytes=info.file_size,
+                            media_type=mimetypes.guess_type(safe_name)[0] or "application/octet-stream",
+                            previewable=False,
+                            message="File vượt giới hạn preview 512 KB; hãy tải artifact gốc.",
+                        )
                     content = archive.read(info)
             except KeyError as exc:
                 raise HTTPException(status_code=404, detail={"code": "E-VIEW-404", "message": "Không tìm thấy file trong snapshot."}) from exc
@@ -195,8 +202,16 @@ class ArtifactServiceMixin:
         else:
             if file_path not in (None, "", artifact.original_name):
                 raise HTTPException(status_code=400, detail={"code": "E-VIEW-01", "message": "Đường dẫn file không hợp lệ."})
-            if os.path.getsize(path) > 512 * 1024:
-                raise HTTPException(status_code=413, detail={"code": "E-VIEW-03", "message": "File vượt giới hạn preview 512 KB; hãy tải artifact gốc."})
+            file_size = os.path.getsize(path)
+            if file_size > 512 * 1024:
+                return SubmissionArtifactFileResponse(
+                    artifact_id=artifact.id,
+                    path=shown_path,
+                    size_bytes=file_size,
+                    media_type=mimetypes.guess_type(shown_path)[0] or "application/octet-stream",
+                    previewable=False,
+                    message="File vượt giới hạn preview 512 KB; hãy tải artifact gốc.",
+                )
             with open(path, "rb") as handle:
                 content = handle.read(512 * 1024 + 1)
         extension = os.path.splitext(shown_path)[1].lower()

@@ -104,12 +104,14 @@ class AIProposalService:
         return context
 
     async def current_grade_version(self, context: Any) -> int:
-        column_id = await self.db.scalar(select(GradebookColumn.id).where(
+        item_ids = [cid for cid in (getattr(context, "milestone_id", None), context.assignment_id) if cid is not None]
+        cols = (await self.db.execute(select(GradebookColumn.id, GradebookColumn.item_id).where(
             GradebookColumn.course_id == context.course_id,
             GradebookColumn.item_type == "ASSIGNMENT",
-            GradebookColumn.item_id == context.assignment_id,
+            GradebookColumn.item_id.in_(item_ids),
             GradebookColumn.is_active.is_(True),
-        ))
+        ))).all()
+        column_id = next((c.id for c in cols if c.item_id == getattr(context, "milestone_id", None)), cols[0].id if cols else None)
         if column_id is None:
             return 0
         beneficiary_ids = tuple(getattr(context, "group_beneficiary_snapshot", ()) or ()) or (context.student_id,)
@@ -340,14 +342,6 @@ class AIProposalService:
     ) -> List[Dict[str, Any]]:
         if not group_members or not raw or not isinstance(raw.get("member_proposals"), list):
             return []
-        lo_scores = [
-            Decimal(str(item["suggested_score"]))
-            for item in (proposals or [])
-            if item.get("suggested_score") is not None
-        ]
-        lo_total: Optional[Decimal] = None
-        if lo_scores:
-            lo_total = min(max_points, sum(lo_scores, Decimal("0"))).quantize(Decimal("0.01"))
         by_id = {
             str(item.get("student_id")): item
             for item in raw["member_proposals"]
@@ -362,16 +356,7 @@ class AIProposalService:
             try:
                 candidate = Decimal(str(item.get("suggested_score")))
                 if candidate.is_finite() and 0 <= candidate <= max_points:
-                    raw_member = candidate.quantize(Decimal("0.01"))
-                    if lo_total is not None:
-                        score = min(
-                            max_points,
-                            (raw_member * Decimal("0.80") + lo_total * Decimal("0.20")).quantize(Decimal("0.01")),
-                        )
-                        prefix = f"[80% cá nhân: {raw_member} + 20% CĐR: {lo_total} = {score}] "
-                        raw_rationale = f"{prefix}{raw_rationale}" if raw_rationale else prefix.strip()
-                    else:
-                        score = raw_member
+                    score = candidate.quantize(Decimal("0.01"))
             except (InvalidOperation, TypeError, ValueError):
                 pass
             result.append({

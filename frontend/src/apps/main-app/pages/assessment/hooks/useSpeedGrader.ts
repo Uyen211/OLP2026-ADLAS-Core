@@ -113,7 +113,12 @@ export function useSpeedGrader(
     setFileLoading(true);
     try {
       const file = await assessmentService.getSubmissionArtifactFile(submissionId, artifact.id, path);
-      setPreview(file);
+      if (file.previewable === false) {
+        setPreview(null);
+        toast.info(file.message || "File vượt giới hạn preview 512 KB; hãy tải artifact gốc.");
+      } else {
+        setPreview(file);
+      }
     } catch (error: any) {
       setPreview(null);
       toast.error(resolveErrorMessage(error?.code, error?.message || "Không thể xem trước file này. Dùng nút tải tệp gốc."));

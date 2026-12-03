@@ -334,6 +334,8 @@ export interface SubmissionArtifactFilePreview {
   content_base64?: string | null;
   size_bytes: number;
   media_type: string;
+  previewable?: boolean;
+  message?: string | null;
 }
 
 export interface SubmissionGradeRequest {

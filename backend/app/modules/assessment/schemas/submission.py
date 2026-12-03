@@ -385,3 +385,5 @@ class SubmissionArtifactFileResponse(BaseModel):
     content_base64: Optional[str] = None
     size_bytes: int
     media_type: str
+    previewable: bool = True
+    message: Optional[str] = None

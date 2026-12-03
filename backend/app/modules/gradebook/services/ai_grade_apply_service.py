@@ -178,12 +178,14 @@ class AIGradeApplyService:
         await self.db.execute(select(func.pg_advisory_xact_lock(
             func.hashtextextended(f"gradebook-final-lock:{context.course_id}", 0)
         )))
-        column = await self.db.scalar(select(GradebookColumn).where(
+        item_ids = [cid for cid in (getattr(context, "milestone_id", None), context.assignment_id) if cid is not None]
+        cols = (await self.db.execute(select(GradebookColumn).where(
             GradebookColumn.course_id == context.course_id,
             GradebookColumn.item_type == "ASSIGNMENT",
-            GradebookColumn.item_id == context.assignment_id,
+            GradebookColumn.item_id.in_(item_ids),
             GradebookColumn.is_active.is_(True),
-        ).with_for_update())
+        ).with_for_update())).scalars().all()
+        column = next((c for c in cols if c.item_id == getattr(context, "milestone_id", None)), cols[0] if cols else None)
         if column is None:
             raise self.proposal_svc.error(409, "E-AIGRADE-COLUMN", "Bài tập chưa được liên kết với cột sổ điểm đang hoạt động.")
         lock = await self.db.scalar(select(CourseGradebookLock).where(

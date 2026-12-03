@@ -323,6 +323,19 @@ class GradebookCalculationService(GradebookBaseHelper):
         if not self.categories_ready(categories, groups, columns):
             inputs = self.as_calc_inputs(groups, columns, grades)
             partial = calculate_provisional_category_scores(inputs)
+            non_null_cats = [v for v in partial.values() if v is not None]
+            provisional_total: Optional[Decimal] = None
+            if non_null_cats:
+                cat_weights = {c.category_key: Decimal(str(c.weight_percent)) for c in categories}
+                total_cat_w = sum(cat_weights.values(), ZERO)
+                if total_cat_w > ZERO:
+                    weighted_sum = sum(
+                        (partial[k] * cat_weights.get(k, ZERO) / HUNDRED for k in partial if partial[k] is not None),
+                        ZERO,
+                    )
+                    provisional_total = weighted_sum.quantize(Decimal("0.01"))
+                else:
+                    provisional_total = (sum(non_null_cats, ZERO) / Decimal(len(non_null_cats))).quantize(Decimal("0.01"))
             final = await self.db.get(CourseFinalGrade, (course_id, user_id))
             if final is None:
                 final = CourseFinalGrade(course_id=course_id, user_id=user_id, calculation_version=0)
@@ -332,8 +345,8 @@ class GradebookCalculationService(GradebookBaseHelper):
             final.attendance_score_10 = partial.get("attendance")
             final.midterm_score_10 = partial.get("midterm")
             final.final_category_score_10 = partial.get("final")
-            final.total_score_10 = None
-            final.system_total_score_10 = None
+            final.total_score_10 = provisional_total
+            final.system_total_score_10 = provisional_total
             final.official_total_score_10 = None
             final.letter_grade = None
             final.gpa_4 = None
