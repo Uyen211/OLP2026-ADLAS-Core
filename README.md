@@ -229,7 +229,7 @@ pnpm run lint
 pnpm run dev
 ```
 
-Application available at: **http://localhost:5173** (or **http://localhost:5174** in Docker)
+Application available at: **http://localhost:3000** (or **http://localhost:5174** in Docker)
 
 ---
 
