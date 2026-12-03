@@ -3,12 +3,17 @@
 
 import React, { useState } from "react";
 import { clsx } from "clsx";
-import { FileText, GitBranch, History } from "lucide-react";
-import type { Submission } from "../../../../../types/assessment";
+import { Download, FileText, GitBranch, History } from "lucide-react";
+import { assessmentService } from "../../../../../services/assessmentService";
+import { httpDownloadBlob } from "../../../../../services/httpClient";
+import type { MilestoneResponse, Submission } from "../../../../../types/assessment";
 import { MarkdownRenderer } from "../../../components/MarkdownRenderer";
 import { MmModal } from "../../../components/MmModal";
 
-export const SubmissionHistorySection: React.FC<{ submissions: Submission[] }> = ({ submissions }) => {
+export const SubmissionHistorySection: React.FC<{
+  submissions: Submission[];
+  milestones?: MilestoneResponse[];
+}> = ({ submissions, milestones = [] }) => {
   const [selected, setSelected] = useState<Submission | null>(null);
 
   return (
@@ -22,6 +27,32 @@ export const SubmissionHistorySection: React.FC<{ submissions: Submission[] }> =
             </h3>
           </div>
         </div>
+
+        {milestones.length > 0 && (
+          <div className="mb-4 space-y-2 rounded-xl border border-[#cfe4ee] bg-[#f5fbfd] p-3">
+            <p className="text-[11px] font-bold uppercase tracking-wide text-[#0f4c6e]">
+              Tiến độ theo các mốc ({milestones.length})
+            </p>
+            <div className="space-y-1.5">
+              {milestones.map((m) => {
+                const mSubs = submissions.filter((s) => s.milestone_id === m.id);
+                const latest = mSubs[0];
+                return (
+                  <div key={m.id} className="flex items-center justify-between gap-2 rounded-lg bg-white px-2.5 py-1.5 text-[11px] border border-slate-100">
+                    <span className="truncate font-medium text-[#0f2236]">{m.title}</span>
+                    <span className="shrink-0 font-mono text-[10px]">
+                      {latest
+                        ? latest.teacher_score != null
+                          ? `v${latest.version} · ${latest.teacher_score}đ`
+                          : `Đã nộp v${latest.version}`
+                        : "Chưa nộp"}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         {submissions.length > 0 ? (
           <div className="space-y-3">
@@ -134,16 +165,33 @@ export const SubmissionHistorySection: React.FC<{ submissions: Submission[] }> =
               {(selected.artifacts ?? []).length > 0 ? (
                 <ul className="mt-2 space-y-2">
                   {selected.artifacts?.map((artifact) => (
-                    <li key={artifact.id} className="rounded-lg border border-slate-200 p-3 text-xs">
-                      <span className="font-medium">{artifact.original_name || artifact.artifact_type}</span>
-                      <span className="ml-2 text-slate-500">
-                        {artifact.media_type || artifact.artifact_type}
-                        {artifact.byte_size ? ` · ${(artifact.byte_size / 1024).toFixed(0)} KB` : ""}
-                      </span>
-                      {artifact.artifact_type === "LINK" && artifact.source_url && (
-                        <a className="mt-1 block break-all text-blue-700 underline" href={artifact.source_url} target="_blank" rel="noreferrer">
-                          {artifact.source_url}
-                        </a>
+                    <li key={artifact.id} className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 p-3 text-xs">
+                      <div className="min-w-0">
+                        <span className="font-medium">{artifact.original_name || artifact.artifact_type}</span>
+                        <span className="ml-2 text-slate-500">
+                          {artifact.media_type || artifact.artifact_type}
+                          {artifact.byte_size ? ` · ${(artifact.byte_size / 1024).toFixed(0)} KB` : ""}
+                        </span>
+                        {artifact.artifact_type === "LINK" && artifact.source_url && (
+                          <a className="mt-1 block break-all text-blue-700 underline" href={artifact.source_url} target="_blank" rel="noreferrer">
+                            {artifact.source_url}
+                          </a>
+                        )}
+                      </div>
+                      {artifact.artifact_type !== "LINK" && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void httpDownloadBlob(
+                              assessmentService.getSubmissionArtifactDownloadUrl(selected.id, artifact.id),
+                              artifact.original_name || `submission-v${selected.version}`
+                            )
+                          }
+                          className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[#cfe4ee] bg-[#f5fbfd] px-2.5 py-1.5 font-semibold text-[#0f4c6e] hover:bg-[#e8f6fc]"
+                        >
+                          <Download className="h-3.5 w-3.5" />
+                          <span>Tải xuống</span>
+                        </button>
                       )}
                     </li>
                   ))}

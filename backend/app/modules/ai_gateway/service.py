@@ -159,8 +159,9 @@ class AIGatewayService(TutorGatewayMixin):
             learning_objectives=learning_objectives, weight_percent=weight_percent,
         )
         for attempt in range(2):
+            temp = 0.55 if (attempt == 0 and member_variant) else (0.3 if attempt == 0 else 0.15)
             raw_text = await self._call_gemini_raw(
-                prompt, response_mime_type="application/json", temperature=0.3 if attempt == 0 else 0.15,
+                prompt, response_mime_type="application/json", temperature=temp,
             )
             if raw_text:
                 cleaned = raw_text.strip()

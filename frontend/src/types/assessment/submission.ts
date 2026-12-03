@@ -27,6 +27,7 @@ export interface Submission {
   milestone_id?: string | null;
   user_id: string;
   group_id?: string | null;
+  group_name?: string | null;
   group_beneficiary_snapshot?: Array<{ student_id: string; student_name: string; role?: string }>;
   my_viva_status?: string | null;
   version: number;
@@ -249,6 +250,7 @@ export interface SubmissionReviewDetailResponse {
   student_name: string;
   student_email: string;
   group_id?: string | null;
+  group_name?: string | null;
   group_beneficiary_snapshot?: Array<{ student_id: string; student_name: string; role?: string }>;
   version: number;
   project_title?: string | null;
@@ -300,6 +302,7 @@ export interface SubmissionReviewDetailResponse {
   teacher_score?: number | null;
   teacher_feedback?: string | null;
   rubric_scores?: Record<string, number>;
+  member_scores?: Record<string, number>;
   graded_at?: string | null;
 }
 
@@ -330,6 +333,7 @@ export interface SubmissionGradeRequest {
   score: number;
   feedback?: string | null;
   rubric_scores?: Record<string, number>;
+  member_scores?: Record<string, number>;
   expected_graded_at?: string | null;
 }
 
@@ -339,6 +343,7 @@ export interface SubmissionGradeResponse {
   score: number;
   feedback?: string | null;
   rubric_scores: Record<string, number>;
+  member_scores?: Record<string, number>;
   graded_at: string;
 }
 

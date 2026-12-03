@@ -21,7 +21,18 @@ def build_rubric_proposal_prompt(rubric: Dict[str, Any], evidence: List[Dict[str
         "max_points của tiêu chí. evidence_status chọn SUFFICIENT, INSUFFICIENT, CONFLICTING "
         "hoặc HUMAN_REVIEW; chỉ chọn CONFLICTING khi có mâu thuẫn cụ thể giữa các nguồn.\n"
         "Trả về JSON object: {evidence_status, overall_summary, criteria:[{criterion_id, "
-        "suggested_score, confidence, rationale, evidence_sources:[source_id,...]}]}.\n"
-        f"<rubric>{json.dumps(rubric, ensure_ascii=False)}</rubric>\n"
+        "suggested_score, confidence, rationale, evidence_sources:[source_id,...]}]"
+        + (
+            ", member_proposals:[{student_id, student_name, suggested_score, rationale}]"
+            if rubric.get("group_members")
+            else ""
+        )
+        + "}.\n"
+        + (
+            "LƯU Ý BÀI TẬP NHÓM: Đối chiếu phần trả lời Viva riêng của từng thành viên trong <evidence> và đề xuất điểm riêng (thang 0..10) + nhận xét riêng cho từng người trong `member_proposals`.\n"
+            if rubric.get("group_members")
+            else ""
+        )
+        + f"<rubric>{json.dumps(rubric, ensure_ascii=False)}</rubric>\n"
         f"<evidence>{json.dumps(evidence, ensure_ascii=False)}</evidence>"
     )

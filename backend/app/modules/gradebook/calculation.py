@@ -9,7 +9,8 @@ from typing import Mapping, Optional, Sequence
 
 ZERO = Decimal("0")
 TEN = Decimal("10")
-ONE_DECIMAL = Decimal("0.1")
+ONE_DECIMAL = Decimal("0.01")
+TWO_DECIMALS = Decimal("0.01")
 
 
 class GradeCalculationError(ValueError):
@@ -174,7 +175,8 @@ def _group_score(group: GroupInput) -> tuple[Optional[Decimal], tuple[str, ...],
         )
         for column in group.columns
     )
-    score = None if any(column.score is None for column in group.columns) else round_score(value)
+    has_any_score = any(column.score is not None for column in group.columns)
+    score = round_score(value) if has_any_score else None
     return score, dropped, column_results
 
 
@@ -311,9 +313,9 @@ def calculate_final_grade(
         for category, category_weight in normalized_category_weights.items()
     )
     weighted = sum(category_contributions.values(), ZERO)
-    total = round_score(weighted) if groups and not missing_required_category else None
+    total = round_score(weighted) if groups and any(v is not None for v in category_scores.values()) else None
     hurdle_failed = any(item.hurdle_failed for item in results)
-    if total is None:
+    if total is None or missing_count > 0 or missing_required_category:
         letter = gpa = passed = None
     else:
         letter, gpa, passed = letter_and_gpa(total)
@@ -337,7 +339,7 @@ def calculate_final_grade(
 
 
 def calculate_provisional_category_scores(groups: Sequence[GroupInput]) -> dict[str, Optional[Decimal]]:
-    """Compute partial category scores from existing graded columns even when structure is incomplete."""
+    """Compute partial category scores weighted by full group structure (ungraded columns count as 0)."""
     by_category: dict[str, list[tuple[Decimal, Decimal]]] = {}
     for group in groups:
         graded = [col for col in group.columns if col.score is not None and decimal_value(col.max_points) > ZERO]
@@ -347,12 +349,15 @@ def calculate_provisional_category_scores(groups: Sequence[GroupInput]) -> dict[
         norms = [_normalized(col) for col in graded]
         if mode == "CUSTOM" and all(col.weight_within_group is not None and decimal_value(col.weight_within_group) > ZERO for col in graded):
             w_list = [decimal_value(col.weight_within_group or ZERO) for col in graded]
-            grp_score = sum((n * w for n, w in zip(norms, w_list)), ZERO) / sum(w_list, ZERO)
-        elif mode == "MULTIPLIER" and all(col.multiplier is not None and decimal_value(col.multiplier) > ZERO for col in graded):
+            total_group_w = sum((decimal_value(c.weight_within_group or ZERO) for c in group.columns), ZERO)
+            denom = total_group_w if total_group_w > Decimal("100") else Decimal("100")
+            grp_score = sum((n * w for n, w in zip(norms, w_list)), ZERO) / denom
+        elif mode == "MULTIPLIER" and all(col.multiplier is not None and decimal_value(col.multiplier) > ZERO for col in group.columns):
+            total_mult = sum((decimal_value(c.multiplier or ZERO) for c in group.columns), ZERO)
             m_list = [decimal_value(col.multiplier or ZERO) for col in graded]
-            grp_score = sum((n * m for n, m in zip(norms, m_list)), ZERO) / sum(m_list, ZERO)
+            grp_score = sum((n * m for n, m in zip(norms, m_list)), ZERO) / total_mult
         else:
-            grp_score = sum(norms, ZERO) / Decimal(len(norms))
+            grp_score = sum(norms, ZERO) / Decimal(len(group.columns))
         cat = _canonical_category(group.category_scope)
         by_category.setdefault(cat, []).append((grp_score, decimal_value(group.weight_percent)))
 

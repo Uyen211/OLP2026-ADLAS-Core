@@ -102,7 +102,13 @@ export const GradeMatrixTable: React.FC<GradeMatrixTableProps> = ({
                   </td>
                 ))}
                 <td className="border-b border-l border-mm-border bg-white px-3 py-3 group-hover:bg-[#f5fbfd]">
-                  <span className="font-semibold tabular-nums text-[#0F2236]">{scoreText(student.total_score_10)}</span>
+                  <span className="font-semibold tabular-nums text-[#0F2236]">
+                    {student.total_score_10 == null
+                      ? "—"
+                      : student.is_provisional
+                        ? String(Number(Number(student.total_score_10).toFixed(2)))
+                        : scoreText(student.total_score_10)}
+                  </span>
                   <span className="mt-0.5 block text-xs text-mm-text-secondary">
                     {student.is_provisional ? "Tạm tính" : student.letter_grade ?? "Đã tính"}
                   </span>

@@ -69,6 +69,40 @@ SUBMISSION_STORAGE_ROOT = "/app/uploads/submissions"
 from app.modules.assessment.services.viva_group_prep_service import VivaGroupPrepMixin
 
 class VivaPrepMixin(VivaGroupPrepMixin):
+    async def _load_assignment_los_and_weight(
+        self,
+        bg_db: AsyncSession,
+        assignment_id: uuid.UUID,
+        milestone_id: Optional[uuid.UUID] = None,
+    ) -> tuple[list[dict], Optional[float]]:
+        from app.modules.course.models import LearningObjective
+        assignment = await bg_db.get(Assignment, assignment_id)
+        if assignment is None:
+            return [], None
+        weight: Optional[float] = (
+            float(assignment.weight_percent) if assignment.weight_percent is not None else None
+        )
+        if milestone_id is not None:
+            ms = await bg_db.get(AssignmentMilestone, milestone_id)
+            if ms is not None and ms.weight_percent is not None:
+                weight = float(ms.weight_percent)
+        lo_rows = (
+            await bg_db.execute(
+                select(LearningObjective)
+                .where(LearningObjective.course_id == assignment.course_id)
+                .order_by(LearningObjective.order_index.asc(), LearningObjective.code.asc())
+            )
+        ).scalars().all()
+        los = [
+            {
+                "code": lo.code,
+                "bloom_level": str(getattr(lo.bloom_level, "value", lo.bloom_level) or "APPLY"),
+                "description": lo.description,
+            }
+            for lo in lo_rows
+        ]
+        return los, weight
+
     async def _load_or_build_submission_summary(
         self,
         submission_id: uuid.UUID,
@@ -204,6 +238,13 @@ class VivaPrepMixin(VivaGroupPrepMixin):
                         }
                         await bg_db.commit()
                 return
+            async with AsyncSessionLocal() as bg_db:
+                sub_row = await bg_db.get(AssignmentSubmission, submission_id)
+                los, weight_pct = (
+                    await self._load_assignment_los_and_weight(bg_db, sub_row.assignment_id, sub_row.milestone_id)
+                    if sub_row is not None
+                    else ([], None)
+                )
             questions = await self.ai_gateway.generate_viva_questions(
                 assignment_title=assignment_title,
                 assignment_instructions=assignment_instructions,
@@ -214,6 +255,8 @@ class VivaPrepMixin(VivaGroupPrepMixin):
                 course_name=course_name,
                 project_title=project_title,
                 difficulty=difficulty,
+                learning_objectives=los,
+                weight_percent=weight_pct,
             )
             if self.ai_gateway.last_generation_source != "gemini_live":
                 async with AsyncSessionLocal() as bg_db:

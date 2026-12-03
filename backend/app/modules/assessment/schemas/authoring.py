@@ -274,7 +274,7 @@ class MilestoneCreateSchema(BaseModel):
     guide_artifact_key: Optional[str] = Field(None, max_length=500)
     weight_percent: Decimal = Field(..., ge=0, le=100)
     is_graded: bool = True
-    grade_category: Optional[Literal["ASSIGNMENT", "MIDTERM", "FINAL"]] = None
+    grade_category: Optional[Literal["ASSIGNMENT", "MIDTERM", "FINAL", "PRACTICE"]] = None
     due_date: datetime
     until_date: Optional[datetime] = None
     sort_order: int = Field(1, ge=1)
@@ -334,12 +334,7 @@ class MilestonesBatchCreateRequest(BaseModel):
         if not v:
             return v
         if any(not m.is_graded and m.weight_percent != 0 for m in v):
-            raise ValueError("Milestones marked no-grade must have weight_percent=0.")
-        total = sum((m.weight_percent for m in v if m.is_graded), Decimal("0"))
-        if not any(m.is_graded for m in v):
-            return v
-        if total != Decimal("100.0"):
-            raise ValueError(f"Total weight of milestones must be exactly 100% (got {total}%).")
+            raise ValueError("Mốc không tính điểm phải có trọng số bằng 0%.")
         return v
 
 

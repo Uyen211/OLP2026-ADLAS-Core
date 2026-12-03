@@ -103,6 +103,12 @@ export interface AIRubricProposal {
     action: string;
     final_score: number | null;
   }>;
+  member_proposals?: Array<{
+    student_id: string;
+    student_name: string;
+    suggested_score: number | string | null;
+    rationale: string;
+  }>;
 }
 
 export interface GradebookPublicationStatus {
@@ -111,8 +117,9 @@ export interface GradebookPublicationStatus {
   columns: Array<{column_id:string;title:string;is_muted:boolean;version:number;graded_count:number;total_students:number}>;
 }
 export interface StudentPublishedGradebook {
-  course_id:string;course_name:string;is_locked:boolean;final_grade_visible:boolean;
+  course_id:string;course_name:string;is_locked:boolean;final_grade_visible:boolean;is_provisional?:boolean;
   total_score_10:number|null;letter_grade:string|null;hidden_column_count:number;message:string|null;
+  category_summaries?:Array<{category_key:string;label:string;weight_percent:number;score_10:number|null}>;
   columns:Array<{column_id:string;title:string;group_name:string;max_points:number;official_score:number|null;instructor_feedback:string|null;graded_at:string|null}>;
 }
 export interface GradebookUnlockRequest {

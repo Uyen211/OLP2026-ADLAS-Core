@@ -15,8 +15,12 @@ describe("MilestoneBuilder", () => {
 
     const milestones = [{ ...created, weight_percent: 40 }, { ...created, title: "Mốc 2", weight_percent: 40 }];
     rerender(<MilestoneBuilder milestones={milestones} onChange={onChange} />);
-    expect(screen.getByText("80.0% / 100%")).toBeInTheDocument();
-    expect(screen.getByText("Còn thiếu 20.0% nữa để đạt tổng 100%.")).toBeInTheDocument();
+    expect(screen.getByText("80.0%")).toBeInTheDocument();
+    expect(screen.getAllByText('Nhóm "Bài tập": đã dùng 40% · còn trống 60% có thể điền')).toHaveLength(2);
+
+    const overMilestones = [{ ...created, weight_percent: 60 }, { ...created, title: "Mốc 2", weight_percent: 60 }];
+    rerender(<MilestoneBuilder milestones={overMilestones} onChange={onChange} />);
+    expect(screen.getByText(/chỉ còn trống 100% nhưng các mốc đang phân bổ 120%/)).toBeInTheDocument();
 
     rerender(<MilestoneBuilder milestones={[created]} onChange={onChange} />);
     fireEvent.click(screen.getByLabelText("Mốc này được tính điểm"));

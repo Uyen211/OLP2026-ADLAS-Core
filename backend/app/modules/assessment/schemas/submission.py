@@ -95,6 +95,7 @@ class SubmissionResponse(BaseModel):
     user_id: uuid.UUID
     milestone_id: Optional[uuid.UUID] = None
     group_id: Optional[uuid.UUID] = None
+    group_name: Optional[str] = None
     group_beneficiary_snapshot: List[Dict[str, Any]] = Field(default_factory=list)
     my_viva_status: Optional[str] = None
     version: int
@@ -294,6 +295,7 @@ class SubmissionReviewDetailResponse(BaseModel):
     student_name: str
     student_email: str
     group_id: Optional[uuid.UUID] = None
+    group_name: Optional[str] = None
     group_beneficiary_snapshot: List[Dict[str, Any]] = Field(default_factory=list)
     version: int
     project_title: Optional[str] = None
@@ -328,6 +330,7 @@ class SubmissionReviewDetailResponse(BaseModel):
     teacher_score: Optional[float] = None
     teacher_feedback: Optional[str] = None
     rubric_scores: Dict[str, float] = Field(default_factory=dict)
+    member_scores: Dict[str, float] = Field(default_factory=dict)
     graded_at: Optional[str] = None
 
 
@@ -337,6 +340,7 @@ class SubmissionGradeRequest(BaseModel):
     score: float = Field(..., ge=0.0, le=1000.0)
     feedback: Optional[str] = Field(None, max_length=4000)
     rubric_scores: Dict[str, float] = Field(default_factory=dict)
+    member_scores: Optional[Dict[str, float]] = None
     expected_graded_at: Optional[str] = Field(None, description="Current grading timestamp for optimistic concurrency control")
 
 
@@ -348,6 +352,7 @@ class SubmissionGradeResponse(BaseModel):
     score: float
     feedback: Optional[str] = None
     rubric_scores: Dict[str, float] = Field(default_factory=dict)
+    member_scores: Dict[str, float] = Field(default_factory=dict)
     graded_at: str
 
 

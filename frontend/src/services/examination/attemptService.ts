@@ -61,6 +61,12 @@ export const examinationAttemptService = {
     );
   },
 
+  getMyLatestResult(quizId: string): Promise<AttemptResultResponse> {
+    return httpRequest<AttemptResultResponse>(
+      `/examinations/quizzes/${quizId}/my-latest-result`
+    );
+  },
+
   recordViolation(
     submissionId: string,
     payload: ViolationRecordRequest

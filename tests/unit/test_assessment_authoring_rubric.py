@@ -133,6 +133,7 @@ async def test_create_draft_and_publish_emits_outbox_event():
     now = datetime.now(timezone.utc)
 
     svc = AssignmentAuthoringService(db=db, repo=repo, course_service=course_svc)
+    svc._sync_gradebook_column = AsyncMock()
     draft_req = AssignmentCreateRequest(
         title="Đồ án giữa kỳ Hệ điều hành",
         instructions="Viết shell cơ bản.",

@@ -127,7 +127,8 @@ export const CurrentGroupCard: React.FC<CurrentGroupCardProps> = ({
           </div>
         </div>
 
-        {currentGroup.members?.some((member) => member.student_id === userId) && (
+        {currentGroup.members?.some((member) => member.student_id === userId) &&
+          (!isLeader || Boolean(leaderElection?.nominations.some((n) => n.status === "OPEN" && n.candidate_id !== userId))) && (
           <section className="mt-6 rounded-xl border border-sky-200 bg-sky-50 p-4" aria-label="Bầu trưởng nhóm">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -136,14 +137,16 @@ export const CurrentGroupCard: React.FC<CurrentGroupCardProps> = ({
                   Ứng viên tự ứng cử; tất cả thành viên còn lại phải chấp thuận thì vai trò mới được chuyển.
                 </p>
               </div>
-              <EduButton
-                variant="secondary"
-                size="sm"
-                onClick={onNominateSelf}
-                disabled={Boolean(leaderElection?.nominations.some((item) => item.status === "OPEN"))}
-              >
-                Tự ứng cử làm leader
-              </EduButton>
+              {!isLeader && (
+                <EduButton
+                  variant="secondary"
+                  size="sm"
+                  onClick={onNominateSelf}
+                  disabled={Boolean(leaderElection?.nominations.some((item) => item.status === "OPEN"))}
+                >
+                  Tự ứng cử làm leader
+                </EduButton>
+              )}
             </div>
             {electionError && <p role="alert" className="mt-2 text-xs text-rose-700">{electionError}</p>}
             {leaderElection?.nominations

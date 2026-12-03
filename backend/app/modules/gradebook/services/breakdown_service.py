@@ -200,6 +200,20 @@ class GradebookBreakdownService(GradebookBaseHelper):
                 if (student.user_id, column.id) not in grade_map
                 or grade_map[(student.user_id, column.id)].official_score is None
             )
+            provisional_total = None
+            if final is None or final.total_score_10 is None:
+                weighted_sum = sum(
+                    (
+                        (computed_categories.get(cat.category_key) or Decimal("0"))
+                        * Decimal(str(cat.weight_percent))
+                        / Decimal("100")
+                        for cat in structure.categories
+                        if computed_categories.get(cat.category_key) is not None
+                    ),
+                    Decimal("0"),
+                )
+                if any(computed_categories.get(cat.category_key) is not None for cat in structure.categories):
+                    provisional_total = weighted_sum.quantize(Decimal("0.01"))
             rows.append(
                 StudentGradeRow(
                     user_id=student.user_id,
@@ -210,7 +224,7 @@ class GradebookBreakdownService(GradebookBaseHelper):
                     category_scores=computed_categories,
                     process_score_10=None if final is None else final.process_score_10,
                     final_score_10=None if final is None else final.final_score_10,
-                    total_score_10=None if final is None else final.total_score_10,
+                    total_score_10=provisional_total if (final is None or final.total_score_10 is None) else final.total_score_10,
                     gpa_4=None if final is None else final.gpa_4,
                     letter_grade=None if final is None else final.letter_grade,
                     hurdle_status="NOT_APPLICABLE" if final is None else final.hurdle_status,

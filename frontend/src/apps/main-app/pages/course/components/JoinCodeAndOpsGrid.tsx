@@ -2,8 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import React from "react";
-import { Check, Copy, RefreshCw, Shuffle } from "lucide-react";
-import { MmButton } from "../../../components/MmButton";
+import { Check, Copy, RefreshCw } from "lucide-react";
 import { RosterExportButton } from "./RosterExportButton";
 
 interface JoinCodeAndOpsGridProps {
@@ -18,7 +17,6 @@ interface JoinCodeAndOpsGridProps {
   onCopyCode: () => void;
   onOpenRegenerate: () => void;
   onToggleEnrollment: () => void;
-  onOpenPartition: () => void;
 }
 
 export const JoinCodeAndOpsGrid: React.FC<JoinCodeAndOpsGridProps> = ({
@@ -33,7 +31,6 @@ export const JoinCodeAndOpsGrid: React.FC<JoinCodeAndOpsGridProps> = ({
   onCopyCode,
   onOpenRegenerate,
   onToggleEnrollment,
-  onOpenPartition,
 }) => {
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
@@ -54,7 +51,7 @@ export const JoinCodeAndOpsGrid: React.FC<JoinCodeAndOpsGridProps> = ({
                 <button
                   type="button"
                   onClick={onCopyCode}
-                  className="btn-tactile btn-amber-solar flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-black shadow"
+                  className="flex items-center gap-1.5 rounded-xl bg-[#F58B05] px-4 py-2 text-xs font-bold text-white shadow-sm transition-colors hover:bg-[#D97706]"
                 >
                   {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
                   <span>{copied ? "Đã chép" : "Sao chép"}</span>
@@ -122,14 +119,6 @@ export const JoinCodeAndOpsGrid: React.FC<JoinCodeAndOpsGridProps> = ({
 
         <div className="mt-5 flex flex-wrap gap-2.5">
           <RosterExportButton courseId={courseId} courseCode={courseCode} />
-          <MmButton
-            variant="secondary"
-            disabled={isReadOnly || totalStudents === 0}
-            onClick={onOpenPartition}
-          >
-            <Shuffle className="h-4 w-4" />
-            <span>Phân nhóm ngẫu nhiên</span>
-          </MmButton>
         </div>
       </div>
     </div>

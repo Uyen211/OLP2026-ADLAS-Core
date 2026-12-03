@@ -6,7 +6,10 @@
 import React, { useEffect, useState } from "react";
 import { AlertCircle } from "lucide-react";
 import { examinationService } from "../../../../services/examinationService";
+import { gradebookService } from "../../../../services/gradebookService";
 import { ApiError } from "../../../../services/httpClient";
+import type { GradebookPageData } from "../../../../types/gradebook";
+import { getGroupRemainingInfo } from "../assessment/hooks/gradeGroupWeightUtils";
 import type {
   GradeReleasePolicy,
   LateEntryPolicy,
@@ -50,6 +53,7 @@ export const QuizSecuritySettingsModal: React.FC<QuizSecuritySettingsModalProps>
   const [shuffleOptions, setShuffleOptions] = useState(true);
   const [gradeCategory, setGradeCategory] = useState<"assignments" | "midterm" | "final" | "practice">("midterm");
   const [weightPercent, setWeightPercent] = useState("");
+  const [gradebookGroups, setGradebookGroups] = useState<GradebookPageData["groups"]>([]);
   const [loading, setLoading] = useState(false);
   const [regenerating, setRegenerating] = useState(false);
   const [bannerError, setBannerError] = useState<string | null>(null);
@@ -73,6 +77,10 @@ export const QuizSecuritySettingsModal: React.FC<QuizSecuritySettingsModalProps>
     setGradeCategory((quiz.grade_category as "assignments" | "midterm" | "final" | "practice") || (quiz.grade_group_id ? "midterm" : "practice"));
     setWeightPercent(quiz.weight_percent != null ? String(quiz.weight_percent) : "");
     setBannerError(null);
+    gradebookService
+      .get(quiz.course_id)
+      .then((gb) => setGradebookGroups(gb.groups || []))
+      .catch(() => setGradebookGroups([]));
   }, [open, quiz]);
 
   const handleRegeneratePasscode = async () => {
@@ -113,6 +121,27 @@ export const QuizSecuritySettingsModal: React.FC<QuizSecuritySettingsModalProps>
     if (Number.isNaN(diffMins) || diffMins < timeLimitMins) {
       setBannerError(
         "Khung giờ mở đề thi phải lớn hơn hoặc bằng thời lượng làm bài quy định (E-SEC-01)."
+      );
+      return;
+    }
+
+    const cleanedPasscode = passcode.trim().toUpperCase();
+    if (!removePasscode && cleanedPasscode && !/^[A-Z0-9]{6}$/.test(cleanedPasscode)) {
+      setBannerError(
+        `Mật khẩu phòng thi không hợp lệ: yêu cầu đúng 6 chữ cái không dấu hoặc chữ số (A–Z, 0–9), không khoảng trắng/ký tự đặc biệt (hiện có ${cleanedPasscode.length} ký tự).`
+      );
+      return;
+    }
+
+    const catMap = { assignments: "ASSIGNMENT", midterm: "MIDTERM", final: "FINAL" } as const;
+    const selectedGroupInfo =
+      gradeCategory !== "practice"
+        ? getGroupRemainingInfo(gradebookGroups, catMap[gradeCategory], new Set([quiz.id]))
+        : null;
+    const requestedWeight = weightPercent.trim() !== "" ? Number(weightPercent) : 0;
+    if (gradeCategory !== "practice" && selectedGroupInfo && requestedWeight > selectedGroupInfo.remaining + 0.001) {
+      setBannerError(
+        `Trọng số (${requestedWeight}%) vượt quá phần còn trống của nhóm "${selectedGroupInfo.groupName}" (còn trống ${selectedGroupInfo.remaining}%).`
       );
       return;
     }
@@ -243,7 +272,19 @@ export const QuizSecuritySettingsModal: React.FC<QuizSecuritySettingsModalProps>
               <option value="practice">Không tính điểm (Luyện tập)</option>
             </select>
           </FormField>
-          <FormField label="Trọng số (%) trong nhóm điểm" htmlFor="set-weight-pct">
+          <FormField
+            label="Trọng số (%) trong nhóm điểm"
+            htmlFor="set-weight-pct"
+            helper={
+              gradeCategory !== "practice" && quiz
+                ? (() => {
+                    const catMap = { assignments: "ASSIGNMENT", midterm: "MIDTERM", final: "FINAL" } as const;
+                    const info = getGroupRemainingInfo(gradebookGroups, catMap[gradeCategory], new Set([quiz.id]));
+                    return info ? `Nhóm ${info.groupName}: đã dùng ${info.usedByOthers}% · còn trống ${info.remaining}%.` : undefined;
+                  })()
+                : undefined
+            }
+          >
             <input
               id="set-weight-pct"
               type="number"

@@ -37,6 +37,13 @@ export const ProjectGroupWorkspacePage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<"workspace" | "topics" | "student_view">(
     isInstructor ? "workspace" : "student_view"
   );
+  const [tabManuallySelected, setTabManuallySelected] = useState(false);
+
+  useEffect(() => {
+    if (!tabManuallySelected && isInstructor) {
+      setActiveTab("workspace");
+    }
+  }, [isInstructor, tabManuallySelected]);
   const [assignment, setAssignment] = useState<AssignmentDetail | null>(null);
   const [topics, setTopics] = useState<TopicResponse[]>([]);
   const [myGroup, setMyGroup] = useState<StudentGroupResponse | null>(null);
@@ -138,7 +145,7 @@ export const ProjectGroupWorkspacePage: React.FC = () => {
                 <div className="flex items-center gap-1.5 p-1 rounded-xl bg-[#F1F5F9] border border-[rgba(15,34,54,0.12)]">
                   <button
                     type="button"
-                    onClick={() => setActiveTab("workspace")}
+                    onClick={() => { setTabManuallySelected(true); setActiveTab("workspace"); }}
                     className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
                       activeTab === "workspace"
                         ? "bg-[#0F2236] text-white shadow-sm font-bold"
@@ -149,7 +156,7 @@ export const ProjectGroupWorkspacePage: React.FC = () => {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setActiveTab("topics")}
+                    onClick={() => { setTabManuallySelected(true); setActiveTab("topics"); }}
                     className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
                       activeTab === "topics"
                         ? "bg-[#0F2236] text-white shadow-sm font-bold"
@@ -160,7 +167,7 @@ export const ProjectGroupWorkspacePage: React.FC = () => {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setActiveTab("student_view")}
+                    onClick={() => { setTabManuallySelected(true); setActiveTab("student_view"); }}
                     className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
                       activeTab === "student_view"
                         ? "bg-[#0F2236] text-white shadow-sm font-bold"

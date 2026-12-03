@@ -128,7 +128,8 @@ class GradebookPublicationLockService:
         try:
             await self.course_public.assert_course_role(
                 course_id=course_id, user_id=actor.id,
-                allowed_roles={ContextualRole.STUDENT}, is_admin=False,
+                allowed_roles={ContextualRole.STUDENT, ContextualRole.INSTRUCTOR, ContextualRole.TA},
+                is_admin=True,
             )
         except CourseForbiddenException as exc:
             raise self.error(403, "E-GB-403", "Bạn không có quyền xem sổ điểm sinh viên của môn học này.") from exc
@@ -158,6 +159,45 @@ class GradebookPublicationLockService:
             )
             for column, group in visible
         ]
+        from app.modules.gradebook.calculation import calculate_provisional_category_scores
+        from app.modules.gradebook.services.calculation_service import GradebookCalculationService
+
+        active_groups = [g for g in await self.repo.list_groups(course_id) if g.is_active]
+        categories_cfg = await self.repo.list_categories(course_id)
+        calc_inputs = GradebookCalculationService.as_calc_inputs(
+            active_groups, [col for col, _ in visible], grades
+        )
+        provisional_cats = calculate_provisional_category_scores(calc_inputs)
+        cat_labels = {
+            "attendance": "Chuyên cần",
+            "assignments": "Bài tập",
+            "midterm": "Giữa kỳ",
+            "final": "Cuối kỳ",
+        }
+        cat_weight_map = {c.category_key: Decimal(str(c.weight_percent)) for c in categories_cfg}
+        category_summaries = [
+            {
+                "category_key": key,
+                "label": cat_labels[key],
+                "weight_percent": cat_weight_map.get(key, Decimal("0")),
+                "score_10": provisional_cats.get(key),
+            }
+            for key in ("attendance", "assignments", "midterm", "final")
+        ]
+        provisional_total = None
+        if any(provisional_cats.get(k) is not None for k in ("attendance", "assignments", "midterm", "final")):
+            weighted_sum = sum(
+                (
+                    (provisional_cats.get(k) or Decimal("0"))
+                    * cat_weight_map.get(k, Decimal("0"))
+                    / Decimal("100")
+                    for k in ("attendance", "assignments", "midterm", "final")
+                    if provisional_cats.get(k) is not None
+                ),
+                Decimal("0"),
+            )
+            provisional_total = weighted_sum.quantize(Decimal("0.01"))
+
         final_result = await self.db.execute(select(CourseFinalGrade).where(
             CourseFinalGrade.course_id == course_id, CourseFinalGrade.user_id == actor.id,
         ))
@@ -166,12 +206,14 @@ class GradebookPublicationLockService:
             final.official_total_score_10 if final.official_total_score_10 is not None
             else (final.system_total_score_10 if final.system_total_score_10 is not None else final.total_score_10)
         )
-        final_visible = final is not None and computed_total is not None
+        effective_total = computed_total if computed_total is not None else provisional_total
+        is_provisional = True if (final is None or final.is_provisional or computed_total is None) else False
+        final_visible = effective_total is not None
         lock = await self.repo.get_course_lock(course_id)
         is_locked = self.effective_locked(lock)
         message = (
-            "Điểm tổng kết tạm tính đang được cập nhật theo các cột điểm hiện có."
-            if final_visible and final.is_provisional else (
+            "Điểm tổng kết tạm tính đang được cộng dồn theo các cột điểm đã có (các cột chưa có điểm tạm tính 0)."
+            if final_visible and is_provisional else (
                 "Điểm tổng kết sẽ hiển thị khi môn học có cấu trúc và điểm thành phần."
                 if not final_visible else None
             )
@@ -179,8 +221,10 @@ class GradebookPublicationLockService:
         return StudentGradebookResponse(
             course_id=course_id, course_name=course.name, is_locked=is_locked,
             final_grade_visible=final_visible,
-            total_score_10=computed_total if final_visible else None,
-            letter_grade=final.letter_grade if final_visible else None,
+            is_provisional=is_provisional,
+            total_score_10=effective_total,
+            letter_grade=final.letter_grade if (final is not None and not is_provisional) else None,
+            category_summaries=category_summaries,
             columns=columns, hidden_column_count=0, message=message,
         )
 

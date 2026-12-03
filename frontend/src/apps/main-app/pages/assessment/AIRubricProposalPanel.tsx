@@ -27,9 +27,16 @@ interface Props {
   vivaRequired?: boolean;
   vivaStatus?: string | null;
   onOfficialGradeUpdated?: (score: number | null, rubricScores: Record<string, number>) => void;
+  onApplyMemberScores?: (scores: Record<string, string>) => void;
 }
 
-export const AIRubricProposalPanel: React.FC<Props> = ({ submissionId, vivaRequired = false, vivaStatus, onOfficialGradeUpdated }) => {
+export const AIRubricProposalPanel: React.FC<Props> = ({
+  submissionId,
+  vivaRequired = false,
+  vivaStatus,
+  onOfficialGradeUpdated,
+  onApplyMemberScores,
+}) => {
   const [proposal, setProposal] = useState<AIRubricProposal | null>(null);
   const [loading, setLoading] = useState(true);
   const [working, setWorking] = useState(false);
@@ -146,6 +153,46 @@ export const AIRubricProposalPanel: React.FC<Props> = ({ submissionId, vivaRequi
         {proposal.evidence_status === "CONFLICTING" && <div className="flex gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs leading-relaxed text-rose-800"><AlertTriangle className="h-4 w-4 shrink-0" />Có dấu hiệu không nhất quán giữa các nguồn. Đây là cảnh báo cần kiểm tra; không phải kết luận vi phạm.</div>}
         {proposal.evidence_status === "HUMAN_REVIEW" && <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700">Chưa có đủ bài nộp/Viva đã lưu để AI đưa ra đề xuất đáng tin cậy. Hãy mở artifact trong cột Bài nộp và chấm thủ công.</div>}
         {proposal.overall_summary && <p className="rounded-xl bg-slate-50 p-3 text-xs leading-relaxed text-slate-700">{proposal.overall_summary}</p>}
+
+        {proposal.member_proposals && proposal.member_proposals.length > 0 && (
+          <div className="rounded-xl border border-indigo-200 bg-indigo-50/70 p-3.5 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h4 className="text-xs font-bold text-indigo-950">Đề xuất điểm riêng từng thành viên</h4>
+              {onApplyMemberScores && (
+                <MmButton
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => {
+                    const nextMap: Record<string, string> = {};
+                    for (const mp of proposal.member_proposals || []) {
+                      if (mp.suggested_score !== null && mp.suggested_score !== undefined) {
+                        nextMap[String(mp.student_id)] = String(mp.suggested_score);
+                      }
+                    }
+                    onApplyMemberScores(nextMap);
+                    toast.success("Đã điền điểm AI đề xuất vào ô từng thành viên. Bấm Lưu điểm để xác nhận.");
+                  }}
+                >
+                  <Check className="h-3.5 w-3.5" />
+                  Áp dụng cho từng thành viên
+                </MmButton>
+              )}
+            </div>
+            <div className="space-y-2">
+              {proposal.member_proposals.map((mp) => (
+                <div key={mp.student_id} className="rounded-lg border border-indigo-100 bg-white px-3 py-2 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-slate-900">{mp.student_name}</span>
+                    <span className="font-mm-mono font-bold text-indigo-700">
+                      {mp.suggested_score != null ? `${mp.suggested_score} điểm` : "Chấm thủ công"}
+                    </span>
+                  </div>
+                  {mp.rationale && <p className="mt-1 text-[11px] leading-relaxed text-slate-600">{mp.rationale}</p>}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         <div className="space-y-3">
           {proposal.criteria.map((criterion) => <article key={criterion.criterion_id} className="rounded-xl border border-slate-200 p-4">

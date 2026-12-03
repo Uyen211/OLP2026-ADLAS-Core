@@ -10,6 +10,8 @@ import { MmButton } from "../../../components/MmButton";
 interface AssignmentSidebarCardsProps {
   assignment: AssignmentDetail;
   vivaCardVisible: boolean;
+  milestones?: MilestoneResponse[];
+  submissions?: Submission[];
   latestSubmission?: Submission;
   latestSubmissionMilestone?: MilestoneResponse;
   deadlineStatus?: { isPastDue: boolean; text: string } | null;
@@ -19,14 +21,74 @@ interface AssignmentSidebarCardsProps {
 export const AssignmentSidebarCards: React.FC<AssignmentSidebarCardsProps> = ({
   assignment,
   vivaCardVisible,
+  milestones = [],
+  submissions = [],
   latestSubmission,
   latestSubmissionMilestone,
   deadlineStatus,
   onEnterViva,
 }) => {
+  const isMilestoneMode = assignment.submission_schedule_mode === "MILESTONES" && milestones.length > 0;
+  const vivaMilestones = isMilestoneMode
+    ? milestones.filter((m) => m.is_viva_required || assignment.is_viva_required)
+    : [];
+
   return (
     <>
-      {vivaCardVisible && (
+      {vivaCardVisible && isMilestoneMode && vivaMilestones.length > 0 && (
+        <div className="rounded-2xl border border-[#dbeafe] bg-white p-6 shadow-xs space-y-4">
+          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-mm-blue-primary">
+            <ShieldCheck className="h-4 w-4" />
+            <span>Phòng Vấn Đáp Cô Lập</span>
+          </div>
+          <h3 className="font-mm-display text-lg font-bold text-mm-dark">Bảo Vệ Viva Sandbox Theo Giai Đoạn</h3>
+          <div className="space-y-3">
+            {vivaMilestones.map((m) => {
+              const mLatest = submissions.find((s) => s.milestone_id === m.id);
+              const isDone =
+                mLatest &&
+                (mLatest.my_viva_status === "COMPLETED" ||
+                  mLatest.my_viva_status === "EXPIRED" ||
+                  mLatest.status === "VIVA_COMPLETED" ||
+                  mLatest.status === "GRADED");
+              return (
+                <div key={m.id} className="rounded-xl border border-slate-200 bg-[#F5FBFD] p-3.5 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-[#0F2236]">{m.title}</span>
+                    <span className="text-[11px] text-[#4A5F75]">
+                      {m.viva_question_count || assignment.viva_question_count || 3} câu ·{" "}
+                      {m.viva_difficulty || assignment.viva_difficulty || "MEDIUM"}
+                    </span>
+                  </div>
+                  {mLatest ? (
+                    isDone ? (
+                      <div className="flex items-center justify-center gap-2 rounded-full border border-[#a7f3d0] bg-[#ecfdf5] px-3 py-2 text-xs font-semibold text-[#047857]">
+                        <CheckCircle2 className="h-4 w-4" />
+                        <span>Đã hoàn tất Viva ({m.title} · v{mLatest.version})</span>
+                      </div>
+                    ) : (
+                      <MmButton
+                        variant="brand"
+                        size="sm"
+                        fullWidth
+                        onClick={() => onEnterViva(mLatest.id)}
+                        className="rounded-full shadow-sm"
+                      >
+                        <span>Vào Viva — {m.title} (v{mLatest.version})</span>
+                        <ArrowRight className="h-4 w-4 ml-1.5" />
+                      </MmButton>
+                    )
+                  ) : (
+                    <p className="text-[11px] text-[#6b7280]">Chưa nộp bài cho {m.title}.</p>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {vivaCardVisible && !isMilestoneMode && (
         <div className="rounded-2xl border border-[#dbeafe] bg-white p-6 shadow-xs">
           <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-mm-blue-primary">
             <ShieldCheck className="h-4 w-4" />

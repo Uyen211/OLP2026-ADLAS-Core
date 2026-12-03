@@ -164,13 +164,19 @@ class TestMilestones:
             ])
 
     def test_tc_mls_02_invalid_weights_sum_raises_validation_error(self):
-        """TC-MLS-02: Milestone weights not totaling 100% raise ValidationError."""
+        """TC-MLS-02: Partial milestone weights are allowed (per-group cap validated in service), while >100 per milestone fails."""
         now = datetime.now(timezone.utc)
+        payload = MilestonesBatchCreateRequest(
+            milestones=[
+                MilestoneCreateSchema(title="M1", weight_percent=Decimal("20.0"), due_date=now + timedelta(days=7)),
+                MilestoneCreateSchema(title="M2", weight_percent=Decimal("30.0"), due_date=now + timedelta(days=14)),
+            ]
+        )
+        assert len(payload.milestones) == 2
         with pytest.raises(ValidationError):
             MilestonesBatchCreateRequest(
                 milestones=[
-                    MilestoneCreateSchema(title="M1", weight_percent=Decimal("20.0"), due_date=now + timedelta(days=7)),
-                    MilestoneCreateSchema(title="M2", weight_percent=Decimal("30.0"), due_date=now + timedelta(days=14)),
+                    MilestoneCreateSchema(title="M1", weight_percent=Decimal("101.0"), due_date=now + timedelta(days=7)),
                 ]
             )
 

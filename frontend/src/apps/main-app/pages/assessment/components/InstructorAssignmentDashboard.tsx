@@ -3,9 +3,10 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { CheckCircle2, Clock, History, Search, Users } from "lucide-react";
+import { CheckCircle2, Clock, Download, History, Search, Users } from "lucide-react";
 import { assessmentService } from "../../../../../services/assessmentService";
 import { courseService } from "../../../../../services/courseService";
+import { httpDownloadBlob } from "../../../../../services/httpClient";
 import type {
   AssignmentDetail,
   MilestoneResponse,
@@ -28,7 +29,25 @@ export const InstructorAssignmentDashboard: React.FC<Props> = ({ courseId, assig
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<"ALL" | "SUBMITTED" | "MISSING">("ALL");
+  const [milestoneFilter, setMilestoneFilter] = useState<string>("ALL");
   const [historyTarget, setHistoryTarget] = useState<{ label: string; items: SubmissionReviewSummaryItem[] } | null>(null);
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
+
+  const handleDownloadLatestArtifact = async (submissionId: string, version: number) => {
+    setDownloadingId(submissionId);
+    try {
+      const arts = await assessmentService.listSubmissionArtifacts(submissionId);
+      const fileArt = arts.find((a) => a.artifact_type !== "LINK");
+      if (fileArt) {
+        await httpDownloadBlob(
+          assessmentService.getSubmissionArtifactDownloadUrl(submissionId, fileArt.id),
+          fileArt.original_name || `submission-v${version}`
+        );
+      }
+    } finally {
+      setDownloadingId(null);
+    }
+  };
 
   useEffect(() => {
     let active = true;
@@ -88,13 +107,16 @@ export const InstructorAssignmentDashboard: React.FC<Props> = ({ courseId, assig
 
   const entityRows = useMemo(() => {
     const q = query.trim().toLocaleLowerCase();
+    const filteredSubs = milestoneFilter === "ALL"
+      ? submissions
+      : submissions.filter((s) => s.milestone_id === milestoneFilter);
     const list = isGroup
       ? groups.map((g) => {
-          const items = submissions.filter((s) => s.group_id === g.id);
+          const items = filteredSubs.filter((s) => s.group_id === g.id);
           return { id: g.id, name: g.group_name, sub: `${g.members.length} thành viên`, items };
         })
       : roster.map((r) => {
-          const items = submissions.filter((s) => s.user_id === r.user_id);
+          const items = filteredSubs.filter((s) => s.user_id === r.user_id);
           return { id: r.user_id, name: r.full_name, sub: r.user_code || r.email, items };
         });
     return list.filter((row) => {
@@ -139,6 +161,16 @@ export const InstructorAssignmentDashboard: React.FC<Props> = ({ courseId, assig
                   <span>Hạn: {new Date(stat.dueDate).toLocaleDateString("vi-VN")}</span>
                   <span>Đã chấm: {stat.graded} · Trễ: {stat.late}</span>
                 </div>
+                {assignment.submission_schedule_mode === "MILESTONES" && stat.id !== "single" && (
+                  <div className="mt-2.5 border-t border-slate-200 pt-2">
+                    <Link
+                      to={`/courses/${courseId}/assignments/${assignment.id}/speedgrader?milestoneId=${stat.id}`}
+                      className="inline-flex items-center text-[11px] font-bold text-[#0284C7] hover:underline"
+                    >
+                      Chấm giai đoạn này →
+                    </Link>
+                  </div>
+                )}
               </div>
             );
           })}
@@ -161,6 +193,19 @@ export const InstructorAssignmentDashboard: React.FC<Props> = ({ courseId, assig
                 className="rounded-lg border border-slate-300 bg-white py-1.5 pl-8 pr-3 text-xs"
               />
             </label>
+            {assignment.submission_schedule_mode === "MILESTONES" && milestones.length > 0 && (
+              <select
+                aria-label="Lọc theo mốc nộp bài"
+                value={milestoneFilter}
+                onChange={(e) => setMilestoneFilter(e.target.value)}
+                className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+              >
+                <option value="ALL">Tất cả các mốc</option>
+                {milestones.map((m) => (
+                  <option key={m.id} value={m.id}>{m.title}</option>
+                ))}
+              </select>
+            )}
             <select
               aria-label="Lọc trạng thái nộp"
               value={statusFilter}
@@ -265,14 +310,25 @@ export const InstructorAssignmentDashboard: React.FC<Props> = ({ courseId, assig
                   </div>
                   <p className="mt-1 text-slate-500">Nộp lúc: {new Date(sub.submitted_at).toLocaleString("vi-VN")}</p>
                   {sub.git_repo_url && <p className="mt-1 truncate text-blue-700">GitHub: {sub.git_repo_url}</p>}
-                  <div className="mt-2 flex items-center justify-between">
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
                     <span>Điểm: <strong>{sub.teacher_score ?? "Chưa chấm"}</strong></span>
-                    <Link
-                      to={`/courses/${courseId}/assignments/${assignment.id}/speedgrader?submissionId=${sub.id}`}
-                      className="font-semibold text-[#0284C7] hover:underline"
-                    >
-                      Mở trong SpeedGrader →
-                    </Link>
+                    <div className="flex items-center gap-3">
+                      <button
+                        type="button"
+                        disabled={downloadingId === sub.id}
+                        onClick={() => void handleDownloadLatestArtifact(sub.id, sub.version)}
+                        className="inline-flex items-center gap-1 font-semibold text-[#0f4c6e] hover:underline disabled:opacity-50"
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                        <span>{downloadingId === sub.id ? "Đang tải..." : "Tải tệp"}</span>
+                      </button>
+                      <Link
+                        to={`/courses/${courseId}/assignments/${assignment.id}/speedgrader?submissionId=${sub.id}`}
+                        className="font-semibold text-[#0284C7] hover:underline"
+                      >
+                        Mở trong SpeedGrader →
+                      </Link>
+                    </div>
                   </div>
                 </li>
               ))}

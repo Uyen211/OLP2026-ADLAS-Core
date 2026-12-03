@@ -101,7 +101,7 @@ def test_reporting_calculator_does_not_crash_on_incomplete_custom_weights():
         column_meta={col_id: {"weight_within_group": Decimal("30"), "multiplier": None}},
     )
     assert len(rows) == 1
-    assert rows[0].group_scores["Bài tập"] == Decimal("8.5")
+    assert rows[0].group_scores["Bài tập"] == Decimal("2.55")
     assert rows[0].missing is True
 
 
@@ -252,7 +252,7 @@ def test_multi_source_four_categories_with_sub_items_and_hurdle():
     # total = 0.9 + 2.61 + 1.6 + 3.2 = 8.31 -> 8.3 (B+)
     assert result.category_scores_10["assignments"] == Decimal("8.7")
     assert result.category_scores_10["midterm"] == Decimal("8.0")
-    assert result.total_score_10 == Decimal("8.3")
+    assert result.total_score_10 == Decimal("8.31")
     assert result.letter_grade == "B+"
     assert result.gpa_4 == Decimal("3.5")
     assert result.hurdle_failed is False

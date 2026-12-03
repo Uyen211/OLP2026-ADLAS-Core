@@ -4,23 +4,20 @@
  */
 import React, { useCallback, useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
-import { Users } from "lucide-react";
+import { AlertTriangle, Users } from "lucide-react";
 import { courseService } from "../../../../services/courseService";
 import { ApiError } from "../../../../services/httpClient";
 import { useAuthStore } from "../../../../stores/authStore";
 import type {
   CourseDetail,
-  GroupSetResponse,
   RosterItemResponse,
 } from "../../../../types/course";
 import { ConfirmModal } from "../../components/ConfirmModal";
 import { showToast } from "../../components/Toast";
 import { CourseWorkspaceLayout } from "../../layouts/CourseWorkspaceLayout";
 import { AddStudentModal } from "./AddStudentModal";
-import { GroupPartitionModal } from "./GroupPartitionModal";
 import { RosterTableCard } from "./components/RosterTableCard";
 import { JoinCodeAndOpsGrid } from "./components/JoinCodeAndOpsGrid";
-import { CourseGroupsCard } from "./components/CourseGroupsCard";
 export interface StudentRosterPageProps {
   courseIdProp?: string;
   courseProp?: CourseDetail | null;
@@ -46,16 +43,12 @@ export const StudentRosterPage: React.FC<StudentRosterPageProps> = ({
   const [totalStudents, setTotalStudents] = useState(0);
   const [searchQuery, setSearchQuery] = useState("");
   const [loadingRoster, setLoadingRoster] = useState(false);
-  const [groupSets, setGroupSets] = useState<GroupSetResponse[]>([]);
-  const [loadingGroups, setLoadingGroups] = useState(false);
-  const [partitionOpen, setPartitionOpen] = useState(false);
   const [addStudentOpen, setAddStudentOpen] = useState(false);
   const [confirmRegenerate, setConfirmRegenerate] = useState(false);
   const [regenerating, setRegenerating] = useState(false);
   const [togglingEnrollment, setTogglingEnrollment] = useState(false);
   const [removingStudent, setRemovingStudent] = useState<RosterItemResponse | null>(null);
   const [removingLoading, setRemovingLoading] = useState(false);
-  const [joiningGroupId, setJoiningGroupId] = useState<string | null>(null);
   const isInstructor =
     course?.my_role === "INSTRUCTOR" || me?.system_role === "ADMIN";
   const isReadOnly = course?.status === "ARCHIVED" || Boolean(course?.is_template);
@@ -100,26 +93,12 @@ export const StudentRosterPage: React.FC<StudentRosterPageProps> = ({
       setLoadingRoster(false);
     }
   }, [courseId, isInstructor, searchQuery]);
-  const loadGroups = useCallback(async () => {
-    if (!courseId) return;
-    setLoadingGroups(true);
-    try {
-      const sets = await courseService.listGroups(courseId);
-      setGroupSets(sets);
-    } catch {
-    } finally {
-      setLoadingGroups(false);
-    }
-  }, [courseId]);
   useEffect(() => {
     void loadCourseIfNeeded();
   }, [loadCourseIfNeeded]);
   useEffect(() => {
     void loadRoster();
   }, [loadRoster]);
-  useEffect(() => {
-    void loadGroups();
-  }, [loadGroups]);
   const handleCopyCode = async () => {
     if (!joinCode) return;
     try {
@@ -201,35 +180,20 @@ export const StudentRosterPage: React.FC<StudentRosterPageProps> = ({
       setRemovingLoading(false);
     }
   };
-  const handleStudentJoinGroup = async (groupId: string) => {
-    setJoiningGroupId(groupId);
-    try {
-      await courseService.studentJoinGroup(courseId, groupId);
-      showToast("success", "Bạn đã tham gia nhóm thành công!");
-      void loadGroups();
-    } catch (err) {
-      showToast(
-        "error",
-        err instanceof ApiError ? err.message : "Không thể tham gia nhóm này."
-      );
-    } finally {
-      setJoiningGroupId(null);
-    }
-  };
   const content = (
     <div className="space-y-6">
       {/* Top Banner Solar Pop */}
       <div className="relative overflow-hidden rounded-[24px] bg-gradient-to-r from-[#F58B05] via-[#FFC22F] to-[#F58B05] p-6 text-[#1A1000] shadow-lg">
         <div className="relative z-10 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div>
-            <div className="inline-flex items-center gap-1.5 rounded-full bg-white/90 px-3 py-0.5 text-xs font-black text-[#0F2236] shadow-sm mb-2">
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-white/90 px-3 py-0.5 text-xs font-bold text-[#0F2236] shadow-sm mb-2">
               <Users className="h-3.5 w-3.5 text-[#F58B05]" />
-              <span>Ghi Danh &amp; Phân Nhóm Học Tập</span>
+              <span>Ghi Danh Lớp Học</span>
             </div>
-            <h1 className="font-mm-display text-2xl md:text-3xl font-black text-[#1A1000]">
+            <h1 className="font-mm-ui text-2xl md:text-3xl font-extrabold tracking-tight text-[#1A1000]">
               Danh Sách Sinh Viên &amp; Mã Vào Lớp
             </h1>
-            <p className="font-script text-lg md:text-xl font-bold text-[#1A1000] mt-0.5 -rotate-1">
+            <p className="font-mm-ui text-sm md:text-base font-medium text-[#3F2900] mt-1">
               Sinh viên tự nhập mã 6 ký tự để ghi danh và đồng bộ kết quả học vụ
             </p>
           </div>
@@ -240,6 +204,20 @@ export const StudentRosterPage: React.FC<StudentRosterPageProps> = ({
           </div>
         </div>
       </div>
+      {isInstructor && course && course.status === "UNPUBLISHED" && (
+        <div
+          role="alert"
+          className="flex items-start gap-3 rounded-2xl border border-amber-300 bg-amber-50 px-5 py-4 text-sm text-amber-950 shadow-xs"
+        >
+          <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
+          <div>
+            <p className="font-bold">Môn học chưa được xuất bản</p>
+            <p className="mt-0.5 text-xs text-amber-900">
+              Môn học hiện đang ở trạng thái bản nháp. Sinh viên sẽ chưa thể tham gia lớp học bằng mã cho đến khi bạn xuất bản môn học.
+            </p>
+          </div>
+        </div>
+      )}
       {isInstructor && (
         <JoinCodeAndOpsGrid
           courseId={courseId}
@@ -253,7 +231,6 @@ export const StudentRosterPage: React.FC<StudentRosterPageProps> = ({
           onCopyCode={() => void handleCopyCode()}
           onOpenRegenerate={() => setConfirmRegenerate(true)}
           onToggleEnrollment={() => void handleToggleEnrollment()}
-          onOpenPartition={() => setPartitionOpen(true)}
         />
       )}
       {isInstructor && (
@@ -267,28 +244,11 @@ export const StudentRosterPage: React.FC<StudentRosterPageProps> = ({
           onRemoveStudent={setRemovingStudent}
         />
       )}
-      <CourseGroupsCard
-        groupSets={groupSets}
-        loadingGroups={loadingGroups}
-        currentUserId={me?.id}
-        isInstructor={isInstructor}
-        joiningGroupId={joiningGroupId}
-        onJoinGroup={(gid) => void handleStudentJoinGroup(gid)}
-      />
       <AddStudentModal
         open={addStudentOpen}
         courseId={courseId}
         onClose={() => setAddStudentOpen(false)}
         onAdded={() => {
-          void loadRoster();
-        }}
-      />
-      <GroupPartitionModal
-        open={partitionOpen}
-        courseId={courseId}
-        onClose={() => setPartitionOpen(false)}
-        onSaved={() => {
-          void loadGroups();
           void loadRoster();
         }}
       />

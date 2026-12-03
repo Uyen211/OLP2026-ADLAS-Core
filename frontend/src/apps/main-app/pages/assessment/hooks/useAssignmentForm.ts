@@ -19,6 +19,7 @@ import {
   toLocalDatetimeInput,
   validateAssignmentFields,
 } from "./assignmentFormUtils";
+import { getGroupRemainingInfo, validateMilestonesGroupWeights } from "./gradeGroupWeightUtils";
 
 export function useAssignmentForm(
   open: boolean,
@@ -226,87 +227,70 @@ export function useAssignmentForm(
         setBannerError("Vui lòng thêm ít nhất 1 giai đoạn nộp bài (Milestone) hoặc chọn Nộp 1 lần.");
         return;
       }
-      const totalW = milestones.reduce((s, m) => s + (Number(m.weight_percent) || 0), 0);
-      if (Math.abs(totalW - 100) >= 0.01) {
-        setBannerError(`Tổng trọng số các giai đoạn phải bằng 100% (hiện tại: ${totalW}%).`);
+      const weightErr = validateMilestonesGroupWeights(milestones, gradebookGroups, editingAssignment?.id);
+      if (weightErr) {
+        setBannerError(weightErr);
+        return;
+      }
+    } else if (gradeCategory !== "PRACTICE" && weightPercent.trim() !== "") {
+      const w = Number(weightPercent);
+      const excludeIds = editingAssignment?.id ? new Set([editingAssignment.id]) : new Set<string>();
+      const info = getGroupRemainingInfo(gradebookGroups, gradeCategory, excludeIds);
+      const maxAllowed = info ? info.remaining : 100;
+      if (w > maxAllowed + 0.001) {
+        setBannerError(
+          `Nhóm "${info?.groupName || gradeCategory}" chỉ còn trống ${maxAllowed}% nhưng bạn đang nhập ${w}%.`
+        );
         return;
       }
     }
     setSavingMode(shouldPublish ? "publish" : "draft");
     setBannerError(null);
     try {
+      const basePayload = {
+        title: title.trim(),
+        instructions,
+        attachment_url: attachmentUrl.trim() || null,
+        submission_type: submissionType,
+        allowed_extensions: allowedExtensions.trim() || ".zip,.pdf,.docx",
+        max_file_size_mb: clampedSize,
+        max_points: clampedMaxPoints,
+        is_group_assignment: isGroupAssignment,
+        group_formation_mode: groupFormationMode,
+        group_min_size: clampedMinGroup,
+        group_max_size: clampedMaxGroup,
+        group_formation_deadline: toIsoOrNull(groupFormationDeadline),
+        topic_management_mode: topicManagementMode,
+        is_peer_review_required: isPeerReviewRequired,
+        grade_category: submissionScheduleMode === "SINGLE" ? gradeCategory : null,
+        grade_group_id: submissionScheduleMode !== "SINGLE" || gradeCategory === "PRACTICE" ? null : gradeGroupId || null,
+        weight_percent: submissionScheduleMode === "SINGLE" && gradeCategory !== "PRACTICE" && weightPercent.trim() !== "" ? Number(weightPercent) : null,
+        submission_schedule_mode: submissionScheduleMode,
+        is_transfer_task: isTransferTask,
+        available_from: toIsoOrNull(availableFrom),
+        due_date: dueIso,
+        until_date: toIsoOrNull(untilDate),
+        late_penalty_percent: clampedPenalty,
+        is_viva_required: isVivaRequired,
+        viva_question_count: clampedViva,
+        viva_difficulty: vivaDifficulty,
+        ai_policy_level: aiPolicyLevel,
+        max_attempts: parsedAttempts,
+      };
       let saved: AssignmentAuthoringResponse;
       if (editingAssignment) {
-        const updatePayload: AssignmentUpdateRequest = {
-          title: title.trim(),
-          instructions,
-          attachment_url: attachmentUrl.trim() || null,
-          submission_type: submissionType,
-          allowed_extensions: allowedExtensions.trim() || ".zip,.pdf,.docx",
-          max_file_size_mb: clampedSize,
-          max_points: clampedMaxPoints,
-          is_group_assignment: isGroupAssignment,
-          group_formation_mode: groupFormationMode,
-          group_min_size: clampedMinGroup,
-          group_max_size: clampedMaxGroup,
-          group_formation_deadline: toIsoOrNull(groupFormationDeadline),
-          topic_management_mode: topicManagementMode,
-          is_peer_review_required: isPeerReviewRequired,
-          grade_category: submissionScheduleMode === "SINGLE" ? gradeCategory : null,
-          grade_group_id: submissionScheduleMode !== "SINGLE" || gradeCategory === "PRACTICE" ? null : gradeGroupId || null,
-          weight_percent: submissionScheduleMode === "SINGLE" && gradeCategory !== "PRACTICE" && weightPercent.trim() !== "" ? Number(weightPercent) : null,
-          submission_schedule_mode: submissionScheduleMode,
-          is_transfer_task: isTransferTask,
-          available_from: toIsoOrNull(availableFrom),
-          due_date: dueIso,
-          until_date: toIsoOrNull(untilDate),
-          late_penalty_percent: clampedPenalty,
-          is_viva_required: isVivaRequired,
-          viva_question_count: clampedViva,
-          viva_difficulty: vivaDifficulty,
-          ai_policy_level: aiPolicyLevel,
-          max_attempts: parsedAttempts,
-        };
         saved = await assessmentService.updateAssignment(
           editingAssignment.id,
-          updatePayload
+          basePayload as AssignmentUpdateRequest
         );
         if (shouldPublish && !saved.is_published) {
           saved = await assessmentService.publishAssignment(saved.id);
         }
       } else {
-        const createPayload: AssignmentCreateRequest = {
-          title: title.trim(),
-          instructions,
-          attachment_url: attachmentUrl.trim() || null,
-          submission_type: submissionType,
-          allowed_extensions: allowedExtensions.trim() || ".zip,.pdf,.docx",
-          max_file_size_mb: clampedSize,
-          max_points: clampedMaxPoints,
-          is_group_assignment: isGroupAssignment,
-          group_formation_mode: groupFormationMode,
-          group_min_size: clampedMinGroup,
-          group_max_size: clampedMaxGroup,
-          group_formation_deadline: toIsoOrNull(groupFormationDeadline),
-          topic_management_mode: topicManagementMode,
-          is_peer_review_required: isPeerReviewRequired,
-          grade_category: submissionScheduleMode === "SINGLE" ? gradeCategory : null,
-          grade_group_id: submissionScheduleMode !== "SINGLE" || gradeCategory === "PRACTICE" ? null : gradeGroupId || null,
-          weight_percent: submissionScheduleMode === "SINGLE" && gradeCategory !== "PRACTICE" && weightPercent.trim() !== "" ? Number(weightPercent) : null,
-          submission_schedule_mode: submissionScheduleMode,
-          is_transfer_task: isTransferTask,
-          available_from: toIsoOrNull(availableFrom),
-          due_date: dueIso,
-          until_date: toIsoOrNull(untilDate),
-          late_penalty_percent: clampedPenalty,
-          is_viva_required: isVivaRequired,
-          viva_question_count: clampedViva,
-          viva_difficulty: vivaDifficulty,
-          ai_policy_level: aiPolicyLevel,
-          max_attempts: parsedAttempts,
+        saved = await assessmentService.createAssignment(courseId, {
+          ...basePayload,
           publish: shouldPublish,
-        };
-        saved = await assessmentService.createAssignment(courseId, createPayload);
+        } as AssignmentCreateRequest);
       }
       if (submissionScheduleMode === "MILESTONES" && milestones.length > 0) {
         await assessmentService.saveMilestones(saved.id, normalizeMilestonesPayload(milestones, dueIso));
@@ -351,6 +335,7 @@ export function useAssignmentForm(
     vivaDifficulty, setVivaDifficulty, savingMode, titleError, setTitleError,
     instructionsError, setInstructionsError, dueDateError, setDueDateError,
     maxAttemptsError, setMaxAttemptsError, bannerError, setBannerError,
+    editingAssignmentId: editingAssignment?.id ?? null,
     scheduleValidation, isBusy, isAlreadyPublished, handleAttachmentUpload, handleSave,
   };
 }

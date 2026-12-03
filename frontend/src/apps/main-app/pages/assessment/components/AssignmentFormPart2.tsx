@@ -7,12 +7,13 @@ import { MilestoneBuilder } from "./MilestoneBuilder";
 import type { SubmissionType } from "../../../../../types/assessment";
 import { FormField, mmInputClass } from "../../../components/FormField";
 import { SUBMISSION_TYPE_OPTIONS } from "../hooks/assignmentFormUtils";
+import { getGroupRemainingInfo } from "../hooks/gradeGroupWeightUtils";
 import type { AssignmentFormState } from "../hooks/useAssignmentForm";
 
 export const AssignmentFormPart2: React.FC<{ form: AssignmentFormState }> = ({ form }) => {
   const {
     submissionType, setSubmissionType, gradeCategory, setGradeCategory, setGradeGroupId,
-    weightPercent, setWeightPercent, gradebookGroups,
+    weightPercent, setWeightPercent, gradebookGroups, editingAssignmentId,
     isGroupAssignment, setIsGroupAssignment, groupFormationMode, setGroupFormationMode,
     groupMinSize, setGroupMinSize, groupMaxSize, setGroupMaxSize,
     groupFormationDeadline, setGroupFormationDeadline, topicManagementMode, setTopicManagementMode,
@@ -23,6 +24,8 @@ export const AssignmentFormPart2: React.FC<{ form: AssignmentFormState }> = ({ f
 
   const targetScope = gradeCategory === "MIDTERM" ? "midterm" : gradeCategory === "FINAL" ? "final" : "assignments";
   const matchingGroup = gradebookGroups.find((g) => g.category_scope === targetScope && g.is_active);
+  const excludeIds = editingAssignmentId ? new Set([editingAssignmentId]) : new Set<string>();
+  const singleGroupInfo = getGroupRemainingInfo(gradebookGroups, gradeCategory, excludeIds);
 
   return (
     <>
@@ -101,8 +104,8 @@ export const AssignmentFormPart2: React.FC<{ form: AssignmentFormState }> = ({ f
                   label="Trọng số trong nhóm (%)"
                   htmlFor="assignment-weight-percent"
                   helper={
-                    matchingGroup
-                      ? `Nhóm "${matchingGroup.group_name}" còn ${matchingGroup.remaining_percent.toFixed(0)}% chưa phân bổ`
+                    singleGroupInfo
+                      ? `Nhóm "${singleGroupInfo.groupName}" đã dùng ${singleGroupInfo.usedByOthers}% · còn trống ${singleGroupInfo.remaining}% có thể điền`
                       : "Để trống để chia đều theo nhóm điểm"
                   }
                 >
@@ -331,7 +334,12 @@ export const AssignmentFormPart2: React.FC<{ form: AssignmentFormState }> = ({ f
           </div>
 
           {submissionScheduleMode === "MILESTONES" && (
-            <MilestoneBuilder milestones={milestones} onChange={setMilestones} />
+            <MilestoneBuilder
+              milestones={milestones}
+              onChange={setMilestones}
+              gradebookGroups={gradebookGroups}
+              editingAssignmentId={editingAssignmentId}
+            />
           )}
         </div>
       </section>

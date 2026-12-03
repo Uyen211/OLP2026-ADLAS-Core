@@ -163,8 +163,14 @@ async def get_student_dashboard(
             if entry.get("criterion_id")
         }
     )
-    mappings = await read_source(db, lambda s, _c, _u: load_criterion_mappings(s, criterion_ids), course_id, student_id)
-    assessment_signals = await read_source(db, read_student_radar_assessment_signals, course_id, student_id)
+    try:
+        mappings = await read_source(db, lambda s, _c, _u: load_criterion_mappings(s, criterion_ids), course_id, student_id)
+    except Exception:
+        mappings = {}
+    try:
+        assessment_signals = await read_source(db, read_student_radar_assessment_signals, course_id, student_id)
+    except Exception:
+        assessment_signals = None
     mat_count = dashboard.progress.materials
     material_pct = (mat_count.completed * 100.0 / mat_count.total) if mat_count and mat_count.total > 0 else None
 
@@ -186,12 +192,15 @@ async def get_student_dashboard(
         )
         for g in published_grades
     ]
-    dashboard.radar = compute_radar_axes_with_fallback(
-        published_grades,
-        mappings or {},
-        material_pct=material_pct,
-        assessment_signals=assessment_signals,
-    )
+    try:
+        dashboard.radar = compute_radar_axes_with_fallback(
+            published_grades,
+            mappings or {},
+            material_pct=material_pct,
+            assessment_signals=assessment_signals,
+        )
+    except Exception:
+        dashboard.radar = compute_radar_axes_with_fallback([], {}, material_pct=material_pct)
     return dashboard
 
 

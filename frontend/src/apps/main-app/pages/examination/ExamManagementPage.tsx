@@ -191,19 +191,19 @@ export const ExamManagementPage: React.FC = () => {
                         </div>
 
                         <div className="flex flex-wrap items-center gap-2.5">
-                          {savedSubId && (
-                            <MmButton
-                              variant="secondary"
-                              onClick={() =>
-                                navigate(
-                                  `/courses/${course.id}/exams/${quiz.id}/result?submissionId=${savedSubId}`
-                                )
-                              }
-                            >
-                              <Award className="h-4 w-4" />
-                              <span>Xem kết quả</span>
-                            </MmButton>
-                          )}
+                          <MmButton
+                            variant="secondary"
+                            onClick={() =>
+                              navigate(
+                                savedSubId
+                                  ? `/courses/${course.id}/exams/${quiz.id}/result?submissionId=${savedSubId}`
+                                  : `/courses/${course.id}/exams/${quiz.id}/result`
+                              )
+                            }
+                          >
+                            <Award className="h-4 w-4" />
+                            <span>Xem kết quả</span>
+                          </MmButton>
                           <MmButton
                             variant="brand"
                             onClick={() =>

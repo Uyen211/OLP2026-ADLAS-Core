@@ -51,7 +51,10 @@ from app.modules.identity.service import register_course_roles_provider
 # Wire cross-context callback so identity JWT & /me populate contextual course_roles
 register_course_roles_provider(provide_course_roles_for_identity)
 
+from app.modules.course.announcement_router import announcement_router
+
 router = APIRouter(prefix="/api/v1/courses", tags=["Course & Roster Management"])
+router.include_router(announcement_router)
 
 from app.modules.course.routers.lo_router import router as lo_router
 from app.modules.course.routers.roster_group_router import router as roster_group_router

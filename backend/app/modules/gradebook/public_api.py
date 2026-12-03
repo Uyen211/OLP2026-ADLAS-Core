@@ -87,44 +87,48 @@ class GradebookPublicService:
         if source_type not in {"ASSIGNMENT", "EXAMINATION"}:
             raise ValueError("Only assignment and examination sources can use this contract.")
         if weight_within_group is not None and weight_within_group > 0 and group.distribution_mode == "EQUAL":
-            other_cols = (await self.db.execute(
-                select(GradebookColumn).where(
-                    GradebookColumn.group_id == group_id,
-                    GradebookColumn.is_active.is_(True),
-                    GradebookColumn.item_id != item_id,
-                )
-            )).scalars().all()
-            if all(c.weight_within_group is not None and c.weight_within_group > 0 for c in other_cols):
-                group.distribution_mode = "CUSTOM"
-                group.version += 1
-                await self.db.flush()
+            group.distribution_mode = "CUSTOM"
+            group.version += 1
+            await self.db.flush()
         source_multiplier = multiplier if group.distribution_mode == "MULTIPLIER" else None
-        changed = or_(
-            GradebookColumn.title.is_distinct_from(title[:150]), GradebookColumn.max_points.is_distinct_from(max_points),
-            GradebookColumn.is_active.is_(False), GradebookColumn.multiplier.is_distinct_from(source_multiplier),
-            GradebookColumn.weight_within_group.is_distinct_from(weight_within_group) if weight_within_group is not None else False,
-        )
         current_column = (await self.db.execute(select(GradebookColumn).where(
             GradebookColumn.course_id == course_id, GradebookColumn.item_type == source_type, GradebookColumn.item_id == item_id,
         ))).scalar_one_or_none()
+        effective_weight = (
+            current_column.weight_within_group
+            if weight_within_group is None and current_column is not None and current_column.weight_within_group is not None and group.distribution_mode == "CUSTOM"
+            else weight_within_group
+        )
+        changed = or_(
+            GradebookColumn.group_id.is_distinct_from(group_id),
+            GradebookColumn.title.is_distinct_from(title[:150]), GradebookColumn.max_points.is_distinct_from(max_points),
+            GradebookColumn.is_active.is_(False), GradebookColumn.multiplier.is_distinct_from(source_multiplier),
+            GradebookColumn.weight_within_group.is_distinct_from(effective_weight),
+        )
         structure_changed = (
             current_column is None or current_column.group_id != group_id or current_column.title != title[:150]
             or Decimal(str(current_column.max_points)) != max_points or not current_column.is_active
             or current_column.multiplier != source_multiplier
-            or (weight_within_group is not None and current_column.weight_within_group != weight_within_group)
+            or current_column.weight_within_group != effective_weight
         )
         stmt = pg_insert(GradebookColumn).values(
             course_id=course_id, group_id=group_id, item_type=source_type, item_id=item_id, title=title[:150],
-            max_points=max_points, weight_within_group=weight_within_group, multiplier=source_multiplier, is_muted=False, is_active=True, version=1,
+            max_points=max_points, weight_within_group=effective_weight, multiplier=source_multiplier, is_muted=False, is_active=True, version=1,
         )
-        set_values = {"title": stmt.excluded.title, "max_points": stmt.excluded.max_points, "multiplier": stmt.excluded.multiplier, "is_active": True, "version": GradebookColumn.version + 1}
-        if weight_within_group is not None:
-            set_values["weight_within_group"] = stmt.excluded.weight_within_group
+        set_values = {
+            "group_id": stmt.excluded.group_id,
+            "title": stmt.excluded.title,
+            "max_points": stmt.excluded.max_points,
+            "weight_within_group": stmt.excluded.weight_within_group,
+            "multiplier": stmt.excluded.multiplier,
+            "is_active": True,
+            "version": GradebookColumn.version + 1,
+        }
         stmt = stmt.on_conflict_do_update(
             index_elements=[GradebookColumn.course_id, GradebookColumn.item_type, GradebookColumn.item_id],
             index_where=text("item_id IS NOT NULL AND item_type IN ('ASSIGNMENT', 'EXAMINATION')"),
             set_=set_values,
-            where=and_(GradebookColumn.group_id == stmt.excluded.group_id, changed),
+            where=changed,
         ).returning(GradebookColumn)
         result = await self.db.execute(stmt.execution_options(populate_existing=True))
         column = result.scalar_one_or_none()
@@ -135,8 +139,8 @@ class GradebookPublicService:
                 GradebookColumn.item_id == item_id,
             ))
             column = existing_result.scalar_one_or_none()
-            if column is None or column.group_id != group_id:
-                raise ValueError("A source item cannot be moved to another grade group after registration.")
+            if column is None:
+                raise ValueError("Failed to register or load gradebook source column.")
         if structure_changed:
             bump = pg_insert(CourseGradebookVersion).values(course_id=course_id, structure_version=2)
             bump = bump.on_conflict_do_update(
@@ -151,6 +155,37 @@ class GradebookPublicService:
                 final.is_provisional = True
         await self.db.flush()
         return column
+
+    async def deactivate_source_columns(
+        self, *, course_id: uuid.UUID, item_type: str, item_ids: list[uuid.UUID]
+    ) -> None:
+        """Deactivate obsolete source columns (e.g. removed milestones or mode switch)."""
+        if not item_ids:
+            return
+        await self._assert_unlocked(course_id)
+        source_type = item_type.upper()
+        cols = (
+            await self.db.execute(
+                select(GradebookColumn).where(
+                    GradebookColumn.course_id == course_id,
+                    GradebookColumn.item_type == source_type,
+                    GradebookColumn.item_id.in_(item_ids),
+                    GradebookColumn.is_active.is_(True),
+                )
+            )
+        ).scalars().all()
+        if not cols:
+            return
+        for col in cols:
+            col.is_active = False
+            col.version += 1
+        bump = pg_insert(CourseGradebookVersion).values(course_id=course_id, structure_version=2)
+        bump = bump.on_conflict_do_update(
+            index_elements=[CourseGradebookVersion.course_id],
+            set_={"structure_version": CourseGradebookVersion.structure_version + 1},
+        )
+        await self.db.execute(bump)
+        await self.db.flush()
 
     async def upsert_published_score(
         self, *, course_id: uuid.UUID, column_id: uuid.UUID, user_id: uuid.UUID,

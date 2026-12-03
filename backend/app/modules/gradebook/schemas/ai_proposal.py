@@ -23,6 +23,13 @@ class CriterionProposal(BaseModel):
     final_score: Optional[Decimal] = None
 
 
+class MemberScoreProposal(BaseModel):
+    student_id: uuid.UUID
+    student_name: str
+    suggested_score: Optional[Decimal] = None
+    rationale: str = ""
+
+
 class AIGradingProposalResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: uuid.UUID
@@ -31,6 +38,7 @@ class AIGradingProposalResponse(BaseModel):
     status: str
     overall_summary: Optional[str]
     criteria: List[CriterionProposal]
+    member_proposals: List[MemberScoreProposal] = Field(default_factory=list)
     version: int
     base_grade_version: int
     prompt_version: str

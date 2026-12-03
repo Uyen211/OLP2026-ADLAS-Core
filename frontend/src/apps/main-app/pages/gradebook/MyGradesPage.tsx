@@ -101,11 +101,28 @@ export const MyGradesPage: React.FC = () => {
                   </strong>
                   <span className="text-xs font-semibold text-[#4A5F75]">
                     {data.final_grade_visible
-                      ? data.letter_grade ?? "Đã tính"
+                      ? data.is_provisional
+                        ? "Tạm tính"
+                        : data.letter_grade ?? "Đã tính"
                       : "Chưa công bố"}
                   </span>
                 </div>
               </Card>
+
+              {data.category_summaries && data.category_summaries.length > 0 && (
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  {data.category_summaries.map((cat) => (
+                    <Card key={cat.category_key} className="space-y-1">
+                      <p className="text-xs font-semibold text-[#4A5F75]">
+                        {cat.label} ({cat.weight_percent}%)
+                      </p>
+                      <p className="font-display text-2xl font-bold tabular-nums text-[#0F2236]">
+                        {cat.score_10 != null ? formatFixedScore(cat.score_10, 1) : "—"}
+                      </p>
+                    </Card>
+                  ))}
+                </div>
+              )}
 
               <Card padding="none" className="overflow-hidden">
                 <div className="px-5 py-4 border-b border-[rgba(15,34,54,0.1)] bg-[#EAF6FA]">

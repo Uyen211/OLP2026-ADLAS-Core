@@ -164,6 +164,7 @@ class QuizConfigServiceMixin(QuizDrawHelperMixin):
         if selected_questions:
             snapshots = build_quiz_question_snapshots(selected_questions, quiz.id)
             await self.repo.bulk_create_quiz_questions(snapshots)
+        await self.db.commit()
 
         has_essay = any(qq.question_type == QuestionType.ESSAY.value for qq in snapshots)
         g_cat, g_weight = await resolve_quiz_grade_meta(self.db, quiz)

@@ -121,6 +121,27 @@ async def record_attempt_violation(
     )
 
 
+@router.get("/quizzes/{quiz_id}/my-latest-result", response_model=AttemptResultResponse)
+async def get_my_latest_quiz_result(
+    quiz_id: uuid.UUID,
+    current: CurrentUser = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> AttemptResultResponse:
+    from fastapi import HTTPException
+    from sqlalchemy import desc, select
+    from app.modules.examination.models import QuizSubmission
+
+    sub = await db.scalar(
+        select(QuizSubmission)
+        .where(QuizSubmission.quiz_id == quiz_id, QuizSubmission.user_id == current.user.id)
+        .order_by(desc(QuizSubmission.attempt_number), desc(QuizSubmission.submitted_at))
+        .limit(1)
+    )
+    if sub is None:
+        raise HTTPException(status_code=404, detail="Bạn chưa thực hiện bài kiểm tra này.")
+    return await ExaminationService(db).get_attempt_result(submission_id=sub.id, actor=current.user)
+
+
 @router.get("/ai-lock-status")
 async def get_ai_lock_status(
     response: Response,
