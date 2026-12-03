@@ -3,8 +3,8 @@
 -- SPDX-License-Identifier: MIT
 -- @data-license CC-BY-4.0 (seed/sample data) | Schema: MIT
 -- @version   1.0.0
--- @author    ADLAS Team (Thuy Loi University - OLP 2026)
--- @copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
+-- @author    TLU-TNU (Thuy Loi University - OLP 2026)
+-- @copyright (c) 2026 TLU-TNU - OLP 2026 Open Source Software Track
 -- @license   MIT License (see LICENSE file in root directory)
 -- @see       https://github.com/Uyen211/OLP2026-ADLAS-Core
 -- This software is open-source under the MIT License for unrestricted educational reuse.
@@ -34,7 +34,7 @@ CREATE TABLE IF NOT EXISTS learning.student_checkpoint_attempts (
 CREATE INDEX IF NOT EXISTS idx_student_checkpoint_user
     ON learning.student_checkpoint_attempts(user_id, checkpoint_id);
 
--- Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
+-- Copyright (c) 2026 TLU-TNU - OLP 2026 Open Source Software Track
 -- SPDX-License-Identifier: MIT
 
 -- ============================================================================
@@ -55,7 +55,7 @@ ALTER TABLE learning.material_checkpoints
     ALTER COLUMN expected_concept DROP NOT NULL;
 
 
--- Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
+-- Copyright (c) 2026 TLU-TNU - OLP 2026 Open Source Software Track
 -- SPDX-License-Identifier: MIT
 
 BEGIN;
@@ -155,7 +155,7 @@ CREATE TABLE IF NOT EXISTS learning.socratic_turns (
 
 COMMIT;
 
--- Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
+-- Copyright (c) 2026 TLU-TNU - OLP 2026 Open Source Software Track
 -- SPDX-License-Identifier: MIT
 
 ALTER TABLE examination.quiz_submissions ADD COLUMN IF NOT EXISTS tutor_security_mode text;

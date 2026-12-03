@@ -1,7 +1,7 @@
 <!--
 ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 SPDX-License-Identifier: MIT
-@copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
+@copyright (c) 2026 TLU-TNU - OLP 2026 Open Source Software Track
 -->
 
 # Third-Party Open-Source Software, Data & Font Notices

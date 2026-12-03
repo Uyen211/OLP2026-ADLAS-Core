@@ -11,7 +11,7 @@ FOR A PARTICULAR PURPOSE. See the MIT License for more details.
 You should have received a copy of the MIT License along with this program 
 as the file LICENSE; if not, please see https://opensource.org/licenses/MIT.
 
-ADLAS is a trademark of ADLAS Team (Thuy Loi University).
+ADLAS is a trademark of TLU-TNU (Thuy Loi University).
 
 ADLAS includes works under other copyright notices and distributed 
 according to the terms of the MIT License or compatible licenses, including:

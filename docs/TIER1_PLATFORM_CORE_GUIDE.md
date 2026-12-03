@@ -1,4 +1,4 @@
-# Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
+# Copyright (c) 2026 TLU-TNU - OLP 2026 Open Source Software Track
 # SPDX-License-Identifier: MIT
 
 # TIER 1 PLATFORM CORE INTEGRATION & HANDOVER GUIDE

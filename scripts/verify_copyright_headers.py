@@ -3,8 +3,8 @@
 #
 # SPDX-License-Identifier: MIT
 # @version   1.0.0
-# @author    ADLAS Team (Thuy Loi University - OLP 2026)
-# @copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
+# @author    TLU-TNU (Thuy Loi University - OLP 2026)
+# @copyright (c) 2026 TLU-TNU - OLP 2026 Open Source Software Track
 # @license   MIT License (see LICENSE file in root directory)
 # @see       https://github.com/Uyen211/OLP2026-ADLAS-Core
 # This software is open-source under the MIT License for unrestricted educational reuse.
@@ -42,8 +42,8 @@ COMMON_LINES = [
     "Core Architecture: DX-OS Open-Core | Framework: EBAF",
     "SPDX-License-Identifier: MIT",
     "@version   1.0.0",
-    "@author    ADLAS Team (Thuy Loi University - OLP 2026)",
-    "@copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track",
+    "@author    TLU-TNU (Thuy Loi University - OLP 2026)",
+    "@copyright (c) 2026 TLU-TNU - OLP 2026 Open Source Software Track",
     "@license   MIT License (see LICENSE file in root directory)",
     "@see       https://github.com/Uyen211/OLP2026-ADLAS-Core",
     "This software is open-source under the MIT License for unrestricted educational reuse.",
@@ -156,7 +156,7 @@ def check_file(path: Path) -> bool:
         return False
     return (
         "SPDX-License-Identifier: MIT" in head
-        and "@copyright (c) 2026 ADLAS Team" in head
+        and "@copyright (c) 2026 TLU-TNU" in head
         and "https://github.com/Uyen211/OLP2026-ADLAS-Core" in head
     )
 

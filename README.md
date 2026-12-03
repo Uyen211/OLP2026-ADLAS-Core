@@ -357,5 +357,5 @@ This project is licensed under the **MIT License** — see the [LICENSE](./LICEN
 
 ## Authors
 
-- **ADLAS Team** (Thuy Loi University) –  `Nguyễn Hà Phương Uyên`, `Lê Đức Nguyên`,`Nguyễn Thị Phương Thảo`
+- **TLU-TNU** (Thuy Loi University) –  `Nguyễn Hà Phương Uyên`, `Lê Đức Nguyên`,`Nguyễn Thị Phương Thảo`
   Repository: [https://github.com/Uyen211/OLP2026-ADLAS-Core](https://github.com/Uyen211/OLP2026-ADLAS-Core)
