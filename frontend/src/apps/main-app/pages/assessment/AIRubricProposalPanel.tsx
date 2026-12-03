@@ -76,6 +76,22 @@ export const AIRubricProposalPanel: React.FC<Props> = ({
     } finally { setWorking(false); }
   };
 
+  const applySuggestedMembers = useCallback(
+    (sourceProposal: AIRubricProposal | null) => {
+      if (!onApplyMemberScores || !sourceProposal?.member_proposals?.length) return false;
+      const nextMap: Record<string, string> = {};
+      for (const mp of sourceProposal.member_proposals) {
+        if (mp.suggested_score !== null && mp.suggested_score !== undefined) {
+          nextMap[String(mp.student_id)] = String(mp.suggested_score);
+        }
+      }
+      if (Object.keys(nextMap).length === 0) return false;
+      onApplyMemberScores(nextMap);
+      return true;
+    },
+    [onApplyMemberScores],
+  );
+
   const decide = async (criterionId:string, action:"accept"|"reject", score?:number) => {
     if (!proposal) return;
     try {
@@ -86,10 +102,13 @@ export const AIRubricProposalPanel: React.FC<Props> = ({
       });
       setProposal(result.proposal);
       setPreview(null);
-      if (action === "accept") onOfficialGradeUpdated?.(
-        result.official_score,
-        Object.fromEntries(result.proposal.criteria.filter((item) => ["ACCEPTED", "EDITED"].includes(item.action) && item.final_score !== null).map((item) => [item.criterion_id, Number(item.final_score)])),
-      );
+      if (action === "accept") {
+        onOfficialGradeUpdated?.(
+          result.official_score,
+          Object.fromEntries(result.proposal.criteria.filter((item) => ["ACCEPTED", "EDITED"].includes(item.action) && item.final_score !== null).map((item) => [item.criterion_id, Number(item.final_score)])),
+        );
+        applySuggestedMembers(result.proposal);
+      }
       toast.success(action === "reject" ? "Đã bỏ đề xuất tiêu chí." : `Đã cập nhật điểm sổ điểm: ${result.official_score ?? "—"}.`);
     } catch (error: any) {
       toast.error(resolveErrorMessage(error?.code, error?.message || "Không thể cập nhật tiêu chí."));
@@ -117,6 +136,7 @@ export const AIRubricProposalPanel: React.FC<Props> = ({
         result.official_score,
         Object.fromEntries(result.proposal.criteria.filter((item) => ["ACCEPTED", "EDITED"].includes(item.action) && item.final_score !== null).map((item) => [item.criterion_id, Number(item.final_score)])),
       );
+      applySuggestedMembers(result.proposal);
       toast.success(`Đã lưu điểm do giảng viên xác nhận: ${result.official_score ?? "—"}.`);
     } catch (error: any) {
       toast.error(resolveErrorMessage(error?.code, error?.message || "Không thể chấp nhận đề xuất."));
@@ -165,20 +185,15 @@ export const AIRubricProposalPanel: React.FC<Props> = ({
         {proposal.member_proposals && proposal.member_proposals.length > 0 && (
           <div className="rounded-xl border border-indigo-200 bg-indigo-50/70 p-3.5 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h4 className="text-xs font-bold text-indigo-950">Đề xuất điểm riêng từng thành viên</h4>
+              <h4 className="text-xs font-bold text-indigo-950">Đề xuất điểm riêng từng thành viên (80% cá nhân + 20% Chuẩn đầu ra)</h4>
               {onApplyMemberScores && (
                 <MmButton
                   size="sm"
                   variant="secondary"
                   onClick={() => {
-                    const nextMap: Record<string, string> = {};
-                    for (const mp of proposal.member_proposals || []) {
-                      if (mp.suggested_score !== null && mp.suggested_score !== undefined) {
-                        nextMap[String(mp.student_id)] = String(mp.suggested_score);
-                      }
+                    if (applySuggestedMembers(proposal)) {
+                      toast.success("Đã điền điểm AI đề xuất (80% cá nhân + 20% CĐR) vào ô từng thành viên. Bấm Lưu điểm để xác nhận.");
                     }
-                    onApplyMemberScores(nextMap);
-                    toast.success("Đã điền điểm AI đề xuất vào ô từng thành viên. Bấm Lưu điểm để xác nhận.");
                   }}
                 >
                   <Check className="h-3.5 w-3.5" />

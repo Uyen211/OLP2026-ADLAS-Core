@@ -62,10 +62,11 @@ class AIGradeApplyService:
         return result.scalar_one_or_none()
 
     def _assert_proposal_fresh(self, row: AIGradingSuggestion, context: Any) -> None:
-        if row.submission_version != context.submission_version or (
-            context.rubric is None or row.rubric_version != context.rubric.version
-        ):
-            raise self.proposal_svc.error(409, "E-AIGRADE-STALE", "Bài nộp hoặc rubric đã đổi phiên bản; hãy tạo đề xuất mới.")
+        if row.submission_version != context.submission_version:
+            raise self.proposal_svc.error(409, "E-AIGRADE-STALE", "Bài nộp đã đổi phiên bản; hãy tạo đề xuất mới.")
+        if row.rubric_version is not None:
+            if context.rubric is None or row.rubric_version != context.rubric.version:
+                raise self.proposal_svc.error(409, "E-AIGRADE-STALE", "Bài nộp hoặc rubric đã đổi phiên bản; hãy tạo đề xuất mới.")
 
     async def decide(
         self, submission_id: uuid.UUID, criterion_id: uuid.UUID, action: str,
@@ -131,7 +132,9 @@ class AIGradeApplyService:
         if not count:
             raise self.proposal_svc.error(409, "E-AIGRADE-NO-EVIDENCE", "Không có tiêu chí nào đủ nguồn bài nộp/Viva và lý do để áp dụng.")
         rubric_total = sum((Decimal(str(value)) for value in rubric_scores.values()), Decimal("0"))
-        max_total = context.rubric.total_points if context.rubric else Decimal("0")
+        max_total = context.rubric.total_points if context.rubric else sum(
+            (Decimal(str(item["max_points"])) for item in criteria), Decimal("0")
+        )
         scaled_score = (rubric_total / max_total * Decimal(str(column.max_points))) if max_total else Decimal("0")
         scaled_score = max(Decimal("0"), min(Decimal(str(column.max_points)), scaled_score))
         score = max(Decimal("0"), scaled_score - context.late_penalty).quantize(Decimal("0.01"))
@@ -205,7 +208,9 @@ class AIGradeApplyService:
             if item.get("final_score") is not None and item.get("action") in {"ACCEPTED", "EDITED"}:
                 rubric_scores[item["criterion_id"]] = float(item["final_score"])
         raw_total = sum((Decimal(str(value)) for value in rubric_scores.values()), Decimal("0"))
-        rubric_total = context.rubric.total_points if context.rubric else Decimal("0")
+        rubric_total = context.rubric.total_points if context.rubric else sum(
+            (Decimal(str(item["max_points"])) for item in criteria), Decimal("0")
+        )
         raw_total = max(Decimal("0"), min(rubric_total, raw_total))
         official = (raw_total / rubric_total * Decimal(str(column.max_points))) if rubric_total else Decimal("0")
         official = max(Decimal("0"), min(Decimal(str(column.max_points)), official - context.late_penalty)).quantize(Decimal("0.01"))

@@ -264,7 +264,12 @@ class AIProposalService:
         if not isinstance(raw, dict) or not isinstance(raw.get("criteria"), list):
             raw = None
         proposals = self._build_criterion_proposals(active_criteria, sources, raw)
-        member_proposals = self._build_member_proposals(group_members_payload, raw, Decimal(str(assignment_row.max_points if assignment_row and assignment_row.max_points else "10.0")))
+        member_proposals = self._build_member_proposals(
+            group_members_payload,
+            raw,
+            Decimal(str(assignment_row.max_points if assignment_row and assignment_row.max_points else "10.0")),
+            proposals=proposals,
+        )
         valid_count = sum(1 for item in proposals if item["suggested_score"] is not None)
         evidence_status = self._resolve_evidence_status(raw, sources, valid_count, len(active_criteria))
         row = AIGradingSuggestion(
@@ -331,9 +336,18 @@ class AIProposalService:
         group_members: List[Dict[str, str]],
         raw: Optional[Dict[str, Any]],
         max_points: Decimal,
+        proposals: Optional[List[Dict[str, Any]]] = None,
     ) -> List[Dict[str, Any]]:
         if not group_members or not raw or not isinstance(raw.get("member_proposals"), list):
             return []
+        lo_scores = [
+            Decimal(str(item["suggested_score"]))
+            for item in (proposals or [])
+            if item.get("suggested_score") is not None
+        ]
+        lo_total: Optional[Decimal] = None
+        if lo_scores:
+            lo_total = min(max_points, sum(lo_scores, Decimal("0"))).quantize(Decimal("0.01"))
         by_id = {
             str(item.get("student_id")): item
             for item in raw["member_proposals"]
@@ -344,17 +358,27 @@ class AIProposalService:
             sid = m["student_id"]
             item = by_id.get(sid, {})
             score = None
+            raw_rationale = str(item.get("rationale") or "").strip()
             try:
                 candidate = Decimal(str(item.get("suggested_score")))
                 if candidate.is_finite() and 0 <= candidate <= max_points:
-                    score = candidate.quantize(Decimal("0.01"))
+                    raw_member = candidate.quantize(Decimal("0.01"))
+                    if lo_total is not None:
+                        score = min(
+                            max_points,
+                            (raw_member * Decimal("0.80") + lo_total * Decimal("0.20")).quantize(Decimal("0.01")),
+                        )
+                        prefix = f"[80% cá nhân: {raw_member} + 20% CĐR: {lo_total} = {score}] "
+                        raw_rationale = f"{prefix}{raw_rationale}" if raw_rationale else prefix.strip()
+                    else:
+                        score = raw_member
             except (InvalidOperation, TypeError, ValueError):
                 pass
             result.append({
                 "student_id": sid,
                 "student_name": m["student_name"],
                 "suggested_score": None if score is None else str(score),
-                "rationale": str(item.get("rationale") or "").strip()[:1000],
+                "rationale": raw_rationale[:1000],
             })
         return result
 
