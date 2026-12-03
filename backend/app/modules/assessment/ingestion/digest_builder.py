@@ -1,9 +1,18 @@
-# Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
+# ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+# Core Architecture: DX-OS Open-Core | Framework: EBAF
+#
 # SPDX-License-Identifier: MIT
+# @version   1.0.0
+# @author    TLU-TNU (Thuy Loi University - OLP 2026)
+# @copyright (c) 2026 TLU-TNU - OLP 2026 Open Source Software Track
+# @license   MIT License (see LICENSE file in root directory)
+# @see       https://github.com/Uyen211/OLP2026-ADLAS-Core
+# This software is open-source under the MIT License for unrestricted educational reuse.
 
 """Universal Submission Digest Builder uniting Repomix AST Code Packing and Gemini 2-Call Summarization."""
 
 import logging
+from app.core.config import settings
 import os
 import shutil
 import tarfile
@@ -16,7 +25,7 @@ from app.modules.assessment.ingestion.document_summarizer import DocumentSummari
 from app.modules.assessment.ingestion.repomix_client import RepomixClient
 
 logger = logging.getLogger(__name__)
-SHARED_EXTRACT_ROOT = "/app/uploads/tmp_extract"
+SHARED_EXTRACT_ROOT = os.path.join(settings.UPLOAD_DIR, "tmp_extract")
 MAX_UNCOMPRESSED_BYTES = 100 * 1024 * 1024  # 100MB safety limit
 
 

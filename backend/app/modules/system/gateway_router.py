@@ -1,5 +1,13 @@
-# Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
+# ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+# Core Architecture: DX-OS Open-Core | Framework: EBAF
+#
 # SPDX-License-Identifier: MIT
+# @version   1.0.0
+# @author    TLU-TNU (Thuy Loi University - OLP 2026)
+# @copyright (c) 2026 TLU-TNU - OLP 2026 Open Source Software Track
+# @license   MIT License (see LICENSE file in root directory)
+# @see       https://github.com/Uyen211/OLP2026-ADLAS-Core
+# This software is open-source under the MIT License for unrestricted educational reuse.
 
 from typing import List
 import ipaddress
@@ -122,5 +130,3 @@ async def add_ip_whitelist(payload: dict, db: AsyncSession = Depends(get_db), ad
 async def remove_ip_whitelist(cidr: str, db: AsyncSession = Depends(get_db), admin: User = Depends(get_current_admin)):
     await db.execute(text("DELETE FROM system.gateway_ip_whitelist WHERE cidr=:cidr"), {"cidr": cidr})
     await db.commit()
-
-

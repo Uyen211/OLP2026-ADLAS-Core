@@ -1,5 +1,13 @@
-# Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
+# ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+# Core Architecture: DX-OS Open-Core | Framework: EBAF
+#
 # SPDX-License-Identifier: MIT
+# @version   1.0.0
+# @author    TLU-TNU (Thuy Loi University - OLP 2026)
+# @copyright (c) 2026 TLU-TNU - OLP 2026 Open Source Software Track
+# @license   MIT License (see LICENSE file in root directory)
+# @see       https://github.com/Uyen211/OLP2026-ADLAS-Core
+# This software is open-source under the MIT License for unrestricted educational reuse.
 
 """Unit coverage for the Socratic provider budget and account-wide exam guard."""
 
@@ -9,7 +17,6 @@ from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock, Mock
 from uuid import uuid4
 
-import fitz
 import httpx
 import pytest
 from app.modules.ai_gateway import service as gateway_module
@@ -313,11 +320,14 @@ def test_socratic_source_uses_the_viewer_position_in_each_supported_format(tmp_p
             slide.shapes.add_textbox(Inches(1), Inches(1), Inches(6), Inches(1)).text = passage
         presentation.save(file_path)
     else:
-        with fitz.open() as document:
-            for passage in passages:
-                document.new_page().insert_text((72, 72), passage)
-            document.new_page()
-            document.save(file_path)
+        from reportlab.pdfgen import canvas as rl_canvas
+
+        c = rl_canvas.Canvas(str(file_path))
+        for passage in passages:
+            c.drawString(72, 720, passage)
+            c.showPage()
+        c.showPage()
+        c.save()
 
     service = LearningMaterialService(Mock())
     assert service._read_socratic_source(str(file_path), 1)[1].strip() == passages[0]

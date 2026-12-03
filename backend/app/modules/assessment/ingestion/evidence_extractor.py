@@ -1,5 +1,13 @@
-# Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
+# ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+# Core Architecture: DX-OS Open-Core | Framework: EBAF
+#
 # SPDX-License-Identifier: MIT
+# @version   1.0.0
+# @author    TLU-TNU (Thuy Loi University - OLP 2026)
+# @copyright (c) 2026 TLU-TNU - OLP 2026 Open Source Software Track
+# @license   MIT License (see LICENSE file in root directory)
+# @see       https://github.com/Uyen211/OLP2026-ADLAS-Core
+# This software is open-source under the MIT License for unrestricted educational reuse.
 
 """Extract citation-grounding text from the immutable submission artifact snapshot."""
 
@@ -55,6 +63,10 @@ class SubmissionEvidenceExtractor:
     @staticmethod
     def _extract_pdf_text(path: str) -> str:
         """Use text-layer extraction only; never treat an unreadable PDF's bytes as evidence."""
-        import fitz
-        with fitz.open(path) as document:
-            return "\n\n".join(page.get_text("text").strip() for page in document if page.get_text("text").strip())
+        import pypdf
+        reader = pypdf.PdfReader(path)
+        return "\n\n".join(
+            (page.extract_text() or "").strip()
+            for page in reader.pages
+            if (page.extract_text() or "").strip()
+        )

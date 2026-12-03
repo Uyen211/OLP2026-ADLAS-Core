@@ -1,8 +1,19 @@
-# Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
+# ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+# Core Architecture: DX-OS Open-Core | Framework: EBAF
+#
 # SPDX-License-Identifier: MIT
+# @version   1.0.0
+# @author    TLU-TNU (Thuy Loi University - OLP 2026)
+# @copyright (c) 2026 TLU-TNU - OLP 2026 Open Source Software Track
+# @license   MIT License (see LICENSE file in root directory)
+# @see       https://github.com/Uyen211/OLP2026-ADLAS-Core
+# This software is open-source under the MIT License for unrestricted educational reuse.
 
+from pathlib import Path
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from typing import Optional
+
+_PROJECT_ROOT = Path(__file__).resolve().parents[3]
 
 
 class Settings(BaseSettings):
@@ -40,8 +51,11 @@ class Settings(BaseSettings):
     # Repomix Ingestion Container Microservice URL
     REPOMIX_SERVICE_URL: str = "http://localhost:3000"
 
+    # File upload & artifact storage directory
+    UPLOAD_DIR: str = "/app/uploads"
+
     model_config = SettingsConfigDict(
-        env_file=[".env", "../.env", "repo-chinh/.env"],
+        env_file=[str(_PROJECT_ROOT / ".env"), ".env"],
         env_file_encoding="utf-8",
         extra="ignore"
     )

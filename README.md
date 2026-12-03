@@ -1,129 +1,361 @@
-# ADLAS: Interactive Learning and Multi-Dimensional Competency Assessment Platform
+# ADLAS
 
-Project for Vietnam Student Olympiad in Informatics (OLP) 2026 - Open Source Software Track
-Core Architecture: DX-OS Open-Core (2-Tier Architecture: Headless PaaS and Process x Intelligence Application)
-Theoretical Framework: EBAF (Evidence-Based Adaptive Assessment Framework)
-Software License: MIT License (Zero Proprietary Dependencies)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE)
+[![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB.svg)](https://www.python.org/)
+[![React 18](https://img.shields.io/badge/React-18.3-61DAFB.svg)](https://react.dev/)
+[![PostgreSQL 16](https://img.shields.io/badge/PostgreSQL-16%20%2B%20pgvector-336791.svg)](https://www.postgresql.org/)
 
----
+An interactive learning and multi-dimensional competency assessment platform that collects, processes, and evaluates continuous learning evidence across higher-education courses.
 
-## 1. Overview
-
-ADLAS is an educational platform designed to resolve academic integrity challenges in higher education. The system shifts from evaluating solely summative products to continuous, evidence-based assessment.
-
-Key Highlights:
-- Transparent AI Disclosure: Structured declarations of AI assistance levels.
-- Adaptive Viva Defense Sandbox: Isolated evaluation environment with clipboard restrictions.
-- Socratic Scaffolding: Progressive guidance preventing direct solution generation.
-- Human-in-the-Loop Governance: AI generates proposed evidence; instructors maintain final approval authority via a two-pane SpeedGrader with independently collapsible panes and separate Viva/Grading tabs.
+ADLAS is an open-source educational platform designed to address academic integrity and authentic competency evaluation in higher education. Built on a decoupled two-tier modular architecture (`DX-OS Open-Core`) and the Evidence-Based Adaptive Assessment Framework (`EBAF`), the system combines structured course delivery, Socratic tutoring, code and document ingestion, adaptive Viva oral defense, online examinations, and a human-in-the-loop SpeedGrader with Bayesian competency analytics.
 
 ---
 
-## 2. System Architecture
+## Features
 
-The project follows a Modular Monolith architecture decoupled into two tiers:
-- Tier 1 (Headless PaaS): Core services running headlessly (Identity, Kong API Gateway, Multi-Schema PostgreSQL 16, MinIO S3 Storage, In-process Event Bus). Includes a dedicated Web Admin Console for system administrators.
-- Tier 2 (Application Tier): Business logic implemented in Python 3.11+ FastAPI across 8 Bounded Contexts, with a React 18 Single Page Application client for instructors and students.
-- AI Gateway: Dual-mode architecture supporting Google Gemini API (default development mode with zero host RAM overhead) and local Ollama inference runtime.
-
----
-
-## 3. Network and Port Matrix
-
-| Service | Port | Protocol | Description |
-| :--- | :---: | :---: | :--- |
-| Kong API Gateway | 8000 | HTTP | Central edge routing and reverse proxy |
-| FastAPI Backend | 8080 | HTTP | Core business engine and API documentation |
-| React Web Application | 5173 | HTTP | Primary application for teachers and students |
-| Web Admin Console | 5174 | HTTP | System administration interface for Tier 1 |
-| PostgreSQL Database | 5432 | TCP | Relational and vector storage (7 schemas) |
-| MinIO Storage Console | 9001 | HTTP | Object storage management interface |
+- Interactive course workspace with structured learning materials (PDF, PPTX, DOCX, Markdown, and video checkpoints)
+- Three-turn Socratic scaffolding tutor grounded in indexed course documents without direct solution generation
+- Multi-artifact project submission pipeline supporting file uploads and public Git repository packing via Repomix
+- Structured AI disclosure declarations and isolated Viva oral defense sandbox with per-member group sessions
+- Two-pane human-in-the-loop SpeedGrader with AI-proposed rubric evidence and instructor final approval
+- Online examination engine with randomized question banks, passcode policies, autosave, and manual grade adjustments
+- Four-category weighted gradebook with publication locking, audit provenance, and official PDF/Excel/CSV reporting
+- Bayesian mastery heatmap and student progress dashboard backed by PostgreSQL 16 and `pgvector`
+- Dedicated Web Admin Console for gateway telemetry, session monitoring, and S3-compatible object storage backups
+- Deterministic offline fallback mode when no external AI API key is configured
 
 ---
 
-## 4. Quick Start (Building and Running from Source)
+## Technology Stack
 
-### Prerequisites
-- Docker Engine >= 24.0 and Docker Compose >= 2.20
-- Python >= 3.11
-- Node.js >= 18.0 and pnpm >= 8.0
+### Backend
 
-### Step 1: Clone Repository and Configure Environment
-```bash
-git clone <repository-url>
-cd repo-chinh
-cp .env.example .env
+- Python 3.11+ & FastAPI 0.111.0
+- SQLAlchemy 2.0 (async) & AsyncPG 0.29.0
+- PostgreSQL 16 with `pgvector`
+- `pypdf`, `ReportLab` (`DejaVuSans.ttf`), `pypdfium2`, `openpyxl`, `python-docx`, `python-pptx`
+
+### Frontend
+
+- React 18.3.1 & TypeScript 5.9
+- Vite 5.4, Tailwind CSS 3.4, Zustand 5.1, React Router 6
+- Tiptap 2.27 (rich text), KaTeX 0.19 (math typesetting), Lucide React, `qrcode.react`
+
+### Infrastructure & Services
+
+- Kong API Gateway 3.9 (declarative routing)
+- Supabase GoTrue `v2.158.1` (JWT/TOTP auth) & Supabase Studio
+- Zenko CloudServer `latest-7.10.19` (S3-compatible object storage)
+- Node.js 20+ & Repomix 0.2.43 (repository AST packer microservice)
+
+---
+
+## System Architecture & Diagrams
+
+### Module Architecture & Interactions
+
+![ADLAS 2-Tier Module Architecture](./docs/architecture/system-architecture.png)
+
+### Layered Data Processing Flow
+
+![ADLAS 5-Layer Data Processing Flow](./docs/architecture/layered-data-flow.png)
+
+---
+
+## Project Structure
+
+```text
+OLP2026-ADLAS-Core/
+│
+├── 📁 backend/                                   # FastAPI core application engine
+│   ├── 📁 app/
+│   │   ├── 📁 assets/fonts/                      # Bundled DejaVuSans.ttf open font
+│   │   ├── 📁 core/                              # Config, database, security, exceptions
+│   │   ├── 📁 modules/
+│   │   │   ├── 📁 ai_gateway/                    # Gemini REST client & deterministic fallback
+│   │   │   ├── 📁 analytics/                     # Bayesian heatmap, student dashboard, PDF/XLSX/CSV reporting
+│   │   │   ├── 📁 assessment/                    # Assignments, groups, submissions, Repomix ingestion, Viva
+│   │   │   ├── 📁 attendance/                    # QR/code check-in sessions, leave requests, exports
+│   │   │   ├── 📁 course/                        # Courses, rosters, learning objectives, lifecycle
+│   │   │   ├── 📁 examination/                   # Question banks, quiz sessions, grading sync
+│   │   │   ├── 📁 gradebook/                     # Weighted categories, locking, calculation provenance
+│   │   │   ├── 📁 identity/                      # Authentication, profiles, activation
+│   │   │   ├── 📁 learning/                      # Materials, Socratic tutor, section extractor, checkpoints
+│   │   │   └── 📁 system/                        # Gateway admin, storage backups, health probes
+│   │   └── main.py                               # FastAPI application entry point
+│   ├── Dockerfile                                # Backend container configuration
+│   ├── docker-entrypoint.sh                      # Auto-migration and Uvicorn startup script
+│   └── requirements.txt                          # Python dependencies
+│
+├── 📁 frontend/                                  # React 18 + TypeScript web client
+│   ├── 📁 src/
+│   │   ├── 📁 apps/
+│   │   │   ├── 📁 admin-console/                 # System administration & monitoring UI
+│   │   │   └── 📁 main-app/                      # Instructor & student workspace pages
+│   │   ├── 📁 components/                        # Shared UI & Tiptap rich-text editor
+│   │   ├── 📁 design-system/                     # Theme tokens & reusable primitives
+│   │   ├── 📁 services/                          # Typed HTTP API clients
+│   │   ├── 📁 stores/                            # Zustand state stores
+│   │   ├── index.css                             # Global Tailwind styles
+│   │   └── main.tsx                              # React entry point with self-hosted @fontsource fonts
+│   ├── Dockerfile                                # Multi-stage Vite build + Nginx server
+│   ├── index.html                                # HTML shell (100% offline-ready)
+│   ├── package.json                              # Frontend dependencies and scripts
+│   └── pnpm-lock.yaml                            # Pinned frontend lockfile
+│
+├── 📁 infra/                                     # Infrastructure & supporting services
+│   ├── 📁 database/
+│   │   ├── 📁 init-scripts/                      # Initial PostgreSQL schemas & seed SQL
+│   │   └── 📁 migrations/                        # Ordered SQL migrations & Python runner
+│   ├── 📁 gateway/config/kong.yml                # Kong declarative routing configuration
+│   └── 📁 repomix-service/                       # Node.js microservice for repository packing
+│       ├── Dockerfile
+│       ├── package.json
+│       ├── pnpm-lock.yaml
+│       └── server.mjs
+│
+├── 📁 docs/                                      # Architecture diagrams, guides, and third-party notices
+│   ├── 📁 architecture/                          # Visual system architecture & layered flow PNGs
+│   └── THIRD_PARTY_NOTICES.md                    # Complete 5-column dependency & license inventory
+│
+├── 📁 scripts/                                   # Seeders, contract checks, SPDX & release tooling
+├── 📁 tests/                                     # Unit & integration test suites
+├── .env.example                                  # Example environment variables
+├── .mailmap                                      # Contributor attribution map
+├── CHANGELOG.md                                  # Versioned release history
+├── CONTRIBUTING.md                               # Contribution guidelines
+├── COPYRIGHT.txt                                 # Third-party library & data copyright notice
+├── docker-compose.yml                            # Multi-container platform orchestration
+├── LICENSE                                       # MIT License full text
+└── README.md                                     # Main project documentation
 ```
 
-Note: Configure `GEMINI_API_KEY` in `.env` to enable AI capabilities with zero server memory footprint.
+---
 
-### Step 2: Launch Platform Services
+## Usage
+
+### 1. System Requirements
+
+**Local Development**
+
+- Python 3.11 or later
+- Node.js 20.x or later and `pnpm` 9.x+
+- PostgreSQL 16 with `pgvector` extension
+
+**For Docker Deployment**
+
+- Docker Engine 24.0+
+- Docker Compose 2.20+
+
+---
+
+### 2. Clone the Project
+
 ```bash
-docker compose up -d
+# Clone repository
+git clone https://github.com/Uyen211/OLP2026-ADLAS-Core.git
+
+# Move into project directory
+cd OLP2026-ADLAS-Core
 ```
 
-### Step 3: Run Seed Data Script
-```bash
-python scripts/seed_data.py --profile demo
-```
+---
 
-Seed profiles:
-- `golden`: an isolated 8-student Gradebook course with 4 groups, 9 columns, and independent expected results for drop-lowest, CUSTOM milestone weights, MULTIPLIER, missing data, rounding, and hurdle outcomes.
-- `demo`: full TV1/TV3 demo data and isolated API test accounts.
-- `volume --students 40`: demo data plus a deterministic number of enrolled pagination users (1–500).
-- `verify`: check core seeded users/courses and print database counts without changing data.
+### 3. Running the Project
 
-Run through Docker with the repository mounted when using the packaged backend image:
+#### 3.1 Manual Setup
+
+##### Configure Environment Variables
+
+**PowerShell (Windows)**
+
 ```powershell
-docker compose run --rm --no-deps -v "${PWD}:/workspace" -w /workspace/backend backend python /workspace/scripts/seed_data.py --profile demo
-docker compose run --rm --no-deps -v "${PWD}:/workspace" -w /workspace/backend backend python /workspace/scripts/seed_data.py --profile verify
+Copy-Item .env.example .env
+$env:DATABASE_URL = "postgresql+asyncpg://adlas_admin:adlas_secure_password@localhost:5432/adlas_db"
+$env:UPLOAD_DIR   = "$PWD\uploads"
+$env:GEMINI_API_KEY = "YOUR_GEMINI_API_KEY"   # Optional: omit to use deterministic offline fallback
 ```
 
-### Step 4: Access Interfaces
-- Main Application: `http://localhost:5173`
-- Web Admin Console: `http://localhost:5174`
-- API Documentation (Swagger): `http://localhost:8080/docs`
+**Linux/macOS**
+
+```bash
+cp .env.example .env
+export DATABASE_URL="postgresql+asyncpg://adlas_admin:adlas_secure_password@localhost:5432/adlas_db"
+export UPLOAD_DIR="$(pwd)/uploads"
+export GEMINI_API_KEY="YOUR_GEMINI_API_KEY"   # Optional: omit to use deterministic offline fallback
+```
+
+##### Backend Setup
+
+```bash
+# Navigate to backend directory
+cd backend
+
+# Create and activate virtual environment
+python -m venv .venv
+# Windows: .venv\Scripts\activate | Linux/macOS: source .venv/bin/activate
+
+# Install dependencies and run server
+pip install -r requirements.txt
+uvicorn app.main:app --host 0.0.0.0 --port 8080
+```
+
+API & Swagger UI available at: **http://localhost:8080/docs**
+
+##### Repomix Microservice Setup
+
+```bash
+# Navigate to repomix-service
+cd infra/repomix-service
+
+# Install dependencies and start service
+pnpm install --frozen-lockfile --prod
+node server.mjs
+```
+
+Service available at: **http://localhost:3000**
+
+##### Frontend Setup
+
+```bash
+# Navigate to frontend
+cd frontend
+
+# Install dependencies
+pnpm install --frozen-lockfile
+
+# Typecheck and start development server
+pnpm run lint
+pnpm run dev
+```
+
+Application available at: **http://localhost:3000** (or **http://localhost:5174** in Docker)
 
 ---
 
-## 5. Applying Database Changes to Existing Volumes
+#### 3.2 Docker Deployment
 
-PostgreSQL runs files in `infra/database/init-scripts` automatically only when its data volume is initialized for the first time. A database that already has a `postgres_data` volume does not pick up newly added init scripts when containers restart.
+##### Create the `.env` File
 
-Before updating an existing environment, place the application in maintenance/read-only mode and save a PostgreSQL backup outside the database container:
-
-```bash
-docker compose exec -T postgres sh -lc 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' > adlas-before-gradebook-lock.dump
-```
-
-Apply migrations in order and stop on the first SQL error. The latest additive migrations add notifications and group requests, submission summaries and member Viva records, attendance sessions and attempt timelines, grade provenance and objective mappings, plus milestone metadata and auditable group leader elections. The scripts are safe to replay; existing rows are retained and pre-migration grades are marked `LEGACY`:
+In the project root, prepare `.env` from the template:
 
 ```bash
-docker compose exec -T postgres sh -lc 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f /docker-entrypoint-initdb.d/16-gradebook-publication-locking.sql'
-docker compose exec -T postgres sh -lc 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f /docker-entrypoint-initdb.d/17-gradebook-lock-write-serialization.sql'
-docker compose exec -T postgres sh -lc 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f /docker-entrypoint-initdb.d/20-notifications-and-group-join-requests.sql'
-docker compose exec -T postgres sh -lc 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f /docker-entrypoint-initdb.d/21-submission-summaries-and-member-viva.sql'
-docker compose exec -T postgres sh -lc 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f /docker-entrypoint-initdb.d/22-attendance-tokens-and-exam-activity.sql'
-docker compose exec -T postgres sh -lc 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f /docker-entrypoint-initdb.d/23-grade-source-and-learning-objective-mappings.sql'
-docker compose exec -T postgres sh -lc 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f /docker-entrypoint-initdb.d/24-grade-evidence-and-manual-exam-adjustments.sql'
-docker compose exec -T postgres sh -lc 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f /docker-entrypoint-initdb.d/25-gradebook-four-categories.sql'
-docker compose exec -T postgres sh -lc 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f /docker-entrypoint-initdb.d/26-gradebook-category-calculation-evidence.sql'
-docker compose exec -T postgres sh -lc 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f /docker-entrypoint-initdb.d/27-attendance-policy.sql'
-docker compose exec -T postgres sh -lc 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f /docker-entrypoint-initdb.d/28-milestone-group-workflows.sql'
-docker compose exec -T postgres sh -lc 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f /docker-entrypoint-initdb.d/29-group-history-delete-policy.sql'
+cp .env.example .env   # Edit values if customizing ports, credentials, or GEMINI_API_KEY
 ```
 
-Verify that the request table and grade/roster guard triggers exist before deploying the backend that exposes publication and emergency-unlock endpoints:
+##### Running Docker Deployment
+
+Navigate to the project root and start all services:
 
 ```bash
-docker compose exec -T postgres sh -lc 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "SELECT to_regclass('\''gradebook.gradebook_unlock_requests'\''); SELECT count(*) FROM pg_trigger WHERE NOT tgisinternal AND tgname LIKE '\''trg_guard_lock_%'\'';"'
+cd OLP2026-ADLAS-Core
+docker compose up --build -d
 ```
 
-There are no destructive down migrations for scripts 16–17 or 20–24. If deployment must be rolled back, stop application writes and restore the pre-migration backup into a separately verified database, then switch the application back only after checking the restored schema and data. Do not manually drop the unlock table, lock triggers, notification records, attendance evidence, grade history, or manual exam adjustments. Fresh/replay rehearsal passed on the local database; run the same procedure against an anonymized production snapshot before a real deployment.
+This will:
 
-## 6. Development Standards and Governance
+- Build the `backend`, `frontend`, and `repomix` images from source
+- Start PostgreSQL 16 (`pgvector`), Kong Gateway, GoTrue Auth, Supabase Studio, and Zenko CloudServer S3
+- Create the private Docker network `adlas-network`
+- Expose the configured service ports
 
-- Formatting: Ruff (Backend) and ESLint/Prettier (Frontend).
-- Commit Convention: Conventional Commits (`feat`, `fix`, `docs`, `refactor`, `test`, `chore`).
-- Documentation Style: Academic engineering standard without emojis or informal icons.
-- License Compliance: Every source file contains standard copyright and license headers.
+##### Verify Running Containers
+
+```bash
+docker ps
+```
+
+You should see:
+
+| Service | Container | Port | Description |
+| :--- | :--- | :---: | :--- |
+| `kong` | `adlas-gateway` | `8002` | Central edge routing & API Gateway |
+| `backend` | `adlas-backend` | `8080` | FastAPI core engine & Swagger UI |
+| `frontend` | `adlas-frontend` | `5174` | React SPA & Web Admin Console (Nginx) |
+| `studio` | `adlas-studio` | `54323` | Database administration UI |
+| `postgres` | `adlas-postgres` | `5432` | PostgreSQL 16 + `pgvector` |
+| `storage` | `adlas-storage` | `9000` | Zenko CloudServer S3-compatible storage |
+| `repomix` | `adlas-repomix` | `3001` | Isolated repository XML packer |
+
+---
+
+### 4. Database Migrations, Seed Data & Testing
+
+Apply database migrations and load demo data:
+
+```bash
+python infra/database/migrations/runner.py --database-url "$DATABASE_URL" auto-upgrade
+python scripts/seed_data.py --profile demo
+python scripts/seed_data.py --profile verify
+```
+
+Run automated verification suites:
+
+```bash
+python scripts/verify_copyright_headers.py
+pytest tests/unit/
+pnpm --dir frontend test
+```
+
+---
+
+## Core REST API Endpoints
+
+Base URL (via Kong Gateway): **http://localhost:8002/api/v1** (or direct backend **http://localhost:8080/api/v1**). Interactive OpenAPI/Swagger documentation is available at `/docs` and ReDoc at `/redoc`.
+
+### 1. System Health & Telemetry (`/health`, `/system`)
+
+- `GET /health` & `GET /api/v1/health` — Verify backend service status, active environment, and AI provider mode.
+- `GET /api/v1/system/infrastructure/health` — Inspect health status across PostgreSQL, Kong Gateway, Zenko CloudServer storage, and Repomix service.
+
+### 2. Identity & Authentication (`/auth`)
+
+- `POST /api/v1/auth/register` — Register a new user account (`email`, `password`, `full_name`, `role`).
+- `POST /api/v1/auth/login` — Authenticate and receive JWT access and refresh tokens.
+- `POST /api/v1/auth/refresh` — Refresh an expired access token.
+- `GET /api/v1/auth/me` & `PATCH /api/v1/auth/profile` — Retrieve or update the authenticated user's profile.
+
+### 3. Courses & Attendance (`/courses`, `/attendance`)
+
+- `GET /api/v1/courses` & `POST /api/v1/courses` — List enrolled/taught courses or create a new course.
+- `GET /api/v1/courses/{course_id}` & `PUT /api/v1/courses/{course_id}/syllabus` — Retrieve course details or update syllabus and learning objectives.
+- `POST /api/v1/courses/clone` — Clone a course from an existing template.
+- `POST /api/v1/attendance/sessions` & `POST /api/v1/attendance/check-in` — Create QR/code check-in sessions and record student attendance.
+
+### 4. Learning Materials & Socratic Tutor (`/learning`)
+
+- `GET /api/v1/learning/courses/{course_id}/materials` — List structured course learning materials (PDF, PPTX, DOCX, Markdown, video).
+- `POST /api/v1/learning/materials/{material_id}/tutor/dialogue` — Conduct a 3-turn grounded Socratic scaffolding dialogue without direct answer spoilers.
+
+### 5. Assessments, Repomix Ingestion & Viva (`/assessments`)
+
+- `GET /api/v1/assessments/courses/{course_id}/assignments` — List assignments in a course.
+- `POST /api/v1/assessments/milestones/{milestone_id}/submission-drafts` — Create a multi-artifact submission draft (file upload or public Git repository).
+- `POST /api/v1/assessments/submission-drafts/{draft_id}/submit` — Finalize submission with AI disclosure declaration and trigger Viva preparation.
+
+### 6. Examinations, Gradebook & Analytics (`/examinations`, `/gradebook`, `/courses/{course_id}/heatmap`)
+
+- `GET /api/v1/examinations/courses/{course_id}/exams` — List online examinations, question banks, and attempt policies.
+- `GET /api/v1/gradebook/courses/{course_id}` — Retrieve weighted four-category gradebook, publication lock status, and calculation provenance.
+- `GET /api/v1/courses/{course_id}/heatmap` & `POST /api/v1/courses/{course_id}/heatmap/recompute` — Query or recompute Bayesian mastery heatmaps across Learning Objectives.
+- `GET /api/v1/courses/{course_id}/at-risk` — List at-risk students flagged by Bayesian competency analytics.
+- `GET /api/v1/courses/{course_id}/analytics/student-dashboard` — Retrieve student progress and competency breakdown.
+
+---
+
+## Contributing
+
+We welcome contributions from the community. Please read [CONTRIBUTING.md](./CONTRIBUTING.md) for details on our code of conduct, coding standards, Conventional Commits format, and the process for submitting pull requests.
+
+---
+
+## License
+
+This project is licensed under the **MIT License** — see the [LICENSE](./LICENSE) file for details. Third-party library, font, and dataset copyright notices are documented in [COPYRIGHT.txt](./COPYRIGHT.txt) and [docs/THIRD_PARTY_NOTICES.md](./docs/THIRD_PARTY_NOTICES.md).
+
+---
+
+## Authors
+
+- **TLU-TNU** (Thuy Loi University) –  `Nguyễn Hà Phương Uyên`, `Lê Đức Nguyên`,`Nguyễn Thị Phương Thảo`
+  Repository: [https://github.com/Uyen211/OLP2026-ADLAS-Core](https://github.com/Uyen211/OLP2026-ADLAS-Core)

@@ -1,9 +1,18 @@
-﻿# Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
+﻿# ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+# Core Architecture: DX-OS Open-Core | Framework: EBAF
+#
 # SPDX-License-Identifier: MIT
+# @version   1.0.0
+# @author    TLU-TNU (Thuy Loi University - OLP 2026)
+# @copyright (c) 2026 TLU-TNU - OLP 2026 Open Source Software Track
+# @license   MIT License (see LICENSE file in root directory)
+# @see       https://github.com/Uyen211/OLP2026-ADLAS-Core
+# This software is open-source under the MIT License for unrestricted educational reuse.
 
 """REST API router for Assignments, Submissions, AI Disclosure, and Viva Sandbox."""
 
 import os
+from app.core.config import settings
 import hashlib
 import json
 from datetime import datetime, timedelta, timezone
@@ -42,7 +51,7 @@ from app.modules.identity.dependencies import CurrentUser, get_current_user
 router = APIRouter(prefix="/api/v1/assessments", tags=["Assessment & Viva Sandbox"])
 submission_service = AssessmentSubmissionService()
 viva_service = VivaSandboxService()
-UPLOAD_DIR = "/app/uploads/submissions"
+UPLOAD_DIR = os.path.join(settings.UPLOAD_DIR, "submissions")
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 ALLOWED_UPLOAD_EXTS = {".zip", ".tar", ".gz", ".tgz", ".pdf", ".docx", ".txt", ".md"}
 

@@ -1,27 +1,38 @@
-# Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
+# ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+# Core Architecture: DX-OS Open-Core | Framework: EBAF
+#
 # SPDX-License-Identifier: MIT
+# @version   1.0.0
+# @author    TLU-TNU (Thuy Loi University - OLP 2026)
+# @copyright (c) 2026 TLU-TNU - OLP 2026 Open Source Software Track
+# @license   MIT License (see LICENSE file in root directory)
+# @see       https://github.com/Uyen211/OLP2026-ADLAS-Core
+# This software is open-source under the MIT License for unrestricted educational reuse.
 
-"""PDF builder (PyMuPDF): A4 landscape official grade sheet with 3 signature boxes."""
+"""PDF builder (ReportLab): A4 landscape official grade sheet with 3 signature boxes."""
 
+import io
 import os
+from pathlib import Path
 import re
 from typing import List, Optional, Tuple
 import unicodedata
-import fitz
+from reportlab.lib.pagesizes import A4, landscape
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
+from reportlab.pdfgen import canvas as rl_canvas
 from app.modules.analytics.reporting.schemas import WATERMARK_TEXT, ReportData
 
-PAGE_W, PAGE_H = 842.0, 595.0  # A4 landscape in points
+PAGE_W, PAGE_H = landscape(A4)  # 841.89 x 595.28 points
 MARGIN = 36.0
 ROW_H = 18.0
-FONT_NAME = "advnfont"
+FONT_NAME = "DejaVuSans"
+BUNDLED_FONT = Path(__file__).resolve().parents[3] / "assets" / "fonts" / "DejaVuSans.ttf"
 FONT_CANDIDATES = (
-    r"C:\Windows\Fonts\arial.ttf",
-    r"C:\Windows\Fonts\times.ttf",
+    str(BUNDLED_FONT),
     "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-    "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
     "/usr/share/fonts/dejavu/DejaVuSans.ttf",
-    "/Library/Fonts/Arial.ttf",
-    "/System/Library/Fonts/Supplemental/Arial.ttf",
+    "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
 )
 SIGNATURES = ("Giảng viên chấm thi", "Trưởng Bộ môn", "Trưởng Khoa")
 
@@ -40,49 +51,58 @@ def _fold(text: str) -> str:
 
 
 class _Canvas:
-    """Thin wrapper that handles Unicode font vs. ASCII-folded fallback."""
+    """Thin wrapper over ReportLab Canvas handling Unicode font vs ASCII-folded fallback."""
 
-    def __init__(self, doc: "fitz.Document", is_locked: bool):
-        self.doc = doc
+    def __init__(self, buf: io.BytesIO, is_locked: bool):
+        self.c = rl_canvas.Canvas(buf, pagesize=(PAGE_W, PAGE_H))
         self.is_locked = is_locked
         self.font_path = _find_font()
-        self.page: "fitz.Page" = None  # type: ignore[assignment]
+        self.active_font = "Helvetica"
+        if self.font_path:
+            if FONT_NAME not in pdfmetrics.getRegisteredFontNames():
+                pdfmetrics.registerFont(TTFont(FONT_NAME, self.font_path))
+            self.active_font = FONT_NAME
+        self._page_started = False
+
+    def _y(self, top_y: float) -> float:
+        return PAGE_H - top_y
 
     def text(self, x: float, y: float, value: str, size: float = 9, bold_color=(0, 0, 0)) -> None:
         content = value if self.font_path else _fold(value)
-        self.page.insert_text(
-            (x, y),
-            content,
-            fontsize=size,
-            fontname=FONT_NAME if self.font_path else "helv",
-            color=bold_color,
-        )
+        self.c.setFont(self.active_font, size)
+        self.c.setFillColorRGB(*bold_color)
+        self.c.drawString(x, self._y(y), content)
 
     def centered(self, cx: float, y: float, value: str, size: float = 9) -> None:
         content = value if self.font_path else _fold(value)
-        font = fitz.Font(fontfile=self.font_path) if self.font_path else fitz.Font("helv")
-        width = font.text_length(content, fontsize=size)
-        self.text(cx - width / 2, y, value, size)
+        self.c.setFont(self.active_font, size)
+        self.c.setFillColorRGB(0, 0, 0)
+        self.c.drawCentredString(cx, self._y(y), content)
+
+    def draw_rect(self, x: float, top_y: float, w: float, h: float, color=(0, 0, 0), fill=None, width: float = 0.5) -> None:
+        self.c.setLineWidth(width)
+        self.c.setStrokeColorRGB(*color)
+        if fill is not None:
+            self.c.setFillColorRGB(*fill)
+            self.c.rect(x, self._y(top_y + h), w, h, stroke=1, fill=1)
+        else:
+            self.c.rect(x, self._y(top_y + h), w, h, stroke=1, fill=0)
 
     def new_page(self) -> None:
-        self.page = self.doc.new_page(width=PAGE_W, height=PAGE_H)
-        if self.font_path:
-            self.page.insert_font(fontname=FONT_NAME, fontfile=self.font_path)
+        if self._page_started:
+            self.c.showPage()
+        self._page_started = True
+        self.c.setFont(self.active_font, 9)
 
     def _watermark(self) -> None:
         content = WATERMARK_TEXT if self.font_path else _fold(WATERMARK_TEXT)
-        pivot = fitz.Point(PAGE_W / 2, PAGE_H / 2)
-        matrix = fitz.Matrix(1, 1).prerotate(30)
-        font = fitz.Font(fontfile=self.font_path) if self.font_path else fitz.Font("helv")
-        width = font.text_length(content, fontsize=34)
-        self.page.insert_text(
-            (pivot.x - width / 2, pivot.y),
-            content,
-            fontsize=34,
-            fontname=FONT_NAME if self.font_path else "helv",
-            color=(0.93, 0.62, 0.62),
-            morph=(pivot, matrix),
-        )
+        self.c.saveState()
+        self.c.translate(PAGE_W / 2, PAGE_H / 2)
+        self.c.rotate(30)
+        self.c.setFont(self.active_font, 34)
+        self.c.setFillColorRGB(0.93, 0.62, 0.62)
+        self.c.drawCentredString(0, 0, content)
+        self.c.restoreState()
 
 
 def _column_layout(group_names: List[str]) -> Tuple[List[str], List[float]]:
@@ -125,14 +145,12 @@ def _draw_signatures(canvas: _Canvas, y: float) -> None:
         cx = MARGIN + box_w * index + box_w / 2
         canvas.centered(cx, y, title, 10)
         canvas.centered(cx, y + 13, "(Ký, ghi rõ họ tên)", 8)
-        canvas.page.draw_rect(
-            fitz.Rect(cx - box_w / 2 + 20, y + 20, cx + box_w / 2 - 20, y + 70), color=(0.3, 0.3, 0.3), width=0.5
-        )
+        canvas.draw_rect(cx - box_w / 2 + 20, y + 20, box_w - 40, 50, color=(0.3, 0.3, 0.3), width=0.5)
 
 
 def build_pdf(data: ReportData) -> bytes:
-    doc = fitz.open()
-    canvas = _Canvas(doc, data.is_locked)
+    buf = io.BytesIO()
+    canvas = _Canvas(buf, data.is_locked)
     headers, widths = _column_layout(data.group_names)
     canvas.new_page()
     y = _draw_header(canvas, data)
@@ -140,8 +158,7 @@ def build_pdf(data: ReportData) -> bytes:
     def draw_table_header(y_pos: float) -> float:
         x = MARGIN
         for header, width in zip(headers, widths):
-            rect = fitz.Rect(x, y_pos, x + width, y_pos + ROW_H)
-            canvas.page.draw_rect(rect, color=(0, 0, 0), fill=(0.9, 0.93, 0.97), width=0.5)
+            canvas.draw_rect(x, y_pos, width, ROW_H, color=(0, 0, 0), fill=(0.9, 0.93, 0.97), width=0.5)
             canvas.text(x + 2, y_pos + 12, header, 7.5)
             x += width
         return y_pos + ROW_H
@@ -158,8 +175,7 @@ def build_pdf(data: ReportData) -> bytes:
         x = MARGIN
         fill = (0.97, 0.8, 0.68) if student.hurdle_failed else None
         for value, width in zip(values, widths):
-            rect = fitz.Rect(x, y, x + width, y + ROW_H)
-            canvas.page.draw_rect(rect, color=(0, 0, 0), fill=fill, width=0.5)
+            canvas.draw_rect(x, y, width, ROW_H, color=(0, 0, 0), fill=fill, width=0.5)
             canvas.text(x + 2, y + 12, value[:40], 7.5)
             x += width
         y += ROW_H
@@ -169,6 +185,6 @@ def build_pdf(data: ReportData) -> bytes:
         y = MARGIN + 10
     canvas.text(PAGE_W - MARGIN - 220, y + 22, f"Ngày {data.generated_at:%d} tháng {data.generated_at:%m} năm {data.generated_at:%Y}", 9)
     _draw_signatures(canvas, y + 38)
-    content = doc.tobytes()
-    doc.close()
-    return content
+    canvas.c.showPage()
+    canvas.c.save()
+    return buf.getvalue()

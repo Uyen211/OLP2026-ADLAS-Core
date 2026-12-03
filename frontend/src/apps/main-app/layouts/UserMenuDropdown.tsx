@@ -1,7 +1,13 @@
-/*
- * Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
- * SPDX-License-Identifier: MIT
- */
+// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// Core Architecture: DX-OS Open-Core | Framework: EBAF
+//
+// SPDX-License-Identifier: MIT
+// @version   1.0.0
+// @author    TLU-TNU (Thuy Loi University - OLP 2026)
+// @copyright (c) 2026 TLU-TNU - OLP 2026 Open Source Software Track
+// @license   MIT License (see LICENSE file in root directory)
+// @see       https://github.com/Uyen211/OLP2026-ADLAS-Core
+// This software is open-source under the MIT License for unrestricted educational reuse.
 
 import React, { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -50,7 +56,11 @@ export const UserMenuDropdown: React.FC = () => {
     }
   };
 
-  const isStudent = me.system_role === "STUDENT" || me.system_role === "USER";
+  const isAdmin = me.system_role === "ADMIN" || me.system_role === "SUPER_ADMIN";
+  const isInstructor =
+    me.system_role === "TEACHER" ||
+    Boolean(me.course_roles?.some((c) => c.role === "INSTRUCTOR"));
+  const isStudent = !isAdmin && !isInstructor;
 
   return (
     <div className="relative" ref={menuRef}>
@@ -97,7 +107,7 @@ export const UserMenuDropdown: React.FC = () => {
                     {me.user_code ? `${me.user_code}` : "Chưa cập nhật mã"}
                   </span>
                   <span className="rounded-full bg-[#C4E9F2] px-2 py-0.5 text-[10px] font-bold text-[#0F2236] uppercase">
-                    {me.system_role === "TEACHER" ? "Giảng viên" : me.system_role === "ADMIN" ? "Quản trị" : "Sinh viên"}
+                    {isAdmin ? "Quản trị" : isInstructor ? "Giảng viên" : "Sinh viên"}
                   </span>
                 </div>
               </div>
