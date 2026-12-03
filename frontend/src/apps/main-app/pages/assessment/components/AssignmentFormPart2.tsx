@@ -109,20 +109,21 @@ export const AssignmentFormPart2: React.FC<{ form: AssignmentFormState }> = ({ f
 
               {gradeCategory !== "PRACTICE" && (
                 <FormField
-                  label="Trọng số trong nhóm (%)"
+                  label="Trọng số trong nhóm (%) *"
                   htmlFor="assignment-weight-percent"
                   helper={
                     singleGroupInfo
-                      ? `Nhóm "${singleGroupInfo.groupName}" đã dùng ${singleGroupInfo.usedByOthers}% · còn trống ${singleGroupInfo.remaining}% có thể điền`
-                      : "Để trống để chia đều theo nhóm điểm"
+                      ? `Bắt buộc (> 0%). Nhóm "${singleGroupInfo.groupName}" đã dùng ${singleGroupInfo.usedByOthers}% · còn trống ${singleGroupInfo.remaining}%`
+                      : "Bắt buộc nhập trọng số (> 0%) khi tính điểm vào sổ điểm"
                   }
                 >
                   <input
                     id="assignment-weight-percent"
                     type="number"
-                    min={0}
+                    min={0.01}
                     max={100}
-                    step="1"
+                    step="any"
+                    required
                     value={weightPercent}
                     onChange={(e) => setWeightPercent(e.target.value)}
                     placeholder="VD: 20"

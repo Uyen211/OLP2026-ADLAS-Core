@@ -75,6 +75,7 @@ export function useVivaSession(submissionId?: string) {
       }
     } catch (err: any) {
       if (err?.code === "E-VIVA-03" || err?.code === "E-VIVA-04") {
+        setPreparingSession(false);
         setIsCompleted(true);
         setShowBriefingModal(false);
         return;
@@ -90,7 +91,7 @@ export function useVivaSession(submissionId?: string) {
         return;
       }
       setPreparingSession(false);
-      setSessionError(resolveErrorMessage(err?.code, "Không thể khởi tạo phiên vấn đáp Viva."));
+      setSessionError(resolveErrorMessage(err?.code, err?.message || "Không thể khởi tạo phiên vấn đáp Viva."));
     } finally {
       setLoading(false);
     }
@@ -102,7 +103,7 @@ export function useVivaSession(submissionId?: string) {
 
   useEffect(() => {
     if (!preparingSession) return;
-    const retryTimer = window.setTimeout(() => void initSession(), 2500);
+    const retryTimer = window.setTimeout(() => void initSession(), 4000);
     return () => window.clearTimeout(retryTimer);
   }, [preparingSession, initSession]);
 

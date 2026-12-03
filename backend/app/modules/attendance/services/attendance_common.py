@@ -67,17 +67,17 @@ async def sync_attendance_grade(
     policy = (
         await db.execute(text("SELECT * FROM attendance.course_policies WHERE course_id=:c"), {"c": course_id})
     ).mappings().first()
-    if policy is None:
-        return
+    count_excused = bool(policy["count_excused_as_present"]) if policy is not None else True
     sessions = (
         await db.execute(
-            text("SELECT id FROM attendance.sessions WHERE course_id=:c AND status='CLOSED' ORDER BY starts_at"),
+            text("SELECT id FROM attendance.sessions WHERE course_id=:c AND status IN ('CLOSED', 'ACTIVE', 'EXPIRED') ORDER BY starts_at"),
             {"c": course_id},
         )
     ).scalars().all()
     if not sessions:
         return
     from app.modules.gradebook.public_api import GradebookPublicService
+    from app.modules.gradebook.services.calculation_service import GradebookCalculationService
 
     gradebook = GradebookPublicService(db)
     column = await gradebook.attendance_column(course_id)
@@ -92,6 +92,7 @@ async def sync_attendance_grade(
             {"c": course_id},
         )
     ).scalars().all()
+    calc = GradebookCalculationService(db)
     for student_id in rosters:
         rows = (
             await db.execute(
@@ -99,7 +100,7 @@ async def sync_attendance_grade(
                     """SELECT s.id,s.title,s.starts_at,r.status,r.checked_in_at,r.check_in_method
                     FROM attendance.sessions s LEFT JOIN attendance.records r
                       ON r.session_id=s.id AND r.student_id=:u
-                    WHERE s.course_id=:c AND s.status='CLOSED' ORDER BY s.starts_at"""
+                    WHERE s.course_id=:c AND s.status IN ('CLOSED', 'ACTIVE', 'EXPIRED') ORDER BY s.starts_at"""
                 ),
                 {"u": student_id, "c": course_id},
             )
@@ -108,16 +109,16 @@ async def sync_attendance_grade(
             1
             for row in rows
             if row["status"] in {"PRESENT", "LATE"}
-            or (row["status"] == "ABSENT_EXCUSED" and policy["count_excused_as_present"])
+            or (row["status"] == "ABSENT_EXCUSED" and count_excused)
         )
         score = (Decimal(earned) * Decimal("10") / Decimal(len(rows))).quantize(
-            Decimal("0.1"), rounding=ROUND_HALF_UP
+            Decimal("0.01"), rounding=ROUND_HALF_UP
         )
         evidence = {
-            "formula": "ROUND_HALF_UP((present+counted_excused)/closed_sessions*10,1)",
+            "formula": "ROUND_HALF_UP((present+counted_excused)/total_sessions*10,2)",
             "present_or_late_count": sum(1 for row in rows if row["status"] in {"PRESENT", "LATE"}),
             "excused_counted": sum(
-                1 for row in rows if row["status"] == "ABSENT_EXCUSED" and policy["count_excused_as_present"]
+                1 for row in rows if row["status"] == "ABSENT_EXCUSED" and count_excused
             ),
             "closed_session_count": len(rows),
             "sessions": [
@@ -139,13 +140,11 @@ async def sync_attendance_grade(
             evidence=evidence,
             actor_id=actor.id if actor else None,
         )
-    if actor is not None:
-        from app.modules.gradebook.service import GradebookService
-
         try:
-            await GradebookService(db).recalculate(course_id, actor)
+            await calc.recalculate_student(course_id, student_id, triggered_by="ATTENDANCE_SYNC")
         except HTTPException:
             pass
+    return
 
 
 async def issue_generation(db: AsyncSession, session_id: uuid.UUID, rotation: int) -> dict:

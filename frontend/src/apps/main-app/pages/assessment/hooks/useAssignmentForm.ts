@@ -240,8 +240,14 @@ export function useAssignmentForm(
         setBannerError(weightErr);
         return;
       }
-    } else if (gradeCategory !== "PRACTICE" && weightPercent.trim() !== "") {
+    } else if (gradeCategory !== "PRACTICE") {
       const w = Number(weightPercent);
+      if (weightPercent.trim() === "" || !Number.isFinite(w) || w <= 0) {
+        setBannerError(
+          "Vui lòng nhập trọng số (%) lớn hơn 0 khi bài tập được tính điểm (hoặc chọn 'Bài luyện tập không tính điểm')."
+        );
+        return;
+      }
       const excludeIds = editingAssignment?.id ? new Set([editingAssignment.id]) : new Set<string>();
       const info = getGroupRemainingInfo(gradebookGroups, gradeCategory, excludeIds);
       const maxAllowed = info ? info.remaining : 100;

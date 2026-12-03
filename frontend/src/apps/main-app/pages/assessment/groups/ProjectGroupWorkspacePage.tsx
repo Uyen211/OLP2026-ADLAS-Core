@@ -199,8 +199,11 @@ export const ProjectGroupWorkspacePage: React.FC = () => {
                   <div className="space-y-6">
                     {/* Section 1: Milestone Manager */}
                     <MilestoneManager
+                      courseId={courseId || ""}
                       assignmentId={assignmentId || ""}
                       milestones={milestones}
+                      submissions={assignment?.submissions ?? []}
+                      maxPoints={assignment?.max_points ?? 10}
                       canEdit={isInstructor}
                       onRefresh={() => void loadData()}
                       onAddMilestone={handleAddMilestone}
@@ -257,8 +260,11 @@ export const ProjectGroupWorkspacePage: React.FC = () => {
                 {activeTab === "student_view" && (
                   <div className="space-y-6">
                     <MilestoneManager
+                      courseId={courseId || ""}
                       assignmentId={assignmentId || ""}
                       milestones={milestones}
+                      submissions={assignment?.submissions ?? []}
+                      maxPoints={assignment?.max_points ?? 10}
                       canEdit={false}
                       onRefresh={() => void loadData()}
                       onAddMilestone={async () => {}}
