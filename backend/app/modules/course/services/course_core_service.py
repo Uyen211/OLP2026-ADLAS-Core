@@ -1,5 +1,13 @@
-﻿# Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
+﻿# ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+# Core Architecture: DX-OS Open-Core | Framework: EBAF
+#
 # SPDX-License-Identifier: MIT
+# @version   1.0.0
+# @author    TLU-TNU (Thuy Loi University - OLP 2026)
+# @copyright (c) 2026 TLU-TNU - OLP 2026 Open Source Software Track
+# @license   MIT License (see LICENSE file in root directory)
+# @see       https://github.com/Uyen211/OLP2026-ADLAS-Core
+# This software is open-source under the MIT License for unrestricted educational reuse.
 
 """Business logic services for Course, Learning Objectives, Roster, and Groups."""
 
@@ -7,6 +15,7 @@ from collections import defaultdict, deque
 from datetime import datetime, timezone
 from typing import Deque, Dict, List, Optional, Tuple
 import uuid
+from app.core.config import settings
 import hashlib
 import hmac
 from datetime import timedelta
@@ -51,7 +60,6 @@ from app.modules.course.models import (
     LearningObjective,
 )
 from app.modules.course.repository import CourseRepository
-from app.core.config import settings
 from app.modules.course.schemas import (
     CourseCloneRequest,
     CourseCreate,
@@ -380,5 +388,3 @@ class CourseService:
             my_role=ContextualRole.INSTRUCTOR.value,
             student_count=student_counts.get(course.id, 0),
         )
-
-

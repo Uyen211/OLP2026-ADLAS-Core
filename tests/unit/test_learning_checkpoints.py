@@ -1,5 +1,13 @@
-# Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
+# ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+# Core Architecture: DX-OS Open-Core | Framework: EBAF
+#
 # SPDX-License-Identifier: MIT
+# @version   1.0.0
+# @author    TLU-TNU (Thuy Loi University - OLP 2026)
+# @copyright (c) 2026 TLU-TNU - OLP 2026 Open Source Software Track
+# @license   MIT License (see LICENSE file in root directory)
+# @see       https://github.com/Uyen211/OLP2026-ADLAS-Core
+# This software is open-source under the MIT License for unrestricted educational reuse.
 
 """Unit tests for Interactive Checkpoints, Video Spacing, and Strict Completion Gate (T2-P-M2-03)."""
 
@@ -325,16 +333,15 @@ async def test_structured_content_extracts_markdown_sections(mock_db, ids, tmp_p
 @pytest.mark.asyncio
 async def test_structured_content_extracts_pdf_pages_and_caches_png(mock_db, ids, tmp_path, monkeypatch):
     """Structured content renders PDF pages to PNG cache and returns page image URLs."""
-    import fitz
+    from reportlab.pdfgen import canvas as rl_canvas
 
     pdf_file = tmp_path / "sample.pdf"
-    doc = fitz.open()
-    p1 = doc.new_page()
-    p1.insert_text((72, 72), "Page One Heading")
-    p2 = doc.new_page()
-    p2.insert_text((72, 72), "Page Two Heading")
-    doc.save(str(pdf_file))
-    doc.close()
+    c = rl_canvas.Canvas(str(pdf_file))
+    c.drawString(72, 720, "Page One Heading")
+    c.showPage()
+    c.drawString(72, 720, "Page Two Heading")
+    c.showPage()
+    c.save()
 
     monkeypatch.setenv("UPLOAD_DIR", str(tmp_path / "uploads"))
 

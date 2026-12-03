@@ -1,10 +1,19 @@
-# Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
+# ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+# Core Architecture: DX-OS Open-Core | Framework: EBAF
+#
 # SPDX-License-Identifier: MIT
+# @version   1.0.0
+# @author    TLU-TNU (Thuy Loi University - OLP 2026)
+# @copyright (c) 2026 TLU-TNU - OLP 2026 Open Source Software Track
+# @license   MIT License (see LICENSE file in root directory)
+# @see       https://github.com/Uyen211/OLP2026-ADLAS-Core
+# This software is open-source under the MIT License for unrestricted educational reuse.
 
 """QR/PIN credential rotation, student check-in, and attendance record endpoints."""
 
 from datetime import datetime, timezone
 import hashlib
+from app.core.config import settings
 import hmac
 import json
 import uuid
@@ -13,7 +22,6 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.config import settings
 from app.core.database import get_db
 from app.modules.attendance.schemas import CheckIn, RecordUpdate
 from app.modules.attendance.services.attendance_common import (

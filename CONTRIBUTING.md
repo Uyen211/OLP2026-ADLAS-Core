@@ -1,73 +1,148 @@
 # Contributing to ADLAS
 
-Thank you for your interest in contributing to ADLAS. This document outlines the technical workflow and code quality guidelines for all contributors.
+Thank you for your interest in contributing to ADLAS. We welcome contributions from the community to help improve this interactive learning and competency assessment platform.
 
----
+## Before You Start
 
-## 1. Code of Conduct and Professional Standards
+Looking for something to work on? Check out our [good first issues](https://github.com/Uyen211/OLP2026-ADLAS-Core/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) to get started.
 
-- Maintain an academic, professional engineering style in all code, comments, documentation, and commit messages.
-- Emoticon and informal icon usage is strictly prohibited across the repository.
-- Avoid committing secrets, credentials, temporary files, or unquantized binary models.
+Before submitting a PR, please create an issue to discuss the changes you want to make.
 
----
+## Bug Reports
 
-## 2. Branching Strategy
+When submitting a bug report, please include:
 
-The repository follows a trunk-based integration workflow:
-- `main`: Production-ready, stable codebase used for official release tagging. Direct pushes are prohibited.
-- `develop`: Integration branch for active features.
-- Feature branches: Created from `develop` following the naming convention:
-  `feat/tv<member-number>-<feature-name>` or `fix/tv<member-number>-<bug-name>`
+- A clear and descriptive title
+- Detailed description of the bug with error messages
+- Steps to reproduce the issue
+- Expected vs actual behavior
+- Logs (check PostgreSQL, Kong Gateway, or backend Uvicorn console output)
+- Screenshots or recordings if applicable
+- System information (OS, Python version, Node.js/pnpm version, Docker version)
 
-Example:
+## Feature Requests
+
+When proposing a new feature, please include:
+
+- A clear and descriptive title
+- Detailed description of the feature
+- Use case explaining why this feature is valuable
+- Any relevant context or examples
+
+## Pull Request Process
+
+1. Fork the repository
+2. Create an issue to discuss your proposed changes
+3. Create a new branch from `develop` (or `main` for hotfixes)
+4. Make your changes following our coding standards and 10-line SPDX header requirements
+5. Add unit or integration tests for your changes
+6. Ensure all tests, linting, and `python scripts/verify_copyright_headers.py` pass
+7. Link the issue in your PR description using `fixes #<issue_number>`
+8. Submit your pull request for peer review
+
+## Development Setup
+
+### Backend
+
 ```bash
-git checkout develop
-git pull origin develop
-git checkout -b feat/tv2-socratic-dialog-engine
+cd backend
+python -m venv .venv
+pip install -r requirements.txt
+uvicorn app.main:app --host 0.0.0.0 --port 8080
 ```
 
----
+### Frontend
 
-## 3. Commit Guidelines
-
-All commits must follow the Conventional Commits specification:
-```text
-<type>(<scope>): <concise description in imperative mood>
+```bash
+cd frontend
+pnpm install --frozen-lockfile
+pnpm run dev
 ```
 
-Types:
-- `feat`: A new user-facing or technical capability.
-- `fix`: A bug fix.
-- `docs`: Documentation changes only.
-- `refactor`: Code restructuring without modifying functionality.
-- `perf`: Performance improvements.
-- `test`: Adding or updating test cases.
-- `infra`: Infrastructure, Docker, or build tooling changes.
+### Prerequisites
 
-Scopes:
-- `identity`, `course`, `learning`, `assessment`, `exam`, `gradebook`, `analytics`, `gateway`, `db`.
+- Python 3.11 or later
+- PostgreSQL 16 with `pgvector` extension
+- Node.js 20.x or later and `pnpm` 9.x+
 
-Example:
-```text
-feat(exam): implement monotonic sequence verification for autosave
-```
+See [README.md](README.md) for detailed local and Docker setup instructions.
 
----
+## Coding Standards
 
-## 4. File Headers and Open Source Compliance
+### Python Backend
 
-Every newly created source file (`.py`, `.ts`, `.tsx`, `.sql`, `.sh`) must include standard copyright and SPDX license identifier headers at the top:
+- Follow PEP 8 and `ruff` formatting rules
+- Use meaningful names for modules, classes, and functions
+- Use `async`/`await` with SQLAlchemy 2.0 for database operations
+- Handle exceptions via domain exception handlers in `app/core/exceptions.py`
+- Avoid committing secrets, credentials, or temporary files
+
+### TypeScript/React Frontend
+
+- Use functional components with hooks
+- Keep components modular and strictly typed with TypeScript
+- Follow ESLint/TypeScript checks (`pnpm --dir frontend lint`)
+- Use self-hosted `@fontsource/*` packages instead of external font CDNs
+
+### File Headers and Open-Source Compliance
+
+Every newly created source, SQL, or infrastructure file (`.py`, `.ts`, `.tsx`, `.js`, `.mjs`, `.css`, `.sql`, `.sh`, `Dockerfile`, `Makefile`) must include the standardized 10-line copyright and SPDX license header at the top:
 
 ```python
-# Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
+# ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+# Core Architecture: DX-OS Open-Core | Framework: EBAF
+#
 # SPDX-License-Identifier: MIT
+# @version   1.0.0
+# @author    TLU-TNU (Thuy Loi University - OLP 2026)
+# @copyright (c) 2026 TLU-TNU - OLP 2026 Open Source Software Track
+# @license   MIT License (see LICENSE file in root directory)
+# @see       https://github.com/Uyen211/OLP2026-ADLAS-Core
+# This software is open-source under the MIT License for unrestricted educational reuse.
 ```
 
----
+## Commit Message Format
 
-## 5. Pull Request Process
+We follow the Conventional Commits specification:
 
-1. Ensure all linting and test suites pass locally prior to submitting a pull request.
-2. Link the pull request to the corresponding issue or functional specification.
-3. Every pull request targeting `develop` requires approval from at least one peer reviewer.
+```text
+<type>(<scope>): <subject>
+
+Examples:
+feat(exam): implement monotonic sequence verification for autosave
+fix(ui): correct heatmap rendering on mobile
+docs(readme): update installation steps
+refactor(service): optimize data processing
+```
+
+Types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `chore`
+
+Scopes: `identity`, `course`, `learning`, `assessment`, `exam`, `gradebook`, `analytics`, `gateway`, `db`, `spdx`
+
+## Testing
+
+Before submitting a PR, ensure all checks pass:
+
+```bash
+# SPDX & UTF-8 compliance
+python scripts/verify_copyright_headers.py
+python scripts/verify_utf8_no_mojibake.py
+
+# Backend unit tests
+pytest tests/unit/
+
+# Frontend lint & tests
+pnpm --dir frontend lint
+pnpm --dir frontend test
+```
+
+## Getting Help
+
+If you need assistance:
+- Open an issue with your question
+- Check existing documentation in [README.md](README.md)
+- Contact the maintainers
+
+## License
+
+By contributing, you agree that your contributions will be licensed under the MIT License.

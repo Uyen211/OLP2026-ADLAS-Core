@@ -1,9 +1,18 @@
-# Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
+# ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+# Core Architecture: DX-OS Open-Core | Framework: EBAF
+#
 # SPDX-License-Identifier: MIT
+# @version   1.0.0
+# @author    TLU-TNU (Thuy Loi University - OLP 2026)
+# @copyright (c) 2026 TLU-TNU - OLP 2026 Open Source Software Track
+# @license   MIT License (see LICENSE file in root directory)
+# @see       https://github.com/Uyen211/OLP2026-ADLAS-Core
+# This software is open-source under the MIT License for unrestricted educational reuse.
 
 """File extraction helpers for PDF, PPTX, DOCX, and Markdown learning materials."""
 
 import os
+from app.core.config import settings
 import uuid
 from app.modules.learning.exceptions import (
     InvalidMaterialFormatException,
@@ -20,7 +29,7 @@ class MaterialExtractorMixin:
         if base_upload_dir:
             return base_upload_dir
         if os.path.exists("/app"):
-            return "/app/uploads"
+            return settings.UPLOAD_DIR
         return os.path.join(os.path.expanduser("~"), ".adlas", "uploads")
 
     @classmethod
@@ -46,13 +55,13 @@ class MaterialExtractorMixin:
     def _read_socratic_source(self, file_path: str, section_index: int) -> tuple[str, str]:
         extension = os.path.splitext(file_path)[1].lower()
         if extension == ".pdf":
-            import fitz
+            import pypdf
 
-            with fitz.open(file_path) as document:
-                if section_index <= len(document):
-                    content = document[section_index - 1].get_text("text")
-                    title = next((line.strip()[:90] for line in content.splitlines() if line.strip()), "")
-                    return title or f"Trang {section_index}", content
+            reader = pypdf.PdfReader(file_path)
+            if section_index <= len(reader.pages):
+                content = reader.pages[section_index - 1].extract_text() or ""
+                title = next((line.strip()[:90] for line in content.splitlines() if line.strip()), "")
+                return title or f"Trang {section_index}", content
         else:
             extractors = {
                 ".pptx": self._extract_pptx_slides,
@@ -73,18 +82,20 @@ class MaterialExtractorMixin:
         raise LearningMaterialNotFoundException("Không tìm thấy trang hoặc đề mục của học liệu.")
 
     def _extract_pdf_pages(self, file_path: str, course_id: uuid.UUID, material_id: uuid.UUID) -> list[dict]:
-        import fitz
+        import pypdf
+        import pypdfium2 as pdfium
 
-        doc = fitz.open(file_path)
+        reader = pypdf.PdfReader(file_path)
+        pdf_doc = pdfium.PdfDocument(file_path)
         cache_dir = self._pdf_cache_dir(material_id)
         items: list[dict] = []
         try:
-            for idx, page in enumerate(doc, start=1):
+            for idx, page in enumerate(reader.pages, start=1):
                 img_path = os.path.join(cache_dir, f"page_{idx}.png")
                 if not os.path.exists(img_path) or os.path.getmtime(file_path) > os.path.getmtime(img_path):
-                    pix = page.get_pixmap(dpi=130)
-                    pix.save(img_path)
-                raw_lines = [ln.strip() for ln in page.get_text("text").splitlines() if ln.strip()]
+                    bitmap = pdf_doc[idx - 1].render(scale=130 / 72)
+                    bitmap.to_pil().save(img_path)
+                raw_lines = [ln.strip() for ln in (page.extract_text() or "").splitlines() if ln.strip()]
                 title = raw_lines[0][:90] if raw_lines else f"Trang {idx}"
                 items.append(
                     {
@@ -95,7 +106,7 @@ class MaterialExtractorMixin:
                     }
                 )
         finally:
-            doc.close()
+            pdf_doc.close()
         return items
 
     def _extract_pptx_slides(self, file_path: str) -> list[dict]:

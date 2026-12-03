@@ -1,5 +1,13 @@
--- Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
+-- ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+-- Core Architecture: DX-OS Open-Core | Framework: EBAF
 -- SPDX-License-Identifier: MIT
+-- @data-license CC-BY-4.0 (seed/sample data) | Schema: MIT
+-- @version   1.0.0
+-- @author    TLU-TNU (Thuy Loi University - OLP 2026)
+-- @copyright (c) 2026 TLU-TNU - OLP 2026 Open Source Software Track
+-- @license   MIT License (see LICENSE file in root directory)
+-- @see       https://github.com/Uyen211/OLP2026-ADLAS-Core
+-- This software is open-source under the MIT License for unrestricted educational reuse.
 
 -- ============================================================================
 -- Migration 06: Learning Checkpoint Extensions & Student Attempt Tracking
@@ -26,9 +34,6 @@ CREATE TABLE IF NOT EXISTS learning.student_checkpoint_attempts (
 CREATE INDEX IF NOT EXISTS idx_student_checkpoint_user
     ON learning.student_checkpoint_attempts(user_id, checkpoint_id);
 
--- Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
--- SPDX-License-Identifier: MIT
-
 -- ============================================================================
 -- Migration 07: AI Section Extraction Cache & Bloom/Citation on Checkpoints
 -- Task: T2-I-M2-04
@@ -45,10 +50,6 @@ ALTER TABLE learning.material_checkpoints
 
 ALTER TABLE learning.material_checkpoints
     ALTER COLUMN expected_concept DROP NOT NULL;
-
-
--- Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
--- SPDX-License-Identifier: MIT
 
 BEGIN;
 
@@ -147,9 +148,6 @@ CREATE TABLE IF NOT EXISTS learning.socratic_turns (
 
 COMMIT;
 
--- Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
--- SPDX-License-Identifier: MIT
-
 ALTER TABLE examination.quiz_submissions ADD COLUMN IF NOT EXISTS tutor_security_mode text;
 
 UPDATE examination.quiz_submissions AS s
@@ -210,4 +208,3 @@ CREATE TABLE IF NOT EXISTS learning.tutor_index_jobs (
     lease_until timestamptz NOT NULL DEFAULT now(),
     failures integer NOT NULL DEFAULT 0
 );
-

@@ -1,9 +1,18 @@
-﻿# Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
+﻿# ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+# Core Architecture: DX-OS Open-Core | Framework: EBAF
+#
 # SPDX-License-Identifier: MIT
+# @version   1.0.0
+# @author    TLU-TNU (Thuy Loi University - OLP 2026)
+# @copyright (c) 2026 TLU-TNU - OLP 2026 Open Source Software Track
+# @license   MIT License (see LICENSE file in root directory)
+# @see       https://github.com/Uyen211/OLP2026-ADLAS-Core
+# This software is open-source under the MIT License for unrestricted educational reuse.
 
 """Assessment and submission lifecycle service enforcing deadlines, late penalties and versioning."""
 
 import asyncio
+from app.core.config import settings
 import base64
 import hashlib
 import json
@@ -63,7 +72,7 @@ from app.modules.course.models import CourseEnrollment
 from app.modules.system.models import OutboxEvent, User
 
 logger = logging.getLogger(__name__)
-SUBMISSION_STORAGE_ROOT = "/app/uploads/submissions"
+SUBMISSION_STORAGE_ROOT = os.path.join(settings.UPLOAD_DIR, "submissions")
 
 
 class SubmissionReviewMixin:
@@ -295,4 +304,3 @@ class SubmissionReviewMixin:
             rubric_scores=dict(payload.rubric_scores or {}),
             graded_at=graded_at,
         )
-

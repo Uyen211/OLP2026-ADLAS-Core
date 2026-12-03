@@ -1,5 +1,13 @@
-# Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
+# ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+# Core Architecture: DX-OS Open-Core | Framework: EBAF
+#
 # SPDX-License-Identifier: MIT
+# @version   1.0.0
+# @author    TLU-TNU (Thuy Loi University - OLP 2026)
+# @copyright (c) 2026 TLU-TNU - OLP 2026 Open Source Software Track
+# @license   MIT License (see LICENSE file in root directory)
+# @see       https://github.com/Uyen211/OLP2026-ADLAS-Core
+# This software is open-source under the MIT License for unrestricted educational reuse.
 
 """AI-powered 1-Click question extraction service with Chunking Overlap & Post-processing Deduplication."""
 
@@ -297,18 +305,11 @@ class QuestionExtractorService:
 
     def _read_pdf_text(self, content_bytes: bytes) -> str:
         try:
-            import fitz
-            doc = fitz.open(stream=content_bytes, filetype="pdf")
-            return "\n".join([page.get_text() for page in doc])
-        except ImportError:
-            try:
-                import pypdf
-                reader = pypdf.PdfReader(io.BytesIO(content_bytes))
-                return "\n".join([page.extract_text() or "" for page in reader.pages])
-            except Exception as ex:
-                raise QuestionExtractionFailedException(f"Failed to read PDF pages: {str(ex)}")
+            import pypdf
+            reader = pypdf.PdfReader(io.BytesIO(content_bytes))
+            return "\n".join([page.extract_text() or "" for page in reader.pages])
         except Exception as ex:
-            raise QuestionExtractionFailedException(f"Failed to read PDF with fitz: {str(ex)}")
+            raise QuestionExtractionFailedException(f"Failed to read PDF pages: {str(ex)}")
 
     def extract_from_text(self, text: str, filename: str = "document.txt") -> ExtractionPreviewResponse:
         """Deterministic regex fallback supporting A-H options, multiple answers, and essay questions."""

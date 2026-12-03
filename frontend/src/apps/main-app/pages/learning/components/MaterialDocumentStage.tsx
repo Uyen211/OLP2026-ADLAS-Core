@@ -1,7 +1,13 @@
-/*
- * Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
- * SPDX-License-Identifier: MIT
- */
+// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// Core Architecture: DX-OS Open-Core | Framework: EBAF
+//
+// SPDX-License-Identifier: MIT
+// @version   1.0.0
+// @author    TLU-TNU (Thuy Loi University - OLP 2026)
+// @copyright (c) 2026 TLU-TNU - OLP 2026 Open Source Software Track
+// @license   MIT License (see LICENSE file in root directory)
+// @see       https://github.com/Uyen211/OLP2026-ADLAS-Core
+// This software is open-source under the MIT License for unrestricted educational reuse.
 
 import type {
   LearningMaterial,
@@ -58,29 +64,21 @@ export function MaterialDocumentStage({
 
   if (isExternalHttpUrl(fileUrl)) {
     const ytId = extractYoutubeId(fileUrl);
-    if (ytId) {
-      return (
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-black">
-          <iframe
-            title={material.title}
-            src={`https://www.youtube.com/embed/${ytId}`}
-            className="aspect-video w-full"
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-            allowFullScreen
-          />
-        </div>
-      );
-    }
     return (
       <div className="rounded-xl border border-slate-200 bg-slate-50 p-6 text-center">
-        <p className="text-sm text-slate-700">Học liệu liên kết ngoài:</p>
+        <p className="text-sm font-medium text-slate-700">
+          {ytId ? "Học liệu video YouTube (liên kết ngoài):" : "Học liệu liên kết ngoài:"}
+        </p>
+        <p className="mt-1 text-xs text-slate-500">
+          Mở trực tiếp trên tab mới để đảm bảo hoạt động độc lập, không nhúng trình phát bên thứ ba.
+        </p>
         <a
           href={fileUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="mt-2 inline-block rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700"
+          className="mt-3 inline-block rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700"
         >
-          Mở liên kết học liệu
+          {ytId ? "Mở video trên tab mới" : "Mở liên kết học liệu"}
         </a>
       </div>
     );

@@ -1,5 +1,13 @@
-# Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
+# ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+# Core Architecture: DX-OS Open-Core | Framework: EBAF
+#
 # SPDX-License-Identifier: MIT
+# @version   1.0.0
+# @author    TLU-TNU (Thuy Loi University - OLP 2026)
+# @copyright (c) 2026 TLU-TNU - OLP 2026 Open Source Software Track
+# @license   MIT License (see LICENSE file in root directory)
+# @see       https://github.com/Uyen211/OLP2026-ADLAS-Core
+# This software is open-source under the MIT License for unrestricted educational reuse.
 
 """Index published document text or purge expired tutor conversations."""
 
@@ -40,10 +48,10 @@ def extract(path: Path) -> list[tuple[int, str, str]]:
     service = LearningMaterialService(None)
     suffix = path.suffix.lower()
     if suffix == ".pdf":
-        import fitz
+        import pypdf
 
-        with fitz.open(path) as document:
-            pages = [(f"Trang {i}", page.get_text("text")) for i, page in enumerate(document, 1)]
+        reader = pypdf.PdfReader(str(path))
+        pages = [(f"Trang {i}", page.extract_text() or "") for i, page in enumerate(reader.pages, 1)]
     else:
         extractors = {
             ".pptx": service._extract_pptx_slides,

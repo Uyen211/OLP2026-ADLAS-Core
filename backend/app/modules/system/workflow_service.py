@@ -1,5 +1,13 @@
-# Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
+# ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+# Core Architecture: DX-OS Open-Core | Framework: EBAF
+#
 # SPDX-License-Identifier: MIT
+# @version   1.0.0
+# @author    TLU-TNU (Thuy Loi University - OLP 2026)
+# @copyright (c) 2026 TLU-TNU - OLP 2026 Open Source Software Track
+# @license   MIT License (see LICENSE file in root directory)
+# @see       https://github.com/Uyen211/OLP2026-ADLAS-Core
+# This software is open-source under the MIT License for unrestricted educational reuse.
 
 import asyncio
 import json
@@ -200,7 +208,7 @@ class WorkflowAdminService:
         auth_url = os.getenv("SUPABASE_AUTH_HEALTH_URL", "http://auth:9999/health")
         kong_url = os.getenv("KONG_HEALTH_URL", "http://kong:8000/")
         from app.core.config import settings
-        default_storage_url = f"{settings.MINIO_ENDPOINT.rstrip('/')}/minio/health/live"
+        default_storage_url = f"{settings.MINIO_ENDPOINT.rstrip('/')}/_/healthcheck"
         storage_url = os.getenv("OBJECT_STORAGE_HEALTH_URL", default_storage_url)
         backend_url = os.getenv("BACKEND_HEALTH_URL", "http://backend:8080/health")
         ai_url = os.getenv("AI_PROVIDER_HEALTH_URL", "https://generativelanguage.googleapis.com")
