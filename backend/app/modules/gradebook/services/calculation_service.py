@@ -377,16 +377,21 @@ class GradebookCalculationService(GradebookBaseHelper):
         students = await self.course_public.list_active_students(course_id)
         now = datetime.now(timezone.utc)
         if not self.categories_ready(categories, groups, columns):
+            version = await self.repo.get_structure_version_for_update(course_id)
+            structure_version = version.structure_version if version else 1
             for student in students:
                 await self.recalculate_student(course_id, student.user_id, triggered_by="RECALCULATE")
             await self.repo.add_audit(
                 actor_id=actor.id, course_id=course_id, action_type="COURSE_RECALCULATED",
                 entity_name="CourseFinalGrade", entity_id=course_id, old_values=None,
-                new_values={"students_calculated": len(students), "provisional_only": True},
+                new_values={"students_calculated": len(students), "provisional_only": True, "structure_version": structure_version},
                 reason="Recalculated provisional course grades",
             )
             await self.db.commit()
-            return RecalculateResponse(students_calculated=len(students), is_provisional_count=len(students), calculated_at=now)
+            return RecalculateResponse(
+                course_id=course_id, students_calculated=len(students),
+                is_provisional_count=len(students), structure_version=structure_version, calculated_at=now,
+            )
         self.ensure_ready(categories, groups, columns)
         all_grades = await self.repo.list_grades(course_id)
         grade_map: Dict[Tuple[uuid.UUID, uuid.UUID], Grade] = {
