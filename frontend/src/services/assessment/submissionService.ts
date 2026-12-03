@@ -54,6 +54,13 @@ export const assessmentSubmissionService = {
   },
 
   /**
+   * Kiểm tra trạng thái phiên vấn đáp Viva (không trả 409 khi đang chuẩn bị)
+   */
+  getVivaState(submissionId: string): Promise<{ status: string }> {
+    return httpRequest<{ status: string }>(`/assessments/submissions/${submissionId}/viva`);
+  },
+
+  /**
    * Bắt đầu hoặc tiếp tục phiên vấn đáp Viva trong phòng thi cô lập
    */
   startVivaSession(submissionId: string): Promise<VivaStartResponse> {
