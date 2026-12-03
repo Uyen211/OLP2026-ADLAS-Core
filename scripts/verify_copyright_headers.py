@@ -35,6 +35,7 @@ HASH_EXTS = (".py", ".sh")
 HASH_NAMES = {"Dockerfile", "Makefile", "kong.yml", "docker-compose.yml"}
 SLASH_EXTS = (".ts", ".tsx", ".js", ".mjs", ".cjs")
 CSS_EXTS = (".css",)
+HTML_EXTS = (".html",)
 SQL_EXTS = (".sql",)
 
 COMMON_LINES = [
@@ -66,6 +67,9 @@ def _build_header(style: str, is_sql_data: bool = False) -> str:
     elif style == "css":
         inner = "\n".join(f" * {ln}".rstrip() for ln in lines)
         body = f"/*\n{inner}\n */"
+    elif style == "html":
+        inner = "\n".join(ln for ln in lines if ln).rstrip()
+        body = f"<!--\n{inner}\n-->"
     else:
         raise ValueError(f"Unsupported style: {style}")
     return body + "\n\n"
@@ -79,6 +83,8 @@ def _get_style(path: Path) -> str | None:
         return "slash"
     if name.endswith(CSS_EXTS):
         return "css"
+    if name.endswith(HTML_EXTS):
+        return "html"
     if name.endswith(SQL_EXTS):
         return "sql"
     return None
@@ -92,7 +98,7 @@ def _strip_existing_header(lines: list[str], style: str) -> list[str]:
         if not lines:
             return lines
 
-        # Handle /* ... */ block comments in both CSS and JS/TS files
+        # Handle /* ... */ block comments in CSS/JS/TS and <!-- ... --> in HTML
         if style in ("css", "slash") and lines[0].lstrip().startswith("/*"):
             block = []
             j = 0
@@ -107,7 +113,21 @@ def _strip_existing_header(lines: list[str], style: str) -> list[str]:
                 continue
             return lines
 
-        if style == "css":
+        if style == "html" and lines[0].lstrip().startswith("<!--"):
+            block = []
+            j = 0
+            while j < len(lines):
+                block.append(lines[j])
+                if "-->" in lines[j]:
+                    break
+                j += 1
+            joined = "\n".join(block)
+            if "ADLAS" in joined or "SPDX-License-Identifier" in joined:
+                lines = lines[j + 1 :]
+                continue
+            return lines
+
+        if style in ("css", "html"):
             return lines
 
         prefix = {"hash": "#", "slash": "//", "sql": "--"}[style]
@@ -170,6 +190,11 @@ def fix_file(path: Path, style: str, is_sql_data: bool) -> bool:
     lines = raw.splitlines()
     shebang = ""
     if lines and lines[0].startswith("#!"):
+        shebang = lines[0] + "\n"
+        lines = lines[1:]
+        while lines and not lines[0].strip():
+            lines = lines[1:]
+    elif style == "html" and lines and lines[0].lstrip().lower().startswith("<!doctype"):
         shebang = lines[0] + "\n"
         lines = lines[1:]
         while lines and not lines[0].strip():
