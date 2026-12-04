@@ -126,6 +126,8 @@ async def get_group_submission_progress(
         latest.setdefault((submission.group_id, submission.milestone_id), submission)
     now = datetime.now(timezone.utc)
     checkpoints = milestones or [None]
+    from app.modules.assessment.services.submission_helpers import compute_late_metrics, load_gradebook_scores_map, resolve_teacher_grade_for_user
+    gb_scores = await load_gradebook_scores_map(db, assignment.course_id, [assignment.id, *[m.id for m in milestones]])
     result = []
     for group in groups:
         group_items = []
@@ -135,11 +137,15 @@ async def get_group_submission_progress(
             submission = latest.get((group.id, milestone.id if milestone else None))
             state = "SUBMITTED" if submission else ("MISSING" if now <= (until_at or due_at) else "OVERDUE")
             snapshot = {str(item.get("student_id")) for item in (submission.group_beneficiary_snapshot or []) if isinstance(item, dict)} if submission else set()
+            sub_late, _, sub_late_text = compute_late_metrics(submission.submitted_at, due_at) if submission else (False, 0, None)
+            target_item_id = milestone.id if milestone else assignment.id
             group_items.append({
                 "milestone_id": str(milestone.id) if milestone else None,
                 "milestone_title": milestone.title if milestone else "Bài nộp",
+                "weight_percent": float(milestone.weight_percent or 0) if milestone else float(assignment.weight_percent or 100),
                 "due_at": due_at.isoformat(), "until_at": until_at.isoformat() if until_at else None,
-                "status": "LATE" if submission and submission.is_late else state,
+                "status": "LATE" if (submission and (submission.is_late or sub_late)) else state,
+                "late_duration_text": sub_late_text,
                 "submission_id": str(submission.id) if submission else None,
                 "version": submission.version if submission else None,
                 "submitted_at": submission.submitted_at.isoformat() if submission else None,
@@ -148,6 +154,11 @@ async def get_group_submission_progress(
                     "student_name": member.student.full_name if member.student else "Sinh viên",
                     "status": "SUBMITTED" if str(member.student_id) in snapshot else "NOT_INCLUDED" if submission else state,
                     "is_beneficiary": str(member.student_id) in snapshot,
+                    "score": (
+                        resolve_teacher_grade_for_user(submission.ai_disclosure_data, member.student_id)[0]
+                        if resolve_teacher_grade_for_user(submission.ai_disclosure_data, member.student_id)[0] is not None
+                        else gb_scores.get((target_item_id, member.student_id), gb_scores.get((assignment.id, member.student_id)))
+                    ) if (submission and str(member.student_id) in snapshot) else None,
                 } for member in group.members],
             })
         result.append({"group_id": str(group.id), "group_name": group.group_name, "checkpoints": group_items})

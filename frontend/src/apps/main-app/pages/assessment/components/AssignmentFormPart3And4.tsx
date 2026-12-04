@@ -10,16 +10,14 @@
 // This software is open-source under the MIT License for unrestricted educational reuse.
 
 import React from "react";
-import { clsx } from "clsx";
 import { AlertCircle, CalendarClock } from "lucide-react";
 import { FormField, mmInputClass } from "../../../components/FormField";
-import { LATE_PENALTY_PRESETS, toLocalDatetimeInput } from "../hooks/assignmentFormUtils";
+import { toLocalDatetimeInput } from "../hooks/assignmentFormUtils";
 import type { AssignmentFormState } from "../hooks/useAssignmentForm";
 
 export const AssignmentFormPart3And4: React.FC<{ form: AssignmentFormState }> = ({ form }) => {
   const {
     availableFrom, setAvailableFrom, dueDate, setDueDate, untilDate, setUntilDate,
-    latePenaltyPercent, setLatePenaltyPercent,
     dueDateError, setDueDateError, scheduleValidation,
     submissionScheduleMode, isVivaRequired, setIsVivaRequired,
     vivaQuestionCount, setVivaQuestionCount, vivaDifficulty, setVivaDifficulty,
@@ -109,42 +107,9 @@ export const AssignmentFormPart3And4: React.FC<{ form: AssignmentFormState }> = 
               />
             </FormField>
           </div>
-
-          <FormField
-            label="Tỷ lệ trừ điểm khi nộp trễ (% / ngày)"
-            htmlFor="assignment-late-penalty"
-            helper="Chọn nhanh mức phổ biến hoặc nhập tỷ lệ tùy chỉnh từ 0% đến 100%"
-          >
-            <div className="flex flex-wrap items-center gap-2">
-              {LATE_PENALTY_PRESETS.map((preset) => (
-                <button
-                  key={preset}
-                  type="button"
-                  onClick={() => setLatePenaltyPercent(preset)}
-                  className={clsx(
-                    "rounded-mm-btn border px-3.5 py-2 font-mm-data text-xs font-semibold transition-colors",
-                    latePenaltyPercent === preset
-                      ? "border-mm-blue-hover bg-mm-blue-light/35 text-mm-blue-deep"
-                      : "border-mm-border bg-mm-bg text-mm-text-secondary hover:bg-mm-divider/50"
-                  )}
-                >
-                  {preset}%
-                </button>
-              ))}
-              <div className="w-28">
-                <input
-                  id="assignment-late-penalty"
-                  type="number"
-                  min={0}
-                  max={100}
-                  step="0.5"
-                  value={latePenaltyPercent}
-                  onChange={(e) => setLatePenaltyPercent(Number(e.target.value))}
-                  className={mmInputClass(false)}
-                />
-              </div>
-            </div>
-          </FormField>
+          <p className="text-xs text-mm-text-secondary">
+            Hệ thống không trừ điểm tự động khi nộp trễ; nếu nộp sau Due Date, giảng viên sẽ thấy thông tin thời gian nộp trễ ở trang thống kê và SpeedGrader.
+          </p>
         </section>
 
         {submissionScheduleMode === "SINGLE" && (

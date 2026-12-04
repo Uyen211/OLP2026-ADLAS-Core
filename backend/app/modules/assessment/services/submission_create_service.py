@@ -159,16 +159,9 @@ class SubmissionCreateMixin(SubmissionVivaHelperMixin):
         if effective_until and now > effective_until:
             raise SubmissionCutoffExceededException()
 
-        # 3. Calculate late penalty if submitted past Due Date
-        is_late = False
+        # 3. Record late submission status without score penalty deduction
+        is_late = now > effective_due
         late_penalty_applied = 0.0
-        if now > effective_due:
-            is_late = True
-            delta_seconds = (now - effective_due).total_seconds()
-            days_late = math.ceil(delta_seconds / 86400.0)
-            penalty_rate = float(assignment.late_penalty_percent)
-            max_points = float(assignment.max_points or 10)
-            late_penalty_applied = min(max_points, days_late * (penalty_rate / 100.0) * max_points)
 
         # 4. Validate payload completeness and persisted academic integrity pledge (BR-PLG-02 / E-PLG-01)
         if not payload.is_pledge_signed:
@@ -322,9 +315,6 @@ class SubmissionCreateMixin(SubmissionVivaHelperMixin):
         ver_stmt = ver_stmt.order_by(desc(AssignmentSubmission.version)).limit(1)
         ver_res = await db.execute(ver_stmt)
         latest_ver = ver_res.scalar_one_or_none()
-        # 7b. Enforce maximum attempts (E-ASN-03)
-        if assignment.max_attempts and (latest_ver or 0) >= assignment.max_attempts:
-            raise MaxAttemptsExceededException(assignment.max_attempts)
         new_version = (latest_ver or 0) + 1
 
         # 8. Freeze Rubric if first submission in the course task

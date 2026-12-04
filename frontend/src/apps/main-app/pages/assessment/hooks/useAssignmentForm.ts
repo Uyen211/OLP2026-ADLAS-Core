@@ -62,7 +62,7 @@ export function useAssignmentForm(
   const [availableFrom, setAvailableFrom] = useState("");
   const [dueDate, setDueDate] = useState("");
   const [untilDate, setUntilDate] = useState("");
-  const [latePenaltyPercent, setLatePenaltyPercent] = useState(5);
+  const [latePenaltyPercent, setLatePenaltyPercent] = useState(0);
   const [aiPolicyLevel, setAiPolicyLevel] = useState<AIPolicyLevel>("YELLOW");
   const [isVivaRequired, setIsVivaRequired] = useState(true);
   const [vivaQuestionCount, setVivaQuestionCount] = useState(3);
@@ -129,7 +129,7 @@ export function useAssignmentForm(
       setAvailableFrom(toLocalDatetimeInput(editingAssignment.available_from));
       setDueDate(toLocalDatetimeInput(editingAssignment.due_date));
       setUntilDate(toLocalDatetimeInput(editingAssignment.until_date));
-      setLatePenaltyPercent(Number(editingAssignment.late_penalty_percent ?? 5));
+      setLatePenaltyPercent(0);
       setAiPolicyLevel((editingAssignment.ai_policy_level as AIPolicyLevel) || "YELLOW");
       setIsVivaRequired(Boolean(editingAssignment.is_viva_required));
       setVivaQuestionCount(editingAssignment.viva_question_count || 3);
@@ -159,7 +159,7 @@ export function useAssignmentForm(
       setAvailableFrom("");
       setDueDate(defaultDueDateInput());
       setUntilDate("");
-      setLatePenaltyPercent(5);
+      setLatePenaltyPercent(0);
       setAiPolicyLevel("YELLOW");
       setIsVivaRequired(true);
       setVivaQuestionCount(3);

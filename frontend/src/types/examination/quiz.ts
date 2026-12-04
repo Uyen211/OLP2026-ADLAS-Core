@@ -101,6 +101,14 @@ export interface QuizSummaryResponse {
   weight_percent?: number | null;
   grade_multiplier?: number | null;
   question_count: number;
+  used_attempts?: number;
+  latest_submission_id?: string | null;
+  latest_score?: number | null;
+  regrade_status?: string | null;
+  attempted_students?: number;
+  total_students?: number;
+  flagged_count?: number;
+  pending_essay_count?: number;
   created_at: string;
   updated_at: string;
 }
@@ -150,4 +158,7 @@ export interface QuizAnalyticsResponse {
   lowest_score?: number | null;
   score_distribution: QuizScoreBucket[];
   top_missed_questions: QuizQuestionStatItem[];
+  flagged_count?: number;
+  not_attempted_list?: Array<{ user_id: string; full_name: string; email: string; user_code: string }>;
+  lo_breakdown?: Array<{ lo_code: string; bloom_level: string; total: number; correct: number; accuracy_percent: number }>;
 }

@@ -70,6 +70,10 @@ from app.modules.assessment.schemas import (
 )
 from app.modules.course.models import CourseEnrollment
 from app.modules.system.models import OutboxEvent, User
+from app.modules.assessment.services.submission_helpers import (
+    compute_late_metrics,
+    resolve_group_viva_status,
+)
 
 logger = logging.getLogger(__name__)
 SUBMISSION_STORAGE_ROOT = os.path.join(settings.UPLOAD_DIR, "submissions")
@@ -88,6 +92,7 @@ class SubmissionReviewMixin:
             .where(AssignmentSubmission.id == submission_id)
             .options(
                 selectinload(AssignmentSubmission.assignment),
+                selectinload(AssignmentSubmission.milestone),
                 selectinload(AssignmentSubmission.user),
                 selectinload(AssignmentSubmission.viva_transcript),
             )
@@ -146,6 +151,15 @@ class SubmissionReviewMixin:
                     "sealed_at": member_session.sealed_at.isoformat() if member_session.sealed_at else None,
                 })
         group_row = await db.get(StudentGroup, sub.group_id) if sub.group_id else None
+        effective_due = sub.milestone.due_date if sub.milestone else sub.assignment.due_date
+        is_late_flag, late_secs, late_text = compute_late_metrics(sub.submitted_at, effective_due)
+        resolved_viva_status = transcript.status if transcript else resolve_group_viva_status(group_viva_members)
+        viva_completed_ts = transcript.completed_at if transcript else None
+        if viva_completed_ts is None and group_viva_members:
+            sealed_dates = [datetime.fromisoformat(m["sealed_at"]) for m in group_viva_members if m.get("sealed_at")]
+            viva_completed_ts = max(sealed_dates) if sealed_dates else None
+        viva_late, viva_late_secs, viva_late_text = compute_late_metrics(viva_completed_ts, effective_due)
+        effective_viva_required = bool(sub.assignment.is_viva_required or (sub.milestone and sub.milestone.is_viva_required))
         return SubmissionReviewDetailResponse(
             submission_id=sub.id,
             assignment_id=sub.assignment_id,
@@ -167,17 +181,18 @@ class SubmissionReviewMixin:
             self_contribution_pct=sub.self_contribution_pct,
             is_pledge_signed=sub.is_pledge_signed,
             submitted_at=sub.submitted_at,
-            is_late=sub.is_late,
-            late_penalty_applied=float(sub.late_penalty_applied),
+            is_late=bool(sub.is_late or is_late_flag),
+            late_penalty_applied=0.0,
+            late_seconds=late_secs,
+            late_duration_text=late_text,
+            viva_is_late=viva_late,
+            viva_late_seconds=viva_late_secs,
+            viva_late_duration_text=viva_late_text,
             status=sub.status,
-            is_viva_required=bool(sub.assignment.is_viva_required),
-            viva_status=transcript.status if transcript else (
-                "COMPLETED" if group_viva_members and all(m["status"] == "COMPLETED" for m in group_viva_members)
-                else "IN_PROGRESS" if any(m["status"] == "IN_PROGRESS" for m in group_viva_members)
-                else group_viva_members[0]["status"] if group_viva_members else None
-            ),
+            is_viva_required=effective_viva_required,
+            viva_status=resolved_viva_status,
             viva_started_at=transcript.started_at if transcript else None,
-            viva_completed_at=transcript.completed_at if transcript else None,
+            viva_completed_at=viva_completed_ts,
             ai_digest_summary=summary.summary_text if summary else qa_data.get("ai_digest_summary"),
             summary_status=summary.status if summary else qa_data.get("summary_status"),
             summary_provider_model=summary.provider_model if summary else None,
@@ -255,8 +270,8 @@ class SubmissionReviewMixin:
         for sid, raw_val in (payload.member_scores or {}).items():
             if raw_val < 0 or raw_val > max_pts:
                 raise InvalidSubmissionPayloadException("Điểm thành viên vượt quá thang điểm tối đa.")
-            member_scores_after_penalty[str(sid)] = max(0.0, float(raw_val) - float(sub.late_penalty_applied or 0))
-        grade_after_penalty = max(0.0, float(payload.score) - float(sub.late_penalty_applied or 0))
+            member_scores_after_penalty[str(sid)] = float(raw_val)
+        grade_after_penalty = float(payload.score)
         graded_at = datetime.now(timezone.utc).isoformat()
         disclosure = dict(sub.ai_disclosure_data or {})
         disclosure["_teacher_grade"] = {
