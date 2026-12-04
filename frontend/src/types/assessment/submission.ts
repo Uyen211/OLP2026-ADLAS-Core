@@ -53,6 +53,8 @@ export interface Submission {
   submitted_at: string;
   is_late: boolean;
   late_penalty_applied: number;
+  late_seconds?: number;
+  late_duration_text?: string | null;
   status: "PENDING_VIVA" | "IN_VIVA" | "VIVA_COMPLETED" | "SUBMITTED" | "GRADED" | string;
   teacher_score?: number | null;
   teacher_feedback?: string | null;
@@ -220,6 +222,7 @@ export interface SubmissionReviewSummaryItem {
   user_id: string;
   milestone_id?: string | null;
   group_id?: string | null;
+  group_name?: string | null;
   student_name: string;
   student_email: string;
   version: number;
@@ -230,6 +233,11 @@ export interface SubmissionReviewSummaryItem {
   submitted_at: string;
   is_late: boolean;
   late_penalty_applied: number;
+  late_seconds?: number;
+  late_duration_text?: string | null;
+  viva_is_late?: boolean;
+  viva_late_seconds?: number;
+  viva_late_duration_text?: string | null;
   status: string;
   is_viva_required?: boolean;
   viva_status?: string | null;
@@ -237,6 +245,8 @@ export interface SubmissionReviewSummaryItem {
   violation_count: number;
   teacher_score?: number | null;
   teacher_feedback?: string | null;
+  member_scores?: Record<string, number>;
+  group_beneficiary_snapshot?: Array<{ student_id: string; student_name: string; role?: string }>;
   graded_at?: string | null;
 }
 
@@ -275,6 +285,11 @@ export interface SubmissionReviewDetailResponse {
   submitted_at: string;
   is_late: boolean;
   late_penalty_applied: number;
+  late_seconds?: number;
+  late_duration_text?: string | null;
+  viva_is_late?: boolean;
+  viva_late_seconds?: number;
+  viva_late_duration_text?: string | null;
   status: string;
   is_viva_required?: boolean;
   viva_status?: string | null;

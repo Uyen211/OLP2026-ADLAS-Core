@@ -49,7 +49,10 @@ export const UnifiedGradingPanel: React.FC<{
       <div>
         <h2 className="font-mm-display text-sm font-bold text-slate-900">3 · Chấm điểm &amp; phản hồi</h2>
         <p className="mt-0.5 text-[11px] text-slate-500">
-          {rubric?.exists ? `Rubric v${rubric.version}` : `Phiên bản nộp v${detail.version}`} · {detail.is_late ? `đã trừ ${detail.late_penalty_applied} khi lưu` : "không có phạt trễ"}
+          {rubric?.exists ? `Rubric v${rubric.version}` : `Phiên bản nộp v${detail.version}`} ·{" "}
+          {detail.is_late
+            ? `nộp trễ${detail.late_duration_text ? ` (${detail.late_duration_text})` : ""}`
+            : "đúng hạn"}
         </p>
       </div>
       <span className="rounded-full bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-blue-800">
@@ -185,11 +188,8 @@ export const UnifiedGradingPanel: React.FC<{
     </label>
     <div className="mt-4 flex flex-wrap justify-end gap-2">
       <MmButton variant="secondary" size="sm" disabled={!dirty || saving || gradebookLocked} onClick={onDiscardDraft}>Bỏ bản nháp</MmButton>
-      <MmButton variant="primary" size="sm" loading={saving} disabled={gradebookLocked} onClick={() => onSave(false)}>
+      <MmButton variant="brand" size="sm" loading={saving} disabled={gradebookLocked} onClick={() => onSave(false)}>
         <Save className="h-3.5 w-3.5" />Lưu điểm
-      </MmButton>
-      <MmButton variant="brand" size="sm" loading={saving} disabled={gradebookLocked} onClick={() => onSave(true)}>
-        <Save className="h-3.5 w-3.5" />Lưu &amp; tiếp
       </MmButton>
     </div>
   </div>

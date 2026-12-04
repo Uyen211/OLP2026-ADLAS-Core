@@ -180,6 +180,11 @@ class AssignmentQueryMixin:
                     AssignmentSubmission.group_beneficiary_snapshot.contains([{"student_id": str(user_id)}]),
                 )))
                 .selectinload(AssignmentSubmission.viva_transcript),
+                selectinload(Assignment.submissions.and_(or_(
+                    AssignmentSubmission.user_id == user_id,
+                    AssignmentSubmission.group_beneficiary_snapshot.contains([{"student_id": str(user_id)}]),
+                )))
+                .selectinload(AssignmentSubmission.milestone),
                 selectinload(Assignment.rubric),
             )
         )
@@ -207,8 +212,12 @@ class AssignmentQueryMixin:
         summary_by_submission: dict[uuid.UUID, SubmissionSummary] = {}
         personal_viva_by_submission: dict[uuid.UUID, VivaMemberSession] = {}
         ai_suggestion_by_submission: dict[uuid.UUID, Any] = {}
+        gb_scores: dict[tuple[uuid.UUID, uuid.UUID], float] = {}
         if submissions:
             from app.modules.gradebook.models import AIGradingSuggestion
+            from app.modules.assessment.services.submission_helpers import load_gradebook_scores_map
+            item_ids = list({assignment.id, *[s.milestone_id for s in submissions if s.milestone_id]})
+            gb_scores = await load_gradebook_scores_map(db, assignment.course_id, item_ids)
             member_viva_status = {
                 row.submission_id: row.status
                 for row in (await db.execute(select(VivaMemberSession.submission_id, VivaMemberSession.status).where(
@@ -268,9 +277,22 @@ class AssignmentQueryMixin:
             ai_proposed_score = None
             if ai_row and isinstance(ai_row.criteria_proposals, list):
                 ai_proposed_score = round(sum(float(c.get("suggested_points") or 0) for c in ai_row.criteria_proposals if isinstance(c, dict)), 2)
+            from app.modules.assessment.services.submission_helpers import compute_late_metrics, resolve_teacher_grade_for_user
+            t_score, t_feedback, _ = resolve_teacher_grade_for_user(submission.ai_disclosure_data, user_id)
+            if t_score is None:
+                target_item_id = submission.milestone_id or assignment.id
+                t_score = gb_scores.get((target_item_id, user_id), gb_scores.get((assignment.id, user_id)))
+            eff_due = submission.milestone.due_date if submission.milestone else assignment.due_date
+            is_late_flag, late_secs, late_text = compute_late_metrics(submission.submitted_at, eff_due)
             submission_responses.append(response_model.model_copy(update={
                 "file_url": safe_file_url,
                 "my_viva_status": member_viva_status.get(submission.id),
+                "teacher_score": t_score,
+                "teacher_feedback": t_feedback,
+                "is_late": bool(submission.is_late or is_late_flag),
+                "late_penalty_applied": 0.0,
+                "late_seconds": late_secs,
+                "late_duration_text": late_text,
                 "ai_proposed_score": ai_proposed_score,
                 "ai_feedback": ai_row.overall_summary if ai_row else None,
                 "history_evidence": history,
@@ -341,45 +363,33 @@ class AssignmentQueryMixin:
             .where(AssignmentSubmission.assignment_id == assignment_id)
             .options(
                 selectinload(AssignmentSubmission.user),
+                selectinload(AssignmentSubmission.group),
+                selectinload(AssignmentSubmission.milestone),
                 selectinload(AssignmentSubmission.viva_transcript),
             )
             .order_by(AssignmentSubmission.submitted_at.desc())
         )
         res = await db.execute(stmt)
         subs = res.scalars().all()
+        from app.modules.assessment.services.submission_helpers import build_review_summary_dict, load_gradebook_scores_map
+        member_viva_map: dict[uuid.UUID, list[dict]] = {}
+        gb_scores: dict[tuple[uuid.UUID, uuid.UUID], float] = {}
+        if subs:
+            item_ids = list({assignment.id, *[s.milestone_id for s in subs if s.milestone_id]})
+            gb_scores = await load_gradebook_scores_map(db, assignment.course_id, item_ids)
+            mv_rows = (await db.scalars(select(VivaMemberSession).where(
+                VivaMemberSession.submission_id.in_([s.id for s in subs])
+            ))).all()
+            for mv in mv_rows:
+                member_viva_map.setdefault(mv.submission_id, []).append({
+                    "status": mv.status, "sealed_at": mv.sealed_at.isoformat() if mv.sealed_at else None,
+                })
 
         items: List[SubmissionReviewSummaryItem] = []
         for sub in subs:
-            transcript = sub.viva_transcript
-            qa_data = (transcript.questions_answers or {}) if transcript else {}
-            digest_text = str(qa_data.get("ai_digest_summary") or "").strip()
-            student = sub.user
-            grade_info = (sub.ai_disclosure_data or {}).get("_teacher_grade") or {}
-            items.append(
-                SubmissionReviewSummaryItem(
-                    id=sub.id,
-                    assignment_id=sub.assignment_id,
-                    user_id=sub.user_id,
-                    milestone_id=sub.milestone_id,
-                    group_id=sub.group_id,
-                    student_name=student.full_name if student else "Sinh viên",
-                    student_email=student.email if student else "",
-                    version=sub.version,
-                    project_title=sub.project_title,
-                    file_url=sub.file_url,
-                    git_repo_url=sub.git_repo_url,
-                    self_contribution_pct=sub.self_contribution_pct,
-                    submitted_at=sub.submitted_at,
-                    is_late=sub.is_late,
-                    late_penalty_applied=float(sub.late_penalty_applied),
-                    status=sub.status,
-                    is_viva_required=bool(assignment.is_viva_required),
-                    viva_status=transcript.status if transcript else None,
-                    has_ai_digest=bool(digest_text),
-                    violation_count=len(transcript.violation_logs or []) if transcript else 0,
-                    teacher_score=grade_info.get("score"),
-                    teacher_feedback=grade_info.get("feedback"),
-                    graded_at=grade_info.get("graded_at"),
-                )
-            )
+            d = build_review_summary_dict(sub, assignment, member_viva_map.get(sub.id, []))
+            if d["teacher_score"] is None:
+                tid = sub.milestone_id or assignment.id
+                d["teacher_score"] = gb_scores.get((tid, sub.user_id), gb_scores.get((assignment.id, sub.user_id)))
+            items.append(SubmissionReviewSummaryItem(**d))
         return items

@@ -72,6 +72,8 @@ class QuizConfigServiceMixin(QuizDrawHelperMixin):
                     weight_percent=g_weight,
                 )
             )
+        from app.modules.examination.services.quiz_analytics_service import enrich_quiz_summaries
+        await enrich_quiz_summaries(self.db, course_id, results, actor, is_instructor)
         return results
 
     async def create_quiz(

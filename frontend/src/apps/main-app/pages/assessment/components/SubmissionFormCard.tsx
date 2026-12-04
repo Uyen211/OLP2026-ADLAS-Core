@@ -304,7 +304,11 @@ export const SubmissionFormCard: React.FC<SubmissionFormCardProps> = ({
                   className="rounded-full shadow-sm"
                 >
                   <FileCheck2 className="h-4 w-4 mr-2" />
-                  Nộp bài tập (Phiên bản v{(assignment.submissions?.length || 0) + 1})
+                  Nộp bài tập (Phiên bản v
+                  {assignment.submission_schedule_mode === "MILESTONES"
+                    ? (assignment.submissions?.filter((s) => s.milestone_id === selectedMilestoneId).length || 0) + 1
+                    : (assignment.submissions?.length || 0) + 1}
+                  )
                 </MmButton>
               </div>
             </form>

@@ -35,6 +35,7 @@ import { CreateQuizMatrixModal } from "./CreateQuizMatrixModal";
 import {
   formatDateTime,
   getLastSubmissionStorageKey,
+  GRADE_RELEASE_LABELS,
   QUIZ_STATUS_META,
 } from "./examHelpers";
 import { type ManagementTab, useExamManagement } from "./hooks/useExamManagement";
@@ -159,6 +160,9 @@ export const ExamManagementPage: React.FC = () => {
                   const savedSubId = localStorage.getItem(
                     getLastSubmissionStorageKey(quiz.id)
                   );
+                  const resolvedSubId = quiz.latest_submission_id || savedSubId;
+                  const usedAttempts = quiz.used_attempts ?? 0;
+                  const outOfAttempts = quiz.max_attempts > 0 && usedAttempts >= quiz.max_attempts;
                   return (
                     <MmCard
                       key={quiz.id}
@@ -178,6 +182,19 @@ export const ExamManagementPage: React.FC = () => {
                               <Clock className="h-3.5 w-3.5" />
                               {quiz.time_limit_mins} phút · {quiz.question_count} câu
                             </span>
+                            <span className="inline-flex items-center gap-1 rounded-mm-tag bg-mm-divider px-2.5 py-0.5 font-mm-data text-xs text-mm-text-secondary">
+                              Lượt làm: {usedAttempts}/{quiz.max_attempts}
+                            </span>
+                            {quiz.latest_score != null && (
+                              <span className="inline-flex items-center gap-1 rounded-mm-tag bg-emerald-50 px-2.5 py-0.5 font-mm-data text-xs font-semibold text-emerald-700">
+                                Điểm: {quiz.latest_score}
+                              </span>
+                            )}
+                            {quiz.regrade_status && (
+                              <span className="inline-flex items-center gap-1 rounded-mm-tag bg-sky-50 px-2.5 py-0.5 font-mm-ui text-xs font-medium text-sky-800">
+                                Phúc khảo: {quiz.regrade_status}
+                              </span>
+                            )}
                             {quiz.has_passcode && (
                               <span className="inline-flex items-center gap-1 rounded-mm-tag bg-mm-warning-bg px-2.5 py-0.5 font-mm-ui text-xs text-mm-warning">
                                 <KeyRound className="h-3.5 w-3.5" />
@@ -192,7 +209,7 @@ export const ExamManagementPage: React.FC = () => {
 
                           <p className="font-mm-ui text-xs text-mm-text-secondary">
                             Khung giờ mở đề: {formatDateTime(quiz.available_from)} —{" "}
-                            {formatDateTime(quiz.available_until)}
+                            {formatDateTime(quiz.available_until)} · Công bố điểm: {GRADE_RELEASE_LABELS[quiz.grade_release_policy]}
                           </p>
                         </div>
 
@@ -201,8 +218,8 @@ export const ExamManagementPage: React.FC = () => {
                             variant="secondary"
                             onClick={() =>
                               navigate(
-                                savedSubId
-                                  ? `/courses/${course.id}/exams/${quiz.id}/result?submissionId=${savedSubId}`
+                                resolvedSubId
+                                  ? `/courses/${course.id}/exams/${quiz.id}/result?submissionId=${resolvedSubId}`
                                   : `/courses/${course.id}/exams/${quiz.id}/result`
                               )
                             }
@@ -212,12 +229,13 @@ export const ExamManagementPage: React.FC = () => {
                           </MmButton>
                           <MmButton
                             variant="brand"
+                            disabled={outOfAttempts}
                             onClick={() =>
                               navigate(`/courses/${course.id}/exams/${quiz.id}/take`)
                             }
                           >
                             <Play className="h-4 w-4" />
-                            <span>Vào phòng thi</span>
+                            <span>{outOfAttempts ? "Đã hết lượt" : "Vào phòng thi"}</span>
                           </MmButton>
                         </div>
                       </div>

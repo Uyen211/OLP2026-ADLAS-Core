@@ -23,17 +23,35 @@ export const SubmissionHistorySection: React.FC<{
   milestones?: MilestoneResponse[];
 }> = ({ submissions, milestones = [] }) => {
   const [selected, setSelected] = useState<Submission | null>(null);
+  const [milestoneFilter, setMilestoneFilter] = useState<string>("ALL");
+  const visibleSubmissions =
+    milestoneFilter === "ALL"
+      ? submissions
+      : submissions.filter((s) => s.milestone_id === milestoneFilter);
 
   return (
     <>
       <div className="rounded-2xl border border-[#e5e7eb] bg-white p-6 shadow-xs">
-        <div className="mb-4 flex items-center justify-between border-b border-[#f3f4f6] pb-3">
+        <div className="mb-4 flex items-center justify-between gap-2 border-b border-[#f3f4f6] pb-3">
           <div className="flex items-center gap-2">
             <History className="h-4 w-4 text-mm-blue-primary" />
             <h3 className="font-mm-display text-sm font-bold text-mm-dark">
-              Lịch sử nộp bài ({submissions.length})
+              Lịch sử nộp bài ({visibleSubmissions.length})
             </h3>
           </div>
+          {milestones.length > 0 && (
+            <select
+              aria-label="Lọc lịch sử theo mốc"
+              value={milestoneFilter}
+              onChange={(e) => setMilestoneFilter(e.target.value)}
+              className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px]"
+            >
+              <option value="ALL">Tất cả mốc</option>
+              {milestones.map((m) => (
+                <option key={m.id} value={m.id}>{m.title}</option>
+              ))}
+            </select>
+          )}
         </div>
 
         {milestones.length > 0 && (
@@ -62,9 +80,9 @@ export const SubmissionHistorySection: React.FC<{
           </div>
         )}
 
-        {submissions.length > 0 ? (
+        {visibleSubmissions.length > 0 ? (
           <div className="space-y-3">
-            {submissions.map((sub) => (
+            {visibleSubmissions.map((sub) => (
               <div
                 key={sub.id}
                 className="rounded-xl border border-[#e5e7eb] p-3.5 transition-colors hover:border-gray-300"
@@ -81,7 +99,7 @@ export const SubmissionHistorySection: React.FC<{
                         : "bg-[#ecfdf5] text-[#047857] border border-[#a7f3d0]"
                     )}
                   >
-                    {sub.is_late ? `Trễ (-${sub.late_penalty_applied} điểm)` : "Đúng hạn"}
+                    {sub.is_late ? `Trễ${sub.late_duration_text ? ` (${sub.late_duration_text})` : ""}` : "Đúng hạn"}
                   </span>
                 </div>
 
@@ -146,7 +164,7 @@ export const SubmissionHistorySection: React.FC<{
               <dl className="mt-2 grid gap-2 text-xs sm:grid-cols-2">
                 <div><dt className="text-slate-500">Đã nộp lúc</dt><dd className="font-medium">{new Date(selected.submitted_at).toLocaleString("vi-VN")}</dd></div>
                 <div><dt className="text-slate-500">Trạng thái</dt><dd className="font-medium">{selected.status}</dd></div>
-                <div><dt className="text-slate-500">Hạn nộp</dt><dd className="font-medium">{selected.is_late ? `Nộp trễ · trừ ${selected.late_penalty_applied} điểm` : "Đúng hạn"}</dd></div>
+                <div><dt className="text-slate-500">Hạn nộp</dt><dd className="font-medium">{selected.is_late ? `Nộp trễ${selected.late_duration_text ? ` (${selected.late_duration_text})` : ""}` : "Đúng hạn"}</dd></div>
                 <div><dt className="text-slate-500">Đóng góp tự thực hiện</dt><dd className="font-medium">{selected.self_contribution_pct}%</dd></div>
               </dl>
               {selected.ai_proposed_score != null && (

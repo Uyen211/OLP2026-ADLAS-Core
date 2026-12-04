@@ -150,6 +150,17 @@ async def timeout_viva_session(
     )
 
 
+@router.post("/submissions/{submission_id}/viva/abandon", status_code=status.HTTP_200_OK)
+async def abandon_viva_session(
+    submission_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    current_user: CurrentUser = Depends(get_current_user),
+):
+    """Reset an uncompleted Viva session on student exit so fresh questions are prepared next entry."""
+    from app.modules.assessment.services.viva_member_helper import abandon_viva_session as _abandon
+    return await _abandon(db=db, submission_id=submission_id, user_id=current_user.user.id)
+
+
 @router.post("/submissions/{submission_id}/viva/violations", status_code=status.HTTP_200_OK)
 async def record_security_violation(
     submission_id: uuid.UUID,

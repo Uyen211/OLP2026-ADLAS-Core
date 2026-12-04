@@ -37,6 +37,8 @@ export const SpeedGraderPage: React.FC = () => {
   const [rightTab, setRightTab] = useState<"VIVA" | "GRADE">("GRADE");
   const [leftCollapsed, setLeftCollapsed] = useState(false);
   const [rightCollapsed, setRightCollapsed] = useState(false);
+  const [showEntityPicker, setShowEntityPicker] = useState(false);
+  const isGroupAssignment = sg.submissions.some((s) => Boolean(s.group_id));
 
   if (sg.loading) {
     return <div className="flex min-h-[60vh] items-center justify-center text-sm text-slate-600"><LoaderCircle className="mr-2 h-5 w-5 animate-spin" />Đang mở buồng chấm…</div>;
@@ -95,14 +97,21 @@ export const SpeedGraderPage: React.FC = () => {
               <MmButton variant="secondary" size="sm" disabled={sg.selectedIndex <= 0} onClick={() => sg.changeBy(-1)} aria-label="Sinh viên trước"><ChevronLeft className="h-4 w-4" /></MmButton>
               <select aria-label="Chọn sinh viên" value={sg.selectedId || ""} onChange={(e) => sg.navigateTo(e.target.value)} className="max-w-48 bg-transparent px-2 text-xs font-medium text-slate-800">
                 {sg.selectedId && !sg.visibleSubmissions.some((item) => item.id === sg.selectedId) && sg.submissions.filter((item) => item.id === sg.selectedId).map((item) => (
-                  <option key={item.id} value={item.id}>{item.student_name} · v{item.version}</option>
+                  <option key={item.id} value={item.id}>{item.group_name || item.student_name} · v{item.version}</option>
                 ))}
                 {sg.visibleSubmissions.map((item) => (
-                  <option key={item.id} value={item.id}>{item.student_name} · v{item.version}</option>
+                  <option key={item.id} value={item.id}>{item.group_name || item.student_name} · v{item.version}</option>
                 ))}
               </select>
               <MmButton variant="secondary" size="sm" disabled={sg.selectedIndex < 0 || sg.selectedIndex >= sg.visibleSubmissions.length - 1} onClick={() => sg.changeBy(1)} aria-label="Sinh viên tiếp theo"><ChevronRight className="h-4 w-4" /></MmButton>
             </div>
+            <MmButton
+              variant={showEntityPicker ? "primary" : "brand"}
+              size="sm"
+              onClick={() => { setShowEntityPicker((v) => !v); setLeftCollapsed(false); }}
+            >
+              {showEntityPicker ? "Đóng danh sách" : isGroupAssignment ? "Chọn nhóm để chấm" : "Chọn sinh viên để chấm"}
+            </MmButton>
             <span className="whitespace-nowrap text-xs font-semibold text-slate-600">Đã chấm {sg.gradedCount}/{sg.milestoneScopedSubmissions.length}</span>
           </div>
         </div>
@@ -112,13 +121,20 @@ export const SpeedGraderPage: React.FC = () => {
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs">
           <div className="flex min-w-0 items-center gap-2 text-slate-700">
             <UserRound className="h-4 w-4 text-blue-700" />
-            <span className="truncate font-semibold">{sg.detail?.student_name || "Chọn sinh viên"}</span>
+            <span className="truncate font-semibold">{sg.detail?.group_name || sg.detail?.student_name || "Chọn bài nộp"}</span>
             {sg.detail && <span className="text-slate-500">{sg.detail.assignment_title} · v{sg.detail.version}</span>}
           </div>
           <div className="flex items-center gap-3 text-slate-500">
             <span><Keyboard className="mr-1 inline h-3.5 w-3.5" />J/K chuyển sinh viên</span>
             {sg.dirty && <span className="font-medium text-amber-700">Bản nháp cục bộ chưa lưu{sg.draftSavedAt ? ` · tự lưu ${new Date(sg.draftSavedAt).toLocaleTimeString("vi-VN")}` : ""}</span>}
-            <span>{sg.detail?.is_late ? `Nộp trễ · phạt ${sg.detail.late_penalty_applied}` : "Đúng hạn"}</span>
+            <span>
+              {sg.detail?.is_late
+                ? `Nộp trễ${sg.detail.late_duration_text ? ` (${sg.detail.late_duration_text})` : ""}`
+                : "Đúng hạn"}
+              {sg.detail?.viva_is_late && sg.detail.viva_late_duration_text
+                ? ` · Viva trễ (${sg.detail.viva_late_duration_text})`
+                : ""}
+            </span>
           </div>
         </div>
         {sg.gradebookLocked && <div role="status" className="mb-3 flex items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-950"><LockKeyhole className="h-4 w-4" />Sổ điểm đã niêm phong. Điểm và nhận xét chỉ đọc cho tới khi có yêu cầu mở khóa được phê duyệt.</div>}
@@ -155,10 +171,47 @@ export const SpeedGraderPage: React.FC = () => {
         {!sg.detail ? (
           <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-14 text-center text-sm text-slate-600">{sg.submissions.length ? "Chọn một bài nộp để bắt đầu chấm." : "Chưa có bài nộp nào."}</div>
         ) : (
-          <div className={clsx("grid grid-cols-1 items-start gap-3 xl:grid-cols-2", leftCollapsed && !rightCollapsed && "xl:grid-cols-[52px_minmax(0,1fr)]", !leftCollapsed && rightCollapsed && "xl:grid-cols-[minmax(0,1fr)_52px]")}>
+          <div className={clsx("grid grid-cols-1 items-start gap-3 xl:grid-cols-2", leftCollapsed && !rightCollapsed && "xl:grid-cols-[52px_minmax(0,1fr)]", !leftCollapsed && rightCollapsed && "xl:grid-cols-[minmax(0,1fr)_52px]", leftCollapsed && rightCollapsed && "xl:grid-cols-[52px_52px]")}>
             <section className={clsx("min-w-0 rounded-2xl border border-slate-200 bg-white p-4 xl:sticky xl:top-28 xl:max-h-[calc(100vh-9rem)] xl:overflow-y-auto", mobilePanel !== 1 && "hidden xl:block", leftCollapsed && "xl:p-2")}>
               {leftCollapsed ? (
                 <button type="button" onClick={() => setLeftCollapsed(false)} aria-label="Mở rộng cột bài nộp" title="Mở rộng cột bài nộp" className="hidden w-full justify-center rounded-lg p-2 text-slate-700 hover:bg-slate-100 xl:flex"><ChevronRight className="h-5 w-5" /></button>
+              ) : showEntityPicker ? (
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+                    <div>
+                      <h2 className="font-mm-display text-sm font-bold text-slate-900">
+                        {isGroupAssignment ? "Danh sách nhóm nộp bài" : "Danh sách sinh viên nộp bài"}
+                      </h2>
+                      <p className="text-[11px] text-slate-500">Chọn một dòng để mở bài nộp và chấm điểm</p>
+                    </div>
+                    <button type="button" onClick={() => setShowEntityPicker(false)} className="text-xs font-semibold text-blue-700 hover:underline">Quay lại bài nộp</button>
+                  </div>
+                  <div className="space-y-2">
+                    {sg.milestoneScopedSubmissions.map((item) => {
+                      const isGraded = item.teacher_score != null;
+                      const isActive = item.id === sg.selectedId;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => { sg.navigateTo(item.id); setShowEntityPicker(false); }}
+                          className={clsx(
+                            "w-full flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-left text-xs transition-colors",
+                            isActive ? "border-blue-500 bg-blue-50/70" : "border-slate-200 bg-white hover:bg-slate-50",
+                          )}
+                        >
+                          <div className="min-w-0">
+                            <div className="truncate font-semibold text-slate-900">{item.group_name || item.student_name}</div>
+                            <div className="text-[11px] text-slate-500">Phiên bản v{item.version}{item.is_late ? ` · Trễ${item.late_duration_text ? ` (${item.late_duration_text})` : ""}` : ""}</div>
+                          </div>
+                          <span className={clsx("shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold", isGraded ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-800")}>
+                            {isGraded ? `Đã chấm (${item.teacher_score}đ)` : "Chưa chấm"}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
               ) : (
                 <>
                   <div className="mb-3 flex items-center justify-between">
@@ -212,8 +265,19 @@ export const SpeedGraderPage: React.FC = () => {
                     <div className="rounded-2xl border border-slate-200 bg-white p-4">
                       <h2 className="font-mm-display text-sm font-bold text-slate-900">2 · Minh chứng &amp; Viva</h2>
                       <p className="mt-0.5 text-[11px] text-slate-500">Transcript đã niêm phong nếu có</p>
-                      {sg.detail.ai_digest_summary ? <div className="prose prose-sm mt-3 max-h-64 overflow-auto rounded-lg bg-slate-50 p-3 text-xs"><MarkdownRenderer content={sg.detail.ai_digest_summary} /></div> : <div className="mt-3 rounded-lg border border-dashed border-slate-200 p-3 text-xs text-slate-500">Chưa có tóm tắt AI cho phiên này.</div>}
-                      {sg.detail.viva_status && sg.detail.viva_status !== "COMPLETED" && sg.detail.viva_status !== "TIMEOUT" && <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">Sinh viên chưa hoàn thành phiên Viva. Có thể chấm bài nhưng cần cân nhắc trạng thái thẩm định.</div>}
+                      {sg.detail.ai_digest_summary ? (
+                        <div className="mt-3 space-y-1.5">
+                          <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                            Tóm tắt nội dung bài nộp (AI)
+                          </div>
+                          <div className="prose prose-sm max-h-[420px] min-h-[160px] overflow-y-auto rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs leading-relaxed">
+                            <MarkdownRenderer content={sg.detail.ai_digest_summary} />
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="mt-3 rounded-lg border border-dashed border-slate-200 p-3 text-xs text-slate-500">Chưa có tóm tắt AI cho phiên này.</div>
+                      )}
+                      {sg.detail.viva_status && !["COMPLETED", "TIMEOUT", "EXPIRED"].includes(sg.detail.viva_status) && <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">Sinh viên chưa hoàn thành phiên Viva. Có thể chấm bài nhưng cần cân nhắc trạng thái thẩm định.</div>}
                       {sg.detail.group_viva_members && sg.detail.group_viva_members.length > 0 ? (
                         <div className="mt-3 space-y-3">
                           {sg.detail.group_viva_members.map((member, mIdx) => {

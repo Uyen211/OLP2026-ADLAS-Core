@@ -49,7 +49,7 @@ export const AIRubricProposalPanel: React.FC<Props> = ({
   const [loading, setLoading] = useState(true);
   const [working, setWorking] = useState(false);
   const [preview, setPreview] = useState<{criteria_count:number;rubric_total:number;scaled_gradebook_score:number;late_penalty:number;final_score:number;grade_version:number} | null>(null);
-  const vivaComplete = ["COMPLETED", "TIMEOUT"].includes(vivaStatus || "");
+  const vivaComplete = ["COMPLETED", "TIMEOUT", "EXPIRED"].includes(vivaStatus || "");
   const vivaPending = (vivaRequired && !vivaComplete) || Boolean(vivaStatus && !vivaComplete);
 
   const load = useCallback(async () => {

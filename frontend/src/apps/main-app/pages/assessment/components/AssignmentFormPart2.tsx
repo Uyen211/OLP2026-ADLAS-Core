@@ -12,22 +12,19 @@
 import React from "react";
 import { clsx } from "clsx";
 import { MilestoneBuilder } from "./MilestoneBuilder";
-import type { SubmissionType } from "../../../../../types/assessment";
 import { FormField, mmInputClass } from "../../../components/FormField";
-import { SUBMISSION_TYPE_OPTIONS } from "../hooks/assignmentFormUtils";
 import { getGroupRemainingInfo } from "../hooks/gradeGroupWeightUtils";
 import type { AssignmentFormState } from "../hooks/useAssignmentForm";
 
 export const AssignmentFormPart2: React.FC<{ form: AssignmentFormState }> = ({ form }) => {
   const {
-    submissionType, setSubmissionType, gradeCategory, setGradeCategory, setGradeGroupId,
+    gradeCategory, setGradeCategory, setGradeGroupId,
     weightPercent, setWeightPercent, gradebookGroups, editingAssignmentId,
     isGroupAssignment, setIsGroupAssignment, groupFormationMode, setGroupFormationMode,
     groupMinSize, setGroupMinSize, groupMaxSize, setGroupMaxSize,
     groupFormationDeadline, setGroupFormationDeadline, topicManagementMode, setTopicManagementMode,
     isPeerReviewRequired, setIsPeerReviewRequired, submissionScheduleMode, setSubmissionScheduleMode,
-    milestones, setMilestones, maxAttempts, setMaxAttempts,
-    maxAttemptsError, setMaxAttemptsError,
+    milestones, setMilestones,
   } = form;
 
   const targetScope = gradeCategory === "MIDTERM" ? "midterm" : gradeCategory === "FINAL" ? "final" : "assignments";
@@ -40,46 +37,8 @@ export const AssignmentFormPart2: React.FC<{ form: AssignmentFormState }> = ({ f
       <section className="space-y-4">
         <div className="border-b border-mm-divider pb-2">
           <h3 className="font-mm-display text-base font-semibold text-mm-heading">
-            Hình thức nộp bài &amp; Phân loại nhóm điểm
+            Phân loại nhóm điểm
           </h3>
-        </div>
-
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <FormField label="Phương thức nộp bài" htmlFor="assignment-sub-type">
-            <select
-              id="assignment-sub-type"
-              value={submissionType}
-              onChange={(e) => setSubmissionType(e.target.value as SubmissionType)}
-              className={mmInputClass(false)}
-            >
-              {SUBMISSION_TYPE_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-          </FormField>
-
-          <FormField
-            label="Số lần nộp tối đa (tùy chọn)"
-            htmlFor="assignment-max-attempts"
-            error={maxAttemptsError}
-            helper="Để trống nếu cho phép nộp nhiều phiên bản"
-          >
-            <input
-              id="assignment-max-attempts"
-              type="number"
-              min={1}
-              max={50}
-              value={maxAttempts}
-              onChange={(e) => {
-                setMaxAttempts(e.target.value);
-                if (maxAttemptsError) setMaxAttemptsError(null);
-              }}
-              placeholder="Không giới hạn"
-              className={mmInputClass(Boolean(maxAttemptsError))}
-            />
-          </FormField>
         </div>
 
         {submissionScheduleMode === "SINGLE" && (

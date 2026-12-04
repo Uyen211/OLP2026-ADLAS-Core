@@ -59,11 +59,13 @@ export function useAssignmentDetail(courseId?: string, assignmentId?: string) {
   // Validation Errors
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
 
-  const fetchAssignment = useCallback(async () => {
+  const fetchAssignment = useCallback(async (silent = false) => {
     if (!assignmentId) return;
     try {
-      setLoading(true);
-      setRubricLoading(true);
+      if (!silent) {
+        setLoading(true);
+        setRubricLoading(true);
+      }
       const data = await assessmentService.getAssignmentDetail(assignmentId);
       setAssignment(data);
       if (data.submission_schedule_mode === "MILESTONES") {
@@ -270,7 +272,7 @@ export function useAssignmentDetail(courseId?: string, assignmentId?: string) {
       setFormErrors({});
 
       // Refresh list
-      await fetchAssignment();
+      await fetchAssignment(true);
     } catch (err: any) {
       toast.error(resolveErrorMessage(err?.code, err?.message || "Không thể gửi bài nộp."));
     } finally {

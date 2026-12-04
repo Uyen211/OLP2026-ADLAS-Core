@@ -11,6 +11,7 @@
 
 """Helper functions for group Viva member sessions and transcript sealing."""
 
+import asyncio
 from datetime import datetime, timedelta, timezone
 import hashlib
 import json
@@ -106,9 +107,14 @@ async def finish_group_submission_if_all_sealed(db: AsyncSession, submission_id:
 
 
 async def start_member_session(db: AsyncSession, session: VivaMemberSession) -> VivaStartResponse:
-    """Start or resume a group member Viva session, returning explicit status on FAILED/HUMAN_REVIEW."""
-    if session.status in {"COMPLETED", "EXPIRED"}:
+    """Start or resume a group member Viva session, resetting if abandoned/expired with 0 answers."""
+    qa_existing = dict(session.questions_answers or {})
+    has_answers = bool(qa_existing.get("answers"))
+    if session.status == "COMPLETED" or (session.status == "EXPIRED" and has_answers):
         raise VivaSessionCompletedException()
+    if session.status == "EXPIRED" and not has_answers:
+        await reset_and_regenerate_member_session(db, session)
+        raise VivaSessionPreparingException()
     if session.status in {"FAILED", "HUMAN_REVIEW"}:
         return VivaStartResponse(
             session_id=session.id, submission_id=session.submission_id,
@@ -136,6 +142,9 @@ async def start_member_session(db: AsyncSession, session: VivaMemberSession) -> 
             submission.status = "IN_VIVA"
         await db.commit()
     if session.deadline_at is None or now >= session.deadline_at:
+        if not qa_data.get("answers"):
+            await reset_and_regenerate_member_session(db, session)
+            raise VivaSessionPreparingException()
         seal_member_session(session, "EXPIRED", now)
         await enqueue_member_notification(db, session, "assessment.viva_member_expired")
         await finish_group_submission_if_all_sealed(db, session.submission_id)
@@ -247,3 +256,94 @@ async def timeout_member_session(
         session_id=member_session.id, is_completed=True, next_question=None,
         status="EXPIRED", message="Hết thời gian; câu trả lời dở dang đã được tự lưu và niêm phong.",
     )
+
+
+async def _regenerate_member_bg(session_id: uuid.UUID) -> None:
+    """Regenerate fresh Viva questions for one reset member session using cached summary."""
+    from app.core.database import AsyncSessionLocal
+    from app.modules.assessment.service import SubmissionService
+    svc = SubmissionService()
+    async with AsyncSessionLocal() as bg_db:
+        session = await bg_db.get(VivaMemberSession, session_id)
+        if session is None or session.status != "GENERATING":
+            return
+        sub = await bg_db.get(AssignmentSubmission, session.submission_id)
+        assignment = await bg_db.get(Assignment, sub.assignment_id) if sub else None
+        if sub is None or assignment is None:
+            return
+        digest, summary_status, summary_id = await svc._load_or_build_submission_summary(
+            sub.id, file_path=sub.file_url, git_repo_url=sub.git_repo_url,
+            file_name=None, project_title=sub.project_title or "", assignment_title=assignment.title,
+        )
+        if digest is None or summary_status != "COMPLETED":
+            session.status = "HUMAN_REVIEW"
+            await bg_db.commit()
+            return
+        los, weight_pct = await svc._load_assignment_los_and_weight(bg_db, sub.assignment_id, sub.milestone_id)
+        others = list((await bg_db.scalars(select(VivaMemberSession).where(
+            VivaMemberSession.submission_id == sub.id, VivaMemberSession.id != session.id,
+        ))).all())
+        avoid = [str(q.get("question_text")) for o in others for q in (o.questions_answers or {}).get("questions", []) if isinstance(q, dict) and q.get("question_text")]
+        avoid_block = "\n".join(f"- {q}" for q in avoid)
+        lo_ctx = ("\nCHUẨN ĐẦU RA (LO) & BẬC BLOOM:\n" + "\n".join(f"- {l.code} ({l.bloom_level}): {l.description}" for l in los)) if los else ""
+        if weight_pct is not None:
+            lo_ctx += f"\nTrọng số bài tập/mốc: {weight_pct}%"
+        instructions = f"{assignment.instructions or ''}\n\n[Góc độ riêng]\n{lo_ctx}"
+        if avoid_block:
+            instructions += f"\nKHÔNG lặp lại các câu hỏi sau:\n{avoid_block}"
+        q_count = session.question_count or 1
+        qs, model_name, prompt_ver = await svc.ai_gateway.generate_viva_questions(
+            assignment_title=assignment.title, assignment_instructions=instructions,
+            question_count=q_count, difficulty=assignment.viva_difficulty or "MEDIUM",
+            course_name="", project_title=sub.project_title or "",
+            submission_summary=digest.raw_text, ai_disclosure=sub.ai_disclosure_data or {},
+        )
+        session.summary_id = summary_id
+        session.provider_model = model_name
+        session.prompt_version = prompt_ver
+        session.questions_answers = {
+            "total_questions": q_count, "current_index": 1,
+            "questions": qs[:q_count], "answers": {}, "summary_status": summary_status,
+        }
+        session.status = "READY"
+        await bg_db.commit()
+
+
+async def reset_and_regenerate_member_session(db: AsyncSession, session: VivaMemberSession) -> None:
+    """Reset an uncompleted/abandoned Viva member session and trigger fresh question generation."""
+    session.status = "GENERATING"
+    session.started_at = None
+    session.deadline_at = None
+    session.completed_at = None
+    session.sealed_at = None
+    session.evidence_checksum = None
+    session.questions_answers = {"total_questions": session.question_count or 1, "current_index": 1, "questions": [], "answers": {}}
+    await db.commit()
+    asyncio.create_task(_regenerate_member_bg(session.id))
+
+
+async def abandon_viva_session(db: AsyncSession, submission_id: uuid.UUID, user_id: uuid.UUID) -> dict:
+    """Reset an active uncompleted Viva session when a student exits before finishing."""
+    member = await db.scalar(select(VivaMemberSession).where(
+        VivaMemberSession.submission_id == submission_id, VivaMemberSession.student_id == user_id,
+    ).with_for_update())
+    if member is not None:
+        if member.status == "IN_PROGRESS":
+            await reset_and_regenerate_member_session(db, member)
+            return {"reset": True, "status": "GENERATING"}
+        return {"reset": False, "status": member.status}
+    transcript = await db.scalar(select(VivaTranscript).join(VivaTranscript.submission).where(
+        VivaTranscript.submission_id == submission_id, AssignmentSubmission.user_id == user_id,
+        AssignmentSubmission.group_id.is_(None),
+    ).with_for_update())
+    if transcript is not None and transcript.status == "IN_PROGRESS":
+        qa = dict(transcript.questions_answers or {})
+        total = int(qa.get("total_questions", 3))
+        transcript.status = "READY"
+        transcript.started_at = None
+        transcript.duration_seconds = None
+        transcript.current_question_index = 1
+        transcript.questions_answers = {**qa, "current_index": 1, "answers": {}}
+        await db.commit()
+        return {"reset": True, "status": "READY"}
+    return {"reset": False, "status": transcript.status if transcript else None}

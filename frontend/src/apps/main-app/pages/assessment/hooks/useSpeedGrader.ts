@@ -87,13 +87,22 @@ export function useSpeedGrader(
     score, feedback, rubricScores, savedAt: Date.now(), expected_graded_at: detail.graded_at ?? null,
   } : null;
 
-  const milestoneScopedSubmissions = useMemo(
-    () =>
+  const milestoneScopedSubmissions = useMemo(() => {
+    const scoped =
       milestoneFilter === "ALL"
         ? submissions
-        : submissions.filter((item) => item.milestone_id === milestoneFilter),
-    [milestoneFilter, submissions]
-  );
+        : submissions.filter((item) => item.milestone_id === milestoneFilter);
+    const seen = new Set<string>();
+    return scoped.filter((item) => {
+      if (requestedSubmissionId && item.id === requestedSubmissionId) {
+        return true;
+      }
+      const key = `${item.group_id || item.user_id}:${item.milestone_id || "single"}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }, [milestoneFilter, requestedSubmissionId, submissions]);
 
   const visibleSubmissions = useMemo(() => milestoneScopedSubmissions.filter((item) => {
     const query = search.trim().toLocaleLowerCase();

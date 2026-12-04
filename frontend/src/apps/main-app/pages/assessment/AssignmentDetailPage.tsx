@@ -25,6 +25,7 @@ import { RubricPreviewCard } from "./RubricPreviewCard";
 import { SubmissionFormCard } from "./components/SubmissionFormCard";
 import { AssignmentSidebarCards } from "./components/AssignmentSidebarCards";
 import { InstructorAssignmentDashboard } from "./components/InstructorAssignmentDashboard";
+import { StudentMilestoneGradeSummary } from "./components/StudentMilestoneGradeSummary";
 import { SubmissionHistorySection } from "./components/SubmissionHistorySection";
 import { useAssignmentDetail } from "./hooks/useAssignmentDetail";
 
@@ -151,13 +152,7 @@ export const AssignmentDetailPage: React.FC = () => {
             </p>
             <div className="flex flex-wrap items-center gap-2.5">
               {showGroupOrMilestoneManage && (
-                <Link
-                  to={
-                    resolvedCourseId
-                      ? `/courses/${resolvedCourseId}/assignments/${assignment.id}/groups`
-                      : `/assignments/${assignment.id}/groups`
-                  }
-                >
+                <Link to={resolvedCourseId ? `/courses/${resolvedCourseId}/assignments/${assignment.id}/groups` : `/assignments/${assignment.id}/groups`}>
                   <button type="button" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] font-semibold text-xs border border-[#F58B05]/40 bg-[#FFFBEB] text-[#B45309] hover:bg-[#FDE68A]/40 transition-colors shadow-xs">
                     <Users className="h-4 w-4" />
                     <span>{assignment.is_group_assignment ? "Quản trị Nhóm & Mốc" : "Quản lý Mốc tiến độ"}</span>
@@ -165,13 +160,7 @@ export const AssignmentDetailPage: React.FC = () => {
                 </Link>
               )}
               {assignment.is_group_assignment && (
-                <Link
-                  to={
-                    resolvedCourseId
-                      ? `/courses/${resolvedCourseId}/assignments/${assignment.id}/peer-review`
-                      : `/assignments/${assignment.id}/peer-review`
-                  }
-                >
+                <Link to={resolvedCourseId ? `/courses/${resolvedCourseId}/assignments/${assignment.id}/peer-review` : `/assignments/${assignment.id}/peer-review`}>
                   <button type="button" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] font-semibold text-xs border border-[rgba(15,34,54,0.2)] bg-white text-[#0F2236] hover:bg-[#F5FBFD] hover:border-[#7FBBDD] transition-colors shadow-xs">
                     <CheckCircle2 className="h-4 w-4 text-[#15803D]" />
                     <span>Đánh giá chéo</span>
@@ -286,6 +275,9 @@ export const AssignmentDetailPage: React.FC = () => {
                     learningObjectives={learningObjectives}
                     isInstructor={false}
                   />
+                )}
+                {milestones.length > 0 && (
+                  <StudentMilestoneGradeSummary milestones={milestones} submissions={assignment.submissions ?? []} maxPoints={assignment.max_points ?? 10} />
                 )}
 
                 <SubmissionFormCard
