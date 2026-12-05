@@ -16,7 +16,7 @@ import type {
   StudentGrade,
 } from "../../../../types/gradebook";
 import { MmButton } from "../../components/MmButton";
-import { MmModal } from "../../components/MmModal";
+import { SlideOverDrawer } from "../../../../components/ui/Drawer";
 
 interface GradeEditMatrixModalProps {
   student: StudentGrade | null;
@@ -201,11 +201,11 @@ export const GradeEditMatrixModal: React.FC<GradeEditMatrixModalProps> = ({
   };
 
   return (
-    <MmModal
-      open={Boolean(student)}
+    <SlideOverDrawer
+      isOpen={Boolean(student)}
       title={`Chỉnh sửa điểm · ${student.full_name}`}
       subtitle={`MSSV: ${student.user_code || student.email}`}
-      maxWidthClass="max-w-6xl"
+      width="xl"
       onClose={() => { if (!saving) onClose(); }}
       footer={
         <>
@@ -221,8 +221,8 @@ export const GradeEditMatrixModal: React.FC<GradeEditMatrixModalProps> = ({
       }
     >
       <div className="space-y-4">
-        {/* Ma trận 4 nhóm theo chiều ngang */}
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+        {/* Ma trận 4 nhóm điểm (2x2 trong SlideOverDrawer) */}
+        <div className="grid gap-3 md:grid-cols-2">
           {CATEGORY_ORDER.map((key) => {
             const cat = data.categories.find((c) => c.category_key === key);
             const catWeight = cat?.weight_percent ?? 0;
@@ -347,6 +347,6 @@ export const GradeEditMatrixModal: React.FC<GradeEditMatrixModalProps> = ({
           </div>
         </div>
       </div>
-    </MmModal>
+    </SlideOverDrawer>
   );
 };
