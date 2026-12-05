@@ -21,25 +21,18 @@ import type {
   StudentGrade,
 } from "../../../../../types/gradebook";
 
-export const CATEGORY_LABELS: Record<GradeCategoryKey, string> = {
-  attendance: "Chuyên cần",
-  assignments: "Bài tập",
-  midterm: "Giữa kỳ",
-  final: "Cuối kỳ",
-};
+import {
+  CATEGORY_LABELS,
+  CATEGORY_ORDER,
+  CATEGORY_ORDER_INDEX,
+  type PublicationStatus,
+  applyScoreUpdateToStudent,
+  gradebookCache,
+  publicationCache,
+  scoreText,
+} from "./gradebookHelpers";
 
-export const CATEGORY_ORDER: GradeCategoryKey[] = ["attendance", "assignments", "midterm", "final"];
-const CATEGORY_ORDER_INDEX: Record<GradeCategoryKey, number> = {
-  attendance: 0,
-  assignments: 1,
-  midterm: 2,
-  final: 3,
-};
-
-const gradebookCache = new Map<string, GradebookPageData>();
-const publicationCache = new Map<string, Awaited<ReturnType<typeof gradebookService.getPublicationStatus>>>();
-
-export const scoreText = (value: number | string | null | undefined) => formatFixedScore(value, 1);
+export { CATEGORY_LABELS, CATEGORY_ORDER, scoreText };
 
 export function useGradebook(courseId: string) {
   const cachedData = courseId ? (gradebookCache.get(courseId) ?? null) : null;
@@ -74,7 +67,7 @@ export function useGradebook(courseId: string) {
     final: "0",
     midterm: "0",
   });
-  const [publication, setPublication] = useState<Awaited<ReturnType<typeof gradebookService.getPublicationStatus>> | null>(cachedPub);
+  const [publication, setPublication] = useState<PublicationStatus | null>(cachedPub);
   const [lockDialog, setLockDialog] = useState(false);
   const [lockPhrase, setLockPhrase] = useState("");
   const [unlockDialog, setUnlockDialog] = useState(false);
@@ -172,26 +165,13 @@ export function useGradebook(courseId: string) {
         expected_version: cell?.version ?? 0,
       });
       const updateRow = (row: StudentGrade): StudentGrade =>
-        row.user_id !== student.user_id
-          ? row
-          : {
-              ...row,
-              cells: {
-                ...row.cells,
-                [columnId]: {
-                  grade_id: saved.grade_id,
-                  official_score: value,
-                  proposed_ai_score: cell?.proposed_ai_score ?? null,
-                  is_overridden: true,
-                  version: saved.version,
-                },
-              },
-              category_scores: saved.category_scores ?? row.category_scores,
-              total_score_10: saved.total_score_10 ?? row.total_score_10,
-              letter_grade: saved.letter_grade !== undefined ? saved.letter_grade : row.letter_grade,
-              gpa_4: saved.gpa_4 !== undefined ? saved.gpa_4 : row.gpa_4,
-            };
-      setData((current) => (current ? { ...current, students: current.students.map(updateRow) } : current));
+        row.user_id !== student.user_id ? row : applyScoreUpdateToStudent(row, columnId, value, saved);
+      setData((current) => {
+        if (!current) return current;
+        const nextData = { ...current, students: current.students.map(updateRow) };
+        gradebookCache.set(courseId, nextData);
+        return nextData;
+      });
       setEditStudent((current) => (current ? updateRow(current) : null));
       setNotice(`Đã lưu điểm của ${student.full_name}.`);
       return true;
@@ -315,7 +295,12 @@ export function useGradebook(courseId: string) {
     try {
       const result = await gradebookService.lock(courseId, lockPhrase, data.structure_version);
       setLockDialog(false);
-      setPublication((c) => (c ? { ...c, is_locked: true, locked_at: result.locked_at, lock_version: result.lock_version } : c));
+      setPublication((c) => {
+        if (!c) return c;
+        const nextPub = { ...c, is_locked: true, locked_at: result.locked_at, lock_version: result.lock_version };
+        publicationCache.set(courseId, nextPub);
+        return nextPub;
+      });
       setLockPhrase("");
       await load();
       setNotice(`Đã khóa sổ điểm. ${result.pass_count} đạt · ${result.fail_count} chưa đạt · trung bình ${formatFixedScore(result.average_score_10, 1)}/10.`);

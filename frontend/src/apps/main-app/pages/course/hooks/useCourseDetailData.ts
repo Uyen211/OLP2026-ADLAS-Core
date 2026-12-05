@@ -11,6 +11,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
+import { createSwrCache } from "../../../../../core/utils/swrCache";
 import { assessmentService } from "../../../../../services/assessmentService";
 import { courseService } from "../../../../../services/courseService";
 import { examinationService } from "../../../../../services/examinationService";
@@ -24,9 +25,9 @@ import { showToast } from "../../../components/Toast";
 
 export type DetailTab = "overview" | "announcements" | "materials" | "assignments" | "roster";
 
-const courseDetailCache = new Map<string, CourseDetail>();
-const assignmentsCache = new Map<string, AssignmentSummaryItem[]>();
-const quizzesCache = new Map<string, QuizSummaryResponse[]>();
+const courseDetailCache = createSwrCache<CourseDetail>();
+const assignmentsCache = createSwrCache<AssignmentSummaryItem[]>();
+const quizzesCache = createSwrCache<QuizSummaryResponse[]>();
 
 export const STATUS_CONFIRM_COPY: Record<CourseStatus, { title: string; desc: string }> = {
   PUBLISHED: {

@@ -11,6 +11,7 @@
 
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import { clearAllSwrCaches } from "../core/utils/swrCache";
 import { registerAuthSessionBridge } from "../services/httpClient";
 import type { MeResponse, TokenResponse } from "../types/auth";
 
@@ -33,21 +34,28 @@ export const useAuthStore = create<AuthState>()(
       me: null,
       pendingMfaToken: null,
       setSession: (payload) =>
-        set({
-          accessToken: payload.access_token,
-          refreshToken: payload.refresh_token,
-          me: payload.user,
-          pendingMfaToken: null,
+        set((state) => {
+          if (state.me?.id && state.me.id !== payload.user?.id) {
+            clearAllSwrCaches();
+          }
+          return {
+            accessToken: payload.access_token,
+            refreshToken: payload.refresh_token,
+            me: payload.user,
+            pendingMfaToken: null,
+          };
         }),
       setMe: (me) => set({ me }),
       setPendingMfaToken: (token) => set({ pendingMfaToken: token }),
-      clearSession: () =>
+      clearSession: () => {
+        clearAllSwrCaches();
         set({
           accessToken: null,
           refreshToken: null,
           me: null,
           pendingMfaToken: null,
-        }),
+        });
+      },
     }),
     {
       name: "adlas-auth-storage",
