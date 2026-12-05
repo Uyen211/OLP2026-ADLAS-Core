@@ -225,21 +225,25 @@ export const LandingPage: React.FC = () => {
     };
   }, []);
 
+  const skyBackdrop = (
+    <div
+      aria-hidden="true"
+      className="fixed inset-0 z-0 pointer-events-none"
+      style={{
+        background: "linear-gradient(180deg, #0847b8 0%, #1372dc 32%, #42a5ee 64%, #a6ddfa 100%)",
+      }}
+    />
+  );
+
   return (
     <div ref={rootRef} className="adlas-landing2">
-      <React.Suspense
-        fallback={
-          <div
-            aria-hidden="true"
-            className="fixed inset-0 z-0 pointer-events-none"
-            style={{
-              background: "linear-gradient(180deg, #0847b8 0%, #1372dc 32%, #42a5ee 64%, #a6ddfa 100%)",
-            }}
-          />
-        }
-      >
-        <LandingSkyCanvas warped={authOpen} storyStage={stage} />
-      </React.Suspense>
+      {authOpen ? (
+        skyBackdrop
+      ) : (
+        <React.Suspense fallback={skyBackdrop}>
+          <LandingSkyCanvas warped={authOpen} storyStage={stage} />
+        </React.Suspense>
+      )}
 
       <div className={`ui ${uiOn ? "on" : ""} ${authOpen ? "auth-open" : ""}`}>
         <header>
