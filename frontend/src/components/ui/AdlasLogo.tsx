@@ -14,16 +14,22 @@ import React from "react";
 export interface AdlasLogoProps {
   size?: number;
   darkText?: boolean;
+  compact?: boolean;
   className?: string;
 }
 
 export const AdlasLogo: React.FC<AdlasLogoProps> = ({
   size = 36,
   darkText = true,
+  compact = false,
   className = "",
 }) => {
   return (
-    <div className={`inline-flex items-center gap-2.5 select-none ${className}`}>
+    <div
+      className={`inline-flex select-none ${
+        compact ? "flex-col items-center gap-0.5" : "items-center gap-2.5"
+      } ${className}`}
+    >
       <svg
         width={size}
         height={size}
@@ -42,9 +48,9 @@ export const AdlasLogo: React.FC<AdlasLogoProps> = ({
         />
       </svg>
       <span
-        className={`font-extrabold text-xl tracking-tight ${
-          darkText ? "text-slate-900" : "text-white"
-        }`}
+        className={`font-extrabold tracking-tight ${
+          compact ? "text-[11px] leading-none" : "text-xl"
+        } ${darkText ? "text-slate-900" : "text-white"}`}
       >
         ADLAS
       </span>

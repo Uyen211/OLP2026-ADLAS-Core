@@ -134,18 +134,18 @@ export const AdminShell: React.FC<AdminShellProps> = ({ children }) => {
   const renderSidebar = (collapsed: boolean) => (
     <div className="flex flex-col h-full bg-white/85 backdrop-blur-xl border-r border-[rgba(15,23,42,0.07)]">
       <div
-        className={`h-[60px] flex items-center border-b border-[rgba(15,23,42,0.07)] ${
-          collapsed ? "justify-center px-2" : "justify-between px-4"
+        className={`flex items-center border-b border-[rgba(15,23,42,0.07)] ${
+          collapsed ? "flex-col justify-center gap-1.5 px-2 py-2.5" : "h-[60px] justify-between px-4"
         }`}
       >
-        {!collapsed && (
-          <div>
-            <AdlasLogo size={30} darkText={true} />
+        <div>
+          <AdlasLogo size={collapsed ? 22 : 30} darkText={true} compact={collapsed} />
+          {!collapsed && (
             <span className="text-[11px] font-medium text-[#64748B] block pl-10 -mt-1">
               Quản trị Hạ tầng Tầng 1
             </span>
-          </div>
-        )}
+          )}
+        </div>
         <button
           type="button"
           className="hidden lg:inline-flex p-1.5 rounded-[8px] text-[#475569] hover:text-[#0284C7] hover:bg-[#F1F5F9] transition-colors"
@@ -241,7 +241,7 @@ export const AdminShell: React.FC<AdminShellProps> = ({ children }) => {
     <div className="min-h-screen adlas-canvas-bg text-[#0F172A] flex">
       <aside
         className={`hidden lg:block shrink-0 sticky top-0 h-screen transition-[width] duration-200 ${
-          sidebarCollapsed ? "w-[76px]" : "w-[268px]"
+          sidebarCollapsed ? "w-[88px]" : "w-[268px]"
         }`}
       >
         {renderSidebar(sidebarCollapsed)}
@@ -284,7 +284,7 @@ export const AdminShell: React.FC<AdminShellProps> = ({ children }) => {
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1280px] w-full mx-auto">
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1680px] 2xl:max-w-[1840px] w-full mx-auto">
           {children}
         </main>
       </div>

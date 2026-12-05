@@ -34,7 +34,7 @@ export const GradebookPage: React.FC = () => {
 
   return (
     <TeacherLayout>
-      <main id="main-content" className="mx-auto w-full max-w-[1440px] space-y-6 px-4 py-6 sm:px-6 lg:px-8">
+      <main id="main-content" className="mx-auto w-full max-w-full space-y-6 px-4 py-6 sm:px-6 lg:px-8">
         <GradebookToolbar
           courseName={gb.data?.course_name}
           isAdmin={me?.system_role === "ADMIN"}

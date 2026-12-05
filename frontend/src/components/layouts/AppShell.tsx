@@ -166,19 +166,18 @@ export const AppShell: React.FC<AppShellProps> = ({
   const renderSidebarContent = (collapsed: boolean) => (
     <div className="flex flex-col h-full glass-surface-2 lg:rounded-[22px] overflow-hidden">
       <div
-        className={`h-[62px] flex items-center border-b border-[rgba(2,132,199,0.1)] bg-white/40 ${
-          collapsed ? "justify-center px-2" : "justify-between px-4"
+        className={`flex items-center border-b border-[rgba(2,132,199,0.1)] bg-white/40 ${
+          collapsed ? "flex-col justify-center gap-1.5 px-2 py-2.5" : "h-[62px] justify-between px-4"
         }`}
       >
-        {!collapsed && (
-          <Link
-            to="/courses"
-            className="inline-flex items-center gap-2 text-[#0F172A] hover:opacity-90"
-            onClick={() => setMobileMenuOpen(false)}
-          >
-            <AdlasLogo size={32} darkText={true} />
-          </Link>
-        )}
+        <Link
+          to="/courses"
+          className="inline-flex items-center gap-2 text-[#0F172A] hover:opacity-90"
+          onClick={() => setMobileMenuOpen(false)}
+          title="Trang chủ ADLAS"
+        >
+          <AdlasLogo size={collapsed ? 24 : 32} darkText={true} compact={collapsed} />
+        </Link>
         <button
           type="button"
           className="hidden lg:inline-flex p-1.5 rounded-[10px] text-[#475569] hover:text-[#0284C7] hover:bg-white/75 transition-colors"
@@ -279,7 +278,7 @@ export const AppShell: React.FC<AppShellProps> = ({
       {!hideSidebar && (
         <aside
           className={`relative z-20 hidden lg:block shrink-0 p-3 sticky top-0 h-screen transition-[width] duration-200 ${
-            sidebarCollapsed ? "w-[84px]" : "w-[276px]"
+            sidebarCollapsed ? "w-[92px]" : "w-[276px]"
           }`}
         >
           {renderSidebarContent(sidebarCollapsed)}
@@ -304,7 +303,7 @@ export const AppShell: React.FC<AppShellProps> = ({
         <div className="sticky top-0 z-30 px-4 sm:px-6 lg:px-8 pt-3">
           <header
             className={`h-[60px] rounded-[18px] glass-surface-2 px-4 sm:px-5 flex items-center justify-between gap-4 mx-auto ${
-              hideSidebar && !fullWidth ? "max-w-[1280px]" : ""
+              hideSidebar && !fullWidth ? "max-w-[1680px] 2xl:max-w-[1840px]" : ""
             }`}
           >
             <div className="flex items-center gap-3 min-w-0">
@@ -373,7 +372,7 @@ export const AppShell: React.FC<AppShellProps> = ({
         </div>
 
         {/* Page Body */}
-        <main className={`flex-1 p-4 sm:p-6 lg:p-8 w-full mx-auto ${fullWidth ? "max-w-full" : "max-w-[1280px]"}`}>
+        <main className={`flex-1 p-4 sm:p-6 lg:p-8 w-full mx-auto ${fullWidth ? "max-w-full" : "max-w-[1680px] 2xl:max-w-[1840px]"}`}>
           {children}
         </main>
       </div>
