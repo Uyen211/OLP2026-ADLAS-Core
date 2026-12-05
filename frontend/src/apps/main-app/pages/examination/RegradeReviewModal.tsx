@@ -203,7 +203,7 @@ export const RegradeReviewModal: React.FC<RegradeReviewModalProps> = ({
                   type="number"
                   min={0}
                   max={10}
-                  step="0.1"
+                  step="0.01"
                   value={newScore}
                   onChange={(e) => setNewScore(e.target.value)}
                   className={mmInputClass(false)}

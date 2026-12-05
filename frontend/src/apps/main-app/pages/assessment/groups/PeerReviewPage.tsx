@@ -35,8 +35,12 @@ export const PeerReviewPage: React.FC = () => {
         )
     );
 
-  const [activeTab, setActiveTab] = useState<"evaluate" | "summary">("evaluate");
+  const [activeTab, setActiveTab] = useState<"evaluate" | "summary">(
+    isInstructor ? "summary" : "evaluate"
+  );
   const [currentGroup, setCurrentGroup] = useState<StudentGroupResponse | null>(null);
+  const [allGroups, setAllGroups] = useState<StudentGroupResponse[]>([]);
+  const [selectedGroupId, setSelectedGroupId] = useState<string>("");
   const [summary, setSummary] = useState<PeerReviewSummaryResponse | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -48,10 +52,24 @@ export const PeerReviewPage: React.FC = () => {
       setCurrentGroup(myGroup);
 
       if (myGroup) {
+        setSelectedGroupId(myGroup.id);
         const factors = await assessmentService
           .getPeerReviewFactors(assignmentId, myGroup.id)
           .catch(() => null);
         setSummary(factors);
+      } else if (isInstructor) {
+        const groups = await assessmentService.listGroups(assignmentId).catch(() => []);
+        setAllGroups(groups);
+        const firstId = groups[0]?.id || "";
+        setSelectedGroupId(firstId);
+        if (firstId) {
+          const factors = await assessmentService
+            .getPeerReviewFactors(assignmentId, firstId)
+            .catch(() => null);
+          setSummary(factors);
+        } else {
+          setSummary(null);
+        }
       }
     } catch {
       // Non-blocking
@@ -62,7 +80,16 @@ export const PeerReviewPage: React.FC = () => {
 
   useEffect(() => {
     void loadData();
-  }, [assignmentId]);
+  }, [assignmentId, isInstructor]);
+
+  const handleSelectInstructorGroup = async (groupId: string) => {
+    setSelectedGroupId(groupId);
+    if (!assignmentId || !groupId) return;
+    const factors = await assessmentService
+      .getPeerReviewFactors(assignmentId, groupId)
+      .catch(() => null);
+    setSummary(factors);
+  };
 
   const tabs = [
     { id: "evaluate" as const, label: "Đánh giá chéo thành viên", icon: <Users className="w-4 h-4" /> },
@@ -93,20 +120,50 @@ export const PeerReviewPage: React.FC = () => {
 
         {isLoading ? (
           <LoadingState label="Đang tải thông tin đánh giá chéo…" rows={4} />
-        ) : !currentGroup ? (
+        ) : !currentGroup && !(isInstructor && allGroups.length > 0) ? (
           <EmptyState
-            title="Chưa tham gia nhóm"
-            description="Bạn chưa tham gia nhóm nào trong bài tập này để thực hiện đánh giá chéo."
+            title={isInstructor ? "Chưa có nhóm nào" : "Chưa tham gia nhóm"}
+            description={
+              isInstructor
+                ? "Bài tập này chưa có nhóm sinh viên nào để xem tổng hợp đánh giá chéo."
+                : "Bạn chưa tham gia nhóm nào trong bài tập này để thực hiện đánh giá chéo."
+            }
             icon={<Users className="w-6 h-6 text-[#0284C7]" />}
           />
         ) : (
           <>
-            {activeTab === "evaluate" && me && (
+            {isInstructor && allGroups.length > 0 && (
+              <div className="flex flex-wrap items-center gap-3 rounded-[14px] border border-[rgba(2,132,199,0.16)] bg-white/80 px-4 py-3 text-sm">
+                <span className="font-semibold text-[#0F172A]">Chọn nhóm xem hệ số Fi:</span>
+                <select
+                  aria-label="Chọn nhóm xem đánh giá chéo"
+                  value={selectedGroupId}
+                  onChange={(e) => void handleSelectInstructorGroup(e.target.value)}
+                  className="rounded-[10px] border border-[rgba(15,23,42,0.14)] bg-white px-3 py-1.5 text-sm text-[#0F172A]"
+                >
+                  {allGroups.map((g) => (
+                    <option key={g.id} value={g.id}>
+                      {g.group_name} ({g.members?.length ?? 0} thành viên)
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            {activeTab === "evaluate" && me && currentGroup && (
               <PeerReviewMatrix
                 assignmentId={assignmentId || ""}
                 group={currentGroup}
                 currentUserId={me.id}
                 onSubmitted={loadData}
+              />
+            )}
+
+            {activeTab === "evaluate" && isInstructor && !currentGroup && (
+              <EmptyState
+                title="Chế độ xem Giảng viên"
+                description="Giảng viên xem kết quả tổng hợp hệ số Fi tại tab Bảng tổng hợp hệ số Fi."
+                icon={<Scale className="w-6 h-6 text-[#0284C7]" />}
               />
             )}
 

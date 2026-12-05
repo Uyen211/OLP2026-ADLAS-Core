@@ -70,12 +70,16 @@ export const ExportPrintPreview: React.FC<ExportPrintPreviewProps> = ({
           <div className="relative z-10 space-y-5">
             <div className="grid grid-cols-1 gap-4 border-b border-mm-divider pb-4 text-center sm:grid-cols-2">
               <div className="space-y-0.5">
-                <p className="font-mm-mid text-xs font-semibold uppercase text-mm-heading">
-                  {schoolName.trim() || "TRƯỜNG ĐẠI HỌC ADLAS"}
-                </p>
-                <p className="font-mm-ui text-xs font-medium uppercase text-mm-text-secondary">
-                  {facultyName.trim() || "KHOA CÔNG NGHỆ THÔNG TIN"}
-                </p>
+                {schoolName.trim() && (
+                  <p className="font-mm-mid text-xs font-semibold uppercase text-mm-heading">
+                    {schoolName.trim()}
+                  </p>
+                )}
+                {facultyName.trim() && (
+                  <p className="font-mm-ui text-xs font-medium uppercase text-mm-text-secondary">
+                    {facultyName.trim()}
+                  </p>
+                )}
               </div>
               <div className="space-y-0.5">
                 <p className="font-mm-mid text-xs font-semibold uppercase text-mm-heading">
