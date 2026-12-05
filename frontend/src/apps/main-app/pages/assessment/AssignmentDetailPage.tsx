@@ -12,10 +12,16 @@
 import React from "react";
 import { useNavigate, useParams, Link } from "react-router-dom";
 import { AlertCircle, ArrowLeft, CheckCircle2, Download, FileText, Users } from "lucide-react";
-import { AppShell } from "../../../../components/layouts";
+import { AppShell, FrostedPageHeader } from "../../../../components/layouts";
+import {
+  Badge,
+  Button,
+  ConfirmDialog,
+  EmptyState,
+  GlassSurfaceCard,
+  LoadingState,
+} from "../../../../components/ui";
 import type { Submission } from "../../../../types/assessment";
-import { MmButton } from "../../components/MmButton";
-import { MmModal } from "../../components/MmModal";
 import { MarkdownRenderer } from "../../components/MarkdownRenderer";
 import {
   AcademicIntegrityModal,
@@ -46,27 +52,23 @@ export const AssignmentDetailPage: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="flex min-h-[60vh] items-center justify-center">
-        <div className="flex flex-col items-center gap-3">
-          <div className="h-8 w-8 animate-spin rounded-full border-3 border-mm-blue-primary border-t-transparent" />
-          <span className="font-mm-ui text-sm text-[#6b7280]">Đang tải thông tin bài tập...</span>
-        </div>
-      </div>
+      <AppShell breadcrumbs={[{ label: "Khóa học", to: "/courses" }, { label: "Bài tập" }]}>
+        <LoadingState label="Đang tải thông tin bài tập…" rows={4} />
+      </AppShell>
     );
   }
 
   if (!assignment) {
     return (
-      <div className="mx-auto max-w-4xl p-8 text-center">
-        <AlertCircle className="mx-auto h-12 w-12 text-[#991b1b]" />
-        <h2 className="mt-4 font-mm-display text-xl font-semibold text-mm-heading">Không tìm thấy bài tập</h2>
-        <p className="mt-2 font-mm-ui text-sm text-[#6b7280]">
-          Bài tập này có thể chưa được kích hoạt hoặc bạn không có quyền truy cập.
-        </p>
-        <MmButton className="mt-6" variant="secondary" onClick={() => navigate(-1)}>
-          Quay lại
-        </MmButton>
-      </div>
+      <AppShell breadcrumbs={[{ label: "Khóa học", to: "/courses" }, { label: "Bài tập" }]}>
+        <EmptyState
+          title="Không tìm thấy bài tập"
+          description="Bài tập này có thể chưa được kích hoạt hoặc bạn không có quyền truy cập."
+          actionLabel="Quay lại"
+          onAction={() => navigate(-1)}
+          icon={<AlertCircle className="w-6 h-6 text-[#C83246]" />}
+        />
+      </AppShell>
     );
   }
 
@@ -114,66 +116,75 @@ export const AssignmentDetailPage: React.FC = () => {
       isInstructorOverride={isInstructor}
     >
       <div className="space-y-6">
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-[rgba(15,34,54,0.1)] pb-5">
-          <div className="flex items-center gap-3">
+        <FrostedPageHeader
+          title={assignment.title}
+          meta={
             <Link
               to={courseId ? `/courses/${courseId}/assignments` : "/courses"}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[rgba(15,34,54,0.15)] bg-white text-[#4A5F75] transition-colors hover:bg-[#F5FBFD] hover:text-[#0F2236] shadow-xs"
-              title="Quay lại danh sách bài tập môn học"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0284C7] hover:text-[#0369A1]"
             >
-              <ArrowLeft className="h-4 w-4" />
+              <ArrowLeft className="h-3.5 w-3.5" />
+              <span>Quay lại danh sách bài tập môn học</span>
             </Link>
-            <div>
-              <div className="flex items-center gap-2 text-xs font-medium text-[#4A5F75]">
-                <span>Môn học</span>
-                <span>/</span>
-                <span className="text-[#0284C7] font-semibold">Đánh giá năng lực</span>
-              </div>
-              <h1 className="mt-1 font-display text-2xl font-bold text-[#0F2236] tracking-tight sm:text-3xl">
-                {assignment.title}
-              </h1>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {assignment.is_group_assignment && (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#7FBBDD] bg-[#EAF6FA] px-3 py-1 text-xs font-semibold text-[#0F2236]">
-                <Users className="h-3.5 w-3.5" />
-                <span>Bài tập nhóm</span>
-              </span>
-            )}
-          </div>
-        </div>
+          }
+          badge={
+            assignment.is_group_assignment ? (
+              <Badge variant="primary" icon={<Users className="h-3.5 w-3.5" />}>
+                Bài tập nhóm
+              </Badge>
+            ) : (
+              <Badge variant="neutral">Đánh giá năng lực</Badge>
+            )
+          }
+        />
 
         {isInstructor && (
-          <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[rgba(15,34,54,0.12)] bg-[#EAF6FA]/60 px-5 py-3.5">
-            <p className="text-xs font-medium text-[#0F2236]">
-              Chế độ Giảng viên: Bạn có thể kiểm tra toàn bộ bài nộp, đề xuất AI và nhật ký chấm điểm của sinh viên.
+          <GlassSurfaceCard
+            variant="tint"
+            padding="sm"
+            className="flex flex-wrap items-center justify-between gap-3"
+          >
+            <p className="text-xs font-medium text-[#334155]">
+              Chế độ Giảng viên: Theo dõi toàn bộ bài nộp, đề xuất AI và nhật ký chấm điểm của sinh viên.
             </p>
             <div className="flex flex-wrap items-center gap-2.5">
               {showGroupOrMilestoneManage && (
-                <Link to={resolvedCourseId ? `/courses/${resolvedCourseId}/assignments/${assignment.id}/groups` : `/assignments/${assignment.id}/groups`}>
-                  <button type="button" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] font-semibold text-xs border border-[#F58B05]/40 bg-[#FFFBEB] text-[#B45309] hover:bg-[#FDE68A]/40 transition-colors shadow-xs">
-                    <Users className="h-4 w-4" />
-                    <span>{assignment.is_group_assignment ? "Quản trị Nhóm & Mốc" : "Quản lý Mốc tiến độ"}</span>
-                  </button>
+                <Link
+                  to={
+                    resolvedCourseId
+                      ? `/courses/${resolvedCourseId}/assignments/${assignment.id}/groups`
+                      : `/assignments/${assignment.id}/groups`
+                  }
+                >
+                  <Button variant="secondary" size="sm" leftIcon={<Users className="h-4 w-4 text-[#0284C7]" />}>
+                    {assignment.is_group_assignment ? "Quản trị Nhóm & Mốc" : "Quản lý Mốc tiến độ"}
+                  </Button>
                 </Link>
               )}
               {assignment.is_group_assignment && (
-                <Link to={resolvedCourseId ? `/courses/${resolvedCourseId}/assignments/${assignment.id}/peer-review` : `/assignments/${assignment.id}/peer-review`}>
-                  <button type="button" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] font-semibold text-xs border border-[rgba(15,34,54,0.2)] bg-white text-[#0F2236] hover:bg-[#F5FBFD] hover:border-[#7FBBDD] transition-colors shadow-xs">
-                    <CheckCircle2 className="h-4 w-4 text-[#15803D]" />
-                    <span>Đánh giá chéo</span>
-                  </button>
+                <Link
+                  to={
+                    resolvedCourseId
+                      ? `/courses/${resolvedCourseId}/assignments/${assignment.id}/peer-review`
+                      : `/assignments/${assignment.id}/peer-review`
+                  }
+                >
+                  <Button variant="secondary" size="sm" leftIcon={<CheckCircle2 className="h-4 w-4 text-[#2E7D5B]" />}>
+                    Đánh giá chéo
+                  </Button>
                 </Link>
               )}
             </div>
-          </div>
+          </GlassSurfaceCard>
         )}
 
         {!isInstructor && assignment.is_group_assignment && (
-          <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#7FBBDD]/60 bg-[#EAF6FA] px-5 py-3.5">
-            <span className="text-sm font-semibold text-[#0F2236]">
+          <GlassSurfaceCard
+            variant="tint"
+            padding="sm"
+            className="flex flex-wrap items-center justify-between gap-3"
+          >
+            <span className="text-sm font-semibold text-[#0F172A]">
               Bài tập thực hiện theo nhóm — Quản lý nhóm &amp; đánh giá chéo thành viên
             </span>
             <div className="flex flex-wrap items-center gap-2.5">
@@ -184,10 +195,9 @@ export const AssignmentDetailPage: React.FC = () => {
                     : `/assignments/${assignment.id}/groups`
                 }
               >
-                <button type="button" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] font-semibold text-xs border border-[#F58B05]/40 bg-[#FFFBEB] text-[#B45309] hover:bg-[#FDE68A]/40 transition-colors shadow-xs">
-                  <Users className="h-4 w-4" />
-                  <span>Không gian Nhóm &amp; Đề tài</span>
-                </button>
+                <Button variant="secondary" size="sm" leftIcon={<Users className="h-4 w-4 text-[#0284C7]" />}>
+                  Không gian Nhóm &amp; Đề tài
+                </Button>
               </Link>
               <Link
                 to={
@@ -196,35 +206,37 @@ export const AssignmentDetailPage: React.FC = () => {
                     : `/assignments/${assignment.id}/peer-review`
                 }
               >
-                <button type="button" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] font-semibold text-xs bg-[#0F2236] text-white hover:bg-[#173452] transition-colors shadow-xs">
-                  <CheckCircle2 className="h-4 w-4 text-[#F58B05]" />
-                  <span>Đánh giá chéo thành viên</span>
-                </button>
+                <Button variant="primary" size="sm" leftIcon={<CheckCircle2 className="h-4 w-4" />}>
+                  Đánh giá chéo thành viên
+                </Button>
               </Link>
             </div>
-          </div>
+          </GlassSurfaceCard>
         )}
 
         {isInstructor && assignmentId ? (
           <div className="space-y-6">
-            <section className="rounded-2xl border border-[#F58B05]/30 bg-[#FFFBEB]/70 p-6 sm:p-8">
-              <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <h2 className="font-display text-lg font-bold text-[#0F2236]">Chấm bài trong SpeedGrader</h2>
-                  <p className="mt-1 max-w-2xl text-sm leading-relaxed text-[#4A5F75]">
-                    Mở hồ sơ từng sinh viên để xem tệp đã nộp, bản tóm tắt, Viva và đề xuất AI trong tab chấm điểm.
-                  </p>
-                </div>
-                {resolvedCourseId && (
-                  <Link to={`/courses/${resolvedCourseId}/assignments/${assignment.id}/speedgrader`}>
-                    <button type="button" className="inline-flex items-center gap-2 px-4 py-2 rounded-[10px] font-semibold text-sm bg-[#0F2236] text-white hover:bg-[#173452] transition-colors shadow-sm">
-                      <CheckCircle2 className="h-4 w-4 text-[#F58B05]" />
-                      <span>Mở SpeedGrader</span>
-                    </button>
-                  </Link>
-                )}
+            <GlassSurfaceCard
+              variant="elevated"
+              padding="lg"
+              className="border-[#BAE6FD] flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"
+            >
+              <div>
+                <h2 className="font-display text-lg font-bold text-[#0F172A]">
+                  Chấm bài trong SpeedGrader
+                </h2>
+                <p className="mt-1 max-w-2xl text-sm leading-relaxed text-[#475569]">
+                  Mở hồ sơ từng sinh viên để xem tệp đã nộp, bản tóm tắt, Viva và đề xuất AI trong tab chấm điểm.
+                </p>
               </div>
-            </section>
+              {resolvedCourseId && (
+                <Link to={`/courses/${resolvedCourseId}/assignments/${assignment.id}/speedgrader`}>
+                  <Button variant="primary" leftIcon={<CheckCircle2 className="h-4 w-4" />}>
+                    Mở SpeedGrader
+                  </Button>
+                </Link>
+              )}
+            </GlassSurfaceCard>
             {resolvedCourseId && (
               <InstructorAssignmentDashboard
                 courseId={resolvedCourseId}
@@ -310,24 +322,29 @@ export const AssignmentDetailPage: React.FC = () => {
               </div>
             </div>
 
-            <MmModal open={showResubmitConfirm} onClose={() => setShowResubmitConfirm(false)} title="Xác nhận nộp phiên bản bài làm mới" maxWidthClass="max-w-md">
-              <div className="space-y-4 text-xs font-mm-ui text-mm-dark">
-                <p className="leading-relaxed text-[#4b5563]">
+            <ConfirmDialog
+              isOpen={showResubmitConfirm}
+              onClose={() => setShowResubmitConfirm(false)}
+              onConfirm={() => void executeSubmit()}
+              title="Xác nhận nộp phiên bản bài làm mới"
+              description={
+                <>
                   Bạn đang nộp phiên bản mới (
-                  <span className="font-semibold text-mm-dark">
+                  <strong className="font-mono text-[#0F172A]">
                     v
                     {assignment.submission_schedule_mode === "MILESTONES"
-                      ? (assignment.submissions?.filter((s) => s.milestone_id === selectedMilestoneId).length || 0) + 1
+                      ? (assignment.submissions?.filter((s) => s.milestone_id === selectedMilestoneId)
+                          .length || 0) + 1
                       : (assignment.submissions?.length || 0) + 1}
-                  </span>
+                  </strong>
                   ). Phiên bản trước đó vẫn được lưu trữ nguyên vẹn trong lịch sử để Giảng viên đối soát. Bạn có chắc chắn muốn tiếp tục?
-                </p>
-                <div className="flex justify-end gap-3 border-t border-[#f3f4f6] pt-3">
-                  <MmButton variant="ghost" onClick={() => setShowResubmitConfirm(false)}>Hủy bỏ</MmButton>
-                  <MmButton variant="brand" loading={submitting} onClick={() => void executeSubmit()}>Xác nhận nộp lại</MmButton>
-                </div>
-              </div>
-            </MmModal>
+                </>
+              }
+              confirmLabel="Xác nhận nộp lại"
+              cancelLabel="Hủy bỏ"
+              variant="primary"
+              loading={submitting}
+            />
 
             <AcademicIntegrityModal
               open={pledgeModalOpen} assignmentId={assignment.id} assignmentTitle={assignment.title}
