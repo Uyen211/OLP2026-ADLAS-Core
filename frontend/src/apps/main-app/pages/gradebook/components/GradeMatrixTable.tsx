@@ -12,8 +12,8 @@
 import React from "react";
 import { Eye, Pencil, Search } from "lucide-react";
 import type { GradeCategory, GradebookPageData, StudentGrade } from "../../../../../types/gradebook";
+import { GlassSurfaceCard } from "../../../../../components/ui";
 import { MmButton } from "../../../components/MmButton";
-import { MmCard } from "../../../components/MmCard";
 import { CATEGORY_LABELS, scoreText } from "../hooks/useGradebook";
 
 interface GradeMatrixTableProps {
@@ -39,23 +39,23 @@ export const GradeMatrixTable: React.FC<GradeMatrixTableProps> = ({
   onShowBreakdown,
   onEditStudent,
 }) => (
-  <MmCard padding="none" className="!overflow-hidden !rounded-xl">
-    <div className="flex flex-col justify-between gap-3 border-b border-mm-border p-4 sm:flex-row sm:items-center">
+  <GlassSurfaceCard variant="glass" padding="none" className="overflow-hidden">
+    <div className="flex flex-col justify-between gap-3 border-b border-[rgba(15,23,42,0.08)] p-5 sm:flex-row sm:items-center">
       <div>
-        <h2 className="font-mm-display text-lg font-semibold text-[#0F2236]">Danh sách sinh viên</h2>
-        <p className="mt-1 text-sm text-mm-text-secondary">
+        <h2 className="font-display text-lg font-bold text-[#0F172A]">Danh sách sinh viên</h2>
+        <p className="mt-1 text-sm text-[#475569]">
           Trọng số hiện tại: <strong className="tabular-nums">{data?.total_weight ?? 0}%</strong>
           {data && !data.is_ready && " · Cần hoàn chỉnh cấu trúc 100% để tính tổng kết."}
         </p>
       </div>
       <label className="relative block w-full sm:max-w-xs">
         <span className="sr-only">Tìm sinh viên</span>
-        <Search size={16} className="absolute left-3 top-3 text-mm-text-muted" />
+        <Search size={16} className="absolute left-3 top-3 text-[#64748B]" />
         <input
           value={query}
           onChange={(e) => onQueryChange(e.target.value)}
           placeholder="Tìm tên, mã hoặc email"
-          className="min-h-11 w-full rounded-lg border border-mm-border bg-white pl-9 pr-3 text-base text-[#0F2236] placeholder:text-mm-text-muted focus:border-[#7FBBDD] focus:outline-none focus:ring-2 focus:ring-[#7FBBDD]/30"
+          className="min-h-10 w-full rounded-[12px] border border-[rgba(15,23,42,0.12)] bg-white/90 pl-9 pr-3 text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#0284C7] focus:outline-none focus:ring-2 focus:ring-[#0284C7]/20"
         />
       </label>
     </div>
@@ -137,5 +137,5 @@ export const GradeMatrixTable: React.FC<GradeMatrixTableProps> = ({
         </table>
       </div>
     )}
-  </MmCard>
+  </GlassSurfaceCard>
 );

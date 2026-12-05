@@ -11,8 +11,7 @@
 
 import React from "react";
 import type { GradeCategory, GradeCategoryKey, GradebookPageData } from "../../../../../types/gradebook";
-import { MmButton } from "../../../components/MmButton";
-import { MmCard } from "../../../components/MmCard";
+import { Button, GlassSurfaceCard } from "../../../../../components/ui";
 import { CATEGORY_LABELS } from "../hooks/useGradebook";
 
 interface StructureWeightsCardProps {
@@ -40,20 +39,20 @@ export const StructureWeightsCard: React.FC<StructureWeightsCardProps> = ({
   );
 
   return (
-    <MmCard padding="md" className="!rounded-xl space-y-5">
+    <GlassSurfaceCard variant="glass" padding="lg" className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="font-mm-display text-lg font-semibold text-[#0F2236]">
+          <h2 className="font-display text-lg font-bold text-[#0F172A]">
             Cấu hình trọng số 4 nhóm điểm
           </h2>
-          <p className="mt-1 text-sm text-[#4A5F75]">
+          <p className="mt-1 text-sm text-[#475569]">
             Tổng trọng số của 4 nhóm điểm (Chuyên cần, Bài tập, Giữa kỳ, Cuối kỳ) phải bằng 100%.
           </p>
         </div>
         {!isLocked && (
-          <MmButton variant="brand" size="sm" onClick={onSaveWeights} disabled={busy || !data}>
+          <Button variant="primary" size="sm" onClick={onSaveWeights} disabled={busy || !data}>
             Lưu trọng số
-          </MmButton>
+          </Button>
         )}
       </div>
 
@@ -61,7 +60,7 @@ export const StructureWeightsCard: React.FC<StructureWeightsCardProps> = ({
         {orderedCategories.map((category) => (
           <label
             key={category.category_key}
-            className="rounded-xl border border-[rgba(15,34,54,0.12)] bg-[#F5FBFD] p-4 text-sm font-semibold text-[#0F2236]"
+            className="rounded-[14px] border border-[rgba(2,132,199,0.16)] bg-white/75 p-4 text-sm font-semibold text-[#0F172A]"
           >
             {CATEGORY_LABELS[category.category_key]}
             <span className="mt-2 flex items-center gap-2">
@@ -74,7 +73,7 @@ export const StructureWeightsCard: React.FC<StructureWeightsCardProps> = ({
                 disabled={isLocked}
                 value={categoryWeights[category.category_key] ?? "0"}
                 onChange={(event) => onChangeWeight(category.category_key, event.target.value)}
-                className="min-h-11 w-full rounded-[10px] border border-[rgba(15,34,54,0.2)] bg-white px-3 text-base font-mono tabular-nums disabled:bg-slate-100"
+                className="min-h-11 w-full rounded-[10px] border border-[rgba(15,23,42,0.14)] bg-white px-3 text-base font-mono tabular-nums disabled:bg-slate-100"
               />
               <span>%</span>
             </span>
@@ -169,6 +168,6 @@ export const StructureWeightsCard: React.FC<StructureWeightsCardProps> = ({
           </table>
         </div>
       </div>
-    </MmCard>
+    </GlassSurfaceCard>
   );
 };
