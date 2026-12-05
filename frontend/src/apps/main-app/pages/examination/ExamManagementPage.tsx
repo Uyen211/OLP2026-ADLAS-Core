@@ -12,7 +12,6 @@
 import React from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
-  ArrowLeft,
   Award,
   BookMarked,
   ClipboardCheck,
@@ -22,10 +21,10 @@ import {
   Play,
   Plus,
 } from "lucide-react";
+import { FrostedPageHeader } from "../../../../components/layouts";
+import { Button, EmptyState, GlassSegmentedTabs, LoadingState } from "../../../../components/ui";
 import { ConfirmModal } from "../../components/ConfirmModal";
-import { MmButton } from "../../components/MmButton";
 import { MmCard } from "../../components/MmCard";
-import { PillTabs, type PillTabItem } from "../../components/PillTabs";
 import { StudentLayout } from "../../layouts/StudentLayout";
 import { TeacherLayout } from "../../layouts/TeacherLayout";
 import { QuestionBankTab } from "./components/QuestionBankTab";
@@ -58,23 +57,23 @@ export const ExamManagementPage: React.FC = () => {
   } = em;
   const Layout = isInstructor ? TeacherLayout : StudentLayout;
 
-  const tabs: PillTabItem<ManagementTab>[] = [
+  const tabs = [
     {
-      value: "bank",
+      id: "bank" as ManagementTab,
       label: "Ngân hàng câu hỏi",
-      count: questions.length,
+      badge: questions.length,
       icon: <BookMarked className="h-4 w-4" />,
     },
     {
-      value: "quizzes",
+      id: "quizzes" as ManagementTab,
       label: "Kỳ thi & Phòng thi",
-      count: quizzes.length,
+      badge: quizzes.length,
       icon: <ClipboardCheck className="h-4 w-4" />,
     },
     {
-      value: "regrades",
+      id: "regrades" as ManagementTab,
       label: "Đơn phúc khảo",
-      count: regrades.filter((r) => r.status === "PENDING").length || undefined,
+      badge: regrades.filter((r) => r.status === "PENDING").length || undefined,
       icon: <FileCheck2 className="h-4 w-4" />,
     },
   ];
@@ -82,64 +81,53 @@ export const ExamManagementPage: React.FC = () => {
   return (
     <Layout>
       {loading ? (
-        <div className="space-y-4">
-          <div className="h-10 w-72 animate-pulse rounded-mm-btn bg-mm-divider" />
-          <div className="h-64 animate-pulse rounded-mm-card bg-mm-divider/60" />
-        </div>
+        <LoadingState label="Đang tải dữ liệu khảo thí…" rows={4} />
       ) : !course ? (
-        <MmCard variant="standard" className="py-12 text-center">
-          <p className="font-mm-ui text-base text-mm-text-secondary">
-            Không tìm thấy môn học hoặc bạn không có quyền truy cập.
-          </p>
-          <Link to="/courses" className="mt-4 inline-block">
-            <MmButton variant="secondary">
-              <ArrowLeft className="h-4 w-4" />
-              <span>Quay lại danh sách môn học</span>
-            </MmButton>
-          </Link>
-        </MmCard>
+        <EmptyState
+          title="Không tìm thấy môn học"
+          description="Không tìm thấy môn học hoặc bạn không có quyền truy cập."
+          actionLabel="Quay lại danh sách môn học"
+          onAction={() => navigate("/courses")}
+        />
       ) : (
         <div className="space-y-6">
-          <div>
-            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-              <div>
-                <p className="font-mm-data text-xs text-mm-text-muted">
-                  {course.course_code} · {course.section_code} · {course.semester}
-                </p>
-                <h1 className="mt-1 font-mm-display text-[30px] font-semibold tracking-tight text-mm-heading">
-                  Ngân hàng đề & Khảo thí
-                </h1>
-              </div>
-
-              {isInstructor && (
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <MmButton
+          <FrostedPageHeader
+            title="Ngân hàng đề & Khảo thí"
+            meta={
+              <span className="font-mono text-xs text-[#64748B] tabular-nums">
+                {course.course_code} · {course.section_code} · {course.semester}
+              </span>
+            }
+            actions={
+              isInstructor ? (
+                <>
+                  <Button
                     variant="secondary"
                     onClick={() => {
                       setEditingQuestion(null);
                       setQuestionModalOpen(true);
                     }}
                     disabled={banks.length === 0}
+                    leftIcon={<Plus className="h-4 w-4 text-[#0284C7]" />}
                   >
-                    <Plus className="h-4 w-4" />
-                    <span>Soạn câu hỏi</span>
-                  </MmButton>
-                  <MmButton
-                    variant="brand"
+                    Soạn câu hỏi...
+                  </Button>
+                  <Button
+                    variant="primary"
                     onClick={() => setCreateQuizOpen(true)}
                     disabled={banks.length === 0}
+                    leftIcon={<ClipboardCheck className="h-4 w-4" />}
                   >
-                    <ClipboardCheck className="h-4 w-4" />
-                    <span>Tạo đề theo ma trận</span>
-                  </MmButton>
-                </div>
-              )}
-            </div>
-          </div>
+                    Tạo đề theo ma trận...
+                  </Button>
+                </>
+              ) : undefined
+            }
+          />
 
           {isInstructor ? (
             <>
-              <PillTabs items={tabs} value={activeTab} onChange={setActiveTab} />
+              <GlassSegmentedTabs items={tabs} activeId={activeTab} onChange={setActiveTab} ariaLabel="Phân mục khảo thí" />
 
               {activeTab === "bank" && <QuestionBankTab courseId={courseId} em={em} />}
               {activeTab === "quizzes" && <QuizListTab em={em} />}

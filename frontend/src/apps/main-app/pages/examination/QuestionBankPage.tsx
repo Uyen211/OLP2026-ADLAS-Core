@@ -21,6 +21,8 @@ import {
 } from "../../../../design-system";
 import { QuestionFolderTree } from "./components/QuestionFolderTree";
 import { OneClickExtractorWizard } from "./components/OneClickExtractorWizard";
+import { Button } from "../../../../components/ui";
+import { FrostedPageHeader } from "../../../../components/layouts";
 import { CourseWorkspaceLayout } from "../../layouts/CourseWorkspaceLayout";
 import { examinationService } from "../../../../services/examinationService";
 import type {
@@ -109,31 +111,26 @@ export const QuestionBankPage: React.FC = () => {
   return (
     <CourseWorkspaceLayout activeSegment="question-bank">
       <div className="space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[rgba(15,34,54,0.1)]">
-              <div>
-                <h1 className="font-display text-xl sm:text-2xl font-bold text-[#0F2236]">
-                  Ngân Hàng Câu Hỏi & Trích Xuất AI
-                </h1>
-                <p className="text-xs sm:text-sm text-[#4A5F75] mt-1">
-                  Quản lý thư mục, phân loại độ khó, soạn câu hỏi và bóc tách tự động bằng Gemini AI.
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <Link to={`/courses/${courseId}/exams`}>
-                  <EduButton variant="sky" size="sm">
-                    <Calendar className="w-4 h-4 mr-1.5" />
-                    <span>Tạo đề &amp; Phòng thi</span>
-                  </EduButton>
-                </Link>
-                <EduButton
-                  variant="amber"
-                  onClick={() => setShowExtractorWizard(true)}
-                >
-                  <Sparkles className="w-4 h-4 mr-2" />
-                  <span>Trích xuất AI 1-Click (Gemini)</span>
-                </EduButton>
-              </div>
-            </div>
+        <FrostedPageHeader
+          title="Ngân hàng câu hỏi & Trích xuất AI"
+          description="Quản lý thư mục, phân loại độ khó, soạn câu hỏi và bóc tách tự động bằng Gemini AI."
+          actions={
+            <>
+              <Link to={`/courses/${courseId}/exams`}>
+                <Button variant="secondary" size="sm" leftIcon={<Calendar className="w-4 h-4 text-[#0284C7]" />}>
+                  Tạo đề &amp; Phòng thi
+                </Button>
+              </Link>
+              <Button
+                variant="primary"
+                onClick={() => setShowExtractorWizard(true)}
+                leftIcon={<Sparkles className="w-4 h-4" />}
+              >
+                Trích xuất AI 1-Click...
+              </Button>
+            </>
+          }
+        />
 
             {showExtractorWizard ? (
               <OneClickExtractorWizard
