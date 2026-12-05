@@ -32,7 +32,7 @@ export const UsersTable: React.FC<UsersTableProps> = ({
   onToggleUserStatus,
 }) => {
   const activeAdminCount = usersData.items.filter(
-    (u) => u.is_active && (u.system_role === "ADMIN" || u.system_role === "SUPER_ADMIN")
+    (u) => u.is_active && u.system_role === "ADMIN"
   ).length;
   return (
     <>
@@ -65,7 +65,7 @@ export const UsersTable: React.FC<UsersTableProps> = ({
                 const isSelf = Boolean(currentUserId && user.id === currentUserId);
                 const isLastActiveAdmin =
                   user.is_active &&
-                  (user.system_role === "ADMIN" || user.system_role === "SUPER_ADMIN") &&
+                  user.system_role === "ADMIN" &&
                   activeAdminCount <= 1;
                 const lockDisabled = user.is_active && (isSelf || isLastActiveAdmin);
                 const lockTitle = !user.is_active
