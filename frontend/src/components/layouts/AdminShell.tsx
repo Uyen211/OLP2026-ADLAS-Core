@@ -29,6 +29,7 @@ import { useAuthStore } from "../../stores/authStore";
 import { AdlasLogo } from "../ui/AdlasLogo";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { HelpDrawer, HelpTriggerButton } from "./HelpDrawer";
+import { GuideSpotlightOverlay } from "./GuideSpotlightOverlay";
 import { authService } from "../../services/authService";
 
 export interface AdminShellProps {
@@ -290,6 +291,7 @@ export const AdminShell: React.FC<AdminShellProps> = ({ children }) => {
       </div>
 
       <HelpDrawer isOpen={helpOpen} onClose={() => setHelpOpen(false)} />
+      <GuideSpotlightOverlay />
 
       <ConfirmDialog
         isOpen={logoutConfirmOpen}

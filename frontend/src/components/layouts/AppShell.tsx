@@ -28,6 +28,7 @@ import { NotificationsButton } from "../../apps/main-app/layouts/NotificationsBu
 import { CourseContextSwitcher } from "../../apps/main-app/layouts/CourseContextSwitcher";
 import { buildAppShellNavGroups, type NavGroup, type NavItem } from "./appShellNav";
 import { HelpDrawer, HelpTriggerButton } from "./HelpDrawer";
+import { GuideSpotlightOverlay } from "./GuideSpotlightOverlay";
 import { ProfileMenuButton } from "./ProfileMenuButton";
 
 export interface BreadcrumbItem {
@@ -378,6 +379,7 @@ export const AppShell: React.FC<AppShellProps> = ({
       </div>
 
       <HelpDrawer isOpen={helpOpen} onClose={() => setHelpOpen(false)} />
+      <GuideSpotlightOverlay />
 
       <ConfirmDialog
         isOpen={logoutConfirmOpen}

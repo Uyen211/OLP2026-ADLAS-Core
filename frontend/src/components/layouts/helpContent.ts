@@ -9,10 +9,18 @@
 // @see       https://github.com/Uyen211/OLP2026-ADLAS-Core
 // This software is open-source under the MIT License for unrestricted educational reuse.
 
+export interface HelpStep {
+  title: string;
+  action: string;
+  purpose: string;
+  /** CSS selector(s) comma-separated to spotlight on the live page */
+  selector?: string;
+}
+
 export interface HelpTopic {
   title: string;
   summary: string;
-  steps: string[];
+  steps: HelpStep[];
   shortcuts: string[];
 }
 
@@ -20,19 +28,39 @@ export function resolveHelpTopic(pathname: string, search = ""): HelpTopic {
   const params = new URLSearchParams(search);
   const tab = params.get("tab");
 
-  // 1. Nhánh Bài tập, Nhóm, Rubric & SpeedGrader
   if (pathname.includes("/speedgrader")) {
     return {
       title: "Trợ giúp — Buồng chấm SpeedGrader",
-      summary: "Xem bài nộp ở cột trái và đối chiếu minh chứng Viva, đề xuất điểm AI ở cột phải để chấm điểm chính xác.",
+      summary: "Chấm điểm bài tập theo 2 cột song song: đối chiếu tệp bài làm (trái) với biên bản vấn đáp Viva và thang điểm Rubric (phải).",
       steps: [
-        "Chọn sinh viên hoặc nhóm cần chấm ở thanh điều hướng phía trên hoặc dùng phím J/K.",
-        "Mở tệp mã nguồn, PDF hoặc tài liệu ở cột trái để kiểm tra bài làm.",
-        "Chuyển sang tab Minh chứng & Viva để rà soát phiên vấn đáp trước khi chốt điểm.",
-        "Chuyển sang tab Chấm điểm & Rubric để nhập điểm từng tiêu chí và nhấn Lưu điểm.",
+        {
+          title: "Chọn sinh viên hoặc nhóm cần chấm",
+          action: "Nhập tên vào ô Tìm sinh viên, lọc theo giai đoạn/trạng thái hoặc bấm nút < / > để chuyển người.",
+          purpose: "Giúp chuyển nhanh giữa các bài nộp mà không cần thoát khỏi màn hình chấm.",
+          selector: "input[placeholder*='Tìm'], select[aria-label='Chọn sinh viên']",
+        },
+        {
+          title: "Kiểm tra tệp bài nộp & Khai báo AI (Cột trái)",
+          action: "Nhấp vào từng tệp trong danh sách hoặc link GitHub để xem trước nội dung code/PDF/tài liệu.",
+          purpose: "Đối chiếu phần tự làm thực tế và công cụ AI mà sinh viên đã khai báo.",
+          selector: "main section:first-of-type, main pre, main iframe",
+        },
+        {
+          title: "Rà soát Minh chứng & Viva (Cột phải - Tab 1)",
+          action: "Chọn tab 'Minh chứng & Viva' để đọc tóm tắt AI, câu hỏi/trả lời vấn đáp và nhật ký chuyển tab.",
+          purpose: "Xác nhận sinh viên đã hoàn thành phỏng vấn Viva trước khi duyệt điểm AI.",
+          selector: "[role='tablist'], [role='tab']",
+        },
+        {
+          title: "Chấm điểm Rubric & Lưu điểm chính thức (Cột phải - Tab 2)",
+          action: "Chọn tab 'Chấm điểm & Rubric', nhập điểm từng tiêu chí (hoặc duyệt gợi ý AI), viết nhận xét rồi bấm Lưu.",
+          purpose: "Đồng bộ điểm chính thức ngay sang Sổ điểm của môn học.",
+          selector: "main section:nth-of-type(2) form, main textarea",
+        },
       ],
       shortcuts: [
-        "Thu gọn thanh điều hướng trái hoặc cột Viva/bài nộp để mở rộng tối đa khung xem mã nguồn.",
+        "Dùng phím J / K trên bàn phím để chuyển nhanh sinh viên tiếp theo / trước đó.",
+        "Bấm 'Thu cột' ở mỗi bên nếu muốn phóng to tối đa khung xem mã nguồn hoặc khung chấm điểm.",
       ],
     };
   }
@@ -40,14 +68,29 @@ export function resolveHelpTopic(pathname: string, search = ""): HelpTopic {
   if (pathname.includes("/rubric")) {
     return {
       title: "Trợ giúp — Thiết kế Thang điểm Rubric",
-      summary: "Xây dựng các tiêu chí đánh giá 4 mức độ gắn với Chuẩn đầu ra (LO) với tổng điểm chính xác 10.0.",
+      summary: "Xây dựng bảng tiêu chí đánh giá 4 mức độ gắn với Chuẩn đầu ra (LO) để chấm điểm nhất quán cho cả giảng viên và AI.",
       steps: [
-        "Nhập tiêu đề bảng Rubric và thêm từng tiêu chí đánh giá.",
-        "Chọn Chuẩn đầu ra (LO) và mã năng lực tương ứng cho từng tiêu chí.",
-        "Điều chỉnh điểm tối đa sao cho tổng điểm toàn bảng bằng đúng 10.0 để mở khóa nút Lưu.",
+        {
+          title: "Đặt tên bảng Rubric",
+          action: "Nhập tiêu đề rõ ràng vào ô 'Tiêu đề bảng Rubric' (ví dụ: Rubric Đồ án Giữa kỳ).",
+          purpose: "Hiển thị cho sinh viên biết tiêu chuẩn đánh giá trước khi nộp bài.",
+          selector: "#rubric-title-input, main input[type='text']",
+        },
+        {
+          title: "Thêm tiêu chí & Gắn Chuẩn đầu ra (LO)",
+          action: "Bấm 'Thêm tiêu chí', nhập tên tiêu chí, chọn Chuẩn đầu ra (LO) và mã năng lực EBAF tương ứng.",
+          purpose: "Dữ liệu LO từ Rubric sẽ tự động đổ về Bản đồ mức độ nắm bài và Hồ sơ năng lực.",
+          selector: "main select, main section",
+        },
+        {
+          title: "Điều chỉnh điểm tối đa đúng 10.0 & Lưu",
+          action: "Nhập điểm tối đa cho từng tiêu chí sao cho thanh tiến độ đạt đúng 10.0 / 10.0 điểm rồi bấm Lưu Rubric.",
+          purpose: "Hệ thống khóa nút Lưu nếu tổng điểm khác 10.0 và tự động đóng băng chỉ đọc khi có bài nộp đầu tiên.",
+          selector: "main button[type='submit'], main button",
+        },
       ],
       shortcuts: [
-        "Lưu ý: Bảng Rubric tự động chuyển sang chế độ chỉ đọc ngay khi có bài nộp đầu tiên.",
+        "Kiểm tra mô tả 4 mức (Xuất sắc, Tốt, Đạt, Chưa đạt) để AI đề xuất điểm bám sát ý giảng viên.",
       ],
     };
   }
@@ -55,14 +98,29 @@ export function resolveHelpTopic(pathname: string, search = ""): HelpTopic {
   if (pathname.includes("/groups")) {
     return {
       title: "Trợ giúp — Quản trị Nhóm & Đề tài Đồ án",
-      summary: "Thiết lập cơ chế chia nhóm, quản lý danh sách đề tài, bầu nhóm trưởng và theo dõi các mốc tiến độ.",
+      summary: "Thiết lập quy tắc lập nhóm, quản lý danh sách đề tài đồ án, ghép nhóm tự động và theo dõi các mốc nộp bài.",
       steps: [
-        "Cấu hình số thành viên tối thiểu/tối đa và hạn đăng ký nhóm.",
-        "Tạo danh mục đề tài để các nhóm lựa chọn hoặc chạy Ghép nhóm tự động cho sinh viên chưa có nhóm.",
-        "Theo dõi trạng thái nộp bài theo từng mốc tiến độ (Milestone) của mỗi nhóm.",
+        {
+          title: "Cấu hình quy tắc lập nhóm",
+          action: "Chỉnh số thành viên tối thiểu/tối đa, hạn đăng ký và chế độ (Sinh viên tự lập hoặc Giảng viên phân nhóm).",
+          purpose: "Kiểm soát quy mô nhóm hợp lệ trước khi mở đăng ký.",
+          selector: "main form, main input[type='number']",
+        },
+        {
+          title: "Quản lý Danh mục Đề tài",
+          action: "Tạo các đề tài kèm mã đề tài và số nhóm tối đa được phép đăng ký.",
+          purpose: "Giúp sinh viên chọn đề tài trực tuyến mà không bị trùng quá số lượng cho phép.",
+          selector: "main h3, main button",
+        },
+        {
+          title: "Theo dõi Ma trận Nhóm & Mốc tiến độ",
+          action: "Dùng 'Ghép nhóm tự động' cho sinh viên chưa có nhóm hoặc thêm các mốc nộp (Milestones) ở bên dưới.",
+          purpose: "Đảm bảo 100% sinh viên đều có nhóm và nộp bài đúng từng giai đoạn.",
+          selector: "main table, main .grid",
+        },
       ],
       shortcuts: [
-        "Nhấn Lưu trữ nhóm nếu muốn khóa nhóm cũ mà vẫn giữ nguyên lịch sử bài nộp và điểm số.",
+        "Dùng 'Lưu trữ nhóm' nếu muốn đóng nhóm cũ mà vẫn giữ nguyên lịch sử bài nộp và điểm.",
       ],
     };
   }
@@ -70,14 +128,23 @@ export function resolveHelpTopic(pathname: string, search = ""): HelpTopic {
   if (pathname.includes("/peer-review")) {
     return {
       title: "Trợ giúp — Đánh giá chéo Thành viên (Peer Review)",
-      summary: "Ghi nhận mức độ đóng góp thực tế của từng thành viên trong nhóm một cách minh bạch và công bằng.",
+      summary: "Đánh giá ẩn danh mức độ đóng góp thực tế của từng thành viên trong nhóm để tính hệ số điều chỉnh điểm Fi.",
       steps: [
-        "Chọn từng thành viên cùng nhóm trong danh sách đánh giá.",
-        "Chấm điểm đóng góp theo các tiêu chí và nhập nhận xét cụ thể.",
-        "Kiểm tra lại tổng quan trước khi gửi đánh giá chéo.",
+        {
+          title: "Chuyển phân mục Đánh giá / Tổng hợp",
+          action: "Chọn tab 'Đánh giá chéo thành viên' (Sinh viên) hoặc 'Bảng tổng hợp hệ số Fi' (Giảng viên/Sinh viên).",
+          purpose: "Tách biệt phần nhập đánh giá cá nhân và kết quả quy đổi hệ số điểm nhóm.",
+          selector: "[role='tablist']",
+        },
+        {
+          title: "Chọn nhóm (Giảng viên) hoặc Chấm từng thành viên (Sinh viên)",
+          action: "Sinh viên nhập điểm & nhận xét cho từng bạn cùng nhóm; Giảng viên chọn nhóm ở hộp chọn để xem bảng Fi.",
+          purpose: "Đảm bảo điểm cá nhân phản ánh đúng công sức đóng góp trong đồ án nhóm.",
+          selector: "main select, main table, main form",
+        },
       ],
       shortcuts: [
-        "Kết quả đánh giá chéo giúp giảng viên cân nhắc điểm cá nhân hóa trong bài tập nhóm.",
+        "Hệ số Fi quanh mức 1.0 thể hiện đóng góp đồng đều; thấp hơn hoặc cao hơn phản ánh đánh giá từ cả nhóm.",
       ],
     };
   }
@@ -85,30 +152,29 @@ export function resolveHelpTopic(pathname: string, search = ""): HelpTopic {
   if (pathname.includes("/assignments") || tab === "assignments") {
     return {
       title: "Trợ giúp — Bài tập & Nộp bài",
-      summary: "Thiết lập bài tập cá nhân hoặc theo nhóm, quản lý các giai đoạn nộp bài và theo dõi tiến độ nộp.",
+      summary: "Tạo bài tập nộp 1 lần hoặc chia nhiều giai đoạn, ký cam kết liêm chính AI và quản lý lịch sử các phiên bản nộp bài.",
       steps: [
-        "Mở ngăn kéo Tạo bài tập mới để chọn chế độ Nộp 1 lần hoặc Chia nhiều giai đoạn.",
-        "Gắn nhóm điểm sổ điểm, trọng số (%) và cấu hình Viva/Peer Review nếu cần.",
-        "Nhấp vào bài tập để xem danh sách nộp bài, mở ngăn kéo lịch sử hoặc vào SpeedGrader chấm điểm.",
+        {
+          title: "Tạo bài tập hoặc chọn bài tập trong danh sách",
+          action: "Giảng viên bấm 'Tạo bài tập mới' để mở ngăn kéo cấu hình; Sinh viên bấm vào tên bài tập để làm bài.",
+          purpose: "Thiết lập đề bài, lịch hạn nộp (Due/Until), nhóm điểm sổ điểm và tùy chọn Viva.",
+          selector: "main button, main a[href*='assignments']",
+        },
+        {
+          title: "Ký Cam kết Liêm chính AI & Tải tệp nộp (Sinh viên)",
+          action: "Xác nhận 3 điều khoản cam kết AI, nhập tên đề tài, chọn mốc (nếu có), tải tệp hoặc dán link GitHub rồi bấm Nộp bài.",
+          purpose: "Lưu phiên bản nộp bài bất biến (v1, v2...) và mở khóa phòng phỏng vấn Viva Sandbox.",
+          selector: "main form, main input[type='file']",
+        },
+        {
+          title: "Theo dõi Lịch sử & Chấm SpeedGrader",
+          action: "Giảng viên lọc theo mốc/trạng thái ở bảng theo dõi hoặc bấm 'Mở SpeedGrader' để chấm bài.",
+          purpose: "Kiểm soát tiến độ nộp bài toàn lớp và xem chi tiết từng phiên bản nộp trong ngăn kéo trượt.",
+          selector: "main table, main a[href*='speedgrader']",
+        },
       ],
       shortcuts: [
-        "Sinh viên cần hoàn tất Cam kết liêm chính GenAI trước khi nộp bài.",
-      ],
-    };
-  }
-
-  // 2. Nhánh Khảo thí & Ngân hàng câu hỏi
-  if (pathname.includes("/exams") && pathname.includes("/dashboard")) {
-    return {
-      title: "Trợ giúp — Thống kê & Phổ điểm Đề thi",
-      summary: "Phân tích phân bố điểm, tỷ lệ đạt theo Chuẩn đầu ra (LO) và mức độ phân hóa của từng câu hỏi.",
-      steps: [
-        "Theo dõi các chỉ số điểm trung bình, trung vị và phân bố phổ điểm trên biểu đồ.",
-        "Kiểm tra bảng phân tích câu hỏi để phát hiện câu quá dễ hoặc quá khó.",
-        "Chuyển sang trang Chấm thi & Phúc khảo khi cần rà soát từng bài làm.",
-      ],
-      shortcuts: [
-        "Công bố điểm khi đã hoàn tất chấm tự luận và xử lý xong các đơn phúc khảo.",
+        "Khi chia nhiều giai đoạn nộp, mỗi giai đoạn có thể gán vào một nhóm điểm và trọng số riêng trên sổ điểm.",
       ],
     };
   }
@@ -116,28 +182,29 @@ export function resolveHelpTopic(pathname: string, search = ""): HelpTopic {
   if (pathname.includes("/exams") && pathname.includes("/review")) {
     return {
       title: "Trợ giúp — Chấm thi & Xử lý Phúc khảo",
-      summary: "Chấm câu tự luận, rà soát nhật ký cảnh báo vi phạm phòng thi và xử lý đơn phúc khảo của sinh viên.",
+      summary: "Rà soát các bài làm trực tuyến, kiểm tra mốc thời gian cảnh báo vi phạm, chấm câu tự luận và điều chỉnh điểm.",
       steps: [
-        "Lọc các bài làm có cảnh báo vi phạm hoặc chưa chấm tự luận.",
-        "Mở ngăn kéo Giám sát & Phán quyết để xem mốc thời gian cảnh báo và nhập điểm tự luận.",
-        "Xem xét đơn phúc khảo ở tab Phúc khảo và ghi nhận lý do trước khi chốt điểm mới.",
+        {
+          title: "Lọc danh sách bài làm",
+          action: "Bật tùy chọn lọc bài có cảnh báo vi phạm hoặc chọn từng sinh viên ở danh sách bên trái.",
+          purpose: "Ưu tiên xử lý nhanh các bài thi có câu tự luận hoặc có dấu hiệu bất thường.",
+          selector: "main input[type='checkbox'], main aside, main table",
+        },
+        {
+          title: "Xem chi tiết câu trả lời & Timeline vi phạm",
+          action: "Kiểm tra từng câu trả lời ở cột phải và mở ngăn kéo 'Nhật ký vi phạm' nếu cần đối chiếu thời điểm chuyển tab.",
+          purpose: "Đưa ra phán quyết công bằng (Chấp nhận hợp lệ hoặc Hủy bài khi có bằng chứng rõ ràng).",
+          selector: "main section, main button",
+        },
+        {
+          title: "Chấm tự luận / Điều chỉnh điểm",
+          action: "Nhập điểm từng câu tự luận hoặc nhập điểm điều chỉnh kèm ghi chú rồi bấm Lưu.",
+          purpose: "Cập nhật kết quả thi chính xác trước khi công bố điểm toàn lớp.",
+          selector: "main input[type='number'], main form",
+        },
       ],
       shortcuts: [
-        "Mặc định mọi bài thi đều hợp lệ — chỉ hủy bài khi có bằng chứng vi phạm rõ ràng.",
-      ],
-    };
-  }
-
-  if (pathname.includes("/exams") && pathname.includes("/result")) {
-    return {
-      title: "Trợ giúp — Kết quả Thi & Đơn Phúc khảo",
-      summary: "Xem điểm số, đáp án được công bố theo chính sách đề thi và gửi yêu cầu phúc khảo nếu có sai sót.",
-      steps: [
-        "Kiểm tra điểm tổng hợp và chi tiết từng câu hỏi sau khi giảng viên công bố.",
-        "Nhấn Gửi đơn phúc khảo nếu cần giảng viên xem xét lại câu tự luận hoặc điểm thành phần.",
-      ],
-      shortcuts: [
-        "Đính kèm mô tả rõ câu hỏi và lý do khi gửi yêu cầu phúc khảo.",
+        "Mặc định mọi bài thi đều hợp lệ — chỉ bấm Hủy bài khi có bằng chứng vi phạm quy chế rõ ràng.",
       ],
     };
   }
@@ -145,14 +212,29 @@ export function resolveHelpTopic(pathname: string, search = ""): HelpTopic {
   if (pathname.includes("/question-bank")) {
     return {
       title: "Trợ giúp — Ngân hàng Câu hỏi",
-      summary: "Tổ chức câu hỏi theo cây thư mục, soạn câu hỏi kèm công thức KaTeX/mã nguồn hoặc trích xuất nhanh bằng AI.",
+      summary: "Phân loại câu hỏi theo cây thư mục, soạn câu hỏi kèm công thức Toán KaTeX/mã nguồn hoặc trích xuất hàng loạt bằng AI.",
       steps: [
-        "Chọn thư mục ở cột trái hoặc tạo thư mục mới để phân loại câu hỏi theo chương.",
-        "Nhấn Soạn câu hỏi mới để mở ngăn kéo nhập đề bài, đáp án và gắn LO/mức Bloom.",
-        "Dùng Trích xuất AI để tạo hàng loạt câu hỏi từ tài liệu PDF/Word hoặc văn bản.",
+        {
+          title: "Chọn hoặc tạo Thư mục (Cột trái)",
+          action: "Nhấp vào một thư mục để lọc câu hỏi, hoặc bấm biểu tượng + để tạo thư mục chương mới.",
+          purpose: "Giúp ma trận đề thi bốc câu hỏi ngẫu nhiên đúng theo từng chương học.",
+          selector: "main aside, main [role='tree'], main ul",
+        },
+        {
+          title: "Tìm kiếm & Lọc câu hỏi",
+          action: "Nhập từ khóa hoặc chọn mức độ khó / loại câu hỏi ở thanh công cụ phía trên danh sách.",
+          purpose: "Rà soát nhanh câu hỏi theo Chuẩn đầu ra (LO) và mức Bloom.",
+          selector: "main input, main select",
+        },
+        {
+          title: "Trích xuất AI hoặc Soạn câu hỏi mới",
+          action: "Bấm 'Trích xuất AI' để tải tệp PDF/Word/văn bản và để AI sinh câu hỏi tự động để rà soát trước khi lưu.",
+          purpose: "Tiết kiệm thời gian nhập liệu ngân hàng câu hỏi lớn.",
+          selector: "main button",
+        },
       ],
       shortcuts: [
-        "Đảm bảo gán đúng Chuẩn đầu ra (LO) và mức Bloom để tạo đề thi theo ma trận chính xác.",
+        "Hỗ trợ công thức Toán KaTeX ($...$, $$...$$) và khối mã nguồn (```...```) khi soạn câu hỏi.",
       ],
     };
   }
@@ -162,28 +244,51 @@ export function resolveHelpTopic(pathname: string, search = ""): HelpTopic {
       title: "Trợ giúp — Phòng thi & Khảo thí Trực tuyến",
       summary: "Tạo đề thi Snapshot theo ma trận Bloom/LO, cấu hình phòng thi an ninh hoặc vào làm bài thi trực tuyến.",
       steps: [
-        "Giảng viên nhấn Tạo đề thi theo ma trận để chọn số câu theo từng thư mục, LO và mức Bloom.",
-        "Mở ngăn kéo Cấu hình phòng thi để đặt thời lượng, mã PIN 6 ký tự và chính sách vào muộn.",
-        "Sinh viên kiểm tra khung giờ mở đề và nhấn Vào phòng thi để bắt đầu làm bài.",
+        {
+          title: "Chuyển phân mục Ngân hàng / Kỳ thi / Phúc khảo",
+          action: "Chọn tab tương ứng ở thanh phân mục phía trên để làm việc với Ngân hàng đề, Danh sách kỳ thi hoặc Đơn phúc khảo.",
+          purpose: "Tách bạch khâu chuẩn bị câu hỏi, tổ chức thi và hậu kiểm phúc khảo.",
+          selector: "[role='tablist']",
+        },
+        {
+          title: "Tạo đề thi theo Ma trận hoặc Vào phòng thi",
+          action: "Giảng viên bấm 'Tạo đề thi' để thiết lập ma trận bốc câu; Sinh viên bấm 'Vào phòng thi' tại kỳ thi đang mở.",
+          purpose: "Hệ thống đóng băng bản chụp câu hỏi bất biến ngay khi tạo đề và lưu bài thi 2 tầng chống mất mạng.",
+          selector: "main button",
+        },
+        {
+          title: "Cấu hình An ninh, Xuất bản & Giám sát",
+          action: "Trên từng thẻ đề thi, bấm Cấu hình (đặt PIN 6 ký tự, thời gian, nhóm điểm), Xuất bản hoặc Giám sát bài làm.",
+          purpose: "Kiểm soát chặt chẽ giờ mở/đóng đề, chính sách vào muộn và công bố điểm.",
+          selector: "main section, main table",
+        },
       ],
       shortcuts: [
-        "Mọi bài thi trực tuyến đều tự động lưu 2 tầng (trình duyệt + máy chủ) để chống mất bài.",
+        "Chế độ Luyện tập (PRACTICE) không khóa chuyển tab; chế độ Kiểm soát (CONTROLLED) ghi nhận cảnh báo chuyển tab.",
       ],
     };
   }
 
-  // 3. Nhánh Sổ điểm, Báo cáo & Chẩn đoán
   if (pathname.includes("/gradebook-unlocks")) {
     return {
       title: "Trợ giúp — Phê duyệt Mở khóa Sổ điểm",
-      summary: "Xem xét yêu cầu mở khóa sổ điểm khẩn cấp của giảng viên và ghi nhận lý do phê duyệt tối thiểu 30 ký tự.",
+      summary: "Xem xét yêu cầu mở khóa sổ điểm khẩn cấp do giảng viên gửi lên và lưu vết phê duyệt tối thiểu 30 ký tự.",
       steps: [
-        "Chọn yêu cầu đang chờ duyệt để kiểm tra thông tin môn học và lý do đề nghị.",
-        "Chọn quyết định Chấp thuận hoặc Từ chối và nhập giải trình tối thiểu 30 ký tự.",
-        "Nhấn Xác nhận quyết định để lưu vết kiểm toán bất biến.",
+        {
+          title: "Kiểm tra danh sách yêu cầu đang chờ",
+          action: "Xem thông tin môn học, giảng viên đề nghị, số công văn và lý do xin mở khóa.",
+          purpose: "Đảm bảo chỉ mở khóa các sổ điểm đã niêm phong khi có lý do học vụ chính đáng.",
+          selector: "main table, main section",
+        },
+        {
+          title: "Chọn quyết định & Nhập giải trình >= 30 ký tự",
+          action: "Bấm 'Xử lý yêu cầu', chọn Phê duyệt hoặc Từ chối, nhập lý do từ 30 ký tự trở lên rồi Xác nhận.",
+          purpose: "Mọi quyết định được ghi vĩnh viễn vào nhật ký kiểm toán hệ thống.",
+          selector: "main button",
+        },
       ],
       shortcuts: [
-        "Hệ thống tự động khóa nút xác nhận nếu lý do ngắn hơn 30 ký tự.",
+        "Nút xác nhận sẽ tự động khóa cho đến khi nội dung giải trình đạt đủ 30 ký tự.",
       ],
     };
   }
@@ -191,28 +296,29 @@ export function resolveHelpTopic(pathname: string, search = ""): HelpTopic {
   if (pathname.includes("/reports")) {
     return {
       title: "Trợ giúp — Kết xuất Bảng điểm & Báo cáo Đào tạo",
-      summary: "Xem trước bảng điểm tổng hợp 2 sheet và xuất tệp Excel, CSV hoặc PDF phục vụ lưu trữ học vụ.",
+      summary: "Xem trước bảng điểm tổng hợp 2 sheet (Điểm tín chỉ & Hồ sơ năng lực LO) và xuất tệp Excel, CSV hoặc PDF.",
       steps: [
-        "Kiểm tra bảng xem trước điểm thành phần, điểm tổng kết hệ 10/hệ 4 và điểm chữ.",
-        "Nhập tên Trường/Khoa (nếu cần hiển thị trên tiêu đề biểu mẫu xuất).",
-        "Chọn định dạng Excel, CSV hoặc PDF để tải về máy.",
+        {
+          title: "Chuyển xem Sheet 1 (Tín chỉ) & Sheet 2 (Năng lực LO)",
+          action: "Nhấp giữa 2 tab để đối chiếu điểm tổng kết hệ 10/4/chữ và mức độ đạt từng LO của lớp.",
+          purpose: "Kiểm tra tính nhất quán giữa điểm số và chuẩn đầu ra trước khi xuất biểu mẫu.",
+          selector: "[role='tablist']",
+        },
+        {
+          title: "Xem bằng chứng điểm từng sinh viên",
+          action: "Nhấp vào tên một sinh viên trong bảng để mở ngăn kéo xem chi tiết nguồn tính điểm.",
+          purpose: "Giải trình minh bạch mọi con số điểm thành phần khi sinh viên thắc mắc.",
+          selector: "main table",
+        },
+        {
+          title: "Nhập thông tin biểu mẫu & Xuất tệp",
+          action: "Bấm Xuất Excel / CSV / PDF, tùy chọn nhập Tên Trường/Khoa, xem trước bản in rồi tải xuống.",
+          purpose: "Tạo bảng điểm chuẩn nộp phòng đào tạo.",
+          selector: "main button",
+        },
       ],
       shortcuts: [
-        "Nên khóa sổ điểm trước khi xuất bảng điểm chính thức cuối kỳ.",
-      ],
-    };
-  }
-
-  if (pathname.includes("/my-grades") || pathname.includes("/grades")) {
-    return {
-      title: "Trợ giúp — Bảng điểm Cá nhân",
-      summary: "Theo dõi điểm số các cột thành phần đã công bố, điểm trung bình từng nhóm và tiến độ đạt học phần.",
-      steps: [
-        "Xem 4 thẻ tóm tắt tổng quan ở phía trên (Điểm tích lũy, Chuyên cần, Bài tập, Thi).",
-        "Mở rộng từng nhóm điểm để xem chi tiết điểm và nhận xét của giảng viên.",
-      ],
-      shortcuts: [
-        "Các cột điểm đang ở trạng thái ẩn sẽ hiển thị ngay khi giảng viên công bố.",
+        "Nên khóa niêm phong sổ điểm trước khi xuất bản chính thức để bỏ watermark bản nháp.",
       ],
     };
   }
@@ -220,14 +326,29 @@ export function resolveHelpTopic(pathname: string, search = ""): HelpTopic {
   if (pathname.includes("/gradebook")) {
     return {
       title: "Trợ giúp — Sổ điểm 4 Nhóm & Khóa sổ",
-      summary: "Cấu hình trọng số 4 nhóm điểm, nhập hoặc sửa điểm trực tiếp và khóa sổ điểm an toàn khi kết thúc học phần.",
+      summary: "Cấu hình cơ cấu 4 nhóm điểm (100%), nhập/sửa điểm trực tiếp hoặc từ Excel và niêm phong sổ điểm cuối kỳ.",
       steps: [
-        "Thiết lập tỷ trọng 4 nhóm điểm (Chuyên cần, Bài tập, Giữa kỳ, Cuối kỳ) có tổng bằng 100%.",
-        "Nhấp trực tiếp vào ô điểm hoặc mở ngăn kéo chi tiết của sinh viên để chỉnh sửa.",
-        "Mở hộp thoại Khóa sổ điểm và nhập chính xác cụm từ KHOA DIEM để đóng băng bảng điểm.",
+        {
+          title: "Thiết lập trọng số 4 nhóm điểm (Tổng = 100%)",
+          action: "Nhập phần trăm cho 4 ô: Chuyên cần, Bài tập, Giữa kỳ, Cuối kỳ rồi bấm 'Lưu trọng số'.",
+          purpose: "Xác định công thức tính điểm tổng kết học phần chính xác.",
+          selector: "main input[type='number']",
+        },
+        {
+          title: "Tìm sinh viên & Sửa điểm hoặc Xem bằng chứng",
+          action: "Gõ tên/MSSV vào ô tìm kiếm; bấm 'Bằng chứng' để xem nguồn điểm hoặc 'Sửa điểm' để mở ma trận chỉnh sửa.",
+          purpose: "Mọi thay đổi điểm đều tự động tính lại điểm tổng hệ 10, hệ 4, điểm chữ và lưu nhật ký kiểm toán.",
+          selector: "main input[placeholder*='Tìm'], main table",
+        },
+        {
+          title: "Nhập Excel, Tính lại hoặc Khóa niêm phong",
+          action: "Dùng các nút trên thanh tiêu đề để Nhập Excel/CSV, Tính lại toàn lớp, hoặc bấm 'Khóa niêm phong' và gõ KHOA DIEM.",
+          purpose: "Bảo vệ dữ liệu điểm cuối kỳ không bị chỉnh sửa nhầm sau khi chốt.",
+          selector: "main button",
+        },
       ],
       shortcuts: [
-        "Thu gọn thanh điều hướng trái để mở rộng tối đa chiều ngang bảng điểm trên màn hình.",
+        "Thu gọn thanh menu bên trái để bảng điểm hiển thị rộng rãi hơn trên màn hình.",
       ],
     };
   }
@@ -235,30 +356,53 @@ export function resolveHelpTopic(pathname: string, search = ""): HelpTopic {
   if (pathname.includes("/heatmap")) {
     return {
       title: "Trợ giúp — Phân tích mức độ nắm bài & Hỗ trợ sinh viên",
-      summary: "Phát hiện sớm lỗ hổng kiến thức theo ma trận Tuần học × Chuẩn đầu ra (LO) và gửi nhắc nhở tới sinh viên cần hỗ trợ.",
+      summary: "Phát hiện sớm nội dung sinh viên còn yếu theo ma trận Tuần học × Chuẩn đầu ra (LO) và gửi nhắc nhở hỗ trợ kịp thời.",
       steps: [
-        "Quan sát các ô màu cảnh báo trên ma trận để xác định tuần học có tỷ lệ đạt thấp.",
-        "Nhấp vào từng ô để mở ngăn kéo chi tiết danh sách sinh viên và câu hỏi sai nhiều.",
-        "Gửi nhắc nhở học tập trực tiếp cho nhóm sinh viên có nguy cơ.",
+        {
+          title: "Chuyển giữa Ma trận Điểm mù & Danh sách Cần hỗ trợ",
+          action: "Chọn tab 'Ma trận Điểm mù (Heatmap)' để xem toàn lớp, hoặc tab 'Cảnh báo Học tập' để xem danh sách sinh viên cần hỗ trợ.",
+          purpose: "Giúp giảng viên vừa thấy bức tranh tổng thể theo tuần, vừa xác định đúng cá nhân cần kèm cặp.",
+          selector: "[role='tablist']",
+        },
+        {
+          title: "Lọc nguồn dữ liệu & Nhấp vào ô trên Ma trận",
+          action: "Chọn nguồn (Tất cả / Checkpoint / Khảo thí / Bài tập) và nhấp vào một ô màu trên bảng Tuần × LO.",
+          purpose: "Mở bảng chi tiết bên cạnh hiển thị khái niệm sinh viên hay nhầm lẫn và câu hỏi sai nhiều nhất.",
+          selector: "main table",
+        },
+        {
+          title: "Gửi nhắc nhở hỗ trợ học tập",
+          action: "Ở tab Cảnh báo Học tập, nhập lời khuyên/nhắc nhở ôn tập cho sinh viên có nguy cơ và bấm Gửi.",
+          purpose: "Thông báo được gửi trực tiếp tới chuông thông báo của sinh viên.",
+          selector: "main button",
+        },
       ],
       shortcuts: [
-        "Nhấn Tính toán lại để cập nhật dữ liệu mới nhất sau khi chấm bài.",
+        "Bấm 'Làm mới phân tích' sau khi vừa chấm xong bài thi hoặc bài tập để cập nhật số liệu mới nhất.",
       ],
     };
   }
 
-  // 4. Nhánh Học liệu, Điểm danh, Thành viên & Thông báo
   if (pathname.includes("/materials") || tab === "materials" || params.has("tutorMaterial")) {
     return {
       title: "Trợ giúp — Học liệu tuần & Điểm dừng tương tác",
-      summary: "Tổ chức bài giảng theo tuần học, gắn điều kiện tiên quyết, điểm dừng Video/PDF và bài tập Socratic.",
+      summary: "Tổ chức bài giảng theo tuần, gắn điểm dừng kiểm tra hiểu bài trên Video/PDF và luyện tập cùng Socratic AI.",
       steps: [
-        "Tạo tuần học mới và tải lên học liệu Video, Slide hoặc PDF.",
-        "Gắn Chuẩn đầu ra (LO) và điều kiện tiên quyết để dẫn dắt lộ trình học tập.",
-        "Thiết lập điểm dừng kiểm tra hiểu bài để học viên tương tác ngay trong tài liệu.",
+        {
+          title: "Mở tuần học & Chọn học liệu",
+          action: "Nhấp vào tên tuần học để mở rộng, sau đó bấm 'Xem tài liệu / Xem video' ở học liệu muốn học hoặc kiểm tra.",
+          purpose: "Mở trình xem học liệu 2 cột (nội dung tài liệu bên trái, câu hỏi & Socratic AI bên phải).",
+          selector: "main section, main button",
+        },
+        {
+          title: "Biên tập Điểm dừng & Câu hỏi Socratic (Giảng viên)",
+          action: "Bấm nút cấu hình Điểm dừng / Socratic trên từng học liệu để thêm câu hỏi thủ công hoặc nhờ AI rải câu hỏi theo mức Bloom.",
+          purpose: "Đảm bảo sinh viên thực sự đọc/xem và hiểu bài trước khi qua trang/tuần tiếp theo.",
+          selector: "main button[title*='Điểm dừng'], main button",
+        },
       ],
       shortcuts: [
-        "Mở Gia sư Socratic ở góc dưới phải khi cần hỏi đáp bám sát giáo trình môn học.",
+        "Sinh viên có thể bấm biểu tượng Gia sư Socratic ở góc dưới phải để hỏi đáp bám sát giáo trình môn học.",
       ],
     };
   }
@@ -266,14 +410,29 @@ export function resolveHelpTopic(pathname: string, search = ""): HelpTopic {
   if (pathname.includes("/attendance")) {
     return {
       title: "Trợ giúp — Điểm danh QR/PIN & Đơn xin phép",
-      summary: "Mở phiên điểm danh QR xoay 30 giây, cập nhật trạng thái nhanh trên từng dòng và duyệt đơn xin nghỉ phép.",
+      summary: "Điểm danh lớp học bằng mã QR xoay 30 giây / mã PIN 6 số, duyệt đơn xin nghỉ phép và cấu hình ngưỡng cấm thi.",
       steps: [
-        "Tạo buổi điểm danh trực tiếp hoặc ghi nhận bù cho buổi học trước.",
-        "Chiếu mã QR hoặc mã PIN 6 ký tự cho sinh viên điểm danh; dùng 4 nút trạng thái nhanh để điều chỉnh.",
-        "Kiểm tra tab Đơn xin nghỉ phép và Chính sách cấm thi (ngưỡng vắng mặc định 20%).",
+        {
+          title: "Tạo buổi điểm danh hoặc Chọn tab chức năng",
+          action: "Giảng viên chọn tạo buổi trực tiếp/bù hoặc chuyển giữa các tab Hôm nay / Lịch sử / Đơn xin phép / Chính sách.",
+          purpose: "Quản lý toàn bộ phiên điểm danh và quy tắc chuyên cần (ngưỡng vắng mặc định 20%) tại một nơi.",
+          selector: "[role='tablist'], main form",
+        },
+        {
+          title: "Điểm danh bằng QR 30s / Mã PIN 6 ký tự",
+          action: "Giảng viên chiếu mã QR + PIN cho lớp; Sinh viên nhập 6 số PIN hoặc mở máy quét QR để xác nhận có mặt.",
+          purpose: "Mã QR tự xoay mỗi 30 giây giúp chống điểm danh hộ.",
+          selector: "main input, main button",
+        },
+        {
+          title: "Điều chỉnh nhanh trạng thái & Xuất danh sách",
+          action: "Trên từng dòng sinh viên, bấm nhanh nút Có mặt / Muộn / Có phép / Không phép, hoặc xuất file Excel/CSV.",
+          purpose: "Cập nhật trực tiếp tỷ lệ chuyên cần sang Sổ điểm.",
+          selector: "main table",
+        },
       ],
       shortcuts: [
-        "Nhấn Đóng phiên điểm danh khi hết giờ để chốt trạng thái chuyên cần vào sổ điểm.",
+        "Nhớ bấm 'Đóng phiên điểm danh' khi kết thúc buổi học để chốt trạng thái chuyên cần.",
       ],
     };
   }
@@ -281,14 +440,29 @@ export function resolveHelpTopic(pathname: string, search = ""): HelpTopic {
   if (pathname.includes("/roster") || tab === "roster") {
     return {
       title: "Trợ giúp — Thành viên & Mã tham gia lớp",
-      summary: "Quản lý danh sách sinh viên, nhập nhanh từ Excel, xoay mã tham gia lớp 6 ký tự và xuất danh sách.",
+      summary: "Cấp mã tham gia lớp 6 ký tự, nhập nhanh danh sách sinh viên từ Excel và xuất bảng danh sách lớp.",
       steps: [
-        "Bật chế độ tự ghi danh hoặc sao chép mã tham gia 6 ký tự gửi cho sinh viên.",
-        "Dùng nút Nhập từ Excel hoặc Thêm sinh viên để bổ sung thành viên vào lớp.",
-        "Xuất danh sách lớp ra tệp Excel khi cần đối chiếu học vụ.",
+        {
+          title: "Quản lý Mã tham gia lớp (Join Code)",
+          action: "Sao chép mã 6 ký tự gửi cho sinh viên, bật/tắt công tắc tự ghi danh hoặc bấm 'Xoay mã mới'.",
+          purpose: "Kiểm soát việc sinh viên tự tham gia lớp học phần.",
+          selector: "main section",
+        },
+        {
+          title: "Nhập từ Excel / Thêm lẻ / Xuất danh sách",
+          action: "Bấm 'Nhập Excel' để tải mẫu và xem trước danh sách trước khi lưu, hoặc bấm 'Thêm sinh viên' để thêm từng người.",
+          purpose: "Đồng bộ nhanh danh sách lớp chính quy vào hệ thống.",
+          selector: "main button",
+        },
+        {
+          title: "Tìm kiếm & Quản lý thành viên",
+          action: "Gõ tên/MSSV vào ô tìm kiếm để lọc nhanh sinh viên trong bảng.",
+          purpose: "Kiểm tra vai trò và trạng thái ghi danh của từng sinh viên.",
+          selector: "main input, main table",
+        },
       ],
       shortcuts: [
-        "Nhấn Xoay mã mới bất cứ lúc nào để vô hiệu hóa mã tham gia cũ.",
+        "Khi xoay mã Join Code mới, mã cũ sẽ lập tức hết hiệu lực.",
       ],
     };
   }
@@ -296,105 +470,77 @@ export function resolveHelpTopic(pathname: string, search = ""): HelpTopic {
   if (tab === "announcements") {
     return {
       title: "Trợ giúp — Bảng tin & Thông báo Lớp học",
-      summary: "Đăng tải thông báo học vụ, ghim tin quan trọng lên đầu lớp và trao đổi bình luận với sinh viên.",
+      summary: "Đăng thông báo học vụ gửi tới toàn bộ sinh viên, ghim tin quan trọng và trao đổi bình luận ngay dưới mỗi bài.",
       steps: [
-        "Nhấn Đăng thông báo mới để nhập tiêu đề, nội dung và tệp đính kèm (nếu có).",
-        "Ghim các thông báo quan trọng để sinh viên luôn thấy ở vị trí đầu tiên.",
-        "Trả lời bình luận của sinh viên ngay bên dưới mỗi bài thông báo.",
+        {
+          title: "Đăng thông báo mới (Giảng viên)",
+          action: "Bấm 'Đăng thông báo', nhập tiêu đề, nội dung, đính kèm tệp (nếu có) và chọn Ghim lên đầu nếu quan trọng.",
+          purpose: "Tự động gửi thông báo tới chuông của toàn bộ sinh viên trong lớp.",
+          selector: "main button",
+        },
+        {
+          title: "Xem chi tiết & Bình luận",
+          action: "Nhấp vào thẻ thông báo để đọc đầy đủ nội dung và nhập bình luận trao đổi bên dưới.",
+          purpose: "Lưu trữ tập trung mọi trao đổi học vụ theo từng thông báo.",
+          selector: "main article, main section",
+        },
       ],
       shortcuts: [
-        "Mọi thông báo mới được gửi tự động tới chuông thông báo của toàn bộ thành viên lớp.",
-      ],
-    };
-  }
-
-  // 5. Nhánh Cổng Quản trị Admin
-  if (pathname.startsWith("/admin/gateway")) {
-    return {
-      title: "Trợ giúp — Cổng API & Giới hạn Lưu lượng",
-      summary: "Giám sát lưu lượng API Gateway, điều chỉnh ngưỡng rate-limit theo chế độ thi và quản lý dải IP phòng thi.",
-      steps: [
-        "Theo dõi tỷ lệ lỗi và độ trễ trung bình của các module lõi.",
-        "Cập nhật giới hạn RPM tiêu chuẩn hoặc bật chế độ Phòng thi khi có kỳ thi tập trung.",
-        "Thêm dải IP CIDR vào Whitelist để cấp quyền truy cập phòng thi an toàn.",
-      ],
-      shortcuts: [
-        "Kiểm tra kỹ dải IP CIDR trước khi thêm vào danh sách cho phép.",
-      ],
-    };
-  }
-
-  if (pathname.startsWith("/admin/storage")) {
-    return {
-      title: "Trợ giúp — Lưu trữ, Chỉ mục & Sao lưu",
-      summary: "Theo dõi dung lượng các schema PostgreSQL/MinIO, tái lập chỉ mục vector và quản lý bản sao lưu CSDL.",
-      steps: [
-        "Kiểm tra trạng thái chỉ mục pgvector HNSW và các bucket lưu trữ tệp.",
-        "Quét và đưa tệp mồ côi vào khu cách ly trước khi dọn dẹp.",
-        "Tạo hoặc tải xuống bản sao lưu pg_dump định kỳ.",
-      ],
-      shortcuts: [
-        "Ưu tiên đưa tệp mồ côi vào quarantine trước khi xóa vĩnh viễn.",
-      ],
-    };
-  }
-
-  if (pathname.startsWith("/admin/workflow") || pathname.startsWith("/admin/eventbus")) {
-    return {
-      title: "Trợ giúp — Hàng đợi Outbox & Dead-Letter",
-      summary: "Giám sát luồng sự kiện bất đồng bộ, xử lý hàng đợi lỗi (DLQ) và theo dõi tiến trình nền.",
-      steps: [
-        "Kiểm tra số lượng sự kiện đang chờ, đang xử lý hoặc thất bại theo từng loại.",
-        "Mở danh sách Dead-Letter để thử chạy lại (Retry) hoặc loại bỏ sự kiện lỗi không thể phục hồi.",
-      ],
-      shortcuts: [
-        "Thử chạy lại sự kiện DLQ sau khi đã xác nhận dịch vụ đích hoạt động ổn định.",
-      ],
-    };
-  }
-
-  if (pathname.startsWith("/admin/health")) {
-    return {
-      title: "Trợ giúp — Sức khỏe Hạ tầng & Nhật ký Kiểm toán",
-      summary: "Kiểm tra tình trạng kết nối các dịch vụ lõi và tra cứu chi tiết nhật ký kiểm toán hệ thống.",
-      steps: [
-        "Quan sát trạng thái HEALTHY / DEGRADED và độ trễ của từng thành phần hạ tầng.",
-        "Lọc nhật ký kiểm toán theo module hoặc mức độ nghiêm trọng.",
-        "Nhấp vào một dòng nhật ký để mở ngăn kéo trượt xem payload JSON chi tiết.",
-      ],
-      shortcuts: [
-        "Sử dụng ngăn kéo trượt JSON để đối chiếu địa chỉ IP và thông tin tác nhân thực hiện.",
+        "Các bài được ghim luôn hiển thị cố định ở đầu Bảng tin.",
       ],
     };
   }
 
   if (pathname.startsWith("/admin")) {
     return {
-      title: "Trợ giúp — Quản lý Người dùng & Phiên Đăng nhập",
-      summary: "Tìm kiếm, tạo mới tài khoản người dùng, khóa/mở khóa quyền truy cập và thu hồi phiên JWT khi cần.",
+      title: "Trợ giúp — Cổng Quản trị Hạ tầng ADLAS",
+      summary: "Quản lý người dùng, phiên đăng nhập, giới hạn lưu lượng Gateway, sao lưu lưu trữ và giám sát hàng đợi/sức khỏe hệ thống.",
       steps: [
-        "Tìm kiếm theo mã, họ tên hoặc email và lọc theo vai trò/trạng thái.",
-        "Nhấn Tạo tài khoản để cấp tài khoản mới nhanh chóng.",
-        "Chuyển sang tab Phiên đăng nhập để kiểm tra hoặc thu hồi phiên truy cập bất thường.",
+        {
+          title: "Chọn phân hệ quản trị (Menu trái)",
+          action: "Chọn nhóm Định danh & Biên mạng (Người dùng, Gateway, Mở khóa sổ điểm) hoặc Hạ tầng & Dữ liệu (Lưu trữ, Hàng đợi, Sức khỏe).",
+          purpose: "Điều hướng đúng công cụ vận hành hạ tầng tầng 1.",
+          selector: "aside nav",
+        },
+        {
+          title: "Lọc, tìm kiếm & kiểm tra số liệu",
+          action: "Dùng thanh tìm kiếm/bộ lọc hoặc nhấp vào từng dòng nhật ký để mở ngăn kéo chi tiết.",
+          purpose: "Khoanh vùng nhanh sự cố bảo mật, truy vấn chậm hoặc tác vụ lỗi.",
+          selector: "main input, main table",
+        },
+        {
+          title: "Thực hiện tác vụ quản trị an toàn",
+          action: "Mọi thao tác nhạy cảm (khóa tài khoản, thu hồi phiên, dọn tệp, tạo sao lưu) đều có hộp thoại xác nhận trước khi chạy.",
+          purpose: "Ngăn ngừa thao tác nhầm gây gián đoạn hệ thống.",
+          selector: "main button",
+        },
       ],
       shortcuts: [
-        "Hệ thống tự động chặn khóa tài khoản quản trị đang đăng nhập hoặc quản trị viên cuối cùng.",
+        "Hệ thống tự động khóa nút tự khóa chính mình hoặc khóa quản trị viên hoạt động duy nhất.",
       ],
     };
   }
 
-  // 6. Hồ sơ cá nhân & Tổng quan môn học / Danh sách môn
   if (pathname.startsWith("/profile")) {
     return {
       title: "Trợ giúp — Hồ sơ & Định danh Cá nhân",
-      summary: "Cập nhật thông tin cá nhân, mã định danh (MSSV/MSGV) và bảo mật tài khoản ADLAS.",
+      summary: "Kiểm tra thông tin tài khoản, danh sách lớp đang tham gia và cập nhật họ tên / mã định danh (MSSV / Mã GV).",
       steps: [
-        "Kiểm tra thông tin định danh và vai trò hệ thống hiện tại.",
-        "Nhấn Chỉnh sửa hồ sơ để cập nhật họ tên hoặc thông tin liên hệ.",
-        "Đổi mật khẩu định kỳ để đảm bảo an toàn tài khoản học vụ.",
+        {
+          title: "Kiểm tra thông tin định danh & Vai trò theo môn (Cột trái)",
+          action: "Xem email, vai trò hệ thống và danh sách các lớp học phần bạn đang dạy hoặc theo học.",
+          purpose: "Đảm bảo tài khoản đang được gán đúng lớp và đúng vai trò.",
+          selector: "main dl",
+        },
+        {
+          title: "Cập nhật Họ tên & Mã định danh (Cột phải)",
+          action: "Chỉnh sửa họ tên hoặc MSSV/Mã GV rồi bấm 'Lưu thay đổi' (nút tự mở khóa khi bạn có chỉnh sửa).",
+          purpose: "Đồng bộ chính xác tên và mã số trên bảng điểm danh, biên bản Viva và sổ điểm.",
+          selector: "main form",
+        },
       ],
       shortcuts: [
-        "Liên hệ quản trị viên nếu cần điều chỉnh mã định danh học vụ.",
+        "Nếu rời trang khi chưa lưu thay đổi, trình duyệt sẽ hiện cảnh báo nhắc bạn.",
       ],
     };
   }
@@ -402,28 +548,58 @@ export function resolveHelpTopic(pathname: string, search = ""): HelpTopic {
   if (/^\/courses\/[^/]+$/.test(pathname)) {
     return {
       title: "Trợ giúp — Tổng quan & Đề cương Môn học",
-      summary: "Nắm bắt mục tiêu Chuẩn đầu ra (LO) theo 6 mức Bloom ở phía trên và xem/soạn thảo Đề cương chi tiết ở phía dưới.",
+      summary: "Nắm bắt đích đến học tập qua Chuẩn đầu ra (LO) & dải phổ Bloom ở phía trên, sau đó xem/soạn thảo Đề cương chi tiết ở phía dưới.",
       steps: [
-        "Xem danh mục Chuẩn đầu ra (LO) và dải phổ phân bổ 6 mức Bloom ở Phân khu 1.",
-        "Cuộn xuống Phân khu 2 để cập nhật số tín chỉ và soạn thảo nội dung đề cương chi tiết.",
-        "Chuyển trạng thái môn học sang Đã xuất bản khi đã sẵn sàng mở lớp cho sinh viên.",
+        {
+          title: "Phân khu 1: Xem / Quản lý Chuẩn đầu ra (LO) & Phổ Bloom",
+          action: "Xem 6 thẻ phân bổ mức Bloom (Nhớ → Sáng tạo) và danh sách LO; Giảng viên bấm 'Thêm chuẩn đầu ra' để tạo hoặc sắp xếp LO.",
+          purpose: "Hiểu rõ học xong môn này sinh viên cần đạt được những năng lực nào.",
+          selector: "main table, main button",
+        },
+        {
+          title: "Phân khu 2: Đề cương chi tiết & Số tín chỉ",
+          action: "Cuộn xuống để cập nhật tên môn, số tín chỉ (1–6), soạn thảo nội dung đề cương trong khung cuộn rồi bấm 'Lưu đề cương'.",
+          purpose: "Cung cấp lộ trình học tập, giáo trình và quy định thi cử cho cả lớp.",
+          selector: "main form, .mm-editor-content",
+        },
+        {
+          title: "Xuất bản môn học & Điều hướng chức năng (Menu trái)",
+          action: "Dùng thanh menu bên trái để chuyển sang Học liệu, Điểm danh, Bài tập, Khảo thí, Sổ điểm hoặc Mức độ nắm bài.",
+          purpose: "Truy cập nhanh toàn bộ nghiệp vụ của môn học.",
+          selector: "aside nav",
+        },
       ],
       shortcuts: [
-        "Dùng thanh điều hướng bên trái để chuyển nhanh sang Học liệu, Điểm danh, Bài tập, Khảo thí hoặc Sổ điểm.",
+        "Cần tối thiểu 1 Chuẩn đầu ra (LO) trước khi chuyển trạng thái môn học sang Đã xuất bản.",
       ],
     };
   }
 
   return {
     title: "Trợ giúp — Danh sách Môn học ADLAS",
-    summary: "Chọn một môn học để vào không gian làm việc, tạo môn học mới hoặc nhập mã tham gia lớp học.",
+    summary: "Cổng điều phối các môn học bạn đang giảng dạy hoặc theo học, kèm bảng việc cần làm sắp đến hạn.",
     steps: [
-      "Nhấp vào thẻ môn học để mở không gian Tổng quan & Đề cương.",
-      "Giảng viên có thể tạo môn học mới hoặc nhân bản từ môn mẫu; sinh viên nhập mã lớp 6 ký tự để tham gia.",
-      "Theo dõi cột Việc cần làm ở bên phải để không bỏ lỡ hạn nộp bài hoặc lịch thi.",
+      {
+        title: "Tìm kiếm & Lọc môn học theo vai trò",
+        action: "Chọn tab Tất cả / Giảng dạy / Đang học hoặc gõ tên/mã môn vào ô tìm kiếm (bấm phím / để nhảy nhanh vào ô tìm).",
+        purpose: "Tìm nhanh đúng lớp học phần cần làm việc.",
+        selector: "[role='tablist'], main input",
+      },
+      {
+        title: "Tạo môn mới hoặc Nhập mã tham gia lớp",
+        action: "Giảng viên bấm 'Tạo môn học' / 'Nhân bản mẫu'; Sinh viên bấm 'Tham gia bằng mã' và nhập mã 6 ký tự.",
+        purpose: "Mở lớp học mới hoặc ghi danh ngay vào lớp học phần.",
+        selector: "main button",
+      },
+      {
+        title: "Mở môn học & Theo dõi Việc cần làm (Cột phải)",
+        action: "Nhấp vào một thẻ môn học để vào không gian lớp, hoặc bấm vào đầu việc sắp đến hạn ở cột phải để mở thẳng bài tập/kỳ thi.",
+        purpose: "Không bỏ lỡ bất kỳ hạn nộp bài tập hay lịch thi nào.",
+        selector: "main aside, main a[href*='/courses/']",
+      },
     ],
     shortcuts: [
-      "Nhấn nút thu gọn ở đầu thanh điều hướng trái để mở rộng diện tích hiển thị.",
+      "Nhấn nút thu gọn ở góc trên thanh menu trái nếu muốn mở rộng tối đa vùng hiển thị.",
     ],
   };
 }
