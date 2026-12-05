@@ -22,6 +22,7 @@ import {
   LoadingState,
 } from "../../../../components/ui";
 import type { Submission } from "../../../../types/assessment";
+import { RichTextEditor } from "../../../../components/editors/RichTextEditor";
 import { MarkdownRenderer } from "../../components/MarkdownRenderer";
 import {
   AcademicIntegrityModal,
@@ -223,16 +224,16 @@ export const AssignmentDetailPage: React.FC = () => {
             >
               <div>
                 <h2 className="font-display text-lg font-bold text-[#0F172A]">
-                  Chấm bài trong SpeedGrader
+                  Chấm bài tập trung
                 </h2>
                 <p className="mt-1 max-w-2xl text-sm leading-relaxed text-[#475569]">
-                  Mở hồ sơ từng sinh viên để xem tệp đã nộp, bản tóm tắt, Viva và đề xuất AI trong tab chấm điểm.
+                  Mở hồ sơ từng sinh viên để xem tệp đã nộp, bản tóm tắt, biên bản vấn đáp và đề xuất điểm từ AI.
                 </p>
               </div>
               {resolvedCourseId && (
                 <Link to={`/courses/${resolvedCourseId}/assignments/${assignment.id}/speedgrader`}>
                   <Button variant="primary" leftIcon={<CheckCircle2 className="h-4 w-4" />}>
-                    Mở SpeedGrader
+                    Mở buồng chấm bài
                   </Button>
                 </Link>
               )}
@@ -259,7 +260,11 @@ export const AssignmentDetailPage: React.FC = () => {
                     </p>
                   </div>
                   <div className="prose prose-sm max-w-none text-[#2B4257] leading-relaxed">
-                    <MarkdownRenderer content={assignment.instructions} />
+                    {/<[a-z][\s\S]*>/i.test(assignment.instructions) ? (
+                      <RichTextEditor value={assignment.instructions} onChange={() => {}} readOnly />
+                    ) : (
+                      <MarkdownRenderer content={assignment.instructions} />
+                    )}
                   </div>
                   {assignment.attachment_url && (
                     <div className="mt-6 flex items-center justify-between rounded-xl border border-[rgba(15,34,54,0.12)] bg-[#F5FBFD] px-4 py-3">
