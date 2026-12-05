@@ -38,15 +38,17 @@ export const LandingPage: React.FC = () => {
   const { accessToken, me } = useAuthStore();
   const locationState = (location.state as { registeredEmail?: string; message?: string } | null) ?? null;
 
-  const shouldAutoOpenAuth =
-    !accessToken &&
-    (searchParams.get("login") === "1" ||
-      Boolean(locationState?.registeredEmail) ||
-      Boolean(locationState?.message));
+  const shouldAutoOpenAuth = !accessToken && searchParams.get("login") === "1";
 
+  const [uiOn, setUiOn] = useState(false);
   const [stage, setStage] = useState(0);
   const [authOpen, setAuthOpen] = useState(shouldAutoOpenAuth);
   const [soundOn, setSoundOn] = useState(false);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setUiOn(true), 100);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   const rootRef = useRef<HTMLDivElement | null>(null);
   const lockUntilRef = useRef(0);
@@ -188,7 +190,7 @@ export const LandingPage: React.FC = () => {
     <div ref={rootRef} className="adlas-landing2">
       <LandingSkyCanvas warped={authOpen} storyStage={stage} />
 
-      <div className={`ui ${authOpen ? "auth-open" : ""}`}>
+      <div className={`ui ${uiOn ? "on" : ""} ${authOpen ? "auth-open" : ""}`}>
         <header>
           <button
             type="button"

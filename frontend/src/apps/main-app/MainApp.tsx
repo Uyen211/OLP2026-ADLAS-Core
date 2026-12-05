@@ -23,6 +23,9 @@ const ForgotPasswordPage = React.lazy(() =>
 const LandingPage = React.lazy(() =>
   import("./pages/landing/LandingPage").then((m) => ({ default: m.LandingPage }))
 );
+const LoginPage = React.lazy(() =>
+  import("./pages/auth/LoginPage").then((m) => ({ default: m.LoginPage }))
+);
 const RegisterPage = React.lazy(() =>
   import("./pages/auth/RegisterPage").then((m) => ({ default: m.RegisterPage }))
 );
@@ -107,7 +110,7 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) =
   const accessToken = useAuthStore((s) => s.accessToken);
   if (!accessToken) {
     const returnUrl = encodeURIComponent(window.location.pathname + window.location.search);
-    return <Navigate to={`/?login=1&redirect=${returnUrl}`} replace />;
+    return <Navigate to={`/login?redirect=${returnUrl}`} replace />;
   }
   return <>{children}</>;
 };
@@ -140,7 +143,7 @@ export const MainApp: React.FC = () => {
       >
         <Routes>
           <Route path="/" element={<LandingPage />} />
-          <Route path="/login" element={<Navigate to="/?login=1" replace />} />
+          <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
           <Route path="/reset-password" element={<ResetPasswordPage />} />

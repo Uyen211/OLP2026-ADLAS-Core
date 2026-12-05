@@ -14,8 +14,8 @@ import { Link } from "react-router-dom";
 import { ArrowLeft, CheckCircle2, Mail } from "lucide-react";
 import { authService } from "../../../../services/authService";
 import { ApiError } from "../../../../services/httpClient";
-import { AuthShell } from "../../../../components/layouts";
 import { Button, Input } from "../../../../components/ui";
+import { ShinkaiAuthLayout } from "./ShinkaiAuthLayout";
 
 export const ForgotPasswordPage: React.FC = () => {
   const [email, setEmail] = useState("");
@@ -49,7 +49,7 @@ export const ForgotPasswordPage: React.FC = () => {
   };
 
   return (
-    <AuthShell
+    <ShinkaiAuthLayout
       title="Quên mật khẩu"
       subtitle="Nhập email đã đăng ký để nhận hướng dẫn đặt lại mật khẩu"
     >
@@ -110,6 +110,6 @@ export const ForgotPasswordPage: React.FC = () => {
           </div>
         </form>
       )}
-    </AuthShell>
+    </ShinkaiAuthLayout>
   );
 };

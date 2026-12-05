@@ -14,9 +14,9 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { AlertCircle, ArrowLeft, KeyRound } from "lucide-react";
 import { authService } from "../../../../services/authService";
 import { ApiError } from "../../../../services/httpClient";
-import { AuthShell } from "../../../../components/layouts";
 import { Button, Input } from "../../../../components/ui";
 import { showToast } from "../../components/Toast";
+import { ShinkaiAuthLayout } from "./ShinkaiAuthLayout";
 
 export const ResetPasswordPage: React.FC = () => {
   const navigate = useNavigate();
@@ -67,7 +67,7 @@ export const ResetPasswordPage: React.FC = () => {
   };
 
   return (
-    <AuthShell
+    <ShinkaiAuthLayout
       title="Đặt lại mật khẩu"
       subtitle="Tạo mật khẩu mới có ít nhất 8 ký tự gồm chữ hoa, chữ thường và chữ số"
     >
@@ -134,6 +134,6 @@ export const ResetPasswordPage: React.FC = () => {
           </Link>
         </div>
       </form>
-    </AuthShell>
+    </ShinkaiAuthLayout>
   );
 };

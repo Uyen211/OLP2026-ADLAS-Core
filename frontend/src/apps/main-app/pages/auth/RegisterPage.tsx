@@ -14,9 +14,9 @@ import { Link, useNavigate } from "react-router-dom";
 import { AlertCircle, Check, Eye, EyeOff, UserPlus } from "lucide-react";
 import { authService } from "../../../../services/authService";
 import { ApiError } from "../../../../services/httpClient";
-import { AuthShell } from "../../../../components/layouts";
 import { Button, Input } from "../../../../components/ui";
 import { showToast } from "../../components/Toast";
+import { ShinkaiAuthLayout } from "./ShinkaiAuthLayout";
 
 export const RegisterPage: React.FC = () => {
   const navigate = useNavigate();
@@ -130,13 +130,14 @@ export const RegisterPage: React.FC = () => {
   };
 
   return (
-    <AuthShell
+    <ShinkaiAuthLayout
       title="Đăng ký tài khoản"
       subtitle="Tạo tài khoản cá nhân để tham gia học tập và khảo thí trên ADLAS"
+      maxWidthClass="max-w-[480px]"
       footer={
         <span>
           Đã có tài khoản?{" "}
-          <Link to="/login" className="font-semibold text-[#2A6E94] hover:text-[#0F2236] underline">
+          <Link to="/login" className="font-semibold text-[#0a52c4] hover:text-[#08306b] underline">
             Đăng nhập ngay
           </Link>
         </span>
@@ -161,10 +162,10 @@ export const RegisterPage: React.FC = () => {
               role="radio"
               aria-checked={role === "STUDENT"}
               onClick={() => setRole("STUDENT")}
-              className={`min-h-[42px] px-3 py-2 rounded-[10px] border text-sm font-semibold transition-colors ${
+                className={`min-h-[42px] px-3 py-2 rounded-[10px] border text-sm font-semibold transition-colors ${
                 role === "STUDENT"
-                  ? "bg-[#C4E9F2] text-[#0F2236] border-[#2A6E94]"
-                  : "bg-white text-[#4A5F75] border-[rgba(15,34,54,0.18)] hover:bg-[#F5FBFD]"
+                  ? "bg-[#eff6ff] text-[#08306b] border-[#0a52c4]"
+                  : "bg-white text-slate-600 border-sky-200 hover:bg-sky-50"
               }`}
             >
               Sinh viên
@@ -174,10 +175,10 @@ export const RegisterPage: React.FC = () => {
               role="radio"
               aria-checked={role === "INSTRUCTOR"}
               onClick={() => setRole("INSTRUCTOR")}
-              className={`min-h-[42px] px-3 py-2 rounded-[10px] border text-sm font-semibold transition-colors ${
+                className={`min-h-[42px] px-3 py-2 rounded-[10px] border text-sm font-semibold transition-colors ${
                 role === "INSTRUCTOR"
-                  ? "bg-[#C4E9F2] text-[#0F2236] border-[#2A6E94]"
-                  : "bg-white text-[#4A5F75] border-[rgba(15,34,54,0.18)] hover:bg-[#F5FBFD]"
+                  ? "bg-[#eff6ff] text-[#08306b] border-[#0a52c4]"
+                  : "bg-white text-slate-600 border-sky-200 hover:bg-sky-50"
               }`}
             >
               Giảng viên
@@ -283,6 +284,6 @@ export const RegisterPage: React.FC = () => {
           Đăng ký tài khoản
         </Button>
       </form>
-    </AuthShell>
+    </ShinkaiAuthLayout>
   );
 };

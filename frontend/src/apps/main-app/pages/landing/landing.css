@@ -29,6 +29,11 @@
   inset: 0;
   z-index: 2;
   pointer-events: none;
+  opacity: 0;
+  transition: opacity 1.35s ease;
+}
+.adlas-landing2 .ui.on {
+  opacity: 1;
 }
 .adlas-landing2 .ui a,
 .adlas-landing2 .ui button,

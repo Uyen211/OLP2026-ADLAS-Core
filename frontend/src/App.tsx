@@ -33,7 +33,7 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     if (!accessToken) {
-      navigate("/?login=1", { replace: true });
+      navigate("/login", { replace: true });
       return;
     }
     authService
@@ -48,7 +48,7 @@ export const App: React.FC = () => {
       })
       .catch(() => {
         clearSession();
-        navigate("/?login=1", { replace: true });
+        navigate("/login", { replace: true });
       });
   }, [accessToken, clearSession, navigate, setMe]);
 
