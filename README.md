@@ -313,6 +313,7 @@ All seeded demo accounts share the password **`OlpDemo2026!`** (courses: `IT301`
 
 | Role | Email | Persona / Demo Scenario |
 |---|---|---|
+| **Admin** | `olp.admin@example.com` | System Administrator (`ADMIN` role, monitoring & storage) |
 | **Lecturer** | `olp.gv01@example.com` | Instructor for all 3 courses (`IT301`, `IT201`, `IT401`) |
 | **Student (A)** | `olp.sv01@example.com` .. `olp.sv05@example.com` | High Performer (`GRADED`, `MASTERED`) |
 | **Student (B)** | `olp.sv06@example.com` .. `olp.sv10@example.com` | AI-Assisted Competent (`VIVA_COMPLETED`, ready for SpeedGrader) |
