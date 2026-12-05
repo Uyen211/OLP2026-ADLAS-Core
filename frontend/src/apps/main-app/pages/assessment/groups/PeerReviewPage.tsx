@@ -11,8 +11,9 @@
 
 import React, { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
-import { PageHeader, EduTabs } from "../../../../../design-system";
-import { AppShell } from "../../../../../components/layouts";
+import { Scale, Users } from "lucide-react";
+import { AppShell, FrostedPageHeader } from "../../../../../components/layouts";
+import { EmptyState, GlassSegmentedTabs, LoadingState } from "../../../../../components/ui";
 import { PeerReviewMatrix } from "./components/PeerReviewMatrix";
 import { PeerReviewFactorTable } from "./components/PeerReviewFactorTable";
 import { assessmentService } from "../../../../../services/assessmentService";
@@ -34,7 +35,7 @@ export const PeerReviewPage: React.FC = () => {
         )
     );
 
-  const [activeTab, setActiveTab] = useState<string>("evaluate");
+  const [activeTab, setActiveTab] = useState<"evaluate" | "summary">("evaluate");
   const [currentGroup, setCurrentGroup] = useState<StudentGroupResponse | null>(null);
   const [summary, setSummary] = useState<PeerReviewSummaryResponse | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -60,12 +61,12 @@ export const PeerReviewPage: React.FC = () => {
   };
 
   useEffect(() => {
-    loadData();
+    void loadData();
   }, [assignmentId]);
 
   const tabs = [
-    { id: "evaluate", label: "Đánh giá chéo thành viên" },
-    { id: "summary", label: "Bảng tổng hợp hệ số Fi" },
+    { id: "evaluate" as const, label: "Đánh giá chéo thành viên", icon: <Users className="w-4 h-4" /> },
+    { id: "summary" as const, label: "Bảng tổng hợp hệ số Fi", icon: <Scale className="w-4 h-4" /> },
   ];
 
   return (
@@ -78,40 +79,45 @@ export const PeerReviewPage: React.FC = () => {
       isInstructorOverride={isInstructor}
     >
       <div className="space-y-6">
-      <PageHeader
-        title="Đánh giá chéo Năng lực & Đóng góp (Blind Peer Review)"
-        description="Đánh giá ẩn danh sự đóng góp của các thành viên trong nhóm nhằm xác định hệ số điều chỉnh điểm Fi công bằng và minh bạch."
-      />
+        <FrostedPageHeader
+          title="Đánh giá chéo năng lực & đóng góp (Peer Review)"
+          description="Đánh giá ẩn danh sự đóng góp của các thành viên trong nhóm nhằm xác định hệ số điều chỉnh điểm Fi công bằng và minh bạch."
+        />
 
-      <div className="mb-6">
-        <EduTabs tabs={tabs} activeTab={activeTab} onChange={setActiveTab} />
-      </div>
+        <GlassSegmentedTabs
+          items={tabs}
+          activeId={activeTab}
+          onChange={setActiveTab}
+          ariaLabel="Phân mục đánh giá chéo"
+        />
 
-      {isLoading ? (
-        <div className="p-8 text-center text-[#4a5f75]">Đang tải thông tin đánh giá chéo...</div>
-      ) : !currentGroup ? (
-        <div className="p-8 text-center text-[#4a5f75] bg-white rounded-2xl border border-[rgba(15,34,54,0.08)]">
-          Bạn chưa tham gia nhóm nào trong bài tập này để thực hiện đánh giá chéo.
-        </div>
-      ) : (
-        <>
-          {activeTab === "evaluate" && me && (
-            <PeerReviewMatrix
-              assignmentId={assignmentId || ""}
-              group={currentGroup}
-              currentUserId={me.id}
-              onSubmitted={loadData}
-            />
-          )}
+        {isLoading ? (
+          <LoadingState label="Đang tải thông tin đánh giá chéo…" rows={4} />
+        ) : !currentGroup ? (
+          <EmptyState
+            title="Chưa tham gia nhóm"
+            description="Bạn chưa tham gia nhóm nào trong bài tập này để thực hiện đánh giá chéo."
+            icon={<Users className="w-6 h-6 text-[#0284C7]" />}
+          />
+        ) : (
+          <>
+            {activeTab === "evaluate" && me && (
+              <PeerReviewMatrix
+                assignmentId={assignmentId || ""}
+                group={currentGroup}
+                currentUserId={me.id}
+                onSubmitted={loadData}
+              />
+            )}
 
-          {activeTab === "summary" && summary && (
-            <PeerReviewFactorTable
-              summary={summary}
-              isInstructor={isInstructor}
-            />
-          )}
-        </>
-      )}
+            {activeTab === "summary" && summary && (
+              <PeerReviewFactorTable
+                summary={summary}
+                isInstructor={isInstructor}
+              />
+            )}
+          </>
+        )}
       </div>
     </AppShell>
   );

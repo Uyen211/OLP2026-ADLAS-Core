@@ -11,6 +11,9 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
+import { FolderGit2, Layers, Users } from "lucide-react";
+import { FrostedPageHeader } from "../../../../../components/layouts";
+import { GlassSegmentedTabs, LoadingState } from "../../../../../components/ui";
 import { CourseWorkspaceLayout } from "../../../layouts/CourseWorkspaceLayout";
 import { GroupFormationPanel } from "./components/GroupFormationPanel";
 import { TopicSlotList } from "./components/TopicSlotList";
@@ -132,68 +135,50 @@ export const ProjectGroupWorkspacePage: React.FC = () => {
       breadcrumbLabel="Nhóm & Đề tài đồ án"
     >
       <div className="space-y-6">
-            {/* Header */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[rgba(15,34,54,0.1)] pb-4">
-              <div>
-                <h1 className="font-display text-xl sm:text-2xl font-bold text-[#0f2236]">
-                  {assignment && !assignment.is_group_assignment
-                    ? "Quản Lý Mốc Tiến Độ Bài Tập"
-                    : isInstructor
-                      ? "Quản Trị Bài Tập Nhóm, Mốc Tiến Độ &amp; Đề Tài"
-                      : "Không Gian Nhóm &amp; Tiến Độ Thực Hiện"}
-                </h1>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  {assignment && !assignment.is_group_assignment
-                    ? "Theo dõi các giai đoạn nộp bài (Milestone) của bài tập cá nhân."
-                    : "Theo dõi mốc nộp bài, phân nhóm sinh viên, gắn link repository GitHub và đánh giá chéo."}
-                </p>
-              </div>
+        <FrostedPageHeader
+          title={
+            assignment && !assignment.is_group_assignment
+              ? "Quản lý Mốc tiến độ bài tập"
+              : isInstructor
+              ? "Quản trị Bài tập nhóm, Mốc & Đề tài"
+              : "Không gian Nhóm & Tiến độ thực hiện"
+          }
+          description={
+            assignment && !assignment.is_group_assignment
+              ? "Theo dõi các giai đoạn nộp bài (Milestone) của bài tập cá nhân."
+              : "Theo dõi mốc nộp bài, phân nhóm sinh viên, gắn link repository GitHub và đánh giá chéo."
+          }
+          actions={
+            isInstructor && assignment?.is_group_assignment ? (
+              <GlassSegmentedTabs
+                activeId={activeTab}
+                onChange={(next) => {
+                  setTabManuallySelected(true);
+                  setActiveTab(next);
+                }}
+                ariaLabel="Chế độ xem nhóm"
+                items={[
+                  { id: "workspace", label: "Quản trị nhóm", icon: <Users className="w-3.5 h-3.5" /> },
+                  {
+                    id: "topics",
+                    label: "Đề tài",
+                    badge: topics.length,
+                    icon: <FolderGit2 className="w-3.5 h-3.5" />,
+                  },
+                  {
+                    id: "student_view",
+                    label: "Góc nhìn SV",
+                    icon: <Layers className="w-3.5 h-3.5" />,
+                  },
+                ]}
+              />
+            ) : undefined
+          }
+        />
 
-              {/* View Switcher for Instructor */}
-              {isInstructor && assignment?.is_group_assignment && (
-                <div className="flex items-center gap-1.5 p-1 rounded-xl bg-[#F1F5F9] border border-[rgba(15,34,54,0.12)]">
-                  <button
-                    type="button"
-                    onClick={() => { setTabManuallySelected(true); setActiveTab("workspace"); }}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                      activeTab === "workspace"
-                        ? "bg-[#0F2236] text-white shadow-sm font-bold"
-                        : "text-[#4A5F75] hover:text-[#0F2236]"
-                    }`}
-                  >
-                    Quản trị nhóm
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => { setTabManuallySelected(true); setActiveTab("topics"); }}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                      activeTab === "topics"
-                        ? "bg-[#0F2236] text-white shadow-sm font-bold"
-                        : "text-[#4A5F75] hover:text-[#0F2236]"
-                    }`}
-                  >
-                    Danh mục đề tài ({topics.length})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => { setTabManuallySelected(true); setActiveTab("student_view"); }}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                      activeTab === "student_view"
-                        ? "bg-[#0F2236] text-white shadow-sm font-bold"
-                        : "text-[#4A5F75] hover:text-[#0F2236]"
-                    }`}
-                  >
-                    Góc nhìn sinh viên
-                  </button>
-                </div>
-              )}
-            </div>
-
-            {isLoading ? (
-              <div className="p-12 text-center rounded-2xl bg-white border border-[rgba(15,34,54,0.12)] text-[#4A5F75] font-medium">
-                Đang tải dữ liệu bài tập và mốc tiến độ...
-              </div>
-            ) : (
+        {isLoading ? (
+          <LoadingState label="Đang tải dữ liệu bài tập và mốc tiến độ…" rows={4} />
+        ) : (
               <>
                 {/* INSTRUCTOR WORKSPACE VIEW */}
                 {isInstructor && activeTab === "workspace" && (
