@@ -95,7 +95,7 @@ export function HeatmapMatrixGrid({
         </span>
         <span className="inline-flex items-center gap-1.5">
           <span className="h-3 w-3 rounded bg-rose-200 border border-rose-400" />
-          Điểm mù (&gt; 40%)
+          Cần ôn lại (&gt; 40% sai/vướng)
         </span>
         <span className="inline-flex items-center gap-1.5">
           <span className="h-3 w-3 rounded border-2 border-dashed border-slate-400" />

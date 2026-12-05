@@ -185,7 +185,7 @@ export const CourseListPage: React.FC = () => {
                 </span>
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/80 border border-[rgba(46,125,91,0.18)] text-xs font-semibold text-[#0F172A] tabular-nums">
                   <Target className="w-3.5 h-3.5 text-[#2E7D5B]" aria-hidden="true" />
-                  {quickStats.totalLos} chuẩn đầu ra LO
+                  {quickStats.totalLos} chuẩn đầu ra
                 </span>
                 {canCreateCourse && (
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/80 border border-[rgba(201,138,44,0.22)] text-xs font-semibold text-[#0F172A] tabular-nums">

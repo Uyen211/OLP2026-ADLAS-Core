@@ -33,7 +33,7 @@ export const VivaSandboxPage: React.FC = () => {
         message={s.sessionError}
         isHumanReview={s.sessionData?.status === "HUMAN_REVIEW"}
         onBack={() => navigate(-1)}
-        onRetry={() => void s.initSession()}
+        onRetry={() => void s.initSession(true)}
       />
     );
   }

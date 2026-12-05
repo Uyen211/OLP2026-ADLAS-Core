@@ -236,11 +236,11 @@ export const CourseCard: React.FC<CourseCardProps> = ({ course, statusMeta, onOp
                 <div className="flex items-center gap-3.5">
                   <span className="inline-flex items-center gap-1.5 tabular-nums">
                     <Users className="w-3.5 h-3.5 text-[#0284C7]" aria-hidden="true" />
-                    {course.student_count} SV
+                    {course.student_count} sinh viên
                   </span>
                   <span className="inline-flex items-center gap-1.5 tabular-nums">
                     <Target className="w-3.5 h-3.5 text-[#2E7D5B]" aria-hidden="true" />
-                    {course.lo_count} LO
+                    {course.lo_count} chuẩn đầu ra
                   </span>
                 </div>
 

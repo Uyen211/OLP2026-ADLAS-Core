@@ -77,7 +77,7 @@ export const ClassHeatmapPage: React.FC = () => {
             items={[
               {
                 id: "heatmap",
-                label: "Ma trận Điểm mù (Heatmap)",
+                label: "Bản đồ mức độ nắm bài theo tuần",
                 icon: <BarChart3 className="w-4 h-4" />,
               },
               {
