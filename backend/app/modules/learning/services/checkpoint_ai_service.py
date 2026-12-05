@@ -1,7 +1,9 @@
+# Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
+# SPDX-License-Identifier: MIT
+#
 # ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 # Core Architecture: DX-OS Open-Core | Framework: EBAF
 #
-# SPDX-License-Identifier: MIT
 # @version   1.0.0
 # @author    TLU-TNU (Thuy Loi University - OLP 2026)
 # @copyright (c) 2026 TLU-TNU - OLP 2026 Open Source Software Track
@@ -11,6 +13,7 @@
 
 """AI-assisted grounded checkpoint generation service."""
 
+from pathlib import Path
 from typing import List, Optional
 import uuid
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -37,6 +40,9 @@ from app.modules.learning.schemas import (
 from app.modules.learning.section_extractor import SectionExtractor
 from app.modules.learning.services.checkpoint_service import LearningCheckpointCoreMixin
 from app.modules.learning.services.material_content_service import LearningMaterialService
+
+
+PDF_SECTIONS_CACHE_VERSION = 1
 
 
 class LearningCheckpointService(LearningCheckpointCoreMixin):
@@ -102,15 +108,24 @@ class LearningCheckpointService(LearningCheckpointCoreMixin):
         extractor = SectionExtractor()
         doc = extractor.extract_document(file_path)
 
-        if mat.sections_cache and isinstance(mat.sections_cache, list):
+        is_pdf = Path(file_path).suffix.lower() == ".pdf"
+        cached_sections = mat.sections_cache
+        if is_pdf:
+            cache = cached_sections if isinstance(cached_sections, dict) else {}
+            cached_sections = (
+                cache.get("sections") if cache.get("version") == PDF_SECTIONS_CACHE_VERSION else None
+            )
+        if isinstance(cached_sections, list) and cached_sections:
             return MaterialSectionsResponse(
                 material_id=mat.id,
                 total_pages=doc.total_pages,
-                sections=[SectionItem(**s) for s in mat.sections_cache],
+                sections=[SectionItem(**s) for s in cached_sections],
             )
 
         raw_sections = await extractor.build_sections(doc, ai_gateway=AIGatewayService())
-        mat.sections_cache = raw_sections
+        mat.sections_cache = (
+            {"version": PDF_SECTIONS_CACHE_VERSION, "sections": raw_sections} if is_pdf else raw_sections
+        )
         await self.repo.update_material(mat)
         return MaterialSectionsResponse(
             material_id=mat.id,
@@ -151,9 +166,6 @@ class LearningCheckpointService(LearningCheckpointCoreMixin):
         selected_sections = [s for s in sections_resp.sections if s.section_id in selected_ids]
         if not selected_sections:
             raise SectionTooShortException("Không tìm thấy phân đoạn đã chọn.")
-        if sum(s.word_count for s in selected_sections) < 100:
-            raise SectionTooShortException()
-
         file_path = await LearningMaterialService(self.db, repo=self.repo).get_material_file_path(
             course_id=course_id, material_id=material_id, user_id=user_id, is_admin=is_admin
         )
@@ -162,6 +174,9 @@ class LearningCheckpointService(LearningCheckpointCoreMixin):
         section_paragraphs = [
             p for p in doc.paragraphs if any(sp <= p.page <= ep for sp, ep in page_ranges)
         ]
+        if sum(p.word_count for p in section_paragraphs) < 100:
+            raise SectionTooShortException()
+
         indexed_context = "\n".join(f"[Trang {p.page}, Đoạn {p.paragraph}] {p.text}" for p in section_paragraphs)
 
         raw_items = await AIGatewayService().generate_grounded_checkpoints(

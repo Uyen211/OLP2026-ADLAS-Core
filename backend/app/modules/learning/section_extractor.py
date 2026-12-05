@@ -1,7 +1,9 @@
+# Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
+# SPDX-License-Identifier: MIT
+#
 # ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 # Core Architecture: DX-OS Open-Core | Framework: EBAF
 #
-# SPDX-License-Identifier: MIT
 # @version   1.0.0
 # @author    TLU-TNU (Thuy Loi University - OLP 2026)
 # @copyright (c) 2026 TLU-TNU - OLP 2026 Open Source Software Track
@@ -130,29 +132,22 @@ class SectionExtractor:
                     except Exception:
                         pass
                 blocks = [b.strip() for b in re.split(r"\n\s*\n", raw_text) if b.strip()]
-            if not blocks:
-                lines = [ln.strip() for ln in raw_text.splitlines() if ln.strip()]
-                if lines:
-                    blocks = [" ".join(lines)]
-
-            first_line = blocks[0].splitlines()[0].strip()[:90] if blocks else f"Trang {page_idx}"
-            page_titles[page_idx] = first_line
-            p_words = 0
-            for para_idx, block in enumerate(blocks, start=1):
-                clean = re.sub(r"\s+", " ", block).strip()
-                if not clean:
-                    continue
-                wc = len(clean.split())
-                p_words += wc
-                paragraphs.append(
-                    IndexedParagraph(
-                        page=page_idx,
-                        paragraph=para_idx,
-                        text=clean,
-                        word_count=wc,
+                first_line = blocks[0].splitlines()[0].strip()[:90] if blocks else f"Trang {page_idx}"
+                page_titles[page_idx] = first_line
+                p_words = 0
+                for para_idx, block in enumerate(blocks, start=1):
+                    clean = re.sub(r"\s+", " ", block).strip()
+                    wc = len(clean.split())
+                    p_words += wc
+                    paragraphs.append(
+                        IndexedParagraph(
+                            page=page_idx,
+                            paragraph=para_idx,
+                            text=clean,
+                            word_count=wc,
+                        )
                     )
-                )
-            page_word_counts[page_idx] = p_words
+                page_word_counts[page_idx] = p_words
         finally:
             if pdfium_doc is not None:
                 pdfium_doc.close()
