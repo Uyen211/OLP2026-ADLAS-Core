@@ -208,14 +208,14 @@ function Chat({ course, title, actor }: { course: string; title: string; actor: 
     <button ref={launcher} type="button" onClick={() => void launch()}
       aria-label="Gia sư Socratic 24/7"
       title="Mở Gia sư Socratic 24/7"
-      className="fixed bottom-5 right-5 z-[80] flex h-14 w-14 items-center justify-center rounded-full bg-slate-900 text-white shadow-xl">
+      className="fixed bottom-5 right-5 z-[80] flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-[#0284C7] to-[#0369A1] text-white shadow-[0_10px_28px_-6px_rgba(2,132,199,0.55)] transition-transform hover:scale-105">
       <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M4 4l4 2h8l4-2v9a8 8 0 0 1-16 0z"/><circle cx="8.5" cy="11" r="2"/><circle cx="15.5" cy="11" r="2"/><path d="m10.5 15 1.5 2 1.5-2"/></svg>
     </button>
   );
 
   return (
     <section aria-label={`Gia sư Tự học Môn ${title}`} onKeyDown={(event) => { if (event.key === "Escape") close(); }}
-      className="fixed bottom-3 right-3 z-[80] flex max-h-[min(38rem,90dvh)] w-[min(25rem,calc(100vw-1.5rem))] flex-col rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-2xl">
+      className="fixed bottom-3 right-3 z-[80] flex max-h-[min(38rem,90dvh)] w-[min(25rem,calc(100vw-1.5rem))] flex-col rounded-[22px] glass-surface-3 text-[#0F172A]">
       <header className="flex items-start justify-between gap-2 border-b p-4">
         <div><h2 className="font-semibold">Gia sư Tự học Môn {title}</h2>
           <p className="mt-1 text-xs text-slate-600">Kiến thức bám sát Giáo trình & Bài giảng của môn</p></div>
