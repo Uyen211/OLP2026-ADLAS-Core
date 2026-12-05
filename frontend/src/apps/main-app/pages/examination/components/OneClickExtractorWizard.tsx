@@ -11,7 +11,8 @@
 
 import React, { useState } from "react";
 import { UploadCloud, FileText, ArrowRight, ArrowLeft, Save, Sparkles, AlertCircle } from "lucide-react";
-import { EduButton, EduCard, StepProgressRail, type StepItem } from "../../../../../design-system";
+import { StepProgressRail, type StepItem } from "../../../../../design-system";
+import { Button, GlassSurfaceCard } from "../../../../../components/ui";
 import { StagingQuestionEditor } from "./StagingQuestionEditor";
 import { examinationService } from "../../../../../services/examinationService";
 import type {
@@ -49,9 +50,9 @@ export const OneClickExtractorWizard: React.FC<OneClickExtractorWizardProps> = (
   const [targetFolderId, setTargetFolderId] = useState<string>("");
 
   const steps: StepItem[] = [
-    { id: 1, title: "Nguồn dữ liệu", description: "Tải lên DOCX/PDF hoặc dán text" },
-    { id: 2, title: "Kiểm duyệt câu hỏi", description: "Chỉnh sửa câu hỏi & đáp án AI" },
-    { id: 3, title: "Lưu vào ngân hàng", description: "Chọn danh mục & thư mục lưu" },
+    { id: 1, title: "Chọn nguồn tài liệu", description: "Tải tệp Word/PDF hoặc dán văn bản" },
+    { id: 2, title: "Rà soát & Chỉnh sửa", description: "Kiểm tra câu hỏi và đáp án AI bóc tách" },
+    { id: 3, title: "Lưu vào ngân hàng", description: "Chọn danh mục & thư mục lưu trữ" },
   ];
 
   const handleExtract = async () => {
@@ -126,27 +127,27 @@ export const OneClickExtractorWizard: React.FC<OneClickExtractorWizardProps> = (
 
       {/* Bước 1: Chọn nguồn dữ liệu */}
       {currentStep === 1 && (
-        <EduCard variant="surface" padding="lg" className="space-y-5">
-          <div className="flex gap-3 border-b border-[rgba(15,34,54,0.08)] pb-3">
+        <GlassSurfaceCard variant="glass" padding="lg" className="space-y-5">
+          <div className="inline-flex rounded-[12px] border border-slate-200 bg-white/75 p-1">
             <button
               type="button"
               onClick={() => setInputMode("upload")}
-              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-colors ${
+              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-[9px] text-xs font-semibold transition-colors ${
                 inputMode === "upload"
-                  ? "bg-[#006699] text-white"
-                  : "text-[#4a5f75] hover:bg-[#f5fbfd]"
+                  ? "bg-[#0284C7] text-white"
+                  : "text-[#475569] hover:text-[#0F172A]"
               }`}
             >
               <UploadCloud className="w-4 h-4" />
-              <span>Tải file (PDF, DOCX)</span>
+              <span>Tải tệp (PDF, Word, văn bản)</span>
             </button>
             <button
               type="button"
               onClick={() => setInputMode("text")}
-              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-colors ${
+              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-[9px] text-xs font-semibold transition-colors ${
                 inputMode === "text"
-                  ? "bg-[#006699] text-white"
-                  : "text-[#4a5f75] hover:bg-[#f5fbfd]"
+                  ? "bg-[#0284C7] text-white"
+                  : "text-[#475569] hover:text-[#0F172A]"
               }`}
             >
               <FileText className="w-4 h-4" />
@@ -155,13 +156,13 @@ export const OneClickExtractorWizard: React.FC<OneClickExtractorWizardProps> = (
           </div>
 
           {inputMode === "upload" ? (
-            <div className="border-2 border-dashed border-[rgba(127,187,221,0.6)] rounded-2xl p-8 text-center bg-[#f5fbfd]">
-              <UploadCloud className="w-12 h-12 text-[#006699] mx-auto mb-3" />
-              <p className="text-sm font-bold text-[#0f2236]">
-                Kéo thả file đề thi vào đây, hoặc bấm để duyệt file
+            <div className="border-2 border-dashed border-sky-200 rounded-2xl p-8 text-center bg-white/60">
+              <UploadCloud className="w-11 h-11 text-[#0284C7] mx-auto mb-3" />
+              <p className="text-sm font-bold text-[#0F172A]">
+                Chọn hoặc kéo thả tệp đề thi mẫu vào đây
               </p>
-              <p className="text-xs text-[#4a5f75] mt-1 mb-4">
-                Hỗ trợ định dạng .docx, .pdf, .txt (Dung lượng tối đa 25MB)
+              <p className="text-xs text-[#64748B] mt-1 mb-4">
+                Hỗ trợ định dạng Word (.docx), PDF (.pdf), văn bản (.txt) tối đa 25MB
               </p>
               <input
                 type="file"
@@ -174,40 +175,41 @@ export const OneClickExtractorWizard: React.FC<OneClickExtractorWizardProps> = (
               />
               <label
                 htmlFor="file-upload"
-                className="inline-flex items-center px-4 py-2 rounded-xl bg-white border border-[rgba(15,34,54,0.15)] text-sm font-semibold text-[#0f2236] cursor-pointer hover:bg-[#eaf6fa]"
+                className="inline-flex items-center px-4 py-2 rounded-[10px] bg-white border border-slate-200 text-xs font-semibold text-[#0F172A] cursor-pointer hover:bg-sky-50"
               >
                 {selectedFile ? selectedFile.name : "Chọn tệp từ máy tính"}
               </label>
             </div>
           ) : (
             <div>
-              <label className="block text-xs font-bold text-[#0f2236] mb-1.5">
-                Nội dung câu hỏi trắc nghiệm:
+              <label className="block text-xs font-semibold text-[#0F172A] mb-1.5">
+                Nội dung câu hỏi cần AI bóc tách:
               </label>
               <textarea
                 rows={10}
                 value={rawText}
                 onChange={(e) => setRawText(e.target.value)}
                 placeholder={`Câu 1: Thủ đô của Việt Nam là gì?\nA. Hà Nội\nB. TP. Hồ Chí Minh\nC. Đà Nẵng\nD. Huế\nĐáp án: A\n\nCâu 2: ...`}
-                className="w-full rounded-xl border border-[rgba(15,34,54,0.16)] p-3 text-sm font-mono text-[#0f2236] bg-[#f5fbfd]"
+                className="w-full rounded-[12px] border border-slate-200 p-3 text-sm font-mono text-[#0F172A] bg-white/85 focus:border-[#0284C7] focus:outline-none"
               />
             </div>
           )}
 
           <div className="flex justify-between items-center pt-2">
-            <EduButton variant="secondary" onClick={onCancel}>
+            <Button variant="secondary" size="sm" onClick={onCancel}>
               Hủy bỏ
-            </EduButton>
-            <EduButton
+            </Button>
+            <Button
               variant="primary"
+              size="sm"
               onClick={handleExtract}
               disabled={isProcessing}
+              leftIcon={<Sparkles className="w-4 h-4" />}
             >
-              <Sparkles className="w-4 h-4 mr-2" />
-              {isProcessing ? "Đang trích xuất AI..." : "Bắt đầu trích xuất"}
-            </EduButton>
+              {isProcessing ? "Đang bóc tách câu hỏi…" : "Bắt đầu tạo câu hỏi"}
+            </Button>
           </div>
-        </EduCard>
+        </GlassSurfaceCard>
       )}
 
       {/* Bước 2: Kiểm duyệt & chỉnh sửa câu hỏi */}
@@ -218,41 +220,38 @@ export const OneClickExtractorWizard: React.FC<OneClickExtractorWizardProps> = (
             onChange={setExtractedQuestions}
           />
           <div className="flex justify-between items-center pt-2">
-            <EduButton
-              variant="secondary"
-              onClick={() => setCurrentStep(1)}
-            >
-              <ArrowLeft className="w-4 h-4 mr-2" />
+            <Button variant="secondary" size="sm" onClick={() => setCurrentStep(1)} leftIcon={<ArrowLeft className="w-4 h-4" />}>
               Quay lại nguồn
-            </EduButton>
-            <EduButton
+            </Button>
+            <Button
               variant="primary"
+              size="sm"
               onClick={() => setCurrentStep(3)}
               disabled={extractedQuestions.length === 0}
+              rightIcon={<ArrowRight className="w-4 h-4" />}
             >
-              <span>Tiếp tục chọn thư mục lưu</span>
-              <ArrowRight className="w-4 h-4 ml-2" />
-            </EduButton>
+              Tiếp tục chọn thư mục lưu
+            </Button>
           </div>
         </div>
       )}
 
       {/* Bước 3: Chọn ngân hàng & thư mục đích */}
       {currentStep === 3 && (
-        <EduCard variant="surface" padding="lg" className="space-y-5">
-          <h3 className="text-base font-bold text-[#0f2236]">
+        <GlassSurfaceCard variant="glass" padding="lg" className="space-y-5">
+          <h3 className="text-base font-bold text-[#0F172A]">
             Xác nhận vị trí lưu cho {extractedQuestions.length} câu hỏi
           </h3>
 
           <div className="space-y-4">
             <div>
-              <label className="block text-xs font-bold text-[#0f2236] mb-1">
-                Ngân hàng câu hỏi <span className="text-[#be123c]">*</span>
+              <label className="block text-xs font-semibold text-[#0F172A] mb-1">
+                Ngân hàng câu hỏi <span className="text-rose-600">*</span>
               </label>
               <select
                 value={targetBankId}
                 onChange={(e) => setTargetBankId(e.target.value)}
-                className="w-full rounded-xl border border-[rgba(15,34,54,0.16)] px-3 py-2 text-sm text-[#0f2236] bg-[#f5fbfd]"
+                className="w-full rounded-[12px] border border-slate-200 px-3 py-2 text-sm text-[#0F172A] bg-white/90"
               >
                 {banks.map((b) => (
                   <option key={b.id} value={b.id}>
@@ -263,13 +262,13 @@ export const OneClickExtractorWizard: React.FC<OneClickExtractorWizardProps> = (
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-[#0f2236] mb-1">
+              <label className="block text-xs font-semibold text-[#0F172A] mb-1">
                 Thư mục đích (tùy chọn)
               </label>
               <select
                 value={targetFolderId}
                 onChange={(e) => setTargetFolderId(e.target.value)}
-                className="w-full rounded-xl border border-[rgba(15,34,54,0.16)] px-3 py-2 text-sm text-[#0f2236] bg-[#f5fbfd]"
+                className="w-full rounded-[12px] border border-slate-200 px-3 py-2 text-sm text-[#0F172A] bg-white/90"
               >
                 <option value="">(Không đưa vào thư mục cụ thể)</option>
                 {folders.map((f) => (
@@ -282,23 +281,20 @@ export const OneClickExtractorWizard: React.FC<OneClickExtractorWizardProps> = (
           </div>
 
           <div className="flex justify-between items-center pt-2">
-            <EduButton
-              variant="secondary"
-              onClick={() => setCurrentStep(2)}
-            >
-              <ArrowLeft className="w-4 h-4 mr-2" />
+            <Button variant="secondary" size="sm" onClick={() => setCurrentStep(2)} leftIcon={<ArrowLeft className="w-4 h-4" />}>
               Quay lại chỉnh sửa
-            </EduButton>
-            <EduButton
+            </Button>
+            <Button
               variant="primary"
+              size="sm"
               onClick={handleBatchSave}
               disabled={isProcessing}
+              leftIcon={<Save className="w-4 h-4" />}
             >
-              <Save className="w-4 h-4 mr-2" />
-              {isProcessing ? "Đang lưu..." : `Lưu ${extractedQuestions.length} câu hỏi`}
-            </EduButton>
+              {isProcessing ? "Đang lưu…" : `Lưu ${extractedQuestions.length} câu hỏi`}
+            </Button>
           </div>
-        </EduCard>
+        </GlassSurfaceCard>
       )}
     </div>
   );
