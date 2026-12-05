@@ -91,7 +91,7 @@ export const TopicSlotList: React.FC<TopicSlotListProps> = ({
       setNewDesc("");
       if (onTopicCreated) onTopicCreated(topic);
     } catch (err: any) {
-      showToast("error", "Không thể tạo đề tài: " + (err?.message || "Lỗi server"));
+      showToast("error", "Không thể tạo đề tài: " + (err?.message || "vui lòng thử lại sau."));
     } finally {
       setIsCreating(false);
     }

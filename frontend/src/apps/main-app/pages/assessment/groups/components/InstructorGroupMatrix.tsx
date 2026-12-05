@@ -81,7 +81,7 @@ export const InstructorGroupMatrix: React.FC<InstructorGroupMatrixProps> = ({
       setConfirmOpen(false);
       if (onRefresh) onRefresh();
     } catch (err: any) {
-      showToast("error", "Ghép nhóm tự động không thành công: " + (err?.message || "Lỗi server"));
+      showToast("error", "Ghép nhóm tự động không thành công: " + (err?.message || "vui lòng thử lại sau."));
     } finally {
       setIsAutoAssigning(false);
     }

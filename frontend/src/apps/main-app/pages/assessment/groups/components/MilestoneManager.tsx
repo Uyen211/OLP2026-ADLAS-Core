@@ -98,7 +98,7 @@ export const MilestoneManager: React.FC<MilestoneManagerProps> = ({
       resetForm();
       onRefresh();
     } catch (err: any) {
-      showToast("error", "Không thể lưu mốc tiến độ: " + (err?.message || "Lỗi server"));
+      showToast("error", "Không thể lưu mốc tiến độ: " + (err?.message || "vui lòng thử lại sau."));
     } finally {
       setLoading(false);
     }

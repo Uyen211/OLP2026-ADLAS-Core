@@ -70,7 +70,7 @@ export const RegistrationConfig: React.FC<RegistrationConfigProps> = ({
       setIsEditing(false);
       setTimeout(() => setSavedSuccess(false), 3000);
     } catch (err: any) {
-      showToast("error", "Lỗi lưu cấu hình: " + (err?.message || "Lỗi server"));
+      showToast("error", "Không thể lưu cấu hình: " + (err?.message || "vui lòng thử lại sau."));
     } finally {
       setSaving(false);
     }
