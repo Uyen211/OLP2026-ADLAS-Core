@@ -155,7 +155,7 @@ function MaterialViewerDialog({
                   textPreview={textPreview}
                   checkpoints={checkpoints}
                   currentPageIndex={currentPageIndex}
-                  lockedFromIndex={lockedFromIndex}
+                  lockedFromIndex={isStudent ? lockedFromIndex : null}
                   isCompleted={completedLocal}
                   onChangePageIndex={setCurrentPageIndex}
                   onCheckpointPassed={handleCheckpointPassed}
