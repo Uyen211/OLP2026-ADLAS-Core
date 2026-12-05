@@ -65,7 +65,7 @@ export const CourseContextSwitcher: React.FC = () => {
         <div
           role="menu"
           aria-label="Chuyển ngữ cảnh môn học"
-          className="animate-popover-in absolute right-0 top-full z-40 mt-2 w-80 overflow-hidden rounded-[18px] glass-surface-3 p-2"
+          className="animate-popover-in absolute right-0 top-full z-40 mt-2 w-80 overflow-hidden rounded-[18px] bg-white/95 backdrop-blur-xl border border-[rgba(15,23,42,0.1)] shadow-[0_20px_50px_-12px_rgba(15,23,42,0.2)] p-2"
         >
           <div className="px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-[#64748B] border-b border-[rgba(2,132,199,0.1)] mb-1">
             Chọn môn học để chuyển ngữ cảnh

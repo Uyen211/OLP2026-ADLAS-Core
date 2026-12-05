@@ -113,10 +113,10 @@ export const ProfileMenuButton: React.FC<ProfileMenuButtonProps> = ({
           <div
             role="menu"
             aria-label="Tài khoản cá nhân"
-            className="animate-popover-in w-[min(19rem,calc(100vw-2rem))] overflow-hidden rounded-[20px] glass-surface-3"
+            className="animate-popover-in w-[min(19rem,calc(100vw-2rem))] overflow-hidden rounded-[20px] bg-white/95 backdrop-blur-xl border border-[rgba(15,23,42,0.1)] shadow-[0_20px_50px_-12px_rgba(15,23,42,0.2)]"
           >
             {/* User Identity Header */}
-            <div className="px-4 py-4 border-b border-[rgba(2,132,199,0.12)] bg-white/55 space-y-2.5">
+            <div className="px-4 py-4 border-b border-[rgba(15,23,42,0.08)] bg-white space-y-2.5">
               <div className="flex items-center gap-3">
                 <div className="w-11 h-11 rounded-full bg-[#E0F2FE] border border-[#BAE6FD] text-[#0369A1] font-display text-sm font-bold flex items-center justify-center shrink-0">
                   {initials || <GraduationCap className="w-5 h-5" aria-hidden="true" />}
@@ -177,7 +177,7 @@ export const ProfileMenuButton: React.FC<ProfileMenuButtonProps> = ({
             </div>
 
             {/* Logout */}
-            <div className="p-2 border-t border-[rgba(2,132,199,0.1)] bg-white/40">
+            <div className="p-2 border-t border-[rgba(15,23,42,0.08)] bg-[#F8FAFC]/90">
               <button
                 type="button"
                 role="menuitem"

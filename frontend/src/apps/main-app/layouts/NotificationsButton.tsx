@@ -127,9 +127,9 @@ export const NotificationsButton: React.FC = () => {
           <div
             role="dialog"
             aria-label="Thông báo"
-            className="animate-popover-in w-[min(24rem,calc(100vw-2rem))] overflow-hidden rounded-[20px] glass-surface-3"
+            className="animate-popover-in w-[min(24rem,calc(100vw-2rem))] overflow-hidden rounded-[20px] bg-white/95 backdrop-blur-xl border border-[rgba(15,23,42,0.1)] shadow-[0_20px_50px_-12px_rgba(15,23,42,0.2)]"
           >
-            <div className="flex items-center justify-between border-b border-[rgba(2,132,199,0.12)] px-4 py-3.5 bg-white/55">
+            <div className="flex items-center justify-between border-b border-[rgba(15,23,42,0.08)] px-4 py-3.5 bg-white">
               <div className="flex items-center gap-2">
                 <h2 className="font-display text-sm font-bold text-[#0F172A]">Thông báo</h2>
                 {unreadCount > 0 && (
