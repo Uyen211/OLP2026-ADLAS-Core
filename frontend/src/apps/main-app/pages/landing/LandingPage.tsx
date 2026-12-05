@@ -282,7 +282,7 @@ export const LandingPage: React.FC = () => {
               if (authOpen) closeAuth();
               showStage(0);
             }}
-            aria-label="ADLAS"
+            aria-label="A!HOC"
           >
             <AdlasLogo size={36} darkText={false} />
           </button>
@@ -318,18 +318,6 @@ export const LandingPage: React.FC = () => {
           activeStage={stage}
           isAuthenticated={isAuthenticated}
           onOpenAuth={(m) => openAuthMode(m)}
-        />
-
-        <LandingAuthPortal
-          open={authOpen}
-          mode={authMode}
-          onModeChange={(m) => {
-            const qs = searchParams.toString();
-            navigate(qs ? `${MODE_TO_PATH[m]}?${qs}` : MODE_TO_PATH[m]);
-          }}
-          onClose={closeAuth}
-          redirectTarget={searchParams.get("redirect")}
-          resetToken={searchParams.get("token") ?? ""}
         />
 
         <div className="corner">
