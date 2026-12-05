@@ -12,7 +12,7 @@
 import React from "react";
 import { EduModal } from "./EduModal";
 import { EduButton } from "./EduButton";
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle, HelpCircle, XCircle } from "lucide-react";
 
 export interface EduConfirmDialogProps {
   isOpen: boolean;
@@ -44,10 +44,18 @@ export const EduConfirmDialog: React.FC<EduConfirmDialogProps> = ({
           className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
             variant === "danger"
               ? "bg-[#fef2f2] text-[#b91c1c] border border-[#b91c1c]/20"
-              : "bg-[#fffbeb] text-[#f58b05] border border-[#f58b05]/30"
+              : variant === "amber"
+              ? "bg-[#fffbeb] text-[#b47b1e] border border-[#b47b1e]/30"
+              : "bg-[#f0f9ff] text-[#0284c7] border border-[#0284c7]/25"
           }`}
         >
-          <AlertTriangle className="w-5 h-5" aria-hidden="true" />
+          {variant === "danger" ? (
+            <XCircle className="w-5 h-5" aria-hidden="true" />
+          ) : variant === "amber" ? (
+            <AlertTriangle className="w-5 h-5" aria-hidden="true" />
+          ) : (
+            <HelpCircle className="w-5 h-5" aria-hidden="true" />
+          )}
         </div>
         <div>
           <h3 className="text-base font-bold text-[#0f2236]">{title}</h3>
@@ -58,7 +66,7 @@ export const EduConfirmDialog: React.FC<EduConfirmDialogProps> = ({
       </div>
 
       <div className="flex justify-end gap-3 mt-6 pt-4 border-t border-[rgba(15,34,54,0.08)]">
-        <EduButton variant="secondary" onClick={onClose} disabled={isLoading}>
+        <EduButton variant="secondary" onClick={onClose} disabled={isLoading} autoFocus={variant === "danger"}>
           {cancelLabel}
         </EduButton>
         <EduButton

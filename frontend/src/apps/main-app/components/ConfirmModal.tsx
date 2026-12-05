@@ -10,7 +10,7 @@
 // This software is open-source under the MIT License for unrestricted educational reuse.
 
 import React from "react";
-import { AlertTriangle } from "lucide-react";
+import { HelpCircle, XCircle } from "lucide-react";
 import { MmButton } from "./MmButton";
 import { MmModal } from "./MmModal";
 
@@ -45,7 +45,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
       maxWidthClass="max-w-md"
       footer={
         <>
-          <MmButton variant="secondary" onClick={onCancel} disabled={loading}>
+          <MmButton variant="secondary" onClick={onCancel} disabled={loading} autoFocus={danger}>
             {cancelLabel}
           </MmButton>
           <MmButton
@@ -66,7 +66,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
               : "flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-mm-blue-light/50 text-mm-blue-deep"
           }
         >
-          <AlertTriangle className="h-5 w-5" />
+          {danger ? <XCircle className="h-5 w-5" aria-hidden="true" /> : <HelpCircle className="h-5 w-5" aria-hidden="true" />}
         </div>
         <p className="font-mm-ui text-sm leading-relaxed text-mm-text-secondary">
           {description}
