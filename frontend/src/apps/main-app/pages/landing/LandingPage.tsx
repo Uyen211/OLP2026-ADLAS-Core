@@ -15,11 +15,14 @@ import { Volume2, VolumeX } from "lucide-react";
 import { AdlasLogo } from "../../../../components/ui/AdlasLogo";
 import { useAuthStore } from "../../../../stores/authStore";
 import { type AuthPortalMode, LandingAuthPortal, resolveLandingPath } from "./LandingAuthPortal";
-import { LandingSkyCanvas } from "./LandingSkyCanvas";
 import { LandingStageHero } from "./LandingStageHero";
 import { LandingStageRolesAndMore } from "./LandingStageRolesAndMore";
 import { LandingStageWhyPipeline } from "./LandingStageWhyPipeline";
 import "./landing.css";
+
+const LandingSkyCanvas = React.lazy(() =>
+  import("./LandingSkyCanvas").then((m) => ({ default: m.LandingSkyCanvas }))
+);
 
 const NAV_LINKS = [
   { idx: 1, label: "Vì sao ADLAS" },
@@ -224,7 +227,19 @@ export const LandingPage: React.FC = () => {
 
   return (
     <div ref={rootRef} className="adlas-landing2">
-      <LandingSkyCanvas warped={authOpen} storyStage={stage} />
+      <React.Suspense
+        fallback={
+          <div
+            aria-hidden="true"
+            className="fixed inset-0 z-0 pointer-events-none"
+            style={{
+              background: "linear-gradient(180deg, #0847b8 0%, #1372dc 32%, #42a5ee 64%, #a6ddfa 100%)",
+            }}
+          />
+        }
+      >
+        <LandingSkyCanvas warped={authOpen} storyStage={stage} />
+      </React.Suspense>
 
       <div className={`ui ${uiOn ? "on" : ""} ${authOpen ? "auth-open" : ""}`}>
         <header>

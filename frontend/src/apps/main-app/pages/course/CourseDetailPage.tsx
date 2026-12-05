@@ -17,19 +17,44 @@ import type { AssignmentDetail } from "../../../../types/assessment";
 import { EmptyState, LoadingState } from "../../../../components/ui";
 import { ConfirmModal } from "../../components/ConfirmModal";
 import { CourseWorkspaceLayout } from "../../layouts/CourseWorkspaceLayout";
-import { AssignmentFormModal } from "../assessment/AssignmentFormModal";
-import { CreateQuizMatrixModal } from "../examination/CreateQuizMatrixModal";
-import { QuizAttemptReviewModal } from "../examination/QuizAttemptReviewModal";
-import { QuizSecuritySettingsModal } from "../examination/QuizSecuritySettingsModal";
-import { CloneTemplateModal } from "./CloneTemplateModal";
-import { CourseAnnouncementsTab } from "./components/CourseAnnouncementsTab";
 import { CourseDetailHeader } from "./components/CourseDetailHeader";
 import { STATUS_CONFIRM_COPY, useCourseDetailData } from "./hooks/useCourseDetailData";
-import { LoFormModal } from "./LoFormModal";
-import { StudentRosterPage } from "./StudentRosterPage";
-import { CourseAssessmentsView } from "./views/CourseAssessmentsView";
-import { CourseMaterialsView } from "./views/CourseMaterialsView";
 import { CourseOverviewView } from "./views/CourseOverviewView";
+
+const CourseMaterialsView = React.lazy(() =>
+  import("./views/CourseMaterialsView").then((m) => ({ default: m.CourseMaterialsView }))
+);
+const CourseAssessmentsView = React.lazy(() =>
+  import("./views/CourseAssessmentsView").then((m) => ({ default: m.CourseAssessmentsView }))
+);
+const CourseAnnouncementsTab = React.lazy(() =>
+  import("./components/CourseAnnouncementsTab").then((m) => ({ default: m.CourseAnnouncementsTab }))
+);
+const StudentRosterPage = React.lazy(() =>
+  import("./StudentRosterPage").then((m) => ({ default: m.StudentRosterPage }))
+);
+const CloneTemplateModal = React.lazy(() =>
+  import("./CloneTemplateModal").then((m) => ({ default: m.CloneTemplateModal }))
+);
+const LoFormModal = React.lazy(() =>
+  import("./LoFormModal").then((m) => ({ default: m.LoFormModal }))
+);
+const AssignmentFormModal = React.lazy(() =>
+  import("../assessment/AssignmentFormModal").then((m) => ({ default: m.AssignmentFormModal }))
+);
+const CreateQuizMatrixModal = React.lazy(() =>
+  import("../examination/CreateQuizMatrixModal").then((m) => ({ default: m.CreateQuizMatrixModal }))
+);
+const QuizSecuritySettingsModal = React.lazy(() =>
+  import("../examination/QuizSecuritySettingsModal").then((m) => ({
+    default: m.QuizSecuritySettingsModal,
+  }))
+);
+const QuizAttemptReviewModal = React.lazy(() =>
+  import("../examination/QuizAttemptReviewModal").then((m) => ({
+    default: m.QuizAttemptReviewModal,
+  }))
+);
 
 export const CourseDetailPage: React.FC = () => {
   const { courseId = "" } = useParams<{ courseId: string }>();
@@ -110,63 +135,117 @@ export const CourseDetailPage: React.FC = () => {
             />
           )}
 
-          {activeTab === "materials" && (
-            <CourseMaterialsView course={course} canEdit={canEdit} />
-          )}
+          {activeTab !== "overview" && (
+            <React.Suspense fallback={<LoadingState label="Đang tải phân khu…" rows={3} />}>
+              {activeTab === "materials" && (
+                <CourseMaterialsView course={course} canEdit={canEdit} />
+              )}
 
-          {activeTab === "assignments" && (
-            <CourseAssessmentsView
-              courseId={course.id}
-              assignments={assignments}
-              quizzes={quizzes}
-              hubFilter={hubFilter}
-              canEdit={canEdit}
-              isInstructor={isInstructor}
-              publishingAssignmentId={publishingAssignmentId}
-              onChangeFilter={setHubFilter}
-              onOpenCreateAssignment={() => {
-                setEditingAssignment(null);
-                setAssignmentModalOpen(true);
-              }}
-              onEditAssignment={(id) => void handleEditAssignment(id)}
-              onPublishAssignment={(id) => void handlePublishAssignment(id)}
-            />
-          )}
+              {activeTab === "assignments" && (
+                <CourseAssessmentsView
+                  courseId={course.id}
+                  assignments={assignments}
+                  quizzes={quizzes}
+                  hubFilter={hubFilter}
+                  canEdit={canEdit}
+                  isInstructor={isInstructor}
+                  publishingAssignmentId={publishingAssignmentId}
+                  onChangeFilter={setHubFilter}
+                  onOpenCreateAssignment={() => {
+                    setEditingAssignment(null);
+                    setAssignmentModalOpen(true);
+                  }}
+                  onEditAssignment={(id) => void handleEditAssignment(id)}
+                  onPublishAssignment={(id) => void handlePublishAssignment(id)}
+                />
+              )}
 
-          {activeTab === "announcements" && (
-            <CourseAnnouncementsTab courseId={course.id} isInstructor={isInstructor} />
-          )}
+              {activeTab === "announcements" && (
+                <CourseAnnouncementsTab courseId={course.id} isInstructor={isInstructor} />
+              )}
 
-          {activeTab === "roster" && (
-            <StudentRosterPage
-              courseIdProp={course.id}
-              courseProp={course}
-              embedded
-              onCourseUpdated={(updated) => setCourse(updated)}
-            />
+              {activeTab === "roster" && (
+                <StudentRosterPage
+                  courseIdProp={course.id}
+                  courseProp={course}
+                  embedded
+                  onCourseUpdated={(updated) => setCourse(updated)}
+                />
+              )}
+            </React.Suspense>
           )}
         </div>
       )}
 
       {course && (
         <>
-          <CloneTemplateModal
-            open={importTplOpen}
-            mode="import-into-course"
-            targetCourseId={course.id}
-            onClose={() => setImportTplOpen(false)}
-            onImportedSyllabus={() => void loadCourse()}
-          />
-          <LoFormModal
-            open={loModalOpen}
-            courseId={course.id}
-            editingLo={editingLo}
-            onClose={() => {
-              setLoModalOpen(false);
-              setEditingLo(null);
-            }}
-            onSaved={() => void loadCourse()}
-          />
+          <React.Suspense fallback={null}>
+            {importTplOpen && (
+              <CloneTemplateModal
+                open={importTplOpen}
+                mode="import-into-course"
+                targetCourseId={course.id}
+                onClose={() => setImportTplOpen(false)}
+                onImportedSyllabus={() => void loadCourse()}
+              />
+            )}
+            {loModalOpen && (
+              <LoFormModal
+                open={loModalOpen}
+                courseId={course.id}
+                editingLo={editingLo}
+                onClose={() => {
+                  setLoModalOpen(false);
+                  setEditingLo(null);
+                }}
+                onSaved={() => void loadCourse()}
+              />
+            )}
+            {assignmentModalOpen && (
+              <AssignmentFormModal
+                open={assignmentModalOpen}
+                courseId={course.id}
+                editingAssignment={editingAssignment}
+                onClose={() => {
+                  setAssignmentModalOpen(false);
+                  setEditingAssignment(null);
+                }}
+                onSaved={() => void loadCourse()}
+              />
+            )}
+            {quizModalOpen && (
+              <CreateQuizMatrixModal
+                open={quizModalOpen}
+                courseId={course.id}
+                banks={banks}
+                questions={questions}
+                learningObjectives={course.learning_objectives}
+                onClose={() => setQuizModalOpen(false)}
+                onCreated={() => {
+                  setQuizModalOpen(false);
+                  void loadCourse();
+                }}
+              />
+            )}
+            {securityQuiz && (
+              <QuizSecuritySettingsModal
+                open={Boolean(securityQuiz)}
+                quiz={securityQuiz}
+                onClose={() => setSecurityQuiz(null)}
+                onUpdated={() => {
+                  setSecurityQuiz(null);
+                  void loadCourse();
+                }}
+              />
+            )}
+            {reviewingQuiz && (
+              <QuizAttemptReviewModal
+                open={Boolean(reviewingQuiz)}
+                quiz={reviewingQuiz}
+                onClose={() => setReviewingQuiz(null)}
+              />
+            )}
+          </React.Suspense>
           <ConfirmModal
             open={Boolean(deletingLo)}
             title={`Xóa chuẩn đầu ra ${deletingLo?.code ?? ""}?`}
@@ -176,42 +255,6 @@ export const CourseDetailPage: React.FC = () => {
             loading={deletingLoLoading}
             onConfirm={handleDeleteLo}
             onCancel={() => setDeletingLo(null)}
-          />
-          <AssignmentFormModal
-            open={assignmentModalOpen}
-            courseId={course.id}
-            editingAssignment={editingAssignment}
-            onClose={() => {
-              setAssignmentModalOpen(false);
-              setEditingAssignment(null);
-            }}
-            onSaved={() => void loadCourse()}
-          />
-          <CreateQuizMatrixModal
-            open={quizModalOpen}
-            courseId={course.id}
-            banks={banks}
-            questions={questions}
-            learningObjectives={course.learning_objectives}
-            onClose={() => setQuizModalOpen(false)}
-            onCreated={() => {
-              setQuizModalOpen(false);
-              void loadCourse();
-            }}
-          />
-          <QuizSecuritySettingsModal
-            open={Boolean(securityQuiz)}
-            quiz={securityQuiz}
-            onClose={() => setSecurityQuiz(null)}
-            onUpdated={() => {
-              setSecurityQuiz(null);
-              void loadCourse();
-            }}
-          />
-          <QuizAttemptReviewModal
-            open={Boolean(reviewingQuiz)}
-            quiz={reviewingQuiz}
-            onClose={() => setReviewingQuiz(null)}
           />
           <ConfirmModal
             open={Boolean(pendingStatusTarget)}

@@ -34,7 +34,7 @@ export class KnowledgeSanctuary {
   private container: HTMLElement;
   private width = window.innerWidth;
   private height = window.innerHeight;
-  private pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+  private pixelRatio = Math.min(window.devicePixelRatio || 1, 1.5);
   private loopLength = 240;
   private loopW = (Math.PI * 2) / 240;
 
@@ -78,11 +78,27 @@ export class KnowledgeSanctuary {
     this.initPostProcessing();
     window.addEventListener("resize", this.onResize);
     window.addEventListener("pointermove", this.onPointerMove, { passive: true });
+    document.addEventListener("visibilitychange", this.onVisibilityChange);
     this.rafId = window.requestAnimationFrame(() => {
       onReady?.();
       this.animate();
     });
   }
+
+  private onVisibilityChange = () => {
+    if (this.disposed) return;
+    if (document.hidden) {
+      if (this.rafId) {
+        window.cancelAnimationFrame(this.rafId);
+        this.rafId = 0;
+      }
+      return;
+    }
+    this.clock.getDelta();
+    if (!this.rafId) {
+      this.rafId = window.requestAnimationFrame(this.animate);
+    }
+  };
 
   private getCenterX(z: number) {
     return Math.sin(z * this.loopW * 2) * 4.2 + Math.cos(z * this.loopW) * 2.4;
@@ -447,6 +463,7 @@ export class KnowledgeSanctuary {
     window.cancelAnimationFrame(this.rafId);
     window.removeEventListener("resize", this.onResize);
     window.removeEventListener("pointermove", this.onPointerMove);
+    document.removeEventListener("visibilitychange", this.onVisibilityChange);
     this.renderer.dispose();
     this.renderer.domElement.remove();
   }
