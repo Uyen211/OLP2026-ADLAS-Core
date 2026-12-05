@@ -48,12 +48,12 @@ export const SpeedGraderPage: React.FC = () => {
   const activeArtifact = sg.artifacts.find((item) => item.id === sg.selectedArtifact);
 
   return (
-    <main className="min-h-screen bg-[#F5FBFD] pb-8 text-[#0F2236]">
-      <header className="sticky top-0 z-20 border-b border-[rgba(15,34,54,0.12)] bg-white/95 px-4 py-3 backdrop-blur sm:px-6">
+    <main className="min-h-screen adlas-canvas-bg pb-8 text-[#0F172A]">
+      <header className="sticky top-0 z-20 border-b border-[rgba(2,132,199,0.14)] bg-white/86 px-4 py-3 backdrop-blur-xl sm:px-6">
         <div className="mx-auto flex max-w-[1800px] flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
-            <Link to={`/courses/${courseId}/assignments/${assignmentId}`} className="text-xs font-semibold text-[#2A6E94] hover:text-[#0F2236] hover:underline">← Quay lại bài tập</Link>
-            <h1 className="mt-1 truncate font-display text-lg font-bold text-[#0F2236]">SpeedGrader</h1>
+            <Link to={`/courses/${courseId}/assignments/${assignmentId}`} className="text-xs font-semibold text-[#0284C7] hover:text-[#0369A1] hover:underline">← Quay lại bài tập</Link>
+            <h1 className="mt-1 truncate font-display text-lg font-bold text-[#0F172A]">SpeedGrader</h1>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <label className="relative">
@@ -171,8 +171,8 @@ export const SpeedGraderPage: React.FC = () => {
         {!sg.detail ? (
           <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-14 text-center text-sm text-slate-600">{sg.submissions.length ? "Chọn một bài nộp để bắt đầu chấm." : "Chưa có bài nộp nào."}</div>
         ) : (
-          <div className={clsx("grid grid-cols-1 items-start gap-3 xl:grid-cols-2", leftCollapsed && !rightCollapsed && "xl:grid-cols-[52px_minmax(0,1fr)]", !leftCollapsed && rightCollapsed && "xl:grid-cols-[minmax(0,1fr)_52px]", leftCollapsed && rightCollapsed && "xl:grid-cols-[52px_52px]")}>
-            <section className={clsx("min-w-0 rounded-2xl border border-slate-200 bg-white p-4 xl:sticky xl:top-28 xl:max-h-[calc(100vh-9rem)] xl:overflow-y-auto", mobilePanel !== 1 && "hidden xl:block", leftCollapsed && "xl:p-2")}>
+          <div className={clsx("grid grid-cols-1 items-start gap-4", !leftCollapsed && !rightCollapsed && "xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]", leftCollapsed && !rightCollapsed && "xl:grid-cols-[52px_minmax(0,1fr)]", !leftCollapsed && rightCollapsed && "xl:grid-cols-[minmax(0,1fr)_52px]", leftCollapsed && rightCollapsed && "xl:grid-cols-[52px_52px]")}>
+            <section className={clsx("min-w-0 rounded-[20px] glass-solid-data p-4 xl:sticky xl:top-24 xl:max-h-[calc(100vh-7.5rem)] xl:overflow-y-auto scroll-contain", mobilePanel !== 1 && "hidden xl:block", leftCollapsed && "xl:p-2")}>
               {leftCollapsed ? (
                 <button type="button" onClick={() => setLeftCollapsed(false)} aria-label="Mở rộng cột bài nộp" title="Mở rộng cột bài nộp" className="hidden w-full justify-center rounded-lg p-2 text-slate-700 hover:bg-slate-100 xl:flex"><ChevronRight className="h-5 w-5" /></button>
               ) : showEntityPicker ? (
@@ -249,15 +249,15 @@ export const SpeedGraderPage: React.FC = () => {
               )}
             </section>
 
-            <section className={clsx("min-w-0 rounded-2xl border border-slate-200 bg-white p-4 xl:sticky xl:top-28 xl:max-h-[calc(100vh-9rem)] xl:overflow-y-auto", mobilePanel !== 2 && "hidden xl:block", rightCollapsed && "xl:p-2")}>
+            <section className={clsx("min-w-0 rounded-[20px] glass-solid-data p-4 xl:sticky xl:top-24 xl:max-h-[calc(100vh-7.5rem)] xl:overflow-y-auto scroll-contain", mobilePanel !== 2 && "hidden xl:block", rightCollapsed && "xl:p-2")}>
               {rightCollapsed ? (
                 <button type="button" onClick={() => setRightCollapsed(false)} aria-label="Mở rộng cột Viva và chấm điểm" title="Mở rộng cột Viva và chấm điểm" className="hidden w-full justify-center rounded-lg p-2 text-slate-700 hover:bg-slate-100 xl:flex"><ChevronLeft className="h-5 w-5" /></button>
               ) : (
                 <>
                   <div className="mb-3 flex items-center justify-between gap-3">
-                    <div className="inline-flex rounded-lg bg-slate-100 p-1" role="tablist" aria-label="Nội dung giảng viên">
-                      <button type="button" role="tab" aria-selected={rightTab === "VIVA"} onClick={() => setRightTab("VIVA")} className={clsx("rounded-md px-3 py-1.5 text-xs font-semibold", rightTab === "VIVA" ? "bg-white text-blue-800 shadow-sm" : "text-slate-600")}>Minh chứng &amp; Viva</button>
-                      <button type="button" role="tab" aria-selected={rightTab === "GRADE"} onClick={() => setRightTab("GRADE")} className={clsx("rounded-md px-3 py-1.5 text-xs font-semibold", rightTab === "GRADE" ? "bg-white text-blue-800 shadow-sm" : "text-slate-600")}>Chấm điểm</button>
+                    <div className="inline-flex rounded-[12px] bg-[#F1F5F9] p-1 border border-[rgba(15,23,42,0.06)]" role="tablist" aria-label="Nội dung giảng viên">
+                      <button type="button" role="tab" aria-selected={rightTab === "VIVA"} onClick={() => setRightTab("VIVA")} className={clsx("rounded-[9px] px-3 py-1.5 text-xs font-semibold transition-all", rightTab === "VIVA" ? "bg-white text-[#0284C7] shadow-xs" : "text-[#475569] hover:text-[#0F172A]")}>Minh chứng &amp; Viva</button>
+                      <button type="button" role="tab" aria-selected={rightTab === "GRADE"} onClick={() => setRightTab("GRADE")} className={clsx("rounded-[9px] px-3 py-1.5 text-xs font-semibold transition-all", rightTab === "GRADE" ? "bg-white text-[#0284C7] shadow-xs" : "text-[#475569] hover:text-[#0F172A]")}>Chấm điểm &amp; Rubric</button>
                     </div>
                     <button type="button" onClick={() => setRightCollapsed(true)} aria-label="Thu gọn cột Viva và chấm điểm" title="Thu gọn cột Viva và chấm điểm" className="hidden rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 xl:inline-flex"><PanelRightClose className="h-4 w-4" />Thu cột</button>
                   </div>

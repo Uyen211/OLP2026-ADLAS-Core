@@ -23,37 +23,37 @@ export const VivaCompletedView: React.FC<{
   onBack: () => void;
 }> = ({ fullName, sessionData, violationCount, onBack }) => (
   <div className="mx-auto max-w-2xl px-4 py-16 text-center">
-    <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full border border-[#a7f3d0] bg-[#ecfdf5] text-[#059669]">
+    <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full border border-[#A7F3D0] bg-[#ECFDF5] text-[#2E7D5B]">
       <Award className="h-8 w-8" />
     </div>
-    <h1 className="mt-5 font-mm-display text-2xl font-bold text-mm-dark">Hoàn Thành Phiên Vấn Đáp Viva!</h1>
-    <p className="mt-1 text-xs text-[#6b7280]">
+    <h1 className="mt-5 font-display text-2xl font-bold text-[#0F172A]">Hoàn thành phiên vấn đáp Viva</h1>
+    <p className="mt-1 text-xs text-[#64748B]">
       Biên bản câu trả lời của bạn đã được niêm phong kỹ thuật số và chuyển tới hội đồng chấm điểm.
     </p>
-    <div className="mt-8 rounded-2xl border border-[#e5e7eb] bg-white p-6 text-left shadow-xs">
-      <h3 className="border-b border-[#f3f4f6] pb-3 text-xs font-semibold uppercase tracking-wider text-mm-dark">
+    <div className="mt-8 rounded-[18px] border border-[rgba(15,23,42,0.08)] bg-white p-6 text-left shadow-sm">
+      <h3 className="border-b border-[rgba(15,23,42,0.06)] pb-3 text-xs font-bold uppercase tracking-wider text-[#0F172A]">
         Biên bản kết thúc phiên Viva Sandbox
       </h3>
       <dl className="mt-4 grid grid-cols-2 gap-4 text-xs">
         <div>
-          <dt className="text-[#6b7280]">Thí sinh thực hiện:</dt>
-          <dd className="mt-0.5 font-bold text-mm-dark">{fullName || "Thí sinh"}</dd>
+          <dt className="text-[#64748B]">Thí sinh thực hiện:</dt>
+          <dd className="mt-0.5 font-bold text-[#0F172A]">{fullName || "Thí sinh"}</dd>
         </div>
         <div>
-          <dt className="text-[#6b7280]">Số câu hỏi đã hoàn tất:</dt>
-          <dd className="mt-0.5 font-mono font-bold text-[#059669]">
+          <dt className="text-[#64748B]">Số câu hỏi đã hoàn tất:</dt>
+          <dd className="mt-0.5 font-mono font-bold text-[#2E7D5B] tabular-nums">
             {sessionData?.total_questions || 3} / {sessionData?.total_questions || 3} câu
           </dd>
         </div>
         <div>
-          <dt className="text-[#6b7280]">Tổng số sự kiện giám sát:</dt>
-          <dd className={clsx("mt-0.5 font-mono font-bold", violationCount > 0 ? "text-amber-700" : "text-[#059669]")}>
+          <dt className="text-[#64748B]">Tổng số sự kiện giám sát:</dt>
+          <dd className={clsx("mt-0.5 font-mono font-bold tabular-nums", violationCount > 0 ? "text-[#B47B1E]" : "text-[#2E7D5B]")}>
             {violationCount} lần ghi nhận
           </dd>
         </div>
         <div>
-          <dt className="text-[#6b7280]">Trạng thái phiên:</dt>
-          <dd className="mt-0.5 font-mono font-bold text-mm-blue-primary">SEALED (Đã niêm phong)</dd>
+          <dt className="text-[#64748B]">Trạng thái phiên:</dt>
+          <dd className="mt-0.5 font-mono font-bold text-[#0284C7]">SEALED (Đã niêm phong)</dd>
         </div>
       </dl>
     </div>
