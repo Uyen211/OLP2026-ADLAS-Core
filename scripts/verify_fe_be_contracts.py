@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Iterable
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-BACKEND_DIR = REPO_ROOT / "backend"
+BACKEND_DIR = REPO_ROOT / "backend" if (REPO_ROOT / "backend").is_dir() else REPO_ROOT
 FRONTEND_SRC = REPO_ROOT / "frontend" / "src"
 API_PREFIX = "/api/v1"
 

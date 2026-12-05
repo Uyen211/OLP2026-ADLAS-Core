@@ -119,7 +119,8 @@ async def test_qr_checkin_is_idempotent_and_teacher_edits_are_audited(attendance
     assert grade_row.rubric_scores["sessions"][0]["status"]=="LATE"
     final_grade=await db.execute(text("SELECT category_scores,total_score_10 FROM gradebook.course_final_grades WHERE course_id=:c AND user_id=:s"),{"c":course,"s":student})
     final_row=final_grade.first()
-    assert final_row is not None and final_row.category_scores["attendance"]=="10.0" and final_row.total_score_10==10
+    from decimal import Decimal
+    assert final_row is not None and Decimal(str(final_row.category_scores["attendance"])) == Decimal("10.00") and final_row.total_score_10==10
     exported=await client.get(f"/api/v1/attendance/courses/{course}/export.xlsx")
     assert exported.status_code==200 and exported.headers["content-type"].startswith("application/vnd.openxmlformats-officedocument")
     workbook=load_workbook(BytesIO(exported.content),read_only=True,data_only=False)

@@ -35,6 +35,8 @@ async def test_tutor_index_source_revocation_and_exam_grace(socratic_api, monkey
     monkeypatch.setattr(tutor_index_cli, "AsyncSessionLocal", sessions)
     monkeypatch.setenv("UPLOAD_DIR", str(tmp_path))
     monkeypatch.delenv("TUTOR_EXTERNAL_AI", raising=False)
+    monkeypatch.delenv("TUTOR_DEMO_QUESTIONS", raising=False)
+    monkeypatch.delenv("TUTOR_DEMO_SOURCES", raising=False)
     chapter = tmp_path / "chapter.md"
     chapter.write_text(chapter.read_text(encoding="utf8") + "\n# Mục sau\nTừ khóa zingzang chỉ ở mục sau.", encoding="utf8")
     async with sessions.begin() as db:

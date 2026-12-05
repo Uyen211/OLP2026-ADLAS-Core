@@ -288,13 +288,14 @@ Apply database migrations and load demo data (for Docker deployment, run inside 
 ```bash
 # Using Docker (recommended):
 docker compose exec backend python infra/database/migrations/runner.py auto-upgrade
-docker compose exec backend python scripts/seed_clean_demo.py
+docker compose exec backend python scripts/seed_demo.py
 
 # Or using local Python environment:
 python infra/database/migrations/runner.py --database-url "$DATABASE_URL" auto-upgrade
-python scripts/seed_data.py --profile demo
-python scripts/seed_data.py --profile verify
+python scripts/seed_demo.py
 ```
+
+> Append `--profile p0` to seed only the lightweight `IT301` vertical slice.
 
 Run automated verification suites:
 
@@ -303,6 +304,24 @@ python scripts/verify_copyright_headers.py
 pytest tests/unit/
 pnpm --dir frontend test
 ```
+
+---
+
+### 5. Demo Accounts
+
+All seeded demo accounts share the password **`OlpDemo2026!`** (courses: `IT301`, `IT201`, `IT401`):
+
+| Role | Email | Persona / Demo Scenario |
+|---|---|---|
+| **Admin** | `olp.admin@example.com` | System Administrator (`ADMIN` role, monitoring & storage) |
+| **Lecturer** | `olp.gv01@example.com` | Instructor for all 3 courses (`IT301`, `IT201`, `IT401`) |
+| **Student (A)** | `olp.sv01@example.com` .. `olp.sv05@example.com` | High Performer (`GRADED`, `MASTERED`) |
+| **Student (B)** | `olp.sv06@example.com` .. `olp.sv10@example.com` | AI-Assisted Competent (`VIVA_COMPLETED`, ready for SpeedGrader) |
+| **Student (C)** | `olp.sv11@example.com` .. `olp.sv14@example.com` | Evidence Discrepancy (`VIVA_COMPLETED`, flagged for review) |
+| **Student (D)** | `olp.sv15@example.com` .. `olp.sv19@example.com` | Improving Learner (3-turn Socratic Tutor history) |
+| **Student (E)** | `olp.sv20@example.com` .. `olp.sv24@example.com` | Struggling Learner (triggers `BLIND_SPOT` on Heatmap) |
+| **Student (F)** | `olp.sv25@example.com` .. `olp.sv27@example.com` | At-Risk / Inactive (`ABSENT_UNEXCUSED`, missing work, notifications) |
+| **Student (G)** | `olp.sv28@example.com` .. `olp.sv30@example.com` | Collaborative (`IT401` Group 3, Peer Review & Member Viva) |
 
 ---
 
