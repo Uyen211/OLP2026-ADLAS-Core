@@ -1,4 +1,4 @@
-﻿// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -11,8 +11,9 @@
 
 import React, { useState } from "react";
 import { Download } from "lucide-react";
-import { EduButton } from "../../../../../design-system";
+import { Button } from "../../../../../components/ui";
 import { courseService } from "../../../../../services/courseService";
+import { showToast } from "../../../components/Toast";
 
 export interface RosterExportButtonProps {
   courseId: string;
@@ -31,23 +32,23 @@ export const RosterExportButton: React.FC<RosterExportButtonProps> = ({
     setIsExporting(true);
     try {
       await courseService.exportRosterXlsx(courseId, `danh-sach-lop-${courseCode}.xlsx`);
-    } catch (err: any) {
-      alert("Xuất danh sách sinh viên không thành công. Vui lòng kiểm tra quyền giảng viên.");
+    } catch {
+      showToast("error", "Xuất danh sách sinh viên không thành công. Vui lòng kiểm tra quyền giảng viên.");
     } finally {
       setIsExporting(false);
     }
   };
 
   return (
-    <EduButton
+    <Button
       variant="secondary"
       size="sm"
       onClick={handleExport}
-      isLoading={isExporting}
-      leftIcon={<Download className="w-4 h-4" aria-hidden="true" />}
+      loading={isExporting}
+      leftIcon={<Download className="w-4 h-4 text-[#0284C7]" aria-hidden="true" />}
       className={className}
     >
       Xuất Excel (.xlsx)
-    </EduButton>
+    </Button>
   );
 };

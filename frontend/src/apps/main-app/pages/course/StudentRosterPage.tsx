@@ -13,7 +13,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { AlertTriangle, Users } from "lucide-react";
 import { FrostedPageHeader } from "../../../../components/layouts";
-import { Badge } from "../../../../components/ui";
+import { Badge, ConfirmDialog } from "../../../../components/ui";
 import { courseService } from "../../../../services/courseService";
 import { ApiError } from "../../../../services/httpClient";
 import { useAuthStore } from "../../../../stores/authStore";
@@ -21,7 +21,6 @@ import type {
   CourseDetail,
   RosterItemResponse,
 } from "../../../../types/course";
-import { ConfirmModal } from "../../components/ConfirmModal";
 import { showToast } from "../../components/Toast";
 import { CourseWorkspaceLayout } from "../../layouts/CourseWorkspaceLayout";
 import { AddStudentModal } from "./AddStudentModal";
@@ -253,25 +252,25 @@ export const StudentRosterPage: React.FC<StudentRosterPageProps> = ({
           void loadRoster();
         }}
       />
-      <ConfirmModal
-        open={confirmRegenerate}
+      <ConfirmDialog
+        isOpen={confirmRegenerate}
         title="Cấp mã vào lớp mới?"
         description="Mã vào lớp cũ sẽ lập tức hết hiệu lực. Sinh viên chưa ghi danh sẽ cần sử dụng mã mới để tham gia lớp."
         confirmLabel="Cấp mã mới"
-        danger={false}
+        variant="primary"
         loading={regenerating}
         onConfirm={handleRegenerateCode}
-        onCancel={() => setConfirmRegenerate(false)}
+        onClose={() => setConfirmRegenerate(false)}
       />
-      <ConfirmModal
-        open={Boolean(removingStudent)}
+      <ConfirmDialog
+        isOpen={Boolean(removingStudent)}
         title="Xóa sinh viên khỏi lớp học?"
         description={`Bạn có chắc muốn xóa sinh viên ${removingStudent?.full_name ?? ""} khỏi danh sách lớp? Lịch sử học tập sẽ được giữ lại và có thể thêm lại sau.`}
         confirmLabel="Xóa khỏi lớp"
-        danger
+        variant="danger"
         loading={removingLoading}
         onConfirm={handleRemoveStudent}
-        onCancel={() => setRemovingStudent(null)}
+        onClose={() => setRemovingStudent(null)}
       />
     </div>
   );

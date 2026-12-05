@@ -14,9 +14,7 @@ import { AlertCircle, UserPlus } from "lucide-react";
 import { courseService } from "../../../../services/courseService";
 import { ApiError } from "../../../../services/httpClient";
 import type { RosterItemResponse } from "../../../../types/course";
-import { FormField, mmInputClass } from "../../components/FormField";
-import { MmButton } from "../../components/MmButton";
-import { MmModal } from "../../components/MmModal";
+import { Button, Input, Modal } from "../../../../components/ui";
 import { showToast } from "../../components/Toast";
 
 export interface AddStudentModalProps {
@@ -82,68 +80,69 @@ export const AddStudentModal: React.FC<AddStudentModalProps> = ({
   };
 
   return (
-    <MmModal
-      open={open}
+    <Modal
+      isOpen={open}
       title="Thêm sinh viên vào lớp"
-      subtitle="Hệ thống sẽ tự động tạo tài khoản nếu sinh viên chưa có trong ADLAS"
+      subtitle="Hệ thống sẽ tự động tạo tài khoản nếu sinh viên chưa có trong ADLAS."
       onClose={handleClose}
-      maxWidthClass="max-w-md"
+      maxWidth="md"
       footer={
         <>
-          <MmButton variant="secondary" onClick={handleClose} disabled={loading}>
+          <Button variant="secondary" onClick={handleClose} disabled={loading}>
             Hủy bỏ
-          </MmButton>
-          <MmButton type="submit" form="add-student-form" variant="brand" loading={loading}>
-            <UserPlus className="h-4 w-4" />
-            <span>Thêm sinh viên</span>
-          </MmButton>
+          </Button>
+          <Button
+            type="submit"
+            form="add-student-form"
+            variant="primary"
+            loading={loading}
+            leftIcon={<UserPlus className="h-4 w-4" />}
+          >
+            Thêm sinh viên
+          </Button>
         </>
       }
     >
       {error && (
         <div
           role="alert"
-          className="mb-4 flex items-start gap-2 rounded-mm-panel border border-mm-danger/30 bg-mm-danger-bg px-3.5 py-2.5 text-mm-danger"
+          className="mb-4 flex items-start gap-2 rounded-[12px] border border-[#FECDD3] bg-[#FFF1F2]/90 px-3.5 py-2.5 text-[#9F1239]"
         >
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-          <span className="font-mm-ui text-sm">{error}</span>
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#C83246]" />
+          <span className="text-sm">{error}</span>
         </div>
       )}
 
       <form id="add-student-form" onSubmit={handleSubmit} noValidate className="space-y-4">
-        <FormField label="Mã số sinh viên (MSSV)" htmlFor="student-code" required>
-          <input
-            id="student-code"
-            type="text"
-            value={userCode}
-            onChange={(e) => setUserCode(e.target.value)}
-            placeholder="vd: 20260001"
-            className={mmInputClass(false)}
-          />
-        </FormField>
+        <Input
+          id="student-code"
+          label="Mã số sinh viên (MSSV)"
+          required
+          value={userCode}
+          onChange={(e) => setUserCode(e.target.value)}
+          placeholder="Ví dụ: 20260001"
+          className="font-mono"
+        />
 
-        <FormField label="Họ và tên" htmlFor="student-name" required>
-          <input
-            id="student-name"
-            type="text"
-            value={fullName}
-            onChange={(e) => setFullName(e.target.value)}
-            placeholder="vd: Nguyễn Văn An"
-            className={mmInputClass(false)}
-          />
-        </FormField>
+        <Input
+          id="student-name"
+          label="Họ và tên"
+          required
+          value={fullName}
+          onChange={(e) => setFullName(e.target.value)}
+          placeholder="Ví dụ: Nguyễn Văn An"
+        />
 
-        <FormField label="Email" htmlFor="student-email" required>
-          <input
-            id="student-email"
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="vd: an.nv@adlas.edu.vn"
-            className={mmInputClass(false)}
-          />
-        </FormField>
+        <Input
+          id="student-email"
+          type="email"
+          label="Email"
+          required
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          placeholder="Ví dụ: an.nv@adlas.edu.vn"
+        />
       </form>
-    </MmModal>
+    </Modal>
   );
 };
