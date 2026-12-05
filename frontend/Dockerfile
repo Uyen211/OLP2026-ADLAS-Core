@@ -27,11 +27,17 @@ FROM nginx:alpine
 
 COPY --from=builder /app/dist /usr/share/nginx/html
 
-# Custom nginx config to support React SPA client-side routing and API proxy
+# Custom nginx config to support React SPA client-side routing, gzip compression, asset caching, and API proxy
 RUN echo 'server { \
     listen 80; \
     server_name localhost; \
     client_max_body_size 50M; \
+    gzip on; \
+    gzip_vary on; \
+    gzip_proxied any; \
+    gzip_comp_level 6; \
+    gzip_min_length 1024; \
+    gzip_types text/plain text/css text/javascript application/javascript application/json application/xml image/svg+xml font/woff font/woff2; \
     location /api/ { \
         proxy_pass http://kong:8000; \
         proxy_http_version 1.1; \
@@ -41,9 +47,16 @@ RUN echo 'server { \
         proxy_set_header X-Forwarded-Proto $scheme; \
         proxy_read_timeout 120s; \
     } \
+    location /assets/ { \
+        root /usr/share/nginx/html; \
+        expires 1y; \
+        add_header Cache-Control "public, immutable"; \
+        try_files $uri =404; \
+    } \
     location / { \
         root /usr/share/nginx/html; \
         index index.html index.htm; \
+        add_header Cache-Control "no-cache"; \
         try_files $uri $uri/ /index.html; \
     } \
     error_page 500 502 503 504 /50x.html; \
