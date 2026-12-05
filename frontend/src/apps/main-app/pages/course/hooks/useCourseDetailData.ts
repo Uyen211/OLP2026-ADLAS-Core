@@ -53,10 +53,11 @@ export function useCourseDetailData(courseId: string) {
   const me = useAuthStore((s) => s.me);
   const setActiveCourse = useCourseContextStore((s) => s.setActiveCourse);
 
-  const cachedCourse = courseDetailCache.get(courseId) ?? null;
+  const cacheKey = `${me?.id || "anon"}:${courseId}`;
+  const cachedCourse = courseDetailCache.get(cacheKey) ?? null;
   const [course, setCourse] = useState<CourseDetail | null>(cachedCourse);
   const [assignments, setAssignments] = useState<AssignmentSummaryItem[]>(
-    () => assignmentsCache.get(courseId) ?? []
+    () => assignmentsCache.get(cacheKey) ?? []
   );
   const [quizzes, setQuizzes] = useState<QuizSummaryResponse[]>(
     () => quizzesCache.get(courseId) ?? []
@@ -102,10 +103,10 @@ export function useCourseDetailData(courseId: string) {
 
   const loadCourse = useCallback(async () => {
     if (!courseId) return;
-    if (!courseDetailCache.has(courseId)) setLoading(true);
+    if (!courseDetailCache.has(cacheKey)) setLoading(true);
     try {
       const detail = await courseService.getCourseDetail(courseId);
-      courseDetailCache.set(courseId, detail);
+      courseDetailCache.set(cacheKey, detail);
       setCourse(detail);
       setName(detail.name);
       setCredits(detail.credits);
@@ -114,14 +115,14 @@ export function useCourseDetailData(courseId: string) {
       assessmentService
         .listCourseAssignments(courseId)
         .then((list) => {
-          assignmentsCache.set(courseId, list);
+          assignmentsCache.set(cacheKey, list);
           setAssignments(list);
         })
         .catch(() => setAssignments([]));
       examinationService
         .listQuizzes(courseId)
         .then((list) => {
-          quizzesCache.set(courseId, list);
+          quizzesCache.set(cacheKey, list);
           setQuizzes(list);
         })
         .catch(() => setQuizzes([]));
@@ -139,7 +140,7 @@ export function useCourseDetailData(courseId: string) {
     } finally {
       setLoading(false);
     }
-  }, [courseId, setActiveCourse, me?.system_role]);
+  }, [courseId, cacheKey, setActiveCourse, me?.system_role]);
 
   useEffect(() => {
     void loadCourse();
