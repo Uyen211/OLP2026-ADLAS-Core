@@ -10,6 +10,7 @@
 // This software is open-source under the MIT License for unrestricted educational reuse.
 
 import React, { useState } from "react";
+import { Link } from "react-router-dom";
 import { Plus, Trash2, Calendar, Award, ChevronDown, ChevronRight, Edit3 } from "lucide-react";
 import type { MilestoneResponse, MilestoneCreateRequest, Submission } from "../../../../../../types/assessment";
 import { assessmentService } from "../../../../../../services/assessmentService";
@@ -270,12 +271,16 @@ export const MilestoneManager: React.FC<MilestoneManagerProps> = ({
                   </div>
 
                   <div className="flex items-center gap-2">
-                    <span className={`rounded-md px-2.5 py-1 text-[11px] font-semibold ${latestSub ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>
-                      {latestSub ? `Đã nộp (v${latestSub.version})` : "Chưa nộp"}
-                    </span>
-                    <span className={`rounded-md px-2.5 py-1 text-[11px] font-semibold ${hasScore ? "bg-blue-50 text-blue-800" : "bg-slate-100 text-slate-600"}`}>
-                      {hasScore ? `Điểm: ${gradedSub!.teacher_score} / ${maxPoints}` : "Không có điểm"}
-                    </span>
+                    {!canEdit && (
+                      <>
+                        <span className={`rounded-md px-2.5 py-1 text-[11px] font-semibold ${latestSub ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>
+                          {latestSub ? `Đã nộp (v${latestSub.version})` : "Chưa nộp"}
+                        </span>
+                        <span className={`rounded-md px-2.5 py-1 text-[11px] font-semibold ${hasScore ? "bg-blue-50 text-blue-800" : "bg-slate-100 text-slate-600"}`}>
+                          {hasScore ? `Điểm: ${gradedSub!.teacher_score} / ${maxPoints}` : "Không có điểm"}
+                        </span>
+                      </>
+                    )}
 
                     {canEdit && (
                       <div className="flex items-center gap-1 ml-1">
@@ -304,7 +309,7 @@ export const MilestoneManager: React.FC<MilestoneManagerProps> = ({
                   </div>
                 </div>
 
-                {isExpanded && (
+                {isExpanded && !canEdit && (
                   <MilestoneSubmissionDetails
                     courseId={courseId}
                     assignmentId={assignmentId}
@@ -312,6 +317,21 @@ export const MilestoneManager: React.FC<MilestoneManagerProps> = ({
                     submissions={msSubs}
                     maxPoints={maxPoints}
                   />
+                )}
+                {isExpanded && canEdit && (
+                  <div className="mt-3 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="text-slate-600">
+                      {ms.note ? `Chỉ dẫn: ${ms.note}` : "Chưa có chỉ dẫn thêm cho mốc này."}
+                    </span>
+                    {courseId && assignmentId && (
+                      <Link
+                        to={`/courses/${courseId}/assignments/${assignmentId}/speedgrader?milestoneId=${ms.id}`}
+                        className="font-semibold text-[#0284C7] hover:underline"
+                      >
+                        Mở SpeedGrader cho mốc này →
+                      </Link>
+                    )}
+                  </div>
                 )}
               </div>
             );

@@ -44,14 +44,14 @@ export function useVivaSession(submissionId?: string) {
     return trimmed ? trimmed.split(/\s+/).length : 0;
   }, [answerText]);
 
-  const initSession = useCallback(async () => {
+  const initSession = useCallback(async (shouldStart = false) => {
     if (!submissionId) return;
     try {
       setLoading(true);
       setPreparingSession(false);
       setSessionError(null);
       const state = await assessmentService.getVivaState(submissionId).catch(() => null);
-      if (state?.status === "PREPARING") {
+      if (state?.status === "PREPARING" || state?.status === "GENERATING") {
         preparingStartedAt.current ??= Date.now();
         if (Date.now() - preparingStartedAt.current >= 120_000) {
           setSessionError("Hệ thống chưa chuẩn bị xong bộ câu hỏi sau 2 phút. Bạn có thể thử tải lại hoặc quay về bài nộp.");
@@ -61,7 +61,7 @@ export function useVivaSession(submissionId?: string) {
         setPreparingSession(true);
         return;
       }
-      if (state?.status === "COMPLETED" || state?.status === "TIMEOUT" || state?.status === "EXPIRED") {
+      if (state?.status === "COMPLETED" || state?.status === "TIMEOUT") {
         setIsCompleted(true);
         setShowBriefingModal(false);
         return;
@@ -72,6 +72,9 @@ export function useVivaSession(submissionId?: string) {
       }
       if (state?.status === "HUMAN_REVIEW") {
         setSessionError("Bài nộp đã được chuyển sang chế độ chờ giảng viên chấm thủ công.");
+        return;
+      }
+      if (!shouldStart && !briefingAccepted) {
         return;
       }
       const data = await assessmentService.startVivaSession(submissionId);
@@ -119,17 +122,38 @@ export function useVivaSession(submissionId?: string) {
     } finally {
       setLoading(false);
     }
-  }, [submissionId]);
+  }, [submissionId, briefingAccepted]);
 
   useEffect(() => {
-    void initSession();
-  }, [initSession]);
+    void initSession(briefingAccepted);
+  }, [initSession, briefingAccepted]);
 
   useEffect(() => {
     if (!preparingSession) return;
-    const retryTimer = window.setTimeout(() => void initSession(), 4000);
+    const retryTimer = window.setTimeout(() => void initSession(briefingAccepted), 4000);
     return () => window.clearTimeout(retryTimer);
-  }, [preparingSession, initSession]);
+  }, [preparingSession, initSession, briefingAccepted]);
+
+  useEffect(() => {
+    if (!submissionId || !briefingAccepted || isCompleted) return;
+    const onPageHide = () => {
+      const token = localStorage.getItem("adlas_access_token") || localStorage.getItem("access_token");
+      if (token) {
+        void fetch(`/api/v1/assessments/submissions/${submissionId}/viva/abandon`, {
+          method: "POST",
+          keepalive: true,
+          headers: { Authorization: `Bearer ${token}` },
+        }).catch(() => {});
+      }
+    };
+    window.addEventListener("pagehide", onPageHide);
+    return () => {
+      window.removeEventListener("pagehide", onPageHide);
+      if (!isCompleted) {
+        void assessmentService.abandonVivaSession(submissionId).catch(() => {});
+      }
+    };
+  }, [submissionId, briefingAccepted, isCompleted]);
 
   const handleTimeExpire = useCallback(async () => {
     if (!submissionId) return;

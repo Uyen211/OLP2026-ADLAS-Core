@@ -342,18 +342,20 @@ export const GroupFormationPanel: React.FC<GroupFormationPanelProps> = ({
                       </div>
                     )}
                   </div>
-                  <button
-                    type="button"
-                    disabled={grp.is_finalized || joiningGroupId === grp.id}
-                    onClick={() => handleDirectJoin(grp.id)}
-                    className="btn-tactile btn-amber-solar w-full rounded-xl py-2 text-xs font-black disabled:opacity-50"
-                  >
-                    {joiningGroupId === grp.id
-                      ? "Đang gửi yêu cầu..."
-                      : grp.is_finalized
-                      ? "Nhóm đã chốt"
-                      : "Xin gia nhập nhóm"}
-                  </button>
+                  {groupFormationMode !== "INSTRUCTOR_ASSIGN" && (
+                    <button
+                      type="button"
+                      disabled={grp.is_finalized || joiningGroupId === grp.id}
+                      onClick={() => handleDirectJoin(grp.id)}
+                      className="btn-tactile btn-amber-solar w-full rounded-xl py-2 text-xs font-black disabled:opacity-50"
+                    >
+                      {joiningGroupId === grp.id
+                        ? "Đang gửi yêu cầu..."
+                        : grp.is_finalized
+                        ? "Nhóm đã chốt"
+                        : "Xin gia nhập nhóm"}
+                    </button>
+                  )}
                 </div>
               );
             })}

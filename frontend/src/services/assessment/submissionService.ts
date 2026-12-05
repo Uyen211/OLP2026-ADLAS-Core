@@ -69,6 +69,13 @@ export const assessmentSubmissionService = {
     });
   },
 
+  abandonVivaSession(submissionId: string): Promise<{ reset: boolean; status: string | null }> {
+    return httpRequest<{ reset: boolean; status: string | null }>(
+      `/assessments/submissions/${submissionId}/viva/abandon`,
+      { method: "POST" },
+    );
+  },
+
   /**
    * Gửi câu trả lời cho câu hỏi Viva hiện tại
    */

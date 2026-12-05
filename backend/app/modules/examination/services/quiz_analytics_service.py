@@ -18,9 +18,12 @@ import uuid
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.course.models import CourseEnrollment
+from app.modules.course.models import CourseEnrollment, LearningObjective
 from app.modules.examination.exceptions import ExaminationNotFoundException
-from app.modules.examination.models import QuizAttemptQuestion, QuizSubmission
+from app.modules.examination.models import (
+    QuizAttemptQuestion, QuizRegrade, QuizSubmission,
+)
+from app.modules.system.models import User
 from app.modules.examination.schemas.quiz import (
     QuizAnalyticsResponse,
     QuizQuestionStatItem,
@@ -64,23 +67,27 @@ async def compute_quiz_analytics(
 
     await assert_instructor_fn(quiz.course_id, actor)
 
-    enrolled_count = int(
-        (
-            await db.scalar(
-                select(func.count(CourseEnrollment.id)).where(
-                    CourseEnrollment.course_id == quiz.course_id,
-                    CourseEnrollment.contextual_role == "STUDENT",
-                    CourseEnrollment.enrollment_status == "ACTIVE",
-                )
+    enrolled_rows = (
+        await db.execute(
+            select(CourseEnrollment.user_id, User.full_name, User.email, User.user_code)
+            .join(User, User.id == CourseEnrollment.user_id)
+            .where(
+                CourseEnrollment.course_id == quiz.course_id,
+                CourseEnrollment.contextual_role == "STUDENT",
+                CourseEnrollment.enrollment_status == "ACTIVE",
             )
+            .order_by(User.full_name.asc())
         )
-        or 0
-    )
+    ).all()
+    enrolled_count = len(enrolled_rows)
 
     submissions = list(await repo.list_submitted_submissions_by_quiz(quiz.id))
     best_by_student: Dict[uuid.UUID, Decimal] = {}
     answers_by_sub: Dict[uuid.UUID, dict] = {}
+    flagged_count = 0
     for sub in submissions:
+        if bool(getattr(sub, "is_flagged", False)):
+            flagged_count += 1
         answers_by_sub[sub.id] = dict(sub.student_answers or {})
         raw = sub.final_score if sub.final_score is not None else sub.auto_score
         if raw is None:
@@ -90,8 +97,13 @@ async def compute_quiz_analytics(
         if prev is None or score > prev:
             best_by_student[sub.user_id] = score
 
-    attempted_students = len({sub.user_id for sub in submissions})
-    not_attempted_students = max(0, enrolled_count - attempted_students)
+    attempted_ids = {sub.user_id for sub in submissions}
+    attempted_students = len(attempted_ids)
+    not_attempted_list = [
+        {"user_id": str(r.user_id), "full_name": r.full_name, "email": r.email, "user_code": r.user_code or ""}
+        for r in enrolled_rows if r.user_id not in attempted_ids
+    ]
+    not_attempted_students = len(not_attempted_list)
 
     scores = list(best_by_student.values())
     avg_score = round(float(sum(scores) / len(scores)), 2) if scores else None
@@ -156,6 +168,38 @@ async def compute_quiz_analytics(
                 )
             )
 
+    lo_breakdown: List[Dict[str, object]] = []
+    if submission_ids and q_rows:
+        lo_ids = list({q.lo_id for q in q_rows if getattr(q, "lo_id", None) is not None})
+        lo_map: Dict[uuid.UUID, tuple[str, str]] = {}
+        if lo_ids:
+            lo_rows = (await db.execute(
+                select(LearningObjective.id, LearningObjective.code, LearningObjective.bloom_level)
+                .where(LearningObjective.id.in_(lo_ids))
+            )).all()
+            for row in lo_rows:
+                lo_map[row.id] = (row.code, row.bloom_level or "")
+        lo_stats: Dict[tuple[str, str], Dict[str, int]] = {}
+        for q in q_rows:
+            lo_id = getattr(q, "lo_id", None)
+            if not lo_id or lo_id not in lo_map:
+                continue
+            key = lo_map[lo_id]
+            entry = lo_stats.setdefault(key, {"total": 0, "correct": 0})
+            entry["total"] += 1
+            sub_ans = answers_by_sub.get(q.submission_id, {})
+            raw_ans = sub_ans.get(str(q.id)) if str(q.id) in sub_ans else sub_ans.get(str(q.question_id))
+            if _is_question_correct(q, raw_ans):
+                entry["correct"] += 1
+        lo_breakdown = [
+            {
+                "lo_code": lo_code, "bloom_level": bloom,
+                "total": st["total"], "correct": st["correct"],
+                "accuracy_percent": round((st["correct"] / max(1, st["total"])) * 100.0, 1),
+            }
+            for (lo_code, bloom), st in sorted(lo_stats.items())
+        ]
+
     return QuizAnalyticsResponse(
         quiz_id=quiz.id,
         quiz_title=quiz.title,
@@ -168,4 +212,67 @@ async def compute_quiz_analytics(
         lowest_score=min_score,
         score_distribution=distribution,
         top_missed_questions=top_missed,
+        flagged_count=flagged_count,
+        not_attempted_list=not_attempted_list,
+        lo_breakdown=lo_breakdown,
     )
+
+
+async def enrich_quiz_summaries(
+    db: AsyncSession, course_id: uuid.UUID, items: list, actor: User, is_instructor: bool,
+) -> None:
+    """Populate per-quiz participation/flagging stats (instructor) or attempt/score/regrade state (student)."""
+    if not items:
+        return
+    quiz_ids = [item.id for item in items]
+    sub_rows = (await db.execute(
+        select(QuizSubmission).where(
+            QuizSubmission.quiz_id.in_(quiz_ids),
+            QuizSubmission.status.in_(("SUBMITTED", "GRADED", "TIMED_OUT")),
+        ).order_by(QuizSubmission.submitted_at.desc())
+    )).scalars().all()
+    if is_instructor:
+        total_students = int((await db.scalar(select(func.count(CourseEnrollment.id)).where(
+            CourseEnrollment.course_id == course_id,
+            CourseEnrollment.contextual_role == "STUDENT",
+            CourseEnrollment.enrollment_status == "ACTIVE",
+        ))) or 0)
+        by_quiz: Dict[uuid.UUID, list[QuizSubmission]] = {}
+        for s in sub_rows:
+            by_quiz.setdefault(s.quiz_id, []).append(s)
+        for item in items:
+            q_subs = by_quiz.get(item.id, [])
+            item.total_students = total_students
+            item.attempted_students = len({s.user_id for s in q_subs})
+            item.flagged_count = sum(1 for s in q_subs if bool(getattr(s, "is_flagged", False)))
+            item.pending_essay_count = sum(1 for s in q_subs if item.has_essay and s.status != "GRADED")
+        return
+
+    my_subs_by_quiz: Dict[uuid.UUID, list[QuizSubmission]] = {}
+    for s in sub_rows:
+        if s.user_id == actor.id:
+            my_subs_by_quiz.setdefault(s.quiz_id, []).append(s)
+    my_sub_ids = [s.id for s_list in my_subs_by_quiz.values() for s in s_list]
+    regrade_by_sub: Dict[uuid.UUID, str] = {}
+    if my_sub_ids:
+        r_rows = (await db.execute(
+            select(QuizRegrade.submission_id, QuizRegrade.status)
+            .where(QuizRegrade.submission_id.in_(my_sub_ids))
+            .order_by(QuizRegrade.created_at.desc())
+        )).all()
+        for sid, st in r_rows:
+            regrade_by_sub.setdefault(sid, str(st))
+    for item in items:
+        my_list = my_subs_by_quiz.get(item.id, [])
+        item.used_attempts = len(my_list)
+        if my_list:
+            latest = my_list[0]
+            item.latest_submission_id = latest.id
+            item.regrade_status = regrade_by_sub.get(latest.id)
+            can_see_score = (
+                item.grades_published_at is not None
+                or str(item.grade_release_policy) == "IMMEDIATE"
+            )
+            if can_see_score:
+                raw = latest.final_score if latest.final_score is not None else latest.auto_score
+                item.latest_score = float(raw) if raw is not None else None

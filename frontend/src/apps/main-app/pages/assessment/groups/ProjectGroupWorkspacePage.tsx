@@ -17,6 +17,7 @@ import { TopicSlotList } from "./components/TopicSlotList";
 import { MilestoneManager } from "./components/MilestoneManager";
 import { RegistrationConfig } from "./components/RegistrationConfig";
 import { InstructorGroupMatrix } from "./components/InstructorGroupMatrix";
+import { StudentMilestoneGradeSummary } from "../components/StudentMilestoneGradeSummary";
 import { assessmentService } from "../../../../../services/assessmentService";
 import { courseService } from "../../../../../services/courseService";
 import { useAuthStore } from "../../../../../stores/authStore";
@@ -259,6 +260,13 @@ export const ProjectGroupWorkspacePage: React.FC = () => {
                 {/* STUDENT GROUP VIEW */}
                 {activeTab === "student_view" && (
                   <div className="space-y-6">
+                    {milestones.length > 0 && (
+                      <StudentMilestoneGradeSummary
+                        milestones={milestones}
+                        submissions={assignment?.submissions ?? []}
+                        maxPoints={assignment?.max_points ?? 10}
+                      />
+                    )}
                     <MilestoneManager
                       courseId={courseId || ""}
                       assignmentId={assignmentId || ""}

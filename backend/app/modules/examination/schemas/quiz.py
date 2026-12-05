@@ -165,6 +165,14 @@ class QuizSummaryResponse(BaseModel):
     grade_category: Optional[str] = None
     weight_percent: Optional[float] = None
     grade_multiplier: Decimal = Decimal("1.00")
+    used_attempts: int = 0
+    latest_submission_id: Optional[uuid.UUID] = None
+    latest_score: Optional[float] = None
+    regrade_status: Optional[str] = None
+    attempted_students: int = 0
+    total_students: int = 0
+    flagged_count: int = 0
+    pending_essay_count: int = 0
     created_at: datetime
     updated_at: datetime
 
@@ -215,6 +223,9 @@ class QuizAnalyticsResponse(BaseModel):
     lowest_score: Optional[float] = None
     score_distribution: List[QuizScoreBucket] = Field(default_factory=list)
     top_missed_questions: List[QuizQuestionStatItem] = Field(default_factory=list)
+    flagged_count: int = 0
+    not_attempted_list: List[Dict[str, str]] = Field(default_factory=list)
+    lo_breakdown: List[Dict[str, Any]] = Field(default_factory=list)
 
 
 # ------------------------------------------------------------------

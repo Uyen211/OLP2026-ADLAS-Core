@@ -69,6 +69,19 @@ export const QuizListTab: React.FC<{ em: ExamManagementState }> = ({ em }) => {
                                   <ShieldCheck className="h-3.5 w-3.5" />
                                   {SECURITY_MODE_LABELS[quiz.security_mode]}
                                 </span>
+                                <span className="inline-flex items-center gap-1 rounded-mm-tag bg-mm-divider px-2.5 py-0.5 font-mm-data text-xs text-mm-text-secondary">
+                                  Đã làm: {quiz.attempted_students ?? 0}/{quiz.total_students ?? 0}
+                                </span>
+                                {(quiz.flagged_count ?? 0) > 0 && (
+                                  <span className="inline-flex items-center gap-1 rounded-mm-tag bg-rose-50 px-2.5 py-0.5 font-mm-ui text-xs font-semibold text-rose-700">
+                                    {quiz.flagged_count} lượt gắn cờ
+                                  </span>
+                                )}
+                                {(quiz.pending_essay_count ?? 0) > 0 && (
+                                  <span className="inline-flex items-center gap-1 rounded-mm-tag bg-amber-50 px-2.5 py-0.5 font-mm-ui text-xs font-semibold text-amber-800">
+                                    {quiz.pending_essay_count} tự luận chờ chấm
+                                  </span>
+                                )}
                                 {quiz.has_passcode && (
                                   <span className="inline-flex items-center gap-1 rounded-mm-tag bg-mm-warning-bg px-2.5 py-0.5 font-mm-mono text-xs text-mm-warning">
                                     <KeyRound className="h-3.5 w-3.5" />

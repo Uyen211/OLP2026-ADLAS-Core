@@ -23,6 +23,7 @@ import type {
 } from "../../../../../types/assessment";
 import type { RosterItemResponse } from "../../../../../types/course";
 import { MmModal } from "../../../components/MmModal";
+import { computeAverageScore, computeWeightedMilestoneScore, matchesGroupMember } from "./instructorDashboardUtils";
 
 interface Props {
   courseId: string;
@@ -91,7 +92,7 @@ export const InstructorAssignmentDashboard: React.FC<Props> = ({ courseId, assig
       const gradedKeys = new Set(
         relevant.filter((s) => s.teacher_score != null).map((s) => (isGroup ? s.group_id || s.user_id : s.user_id))
       );
-      return { submitted: keys.size, graded: gradedKeys.size, late: relevant.filter((s) => s.is_late).length };
+      return { submitted: keys.size, graded: gradedKeys.size, late: relevant.filter((s) => s.is_late).length, avg: computeAverageScore(relevant) };
     };
     if (assignment.submission_schedule_mode === "MILESTONES" && milestones.length > 0) {
       return milestones.map((m) => ({
@@ -128,13 +129,13 @@ export const InstructorAssignmentDashboard: React.FC<Props> = ({ courseId, assig
           return { id: r.user_id, name: r.full_name, sub: r.user_code || r.email, items };
         });
     return list.filter((row) => {
-      const matchQuery = !q || `${row.name} ${row.sub}`.toLocaleLowerCase().includes(q);
+      const matchQuery = !q || `${row.name} ${row.sub}`.toLocaleLowerCase().includes(q) || matchesGroupMember(row.items, q);
       if (!matchQuery) return false;
       if (statusFilter === "SUBMITTED") return row.items.length > 0;
       if (statusFilter === "MISSING") return row.items.length === 0;
       return true;
     });
-  }, [groups, isGroup, query, roster, statusFilter, submissions]);
+  }, [groups, isGroup, milestoneFilter, query, roster, statusFilter, submissions]);
 
   if (loading) {
     return <div className="rounded-2xl border border-slate-200 bg-white p-6 text-sm text-slate-500">Đang tải thống kê nộp bài…</div>;
@@ -167,7 +168,7 @@ export const InstructorAssignmentDashboard: React.FC<Props> = ({ courseId, assig
                 </div>
                 <div className="mt-2 flex items-center justify-between text-[11px] text-[#4A5F75]">
                   <span>Hạn: {new Date(stat.dueDate).toLocaleDateString("vi-VN")}</span>
-                  <span>Đã chấm: {stat.graded} · Trễ: {stat.late}</span>
+                  <span>Đã chấm: {stat.graded} · Trễ: {stat.late}{stat.avg != null ? ` · TB: ${stat.avg}` : ""}</span>
                 </div>
                 {assignment.submission_schedule_mode === "MILESTONES" && stat.id !== "single" && (
                   <div className="mt-2.5 border-t border-slate-200 pt-2">
@@ -247,6 +248,8 @@ export const InstructorAssignmentDashboard: React.FC<Props> = ({ courseId, assig
               <tbody className="divide-y divide-slate-100">
                 {entityRows.map((row) => {
                   const latest = row.items[0];
+                  const isMultiMilestone = assignment.submission_schedule_mode === "MILESTONES" && milestones.length > 0 && milestoneFilter === "ALL";
+                  const weightedTotal = isMultiMilestone ? computeWeightedMilestoneScore(row.items, milestones) : null;
                   return (
                     <tr key={row.id} className="hover:bg-[#F5FBFD]">
                       <td className="px-4 py-3">
@@ -254,9 +257,20 @@ export const InstructorAssignmentDashboard: React.FC<Props> = ({ courseId, assig
                         <div className="text-[11px] text-slate-500">{row.sub}</div>
                       </td>
                       <td className="px-4 py-3">
-                        {latest ? (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 font-medium text-emerald-700">
-                            <CheckCircle2 className="h-3 w-3" /> Đã nộp ({row.items.length} lượt · v{latest.version})
+                        {isMultiMilestone ? (
+                          <div className="flex flex-wrap gap-1">
+                            {milestones.map((ms) => {
+                              const msSub = row.items.find((s) => s.milestone_id === ms.id);
+                              return (
+                                <span key={ms.id} className={`rounded-md px-2 py-0.5 text-[10px] font-medium ${msSub ? (msSub.is_late ? "bg-amber-50 text-amber-800" : "bg-emerald-50 text-emerald-700") : "bg-slate-100 text-slate-500"}`}>
+                                  {ms.title}: {msSub ? (msSub.teacher_score != null ? `${msSub.teacher_score}đ` : msSub.is_late ? `Trễ (${msSub.late_duration_text || ""})` : "Đã nộp") : "Chưa nộp"}
+                                </span>
+                              );
+                            })}
+                          </div>
+                        ) : latest ? (
+                          <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-medium ${latest.is_late ? "bg-amber-50 text-amber-800" : "bg-emerald-50 text-emerald-700"}`}>
+                            <CheckCircle2 className="h-3 w-3" /> {latest.is_late ? `Trễ${latest.late_duration_text ? ` (${latest.late_duration_text})` : ""}` : "Đã nộp"} ({row.items.length} lượt · v{latest.version})
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 font-medium text-slate-600">
@@ -265,7 +279,7 @@ export const InstructorAssignmentDashboard: React.FC<Props> = ({ courseId, assig
                         )}
                       </td>
                       <td className="px-4 py-3 font-mono font-semibold text-[#0F2236]">
-                        {latest?.teacher_score != null ? latest.teacher_score : "—"}
+                        {isMultiMilestone ? (weightedTotal != null ? `${weightedTotal} (TB)` : "—") : (latest?.teacher_score != null ? latest.teacher_score : "—")}
                       </td>
                       <td className="px-4 py-3 text-right">
                         <div className="inline-flex items-center gap-2">
@@ -313,7 +327,7 @@ export const InstructorAssignmentDashboard: React.FC<Props> = ({ courseId, assig
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-bold text-[#0F2236]">Phiên bản v{sub.version} · {sub.project_title || assignment.title}</span>
                     <span className={sub.is_late ? "font-semibold text-rose-700" : "font-semibold text-emerald-700"}>
-                      {sub.is_late ? `Nộp trễ (-${sub.late_penalty_applied}đ)` : "Đúng hạn"}
+                      {sub.is_late ? `Nộp trễ${sub.late_duration_text ? ` (${sub.late_duration_text})` : ""}` : "Đúng hạn"}
                     </span>
                   </div>
                   <p className="mt-1 text-slate-500">Nộp lúc: {new Date(sub.submitted_at).toLocaleString("vi-VN")}</p>
@@ -321,21 +335,11 @@ export const InstructorAssignmentDashboard: React.FC<Props> = ({ courseId, assig
                   <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
                     <span>Điểm: <strong>{sub.teacher_score ?? "Chưa chấm"}</strong></span>
                     <div className="flex items-center gap-3">
-                      <button
-                        type="button"
-                        disabled={downloadingId === sub.id}
-                        onClick={() => void handleDownloadLatestArtifact(sub.id, sub.version)}
-                        className="inline-flex items-center gap-1 font-semibold text-[#0f4c6e] hover:underline disabled:opacity-50"
-                      >
+                      <button type="button" disabled={downloadingId === sub.id} onClick={() => void handleDownloadLatestArtifact(sub.id, sub.version)} className="inline-flex items-center gap-1 font-semibold text-[#0f4c6e] hover:underline disabled:opacity-50">
                         <Download className="h-3.5 w-3.5" />
                         <span>{downloadingId === sub.id ? "Đang tải..." : "Tải tệp"}</span>
                       </button>
-                      <Link
-                        to={`/courses/${courseId}/assignments/${assignment.id}/speedgrader?submissionId=${sub.id}`}
-                        className="font-semibold text-[#0284C7] hover:underline"
-                      >
-                        Mở trong SpeedGrader →
-                      </Link>
+                      <Link to={`/courses/${courseId}/assignments/${assignment.id}/speedgrader?submissionId=${sub.id}`} className="font-semibold text-[#0284C7] hover:underline">Mở trong SpeedGrader →</Link>
                     </div>
                   </div>
                 </li>

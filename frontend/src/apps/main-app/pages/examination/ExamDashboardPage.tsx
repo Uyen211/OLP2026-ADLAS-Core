@@ -11,7 +11,7 @@
 
 import React, { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, BarChart3, CheckCircle2, ShieldCheck, Users } from "lucide-react";
+import { ArrowLeft, BarChart3, CheckCircle2, Download, ShieldCheck, Users } from "lucide-react";
 import { examinationService } from "../../../../services/examinationService";
 import type { QuizAnalyticsResponse } from "../../../../types/examination";
 import { MmButton } from "../../components/MmButton";
@@ -35,6 +35,29 @@ export const ExamDashboardPage: React.FC = () => {
 
   const maxBucket = Math.max(1, ...(data?.score_distribution.map((b) => b.count) ?? [1]));
 
+  const handleExportCsv = () => {
+    if (!data) return;
+    const rows = [
+      ["Thong ke de thi", data.quiz_title],
+      ["Sinh vien da lam", `${data.attempted_students}/${data.total_students}`],
+      ["Chua lam bai", String(data.not_attempted_students)],
+      ["Diem trung binh", String(data.average_score ?? "")],
+      ["Cao nhat", String(data.highest_score ?? "")],
+      ["Thap nhat", String(data.lowest_score ?? "")],
+      [],
+      ["Sinh vien chua lam bai", "MSSV", "Email"],
+      ...(data.not_attempted_list ?? []).map((s) => [s.full_name, s.user_code, s.email]),
+    ];
+    const csv = "\uFEFF" + rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `thong-ke-de-thi-${quizId}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <TeacherLayout>
       <div className="space-y-6">
@@ -48,12 +71,20 @@ export const ExamDashboardPage: React.FC = () => {
               Thống kê đề thi: {data?.quiz_title ?? "Đang tải..."}
             </h1>
           </div>
-          <Link to={`/courses/${courseId}/exams/${quizId}/review`}>
-            <MmButton variant="brand" size="sm">
-              <ShieldCheck className="h-4 w-4" />
-              <span>Giám sát &amp; Chấm điểm</span>
-            </MmButton>
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            {data && (
+              <MmButton variant="secondary" size="sm" onClick={handleExportCsv}>
+                <Download className="h-4 w-4" />
+                <span>Xuất CSV</span>
+              </MmButton>
+            )}
+            <Link to={`/courses/${courseId}/exams/${quizId}/review`}>
+              <MmButton variant="brand" size="sm">
+                <ShieldCheck className="h-4 w-4" />
+                <span>Giám sát &amp; Chấm điểm</span>
+              </MmButton>
+            </Link>
+          </div>
         </div>
 
         {loading ? (
@@ -129,6 +160,59 @@ export const ExamDashboardPage: React.FC = () => {
                         ))}
                       </tbody>
                     </table>
+                  </div>
+                )}
+              </MmCard>
+            </div>
+
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+              <MmCard variant="standard" padding="lg" className="lg:col-span-6 space-y-3">
+                <h2 className="font-mm-display text-base font-bold text-mm-heading">Phân tích theo Chuẩn đầu ra (LO) &amp; Bloom</h2>
+                {!data.lo_breakdown || data.lo_breakdown.length === 0 ? (
+                  <p className="py-6 text-center text-xs text-mm-text-secondary">Đề thi chưa có dữ liệu gắn LO.</p>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead>
+                        <tr className="border-b border-mm-divider text-mm-text-muted">
+                          <th className="py-2 pr-2">LO</th>
+                          <th className="py-2 px-2">Bloom</th>
+                          <th className="py-2 px-2 text-right">Đúng / Tổng</th>
+                          <th className="py-2 pl-2 text-right">Tỷ lệ đúng</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-mm-divider">
+                        {data.lo_breakdown.map((lo) => (
+                          <tr key={`${lo.lo_code}-${lo.bloom_level}`}>
+                            <td className="py-2 pr-2 font-semibold text-mm-heading">{lo.lo_code}</td>
+                            <td className="py-2 px-2 text-mm-text-secondary">{lo.bloom_level}</td>
+                            <td className="py-2 px-2 text-right font-mm-data">{lo.correct}/{lo.total}</td>
+                            <td className="py-2 pl-2 text-right font-mm-data font-bold text-emerald-700">{lo.accuracy_percent}%</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </MmCard>
+
+              <MmCard variant="standard" padding="lg" className="lg:col-span-6 space-y-3">
+                <h2 className="font-mm-display text-base font-bold text-mm-heading">
+                  Sinh viên chưa làm bài ({data.not_attempted_list?.length ?? data.not_attempted_students})
+                </h2>
+                {!data.not_attempted_list || data.not_attempted_list.length === 0 ? (
+                  <p className="py-6 text-center text-xs text-emerald-700">Tất cả sinh viên trong lớp đã tham gia làm bài.</p>
+                ) : (
+                  <div className="max-h-60 overflow-y-auto divide-y divide-mm-divider text-xs">
+                    {data.not_attempted_list.map((st) => (
+                      <div key={st.user_id} className="flex items-center justify-between gap-2 py-2">
+                        <div>
+                          <span className="font-semibold text-mm-heading">{st.full_name}</span>
+                          {st.user_code && <span className="ml-2 font-mm-mono text-mm-text-muted">({st.user_code})</span>}
+                        </div>
+                        <span className="text-mm-text-secondary">{st.email}</span>
+                      </div>
+                    ))}
                   </div>
                 )}
               </MmCard>

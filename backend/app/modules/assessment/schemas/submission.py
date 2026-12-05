@@ -117,6 +117,8 @@ class SubmissionResponse(BaseModel):
     submitted_at: datetime
     is_late: bool
     late_penalty_applied: float
+    late_seconds: int = 0
+    late_duration_text: Optional[str] = None
     status: str
     teacher_score: Optional[float] = None
     teacher_feedback: Optional[str] = None
@@ -262,6 +264,7 @@ class SubmissionReviewSummaryItem(BaseModel):
     user_id: uuid.UUID
     milestone_id: Optional[uuid.UUID] = None
     group_id: Optional[uuid.UUID] = None
+    group_name: Optional[str] = None
     student_name: str
     student_email: str
     version: int
@@ -272,6 +275,8 @@ class SubmissionReviewSummaryItem(BaseModel):
     submitted_at: datetime
     is_late: bool
     late_penalty_applied: float
+    late_seconds: int = 0; late_duration_text: Optional[str] = None
+    viva_is_late: bool = False; viva_late_seconds: int = 0; viva_late_duration_text: Optional[str] = None
     status: str
     is_viva_required: bool = False
     viva_status: Optional[str] = None
@@ -279,6 +284,8 @@ class SubmissionReviewSummaryItem(BaseModel):
     violation_count: int = 0
     teacher_score: Optional[float] = None
     teacher_feedback: Optional[str] = None
+    member_scores: Dict[str, float] = Field(default_factory=dict)
+    group_beneficiary_snapshot: List[Dict[str, Any]] = Field(default_factory=list)
     graded_at: Optional[str] = None
 
 
@@ -316,6 +323,8 @@ class SubmissionReviewDetailResponse(BaseModel):
     submitted_at: datetime
     is_late: bool
     late_penalty_applied: float
+    late_seconds: int = 0; late_duration_text: Optional[str] = None
+    viva_is_late: bool = False; viva_late_seconds: int = 0; viva_late_duration_text: Optional[str] = None
     status: str
     is_viva_required: bool = False
     viva_status: Optional[str] = None

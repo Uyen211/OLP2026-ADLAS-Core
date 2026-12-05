@@ -184,9 +184,9 @@ export const AssignmentSidebarCards: React.FC<AssignmentSidebarCardsProps> = ({
           )}
 
           <div className="border-t border-[#f3f4f6] pt-3">
-            <span className="text-[#6b7280]">Quy định nộp trễ (BR-11):</span>
+            <span className="text-[#6b7280]">Ghi nhận nộp trễ:</span>
             <p className="font-medium text-mm-dark mt-0.5">
-              Trừ {assignment.late_penalty_percent}% điểm tối đa / mỗi ngày nộp muộn
+              Nộp sau Due Date vẫn được ghi nhận thời gian trễ để giảng viên đối soát (không tự trừ điểm).
             </p>
           </div>
         </div>
