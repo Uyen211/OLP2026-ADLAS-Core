@@ -27,6 +27,7 @@ import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { NotificationsButton } from "../../apps/main-app/layouts/NotificationsButton";
 import { CourseContextSwitcher } from "../../apps/main-app/layouts/CourseContextSwitcher";
 import { buildAppShellNavGroups, type NavGroup, type NavItem } from "./appShellNav";
+import { HelpDrawer, HelpTriggerButton } from "./HelpDrawer";
 import { ProfileMenuButton } from "./ProfileMenuButton";
 
 export interface BreadcrumbItem {
@@ -65,6 +66,7 @@ export const AppShell: React.FC<AppShellProps> = ({
     }
   });
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
 
   const toggleSidebarCollapse = () => {
     setSidebarCollapsed((prev) => {
@@ -357,6 +359,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                   <CourseContextSwitcher />
                 </div>
               )}
+              <HelpTriggerButton onClick={() => setHelpOpen(true)} />
               {me && <NotificationsButton />}
               {me && (
                 <ProfileMenuButton
@@ -374,6 +377,8 @@ export const AppShell: React.FC<AppShellProps> = ({
           {children}
         </main>
       </div>
+
+      <HelpDrawer isOpen={helpOpen} onClose={() => setHelpOpen(false)} />
 
       <ConfirmDialog
         isOpen={logoutConfirmOpen}

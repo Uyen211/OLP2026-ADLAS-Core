@@ -28,6 +28,7 @@ import {
 import { useAuthStore } from "../../stores/authStore";
 import { AdlasLogo } from "../ui/AdlasLogo";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
+import { HelpDrawer, HelpTriggerButton } from "./HelpDrawer";
 import { authService } from "../../services/authService";
 
 export interface AdminShellProps {
@@ -98,6 +99,7 @@ export const AdminShell: React.FC<AdminShellProps> = ({ children }) => {
     }
   });
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
 
   const toggleSidebarCollapse = () => {
@@ -272,6 +274,7 @@ export const AdminShell: React.FC<AdminShellProps> = ({ children }) => {
             </span>
           </div>
           <div className="flex items-center gap-3 text-xs">
+            <HelpTriggerButton onClick={() => setHelpOpen(true)} />
             <span className="hidden sm:inline font-semibold text-[#0F172A]">
               {me?.full_name || "Quản trị viên"}
             </span>
@@ -285,6 +288,8 @@ export const AdminShell: React.FC<AdminShellProps> = ({ children }) => {
           {children}
         </main>
       </div>
+
+      <HelpDrawer isOpen={helpOpen} onClose={() => setHelpOpen(false)} />
 
       <ConfirmDialog
         isOpen={logoutConfirmOpen}
