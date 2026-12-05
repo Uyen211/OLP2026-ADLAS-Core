@@ -57,17 +57,27 @@ async def seeded_tokens() -> dict[str, str]:
                             "upload.tester@adlas.edu.vn",
                             "reviewer.tester@adlas.edu.vn",
                             "admin.tester@adlas.edu.vn",
+                            "olp.sv01@example.com",
+                            "olp.gv01@example.com",
+                            "olp.admin@example.com",
                         ]
                     )
                 )
             )
         ).scalars().all()
     by_email = {user.email: user for user in users}
-    required = {
-        "student": "upload.tester@adlas.edu.vn",
-        "reviewer": "reviewer.tester@adlas.edu.vn",
-        "admin": "admin.tester@adlas.edu.vn",
-    }
+    if all(e in by_email for e in ("upload.tester@adlas.edu.vn", "reviewer.tester@adlas.edu.vn", "admin.tester@adlas.edu.vn")):
+        required = {
+            "student": "upload.tester@adlas.edu.vn",
+            "reviewer": "reviewer.tester@adlas.edu.vn",
+            "admin": "admin.tester@adlas.edu.vn",
+        }
+    else:
+        required = {
+            "student": "olp.sv01@example.com",
+            "reviewer": "olp.gv01@example.com",
+            "admin": "olp.admin@example.com",
+        }
     missing = [email for email in required.values() if email not in by_email]
     if missing:
         raise RuntimeError(f"Missing seeded smoke identities: {', '.join(missing)}")
