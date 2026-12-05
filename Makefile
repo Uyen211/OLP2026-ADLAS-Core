@@ -39,7 +39,7 @@ lint:
 	cd frontend && pnpm lint
 
 seed:
-	python scripts/seed_data.py
+	python scripts/seed_demo.py
 
 verify-headers:
 	python scripts/verify_copyright_headers.py

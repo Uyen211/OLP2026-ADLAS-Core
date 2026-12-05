@@ -105,16 +105,17 @@ def upload_dir_root() -> Path:
     return Path(os.getenv("UPLOAD_DIR") or settings.UPLOAD_DIR)
 
 
-def copy_to_upload_materials(src: Path, key_slug: str) -> str:
+def copy_to_upload_materials(src: Path, key_slug: str) -> tuple[str, bool]:
     mat_dir = upload_dir_root() / "materials"
     mat_dir.mkdir(parents=True, exist_ok=True)
     # Deterministic prefix per fixture so re-runs do not duplicate files
     det_uuid = oid(f"file:{key_slug}")
     safe_name = f"{det_uuid}-{src.name}"
     dest = mat_dir / safe_name
-    if not dest.exists() or sha256_file(dest) != sha256_file(src):
+    changed = not dest.exists() or sha256_file(dest) != sha256_file(src)
+    if changed:
         shutil.copy2(src, dest)
-    return f"materials/{safe_name}"
+    return f"materials/{safe_name}", changed
 
 
 def copy_to_upload_submissions(src: Path, sub_id: uuid.UUID) -> tuple[str, int, str]:
@@ -134,9 +135,15 @@ async def seed_p0(assets_dir: Path, anchor: datetime, dry_run: bool = False) -> 
     for repo_name, zip_name in [("it301-sorting", "it301-sorting-sv06.zip"), ("it401-team-project", "it401-team-project.zip")]:
         zpath = synthetic / zip_name
         rdir = assets_dir / "repositories" / repo_name
-        if not zpath.is_file() and rdir.is_dir():
+        license_entry = f"{repo_name}/LICENSE"
+        if zpath.is_file():
+            with zipfile.ZipFile(zpath) as archive:
+                has_license = license_entry in archive.namelist()
+        else:
+            has_license = False
+        if not has_license and rdir.is_dir():
             with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED) as zf:
-                for f in rdir.rglob("*"):
+                for f in sorted(rdir.rglob("*")):
                     if f.is_file():
                         zf.write(f, arcname=f"{repo_name}/{f.relative_to(rdir).as_posix()}")
 
@@ -284,7 +291,7 @@ async def seed_p0(assets_dir: Path, anchor: datetime, dry_run: bool = False) -> 
         for key, title, mtype, src_path, lo_code, mins in mats_spec:
             mat_id = oid(f"mat:IT301:ch4:{key}")
             mat = await db.get(LearningMaterial, mat_id)
-            file_url = copy_to_upload_materials(src_path, f"it301-ch4-{key}")
+            file_url, changed = copy_to_upload_materials(src_path, f"it301-ch4-{key}")
             if mat is None:
                 mat = LearningMaterial(
                     id=mat_id,
@@ -300,6 +307,9 @@ async def seed_p0(assets_dir: Path, anchor: datetime, dry_run: bool = False) -> 
                 )
                 db.add(mat)
                 await db.flush()
+            elif changed or mat.file_url != file_url:
+                mat.file_url = file_url
+                mat.sections_cache = None
             mat_objs[key] = mat
 
         # 7. Video Checkpoints (4 checkpoints within 349.621s WebM)
@@ -1203,9 +1213,10 @@ async def seed_p1(assets_dir: Path, anchor: datetime) -> dict:
                     mods[order_idx] = m
             for mod_idx, fname, mtype, title, lo_code, mins in mat_defs:
                 mat_id = p1id(f"mat:{c_obj.course_code}:{fname}")
-                if await db.get(LearningMaterial, mat_id) is None:
-                    src = transformed / subdir / fname
-                    f_url = copy_to_upload_materials(src, f"p1-{c_obj.course_code}-{fname}")
+                mat = await db.get(LearningMaterial, mat_id)
+                src = transformed / subdir / fname
+                f_url, changed = copy_to_upload_materials(src, f"p1-{c_obj.course_code}-{fname}")
+                if mat is None:
                     db.add(LearningMaterial(
                         id=mat_id,
                         module_id=mods[mod_idx].id,
@@ -1218,6 +1229,9 @@ async def seed_p1(assets_dir: Path, anchor: datetime) -> dict:
                         is_published=True,
                         created_at=anchor - timedelta(days=20),
                     ))
+                elif changed or mat.file_url != f_url:
+                    mat.file_url = f_url
+                    mat.sections_cache = None
 
         await seed_course_modules_materials(it301, "it301", IT301_EXTRA_MODULES, IT301_EXTRA_MATERIALS)
         await seed_course_modules_materials(it201, "it201", IT201_MODULES, IT201_MATERIALS)
@@ -1712,14 +1726,19 @@ async def seed_p1(assets_dir: Path, anchor: datetime) -> dict:
             mat_obj = await db.get(LearningMaterial, p1id(f"mat:{c_code}:{fname}"))
             if mat_obj is not None:
                 cp_id = p1id(f"cp:{c_code}:1")
-                if await db.get(MaterialCheckpoint, cp_id) is None:
+                checkpoint = await db.get(MaterialCheckpoint, cp_id)
+                section_index = {"IT201": 8, "IT401": 4}[c_code]
+                if checkpoint is None:
                     db.add(MaterialCheckpoint(
                         id=cp_id, material_id=mat_obj.id, lo_id=lo_map[c_code][lo_c].id,
-                        stop_time_seconds=60, question_text=qtxt, question_type="MULTIPLE_CHOICE",
+                        section_index=section_index, question_text=qtxt, question_type="MULTIPLE_CHOICE",
                         options=opts, correct_option=corr, bloom_level="UNDERSTAND", is_blocking=False,
                         created_at=anchor - timedelta(days=10),
                     ))
                     await db.flush()
+                elif checkpoint.stop_time_seconds == 60 and checkpoint.section_index is None:
+                    checkpoint.stop_time_seconds = None
+                    checkpoint.section_index = section_index
                 att_cp_id = p1id(f"cp_att:{c_code}:sv15")
                 if await db.get(StudentCheckpointAttempt, att_cp_id) is None:
                     db.add(StudentCheckpointAttempt(

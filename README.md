@@ -290,9 +290,11 @@ Apply database migrations and load demo data (for Docker deployment, run inside 
 # 1. Run database migrations using the container's DATABASE_URL
 docker compose exec backend sh -c 'python infra/database/migrations/runner.py --database-url "$DATABASE_URL" auto-upgrade'
 # 2. Copy the seeder script and OER demo assets into the backend container
-docker compose exec backend mkdir -p /app/scripts
+docker compose exec backend mkdir -p /app/scripts /tmp/olp_assets
 docker cp scripts/seed_demo.py adlas-backend:/app/scripts/seed_demo.py
-docker cp ../OLP2026-ADLAS-Docs/docx/2-de-tai/6-data-demo/06-resources adlas-backend:/tmp/olp_assets
+docker cp ../OLP2026-ADLAS-Docs/docx/2-de-tai/6-data-demo/06-resources/transformed adlas-backend:/tmp/olp_assets/
+docker cp ../OLP2026-ADLAS-Docs/docx/2-de-tai/6-data-demo/06-resources/repositories adlas-backend:/tmp/olp_assets/
+docker cp ../OLP2026-ADLAS-Docs/docx/2-de-tai/6-data-demo/07-manifest adlas-backend:/tmp/olp_assets/
 # 3. Seed the full P0+P1 demo dataset (courses, users, materials, grades)
 docker compose exec backend python scripts/seed_demo.py
 
@@ -302,6 +304,8 @@ python scripts/seed_demo.py
 ```
 
 > Append `--profile p0` to seed only the lightweight `IT301` vertical slice.
+
+P0/P1 includes 34 learning materials across IT201, IT301, and IT401. Redistribute the P0/P1 assets with their `07-manifest/` credits and license notices from the companion Docs repository.
 
 Run automated verification suites:
 

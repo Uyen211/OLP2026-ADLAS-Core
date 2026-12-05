@@ -120,7 +120,7 @@ This project strictly adheres to **OSI-approved open-source licensing** (zero pr
 - **`DejaVuSans.ttf` (`backend/app/assets/fonts/DejaVuSans.ttf`):** Licensed under the **DejaVu Fonts License / Bitstream Vera Fonts License** (permissive open font license — permitted for embedding in PDF grade reports and redistribution with copyright notice intact). Source: [DejaVu Fonts](https://dejavu-fonts.github.io/).
 - **`@fontsource/*` (`be-vietnam-pro`, `dm-sans`, `jetbrains-mono`, `outfit`, `patrick-hand`, `space-grotesk`) & `katex` fonts:** Licensed under the **SIL Open Font License 1.1 (`OFL-1.1`)**, separate from the `MIT`-licensed source code.
 - **`caniuse-lite` (`1.0.30001826`):** Browser compatibility data licensed under **`CC-BY-4.0`** (used at build time only by `autoprefixer`, not bundled at runtime).
-- **Database Init & Seed Data (`infra/database/init-scripts/*.sql`, `migrations/*.sql`):** DDL schema code is licensed under **`MIT`**; sample/demo dataset fixtures are licensed under **`CC-BY-4.0`**.
+- **Database schema and P0/P1 seed:** ADLAS schema and seed code are licensed under **MIT**. The P0/P1 assets follow the per-file licenses and credits in `docx/2-de-tai/6-data-demo/07-manifest/` in the companion Docs repository. The package includes **CC BY 2.5 Canada** Open Data Structures material, **CC BY 4.0** Carpentries lesson material, a **CC BY 3.0** video, and **MIT** sample code.
 
 ### 5.2. Unmodified Weak-Copyleft Dependencies (MIT-Compatible)
 - **`certifi` (`MPL-2.0`)** & **`orjson` (`MPL-2.0 AND (Apache-2.0 OR MIT)`):** Unmodified Python transitive dependencies; file-level weak copyleft compatible with `MIT` under `MPL-2.0` Section 3.3.
