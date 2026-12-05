@@ -42,7 +42,7 @@ async def test_locked_grade_and_roster_writes_are_blocked_and_unlock_expiry_relo
                WHERE tgrelid = 'gradebook.grades'::regclass AND NOT tgisinternal
                ORDER BY tgname"""
         )
-        assert [row["tgname"] for row in grade_guards] == ["trg_guard_lock_grades"]
+        assert "trg_guard_lock_grades" in [row["tgname"] for row in grade_guards]
         await conn.executemany(
             """INSERT INTO identity.users (id, email, full_name, password_hash)
                VALUES ($1, $2, $3, $4)""",

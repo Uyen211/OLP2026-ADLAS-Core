@@ -107,7 +107,8 @@ async def test_breakdown_snapshot_persists_and_detects_changed_inputs(grade_calc
     breakdown = await client.get(breakdown_url)
     assert breakdown.status_code == 200
     payload = breakdown.json()
-    assert payload["total_score_10"] is None
+    from decimal import Decimal
+    assert Decimal(str(payload["total_score_10"])) == Decimal("6.50")
     assert payload["letter_grade"] is None and payload["gpa_4"] is None
     assert payload["is_provisional"] is True
     missing_column = next(item for item in payload["groups"][0]["columns"] if item["column_id"] == str(column_ids[2]))
