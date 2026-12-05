@@ -207,6 +207,7 @@ function Chat({ course, title, actor }: { course: string; title: string; actor: 
   if (!open) return (
     <button ref={launcher} type="button" onClick={() => void launch()}
       aria-label="Gia sư Socratic 24/7"
+      title="Mở Gia sư Socratic 24/7"
       className="fixed bottom-5 right-5 z-[80] flex h-14 w-14 items-center justify-center rounded-full bg-slate-900 text-white shadow-xl">
       <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M4 4l4 2h8l4-2v9a8 8 0 0 1-16 0z"/><circle cx="8.5" cy="11" r="2"/><circle cx="15.5" cy="11" r="2"/><path d="m10.5 15 1.5 2 1.5-2"/></svg>
     </button>
@@ -219,7 +220,7 @@ function Chat({ course, title, actor }: { course: string; title: string; actor: 
         <div><h2 className="font-semibold">Gia sư Tự học Môn {title}</h2>
           <p className="mt-1 text-xs text-slate-600">Kiến thức bám sát Giáo trình & Bài giảng của môn</p></div>
         <button type="button" aria-label="Xóa hội thoại" title="Xóa hội thoại" disabled={busy} onClick={() => setConfirmClearOpen(true)}><Trash2 size={18} /></button>
-        <button type="button" aria-label="Thu nhỏ" onClick={close}><Minus size={18} /></button>
+        <button type="button" aria-label="Thu nhỏ" title="Thu nhỏ cửa sổ gia sư" onClick={close}><Minus size={18} /></button>
       </header>
       <div ref={messages} role="log" aria-live="polite" className="min-h-20 flex-1 space-y-3 overflow-y-auto p-4 text-sm">
         {!snapshot?.turns.length && <p>Bạn đang vướng ở phần nào của bài học?</p>}

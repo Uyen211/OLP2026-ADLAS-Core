@@ -98,6 +98,7 @@ export const ProfileMenuButton: React.FC<ProfileMenuButtonProps> = ({
         aria-expanded={open}
         aria-haspopup="menu"
         aria-label="Mở menu hồ sơ cá nhân"
+        title="Tài khoản & Cài đặt cá nhân"
         className={`inline-flex h-10 w-10 items-center justify-center rounded-full border font-display text-xs font-bold transition-all duration-200 ${
           open
             ? "bg-[#0284C7] text-white border-[#0284C7] shadow-[0_6px_18px_-6px_rgba(2,132,199,0.5)]"

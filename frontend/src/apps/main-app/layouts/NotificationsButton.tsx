@@ -102,6 +102,7 @@ export const NotificationsButton: React.FC = () => {
       <button
         type="button"
         aria-label={`Thông báo${unreadCount ? `, ${unreadCount} chưa đọc` : ""}`}
+        title={unreadCount ? `Thông báo (${unreadCount} chưa đọc)` : "Trung tâm thông báo"}
         aria-expanded={open}
         onClick={() => {
           setOpen((value) => !value);
