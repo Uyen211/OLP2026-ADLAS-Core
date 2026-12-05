@@ -1,4 +1,4 @@
-// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -153,7 +153,7 @@ export const HelpDrawer: React.FC<HelpDrawerProps> = ({ isOpen, onClose }) => {
             <div>
               <p className="text-sm font-semibold text-[#0F172A]">Hiển thị gợi ý thao tác</p>
               <p className="text-xs text-[#64748B]">
-                Tắt tùy chọn này nếu bạn đã thành thạo quy trình trên ADLAS.
+                Tắt tùy chọn này nếu bạn đã thành thạo quy trình trên A!HOC.
               </p>
             </div>
             <input

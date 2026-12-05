@@ -1,4 +1,4 @@
-// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -216,7 +216,7 @@ export const AppSidebar: React.FC = () => {
         <div className="rounded-2xl bg-[#FFFBEB] border border-[#FFC22F]/60 p-3">
           <div className="flex items-center gap-2 text-xs font-bold text-[#7A4100]">
             <Sparkles className="h-3.5 w-3.5 text-[#F58B05]" />
-            <span>Trợ lý Học vụ ADLAS</span>
+            <span>Trợ lý Học vụ A!HOC</span>
           </div>
           <p className="mt-1 text-[11px] leading-relaxed text-[#4A5F75]">
             Cập nhật đúng MSSV trong Hồ sơ cá nhân để đồng bộ kết quả kiểm tra và bảng điểm.

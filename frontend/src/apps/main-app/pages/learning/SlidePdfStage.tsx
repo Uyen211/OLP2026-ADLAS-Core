@@ -1,4 +1,4 @@
-// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -219,7 +219,7 @@ export const SlidePdfStage: React.FC<SlidePdfStageProps> = ({
               </ul>
 
               <div className="flex items-center justify-between border-t border-[rgba(2,132,199,0.14)] pt-2.5 text-[11px] text-[#64748B]">
-                <span>ADLAS Interactive Slide Deck</span>
+                <span>A!HOC Interactive Slide Deck</span>
                 <span className="font-mono font-semibold">
                   {currentItem.index} / {total}
                 </span>

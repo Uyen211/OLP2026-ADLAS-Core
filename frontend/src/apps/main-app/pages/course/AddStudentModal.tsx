@@ -1,4 +1,4 @@
-// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -83,7 +83,7 @@ export const AddStudentModal: React.FC<AddStudentModalProps> = ({
     <Modal
       isOpen={open}
       title="Thêm sinh viên vào lớp"
-      subtitle="Hệ thống sẽ tự động tạo tài khoản nếu sinh viên chưa có trong ADLAS."
+      subtitle="Hệ thống sẽ tự động tạo tài khoản nếu sinh viên chưa có trong A!HOC."
       onClose={handleClose}
       maxWidth="md"
       footer={

@@ -1,4 +1,4 @@
-// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -27,7 +27,7 @@ export const AppFooter: React.FC = () => {
                 A
               </span>
               <span className="font-mm-display text-lg font-black tracking-tight text-[#0F2236]">
-                ADLAS Education
+                A!HOC Education
               </span>
             </div>
             <p className="text-xs leading-relaxed text-[#4A5F75] max-w-xs">
@@ -73,7 +73,7 @@ export const AppFooter: React.FC = () => {
             </div>
             <p className="text-[11px] text-[#4A5F75] flex items-center md:justify-end gap-1 mt-1">
               <ShieldCheck className="h-3.5 w-3.5 text-[#F58B05]" />
-              <span>Bản quyền &copy; 2026 ADLAS Learning Platform</span>
+              <span>Bản quyền &copy; 2026 A!HOC Learning Platform</span>
             </p>
           </div>
         </div>

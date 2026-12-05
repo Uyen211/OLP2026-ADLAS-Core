@@ -1,4 +1,4 @@
-// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -271,7 +271,7 @@ export const AdminShell: React.FC<AdminShellProps> = ({ children }) => {
               <Menu className="w-5 h-5" />
             </button>
             <span className="text-sm font-semibold text-[#0F172A]">
-              Cổng Quản trị Kỹ thuật ADLAS
+              Cổng Quản trị Kỹ thuật A!HOC
             </span>
           </div>
           <div className="flex items-center gap-3 text-xs">
@@ -298,7 +298,7 @@ export const AdminShell: React.FC<AdminShellProps> = ({ children }) => {
         onClose={() => !loggingOut && setLogoutConfirmOpen(false)}
         onConfirm={handleLogout}
         title="Xác nhận đăng xuất"
-        description="Bạn có chắc chắn muốn đăng xuất khỏi Cổng Quản trị Kỹ thuật ADLAS không?"
+        description="Bạn có chắc chắn muốn đăng xuất khỏi Cổng Quản trị Kỹ thuật A!HOC không?"
         confirmLabel="Đăng xuất"
         cancelLabel="Ở lại"
         variant="danger"

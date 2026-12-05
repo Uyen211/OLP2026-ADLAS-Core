@@ -1,4 +1,4 @@
-# ADLAS
+# A!HOC
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB.svg)](https://www.python.org/)
@@ -7,7 +7,7 @@
 
 An interactive learning and multi-dimensional competency assessment platform that collects, processes, and evaluates continuous learning evidence across higher-education courses.
 
-ADLAS is an open-source educational platform designed to address academic integrity and authentic competency evaluation in higher education. Built on a decoupled two-tier modular architecture (`DX-OS Open-Core`) and the Evidence-Based Adaptive Assessment Framework (`EBAF`), the system combines structured course delivery, Socratic tutoring, code and document ingestion, adaptive Viva oral defense, online examinations, and a human-in-the-loop SpeedGrader with Bayesian competency analytics.
+A!HOC is an open-source educational platform designed to address academic integrity and authentic competency evaluation in higher education. Built on a decoupled two-tier modular architecture (`DX-OS Open-Core`) and the Evidence-Based Adaptive Assessment Framework (`EBAF`), the system combines structured course delivery, Socratic tutoring, code and document ingestion, adaptive Viva oral defense, online examinations, and a human-in-the-loop SpeedGrader with Bayesian competency analytics.
 
 ---
 
@@ -39,7 +39,7 @@ ADLAS is an open-source educational platform designed to address academic integr
 
 - React 18.3.1 & TypeScript 5.9
 - Vite 5.4, Tailwind CSS 3.4, Zustand 5.1, React Router 6
-- Tiptap 2.27 (rich text), KaTeX 0.19 (math typesetting), Lucide React, `qrcode.react`
+- Tiptap 2.27 (rich text), KaTeX 0.19 (math typesetting), Three.js 0.154 (3D WebGL), Lucide React, `qrcode.react`
 
 ### Infrastructure & Services
 
@@ -54,11 +54,11 @@ ADLAS is an open-source educational platform designed to address academic integr
 
 ### Module Architecture & Interactions
 
-![ADLAS 2-Tier Module Architecture](./docs/architecture/system-architecture.png)
+![A!HOC 2-Tier Module Architecture](./docs/architecture/system-architecture.png)
 
 ### Layered Data Processing Flow
 
-![ADLAS 5-Layer Data Processing Flow](./docs/architecture/layered-data-flow.png)
+![A!HOC 5-Layer Data Processing Flow](./docs/architecture/layered-data-flow.png)
 
 ---
 
@@ -231,7 +231,7 @@ pnpm run lint
 pnpm run dev
 ```
 
-Application available at: **http://localhost:5173** (or **http://localhost:5174** in Docker)
+Application available at: **http://localhost:3000** (or **http://localhost:5174** in Docker)
 
 ---
 
@@ -364,5 +364,5 @@ This project is licensed under the **MIT License** — see the [LICENSE](./LICEN
 
 ## Authors
 
-- **TLU-TNU** (Thuy Loi University) –  `Nguyễn Hà Phương Uyên`, `Lê Đức Nguyên`,`Nguyễn Thị Phương Thảo`
-  Repository: [https://github.com/Uyen211/OLP2026-ADLAS-Core](https://github.com/Uyen211/OLP2026-ADLAS-Core)
+- **TLU-TNU** (Thuy Loi University) – `Nguyễn Hà Phương Uyên`, `Lê Đức Nguyên`, `Nguyễn Thị Phương Thảo`
+- **Repository:** [https://github.com/Uyen211/OLP2026-ADLAS-Core](https://github.com/Uyen211/OLP2026-ADLAS-Core)

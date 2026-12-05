@@ -1,4 +1,4 @@
--- ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+-- A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 -- Core Architecture: DX-OS Open-Core | Framework: EBAF
 -- SPDX-License-Identifier: MIT
 -- @data-license CC-BY-4.0 (seed/sample data) | Schema: MIT

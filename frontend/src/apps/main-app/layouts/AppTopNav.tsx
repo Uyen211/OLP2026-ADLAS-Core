@@ -1,4 +1,4 @@
-// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -81,7 +81,7 @@ export const AppTopNav: React.FC = () => {
           {/* Solar Academy Badge */}
           <div className="streak-pill-solar cursor-default">
             <Flame className="h-4 w-4 text-[#F58B05] fill-[#F58B05]" />
-            <span>ADLAS Edu</span>
+            <span>A!HOC Edu</span>
           </div>
 
           <NotificationsButton />

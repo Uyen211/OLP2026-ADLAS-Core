@@ -1,4 +1,4 @@
-// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -175,7 +175,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           to="/courses"
           className="inline-flex items-center gap-2 text-[#0F172A] hover:opacity-90"
           onClick={() => setMobileMenuOpen(false)}
-          title="Trang chủ ADLAS"
+          title="Trang chủ A!HOC"
         >
           <AdlasLogo size={collapsed ? 24 : 32} darkText={true} compact={collapsed} />
         </Link>

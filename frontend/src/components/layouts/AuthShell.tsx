@@ -1,4 +1,4 @@
-// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -88,7 +88,7 @@ export const AuthShell: React.FC<AuthShellProps> = ({
         </div>
 
         <p className="relative z-10 text-xs text-[#C4E9F2]/65 pt-8">
-          ADLAS Open-Core Platform (MIT License)
+          A!HOC Open-Core Platform (MIT License)
         </p>
       </aside>
 
