@@ -1,4 +1,4 @@
-﻿// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -11,7 +11,7 @@
 
 import React from "react";
 import { Search, Trash2, Users } from "lucide-react";
-import { MmCard } from "../../../components/MmCard";
+import { Badge, GlassSurfaceCard } from "../../../../../components/ui";
 import type { RosterItemResponse } from "../../../../../types/course";
 
 interface RosterTableCardProps {
@@ -34,33 +34,37 @@ export const RosterTableCard: React.FC<RosterTableCardProps> = ({
   onRemoveStudent,
 }) => {
   return (
-    <MmCard variant="standard" radius="card" padding="none">
-      <div className="flex flex-col justify-between gap-3 border-b border-mm-divider px-6 py-4 sm:flex-row sm:items-center">
+    <GlassSurfaceCard variant="solid" padding="none" className="overflow-hidden">
+      <div className="flex flex-col justify-between gap-3 border-b border-[rgba(15,23,42,0.08)] px-6 py-4 sm:flex-row sm:items-center bg-white/60">
         <div>
-          <h3 className="font-mm-mid text-lg font-medium text-mm-heading">Danh sách sinh viên</h3>
-          <p className="font-mm-data text-xs text-mm-text-muted">Tổng số: {totalStudents} sinh viên</p>
+          <h3 className="font-display text-base font-bold text-[#0F172A]">Danh sách sinh viên</h3>
+          <p className="font-numeric text-xs text-[#64748B] tabular-nums">
+            Tổng số: {totalStudents} sinh viên
+          </p>
         </div>
 
         <div className="relative w-full sm:w-72">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-mm-text-muted" />
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#64748B]" />
           <input
             type="search"
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Tìm theo họ tên hoặc MSSV..."
-            className="w-full rounded-full border border-mm-border bg-mm-bg py-2 pl-10 pr-4 font-mm-ui text-sm text-mm-text placeholder:text-mm-text-muted focus:border-mm-blue-hover focus:outline-none focus:ring-2 focus:ring-mm-blue-hover/20"
+            placeholder="Tìm theo họ tên hoặc MSSV…"
+            className="w-full min-h-[40px] rounded-[12px] border border-[rgba(15,23,42,0.12)] bg-white/90 py-2 pl-10 pr-4 text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#0284C7] focus:outline-none focus:ring-2 focus:ring-[#0284C7]/20"
           />
         </div>
       </div>
 
       {loadingRoster ? (
-        <div className="p-8 text-center font-mm-ui text-sm text-mm-text-muted">
-          Đang tải danh sách sinh viên...
+        <div className="p-8 text-center text-sm text-[#64748B]">
+          Đang tải danh sách sinh viên…
         </div>
       ) : rosterItems.length === 0 ? (
-        <div className="p-10 text-center">
-          <Users className="mx-auto mb-3 h-8 w-8 text-mm-text-muted" />
-          <p className="font-mm-ui text-sm text-mm-text-secondary">
+        <div className="p-10 text-center space-y-2">
+          <div className="mx-auto w-11 h-11 rounded-2xl bg-[#E0F2FE]/80 border border-[#BAE6FD] flex items-center justify-center">
+            <Users className="h-5 w-5 text-[#0284C7]" />
+          </div>
+          <p className="text-sm font-medium text-[#475569]">
             Chưa có sinh viên nào trong danh sách lớp.
           </p>
         </div>
@@ -68,7 +72,7 @@ export const RosterTableCard: React.FC<RosterTableCardProps> = ({
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-left">
             <thead>
-              <tr className="border-b border-mm-divider bg-mm-divider/40 font-mm-ui text-xs font-medium text-mm-text-secondary">
+              <tr className="border-b border-[rgba(15,23,42,0.08)] bg-[#F8FAFC]/85 text-xs font-semibold text-[#475569]">
                 <th className="px-6 py-3">STT</th>
                 <th className="px-6 py-3">MSSV</th>
                 <th className="px-6 py-3">Họ và tên</th>
@@ -78,40 +82,40 @@ export const RosterTableCard: React.FC<RosterTableCardProps> = ({
                 {!isReadOnly && <th className="px-6 py-3 text-right">Thao tác</th>}
               </tr>
             </thead>
-            <tbody className="divide-y divide-mm-divider font-mm-ui text-sm">
+            <tbody className="divide-y divide-[rgba(15,23,42,0.06)] text-sm">
               {rosterItems.map((student, idx) => (
-                <tr key={student.user_id} className="hover:bg-mm-divider/20">
-                  <td className="px-6 py-3.5 font-mm-data text-xs text-mm-text-muted">{idx + 1}</td>
-                  <td className="px-6 py-3.5 font-mm-mono text-xs text-mm-heading">
+                <tr key={student.user_id} className="hover:bg-[#F0F9FF]/55 transition-colors">
+                  <td className="px-6 py-3.5 font-numeric text-xs text-[#64748B] tabular-nums">
+                    {idx + 1}
+                  </td>
+                  <td className="px-6 py-3.5 font-mono text-xs font-semibold text-[#0F172A] tabular-nums">
                     {student.user_code || "—"}
                   </td>
-                  <td className="px-6 py-3.5 font-medium text-mm-heading">{student.full_name}</td>
-                  <td className="px-6 py-3.5 text-mm-text-secondary">{student.email}</td>
+                  <td className="px-6 py-3.5 font-semibold text-[#0F172A]">{student.full_name}</td>
+                  <td className="px-6 py-3.5 text-[#475569]">{student.email}</td>
                   <td className="px-6 py-3.5">
                     {student.group_name ? (
-                      <span className="inline-flex rounded-full bg-mm-blue-light/50 px-2.5 py-0.5 text-xs font-medium text-mm-blue-deep">
-                        {student.group_name}
-                      </span>
+                      <Badge variant="primary">{student.group_name}</Badge>
                     ) : (
-                      <span className="text-xs text-mm-text-muted">Chưa xếp nhóm</span>
+                      <span className="text-xs text-[#64748B]">Chưa xếp nhóm</span>
                     )}
                   </td>
                   <td className="px-6 py-3.5">
-                    <span
-                      className={
+                    <Badge
+                      variant={
                         student.status === "ACTIVE"
-                          ? "inline-flex rounded-full bg-mm-success-bg px-2.5 py-0.5 text-xs font-medium text-mm-success"
+                          ? "success"
                           : student.status === "COMPLETED"
-                            ? "inline-flex rounded-full bg-mm-blue-light/50 px-2.5 py-0.5 text-xs font-medium text-mm-blue-deep"
-                            : "inline-flex rounded-full bg-mm-divider px-2.5 py-0.5 text-xs font-medium text-mm-text-muted"
+                          ? "primary"
+                          : "neutral"
                       }
                     >
                       {student.status === "ACTIVE"
                         ? "Đang học"
                         : student.status === "COMPLETED"
-                          ? "Hoàn thành"
-                          : "Đã rời lớp"}
-                    </span>
+                        ? "Hoàn thành"
+                        : "Đã rời lớp"}
+                    </Badge>
                   </td>
                   {!isReadOnly && (
                     <td className="px-6 py-3.5 text-right">
@@ -119,7 +123,7 @@ export const RosterTableCard: React.FC<RosterTableCardProps> = ({
                         type="button"
                         aria-label={`Xóa ${student.full_name}`}
                         onClick={() => onRemoveStudent(student)}
-                        className="inline-flex items-center gap-1 rounded-mm-btn px-2.5 py-1.5 text-xs font-medium text-mm-danger hover:bg-mm-danger-bg"
+                        className="inline-flex items-center gap-1 rounded-[8px] px-2.5 py-1.5 text-xs font-semibold text-[#C83246] hover:bg-[#FFF1F2] transition-colors"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                         <span>Xóa</span>
@@ -132,6 +136,6 @@ export const RosterTableCard: React.FC<RosterTableCardProps> = ({
           </table>
         </div>
       )}
-    </MmCard>
+    </GlassSurfaceCard>
   );
 };

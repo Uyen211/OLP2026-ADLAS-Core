@@ -10,7 +10,7 @@
 // This software is open-source under the MIT License for unrestricted educational reuse.
 
 import React, { useState } from "react";
-import { Sparkles, X } from "lucide-react";
+import { X } from "lucide-react";
 import { AuthForgotResetView } from "./auth/AuthForgotResetView";
 import { AuthLoginForm, resolveLandingPath } from "./auth/AuthLoginForm";
 import { AuthRegisterForm } from "./auth/AuthRegisterForm";
@@ -62,7 +62,7 @@ export const LandingAuthPortal: React.FC<LandingAuthPortalProps> = ({
   return (
     <section className="auth-portal" aria-label="Cổng xác thực tài khoản ADLAS" aria-hidden={!open}>
       <div className="book-page-card">
-        <div className="mb-4 flex items-center justify-between gap-2">
+        <div className="mb-6 flex items-center justify-between gap-3">
           <div className="spring-tabs" role="tablist" aria-label="Chế độ xác thực">
             <span className={`spring-slider ${isRegister ? "is-right" : ""}`} aria-hidden="true" />
             <button
@@ -88,21 +88,16 @@ export const LandingAuthPortal: React.FC<LandingAuthPortalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-white/85 px-2.5 py-1.5 text-xs font-semibold text-[#0c1733] transition hover:bg-[#0c1733] hover:text-[#fffdf7]"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 bg-white/85 px-3 py-2 text-sm font-semibold text-[#0c1733] transition hover:bg-[#0c1733] hover:text-[#fffdf7]"
           >
-            <X className="h-3.5 w-3.5" />
+            <X className="h-4 w-4" />
             <span>Đóng</span>
           </button>
         </div>
 
-        <div className="mb-1 inline-flex items-center gap-1.5 rounded-full bg-[#fef3c7] px-2.5 py-0.5 text-[11px] font-semibold text-[#92400e]">
-          <Sparkles className="h-3 w-3 text-[#d97706]" aria-hidden="true" />
-          <span>Trang sách tri thức · ADLAS</span>
-        </div>
-
         <div key={mode} className="auth-inline-view">
-          <h2 className="text-[21px] font-bold leading-tight tracking-tight text-[#0c1733]">{title}</h2>
-          <p className="mt-1 mb-4 text-[12.5px] text-slate-600">{subtitle}</p>
+          <h2 className="text-[26px] font-bold leading-tight tracking-tight text-[#0c1733]">{title}</h2>
+          <p className="mt-1.5 mb-6 text-sm text-slate-600">{subtitle}</p>
 
           {mode === "login" && (
             <AuthLoginForm

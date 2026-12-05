@@ -17,6 +17,7 @@ export type BadgeVariant =
   | "warning"
   | "danger"
   | "info"
+  | "ai"
   | "amber"
   | "neutral";
 
@@ -34,13 +35,14 @@ export const Badge: React.FC<BadgeProps> = ({
   className = "",
 }) => {
   const variantStyles: Record<BadgeVariant, string> = {
-    primary: "bg-[#EAF6FA] text-[#0F2236] border-[#7FBBDD]",
-    success: "bg-[#ECFDF5] text-[#15803D] border-[rgba(21,128,61,0.28)]",
-    warning: "bg-[#FFFBEB] text-[#B45309] border-[rgba(245,139,5,0.45)]",
-    danger: "bg-[#FEF2F2] text-[#B91C1C] border-[rgba(185,28,28,0.28)]",
-    info: "bg-[#F0F9FF] text-[#0369A1] border-[rgba(3,105,161,0.28)]",
-    amber: "bg-[#FFC22F]/25 text-[#7A4100] border-[#F58B05]/50",
-    neutral: "bg-[#F1F5F9] text-[#4A5F75] border-[rgba(15,34,54,0.12)]",
+    primary: "bg-[#E0F2FE]/80 text-[#0369A1] border-[#BAE6FD]",
+    success: "bg-[#ECFDF5]/90 text-[#2E7D5B] border-[#A7F3D0]",
+    warning: "bg-[#FFFBEB]/90 text-[#B47B1E] border-[#FDE68A]",
+    danger: "bg-[#FFF1F2]/90 text-[#C83246] border-[#FECDD3]",
+    info: "bg-[#F0F9FF]/90 text-[#0284C7] border-[#BAE6FD]",
+    ai: "bg-[#EEF2FF]/90 text-[#4F6BD8] border-[#C7D2FE]",
+    amber: "bg-[#FFFBEB]/90 text-[#926114] border-[#FDE68A]",
+    neutral: "bg-[#F1F5F9]/90 text-[#475569] border-[rgba(15,23,42,0.08)]",
   };
 
   return (
@@ -52,3 +54,5 @@ export const Badge: React.FC<BadgeProps> = ({
     </span>
   );
 };
+
+export const StatusBadge = Badge;

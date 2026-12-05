@@ -1,4 +1,4 @@
-﻿// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -10,7 +10,8 @@
 // This software is open-source under the MIT License for unrestricted educational reuse.
 
 import React from "react";
-import { Check, Copy, RefreshCw } from "lucide-react";
+import { Check, Copy, KeyRound, RefreshCw, Users } from "lucide-react";
+import { Button, GlassSurfaceCard } from "../../../../../components/ui";
 import { RosterExportButton } from "./RosterExportButton";
 
 interface JoinCodeAndOpsGridProps {
@@ -42,50 +43,50 @@ export const JoinCodeAndOpsGrid: React.FC<JoinCodeAndOpsGridProps> = ({
 }) => {
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-      <div className="lg:col-span-7 notebook-sheet-solar relative overflow-hidden bg-white p-6 shadow-md border-2 border-[rgba(127,187,221,0.6)]">
+      <GlassSurfaceCard variant="glass" padding="lg" className="lg:col-span-7 space-y-5">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div>
             <div className="flex items-center gap-2">
-              <span className="h-2.5 w-2.5 rounded-full bg-[#F58B05]" />
-              <p className="font-mm-ui text-xs font-bold uppercase tracking-wider text-[#4A5F75]">
-                Mã Vào Lớp Chính Thức (Join Code)
+              <KeyRound className="h-4 w-4 text-[#0284C7]" aria-hidden="true" />
+              <p className="text-xs font-bold uppercase tracking-wider text-[#475569]">
+                Mã vào lớp chính thức (Join Code)
               </p>
             </div>
-            <div className="mt-2 flex items-center gap-3">
-              <span className="font-mm-data text-4xl font-black leading-none tracking-[0.25em] text-[#0F2236] bg-[#F5FBFD] px-4 py-2 rounded-2xl border-2 border-[#C4E9F2]">
+            <div className="mt-3 flex flex-wrap items-center gap-3">
+              <span className="font-mono text-3xl sm:text-4xl font-bold leading-none tracking-[0.22em] text-[#0F172A] bg-white/90 px-4 py-2.5 rounded-[14px] border border-[rgba(2,132,199,0.2)] tabular-nums">
                 {joinCode || "------"}
               </span>
               {joinCode && (
-                <button
-                  type="button"
+                <Button
+                  variant="primary"
+                  size="sm"
                   onClick={onCopyCode}
-                  className="flex items-center gap-1.5 rounded-xl bg-[#F58B05] px-4 py-2 text-xs font-bold text-white shadow-sm transition-colors hover:bg-[#D97706]"
+                  leftIcon={copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
                 >
-                  {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
-                  <span>{copied ? "Đã chép" : "Sao chép"}</span>
-                </button>
+                  {copied ? "Đã chép" : "Sao chép"}
+                </Button>
               )}
             </div>
           </div>
 
           {!isReadOnly && (
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              size="sm"
               onClick={onOpenRegenerate}
-              className="btn-tactile flex items-center gap-1.5 rounded-xl border border-[#C4E9F2] bg-[#F5FBFD] px-3 py-2 text-xs font-bold text-[#0F2236] hover:bg-[#EAF6FA]"
+              leftIcon={<RefreshCw className="h-3.5 w-3.5 text-[#0284C7]" />}
             >
-              <RefreshCw className="h-3.5 w-3.5 text-[#F58B05]" />
-              <span>Cấp mã mới</span>
-            </button>
+              Cấp mã mới...
+            </Button>
           )}
         </div>
 
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t-2 border-[rgba(15,34,54,0.06)] pt-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[rgba(15,23,42,0.08)] pt-4">
           <div>
-            <span className="font-mm-ui text-sm font-bold text-[#0F2236]">
+            <span className="text-sm font-bold text-[#0F172A]">
               Cho phép sinh viên tự vào lớp bằng mã
             </span>
-            <p className="text-xs text-[#4A5F75]">
+            <p className="text-xs text-[#64748B] mt-0.5">
               {enrollmentOpen ? "Đang mở nhận sinh viên" : "Đang khóa ghi danh"}
             </p>
           </div>
@@ -96,7 +97,7 @@ export const JoinCodeAndOpsGrid: React.FC<JoinCodeAndOpsGridProps> = ({
             disabled={isReadOnly || togglingEnrollment}
             onClick={onToggleEnrollment}
             className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer items-center rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
-              enrollmentOpen ? "bg-[#F58B05]" : "bg-[#CBD5E1]"
+              enrollmentOpen ? "bg-[#0284C7]" : "bg-[#CBD5E1]"
             }`}
           >
             <span
@@ -106,29 +107,35 @@ export const JoinCodeAndOpsGrid: React.FC<JoinCodeAndOpsGridProps> = ({
             />
           </button>
         </div>
-      </div>
+      </GlassSurfaceCard>
 
-      <div className="notebook-sheet-solar flex flex-col justify-between lg:col-span-5 bg-white p-6 shadow-md border-2 border-[rgba(127,187,221,0.6)]">
-        <div>
+      <GlassSurfaceCard
+        variant="glass"
+        padding="lg"
+        className="lg:col-span-5 flex flex-col justify-between"
+      >
+        <div className="space-y-2">
           <div className="flex items-center gap-2">
-            <span className="h-2.5 w-2.5 rounded-full bg-[#FFC22F]" />
-            <h3 className="font-mm-display text-base font-black text-[#0F2236]">
-              Quản Trị Sĩ Số &amp; Dữ Liệu Lớp
+            <Users className="h-4 w-4 text-[#2E7D5B]" aria-hidden="true" />
+            <h3 className="font-display text-base font-bold text-[#0F172A]">
+              Quản trị sĩ số &amp; dữ liệu lớp
             </h3>
           </div>
-          <p className="mt-1 font-mm-ui text-sm text-mm-text-secondary">
+          <p className="text-sm text-[#475569] leading-relaxed">
             Sinh viên tự đăng ký tài khoản và nhập mã Join Code để vào lớp.
           </p>
-          <p className="mt-2 font-mm-ui text-sm text-mm-text-secondary">
+          <p className="text-sm text-[#475569] pt-1">
             Tổng số đã ghi danh:{" "}
-            <span className="font-mm-data font-bold text-mm-heading">{totalStudents} sinh viên</span>
+            <span className="font-numeric font-bold text-[#0F172A] tabular-nums">
+              {totalStudents} sinh viên
+            </span>
           </p>
         </div>
 
         <div className="mt-5 flex flex-wrap gap-2.5">
           <RosterExportButton courseId={courseId} courseCode={courseCode} />
         </div>
-      </div>
+      </GlassSurfaceCard>
     </div>
   );
 };

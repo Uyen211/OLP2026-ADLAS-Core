@@ -48,33 +48,33 @@ export const Drawer: React.FC<DrawerProps> = ({
   if (!isOpen) return null;
 
   const widths: Record<NonNullable<DrawerProps["width"]>, string> = {
-    sm: "max-w-md",
-    md: "max-w-xl",
-    lg: "max-w-2xl",
+    sm: "max-w-[440px]",
+    md: "max-w-[520px]",
+    lg: "max-w-[640px]",
   };
 
   return (
     <div
-      className="fixed inset-0 z-50 flex justify-end bg-[#0F2236]/40 backdrop-blur-[1px]"
+      className="fixed inset-0 z-50 flex justify-end bg-[#0F172A]/24 backdrop-blur-[4px]"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
       <aside
-        className={`w-full ${widths[width]} h-full bg-white border-l border-[rgba(15,34,54,0.14)] shadow-[var(--shadow-modal)] flex flex-col`}
+        className={`w-full ${widths[width]} h-full bg-white/95 backdrop-blur-xl rounded-l-[18px] border-l border-[rgba(15,23,42,0.08)] shadow-[var(--shadow-modal)] flex flex-col`}
         role="dialog"
         aria-modal="true"
         aria-label={title}
       >
-        <div className="flex items-start justify-between gap-4 px-6 py-4 border-b border-[rgba(15,34,54,0.1)] bg-[#F5FBFD]">
-          <div>
-            <h2 className="text-base font-bold text-[#0F2236]">{title}</h2>
-            {subtitle && <p className="text-xs text-[#4A5F75] mt-0.5">{subtitle}</p>}
+        <div className="flex items-start justify-between gap-4 px-6 py-4 border-b border-[rgba(15,23,42,0.08)] bg-white/80">
+          <div className="min-w-0">
+            <h2 className="font-display text-base font-bold text-[#0F172A] truncate">{title}</h2>
+            {subtitle && <p className="text-xs text-[#475569] mt-0.5">{subtitle}</p>}
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-[8px] text-[#4A5F75] hover:text-[#0F2236] hover:bg-[#EAF6FA] transition-colors"
+            className="p-2 rounded-[10px] text-[#475569] hover:text-[#0F172A] hover:bg-[#F1F5F9] transition-colors shrink-0"
             aria-label="Đóng ngăn kéo"
           >
             <X className="w-5 h-5" />
@@ -82,7 +82,7 @@ export const Drawer: React.FC<DrawerProps> = ({
         </div>
         <div className="p-6 overflow-y-auto scroll-contain flex-1">{children}</div>
         {footer && (
-          <div className="px-6 py-4 border-t border-[rgba(15,34,54,0.1)] bg-[#F5FBFD] flex items-center justify-end gap-2.5">
+          <div className="px-6 py-4 border-t border-[rgba(15,23,42,0.08)] bg-[#F8FAFC]/85 flex items-center justify-end gap-2.5">
             {footer}
           </div>
         )}
@@ -90,3 +90,5 @@ export const Drawer: React.FC<DrawerProps> = ({
     </div>
   );
 };
+
+export const SlideOverDrawer = Drawer;

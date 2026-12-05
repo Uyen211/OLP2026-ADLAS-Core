@@ -119,14 +119,16 @@ export const MainApp: React.FC = () => {
   }, [accessToken, me, setMe, clearSession]);
 
   return (
-    <div className="min-h-screen bg-[#F5FBFD] text-[#0F2236]">
+    <div className="min-h-screen adlas-canvas-bg text-[#0F172A]">
       <ToastContainer />
       <TutorWidget />
       <React.Suspense
         fallback={
-          <div role="status" className="min-h-screen grid place-items-center text-sm text-[#4A5F75]">
-            Đang tải trang…
-          </div>
+          <div
+            role="status"
+            aria-label="Đang tải trang"
+            className="fixed top-0 left-0 right-0 z-[80] h-[3px] bg-gradient-to-r from-[#0284C7] via-[#38BDF8] to-[#0284C7] animate-pulse"
+          />
         }
       >
         <Routes>

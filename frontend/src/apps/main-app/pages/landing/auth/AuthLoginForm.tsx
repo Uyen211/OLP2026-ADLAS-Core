@@ -131,21 +131,21 @@ export const AuthLoginForm: React.FC<AuthLoginFormProps> = ({
   };
 
   return (
-    <div className="space-y-3.5 text-left">
+    <div className="space-y-5 text-left">
       {statusMessage && !bannerError && (
-        <div role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800">
+        <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
           {statusMessage}
         </div>
       )}
 
       {bannerError && (
-        <div role="alert" className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800">
+        <div role="alert" className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <div>
             <p className="font-semibold">{bannerError}</p>
             {isLocked && (
-              <p className="mt-1 flex items-center gap-1">
-                <Lock className="h-3.5 w-3.5" />
+              <p className="mt-1.5 flex items-center gap-1.5">
+                <Lock className="h-4 w-4" />
                 <span>Mở khóa sau:</span>
                 <CountdownTimer
                   initialSeconds={lockSeconds}
@@ -161,9 +161,9 @@ export const AuthLoginForm: React.FC<AuthLoginFormProps> = ({
         </div>
       )}
 
-      <form onSubmit={handleSubmit} noValidate className="space-y-3.5">
+      <form onSubmit={handleSubmit} noValidate className="space-y-5">
         <div>
-          <label htmlFor="spa-login-id" className="mb-1 block text-xs font-semibold text-[#08306b]">
+          <label htmlFor="spa-login-id" className="mb-1.5 block text-sm font-semibold text-[#08306b]">
             Email hoặc MSSV / Mã giảng viên
           </label>
           <input
@@ -178,15 +178,15 @@ export const AuthLoginForm: React.FC<AuthLoginFormProps> = ({
               if (fieldErrors.identifier) setFieldErrors((p) => ({ ...p, identifier: undefined }));
             }}
             placeholder="vd: gv001@adlas.edu.vn hoặc SV2026001"
-            className={`h-[42px] w-full rounded-[10px] border-[1.5px] bg-white/95 px-3 text-sm text-[#0c1733] outline-none transition focus:border-[#0a52c4] focus:ring-2 focus:ring-[#38bdf8]/30 ${
+            className={`h-12 w-full rounded-[11px] border-[1.5px] bg-white/95 px-4 text-[15px] text-[#0c1733] outline-none transition focus:border-[#0a52c4] focus:ring-2 focus:ring-[#38bdf8]/30 ${
               fieldErrors.identifier ? "border-red-500 bg-red-50" : "border-sky-200"
             }`}
           />
-          {fieldErrors.identifier && <p className="mt-1 text-xs font-medium text-red-700">{fieldErrors.identifier}</p>}
+          {fieldErrors.identifier && <p className="mt-1.5 text-xs font-medium text-red-700">{fieldErrors.identifier}</p>}
         </div>
 
         <div>
-          <label htmlFor="spa-login-pw" className="mb-1 block text-xs font-semibold text-[#08306b]">
+          <label htmlFor="spa-login-pw" className="mb-1.5 block text-sm font-semibold text-[#08306b]">
             Mật khẩu
           </label>
           <div className="relative flex items-center">
@@ -202,7 +202,7 @@ export const AuthLoginForm: React.FC<AuthLoginFormProps> = ({
                 if (fieldErrors.password) setFieldErrors((p) => ({ ...p, password: undefined }));
               }}
               placeholder="Nhập mật khẩu của bạn"
-              className={`h-[42px] w-full rounded-[10px] border-[1.5px] bg-white/95 pl-3 pr-10 text-sm text-[#0c1733] outline-none transition focus:border-[#0a52c4] focus:ring-2 focus:ring-[#38bdf8]/30 ${
+              className={`h-12 w-full rounded-[11px] border-[1.5px] bg-white/95 pl-4 pr-11 text-[15px] text-[#0c1733] outline-none transition focus:border-[#0a52c4] focus:ring-2 focus:ring-[#38bdf8]/30 ${
                 fieldErrors.password ? "border-red-500 bg-red-50" : "border-sky-200"
               }`}
             />
@@ -210,16 +210,16 @@ export const AuthLoginForm: React.FC<AuthLoginFormProps> = ({
               type="button"
               onClick={() => setShowPassword((p) => !p)}
               aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
-              className="absolute right-2 grid h-7 w-7 place-items-center rounded text-slate-500 hover:bg-sky-50 hover:text-[#08306b]"
+              className="absolute right-2.5 grid h-8 w-8 place-items-center rounded-lg text-slate-500 hover:bg-sky-50 hover:text-[#08306b]"
             >
               {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
             </button>
           </div>
-          {fieldErrors.password && <p className="mt-1 text-xs font-medium text-red-700">{fieldErrors.password}</p>}
+          {fieldErrors.password && <p className="mt-1.5 text-xs font-medium text-red-700">{fieldErrors.password}</p>}
         </div>
 
-        <div className="flex items-center justify-between text-xs text-slate-700">
-          <label className="inline-flex cursor-pointer items-center gap-2">
+        <div className="flex items-center justify-between pt-0.5 text-sm text-slate-700">
+          <label className="inline-flex cursor-pointer items-center gap-2.5">
             <input
               type="checkbox"
               checked={rememberMe}
@@ -236,7 +236,7 @@ export const AuthLoginForm: React.FC<AuthLoginFormProps> = ({
         <button
           type="submit"
           disabled={isLocked || loading}
-          className="flex h-11 w-full items-center justify-center gap-2 rounded-[10px] bg-gradient-to-r from-[#0a52c4] to-[#1372dc] text-sm font-semibold text-white shadow-[0_8px_20px_rgba(10,82,196,0.32)] transition hover:-translate-y-0.5 disabled:opacity-60"
+          className="flex h-12 w-full items-center justify-center gap-2 rounded-[11px] bg-gradient-to-r from-[#0a52c4] to-[#1372dc] text-[15px] font-semibold text-white shadow-[0_8px_20px_rgba(10,82,196,0.32)] transition hover:-translate-y-0.5 disabled:opacity-60"
         >
           <LogIn className="h-4 w-4" />
           <span>{loading ? "Đang xác thực..." : "Đăng nhập vào giảng đường"}</span>

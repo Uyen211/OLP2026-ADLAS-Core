@@ -1,4 +1,4 @@
-﻿// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -23,6 +23,10 @@ import type { QuestionBankResponse, QuestionResponse, QuizSummaryResponse } from
 import { showToast } from "../../../components/Toast";
 
 export type DetailTab = "overview" | "announcements" | "materials" | "assignments" | "roster";
+
+const courseDetailCache = new Map<string, CourseDetail>();
+const assignmentsCache = new Map<string, AssignmentSummaryItem[]>();
+const quizzesCache = new Map<string, QuizSummaryResponse[]>();
 
 export const STATUS_CONFIRM_COPY: Record<CourseStatus, { title: string; desc: string }> = {
   PUBLISHED: {
@@ -49,16 +53,21 @@ export function useCourseDetailData(courseId: string) {
   const me = useAuthStore((s) => s.me);
   const setActiveCourse = useCourseContextStore((s) => s.setActiveCourse);
 
-  const [course, setCourse] = useState<CourseDetail | null>(null);
-  const [assignments, setAssignments] = useState<AssignmentSummaryItem[]>([]);
-  const [quizzes, setQuizzes] = useState<QuizSummaryResponse[]>([]);
+  const cachedCourse = courseDetailCache.get(courseId) ?? null;
+  const [course, setCourse] = useState<CourseDetail | null>(cachedCourse);
+  const [assignments, setAssignments] = useState<AssignmentSummaryItem[]>(
+    () => assignmentsCache.get(courseId) ?? []
+  );
+  const [quizzes, setQuizzes] = useState<QuizSummaryResponse[]>(
+    () => quizzesCache.get(courseId) ?? []
+  );
   const [banks, setBanks] = useState<QuestionBankResponse[]>([]);
   const [questions, setQuestions] = useState<QuestionResponse[]>([]);
   const [hubFilter, setHubFilter] = useState<"ALL" | "ASSIGNMENT" | "QUIZ">("ALL");
   const [quizModalOpen, setQuizModalOpen] = useState(false);
   const [reviewingQuiz, setReviewingQuiz] = useState<QuizSummaryResponse | null>(null);
   const [securityQuiz, setSecurityQuiz] = useState<QuizSummaryResponse | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!cachedCourse);
 
   const resolveTabFromUrl = useCallback((): DetailTab => {
     if (location.pathname.endsWith("/materials")) return "materials";
@@ -75,9 +84,9 @@ export function useCourseDetailData(courseId: string) {
     setActiveTabState(resolveTabFromUrl());
   }, [resolveTabFromUrl]);
 
-  const [name, setName] = useState("");
-  const [credits, setCredits] = useState(3);
-  const [syllabusHtml, setSyllabusHtml] = useState("");
+  const [name, setName] = useState(cachedCourse?.name ?? "");
+  const [credits, setCredits] = useState(cachedCourse?.credits ?? 3);
+  const [syllabusHtml, setSyllabusHtml] = useState(cachedCourse?.syllabus_text ?? "");
   const [savingSyllabus, setSavingSyllabus] = useState(false);
 
   const [importTplOpen, setImportTplOpen] = useState(false);
@@ -93,16 +102,29 @@ export function useCourseDetailData(courseId: string) {
 
   const loadCourse = useCallback(async () => {
     if (!courseId) return;
-    setLoading(true);
+    if (!courseDetailCache.has(courseId)) setLoading(true);
     try {
       const detail = await courseService.getCourseDetail(courseId);
+      courseDetailCache.set(courseId, detail);
       setCourse(detail);
       setName(detail.name);
       setCredits(detail.credits);
       setSyllabusHtml(detail.syllabus_text ?? "");
       setActiveCourse({ courseId: detail.id, role: detail.my_role ?? null, courseName: detail.name });
-      assessmentService.listCourseAssignments(courseId).then(setAssignments).catch(() => setAssignments([]));
-      examinationService.listQuizzes(courseId).then(setQuizzes).catch(() => setQuizzes([]));
+      assessmentService
+        .listCourseAssignments(courseId)
+        .then((list) => {
+          assignmentsCache.set(courseId, list);
+          setAssignments(list);
+        })
+        .catch(() => setAssignments([]));
+      examinationService
+        .listQuizzes(courseId)
+        .then((list) => {
+          quizzesCache.set(courseId, list);
+          setQuizzes(list);
+        })
+        .catch(() => setQuizzes([]));
       const isTeacher =
         detail.my_role === "INSTRUCTOR" || detail.my_role === "TA" || me?.system_role === "ADMIN";
       if (isTeacher) {

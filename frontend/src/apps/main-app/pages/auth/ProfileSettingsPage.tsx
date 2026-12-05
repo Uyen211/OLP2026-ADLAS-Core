@@ -10,12 +10,12 @@
 // This software is open-source under the MIT License for unrestricted educational reuse.
 
 import React, { useEffect, useState } from "react";
-import { CheckCircle2, GraduationCap, Save } from "lucide-react";
+import { CheckCircle2, GraduationCap, RotateCcw, Save, ShieldCheck } from "lucide-react";
 import { authService } from "../../../../services/authService";
 import { ApiError } from "../../../../services/httpClient";
 import { useAuthStore } from "../../../../stores/authStore";
-import { AppShell, PageHeader } from "../../../../components/layouts";
-import { Badge, Button, Card, Input } from "../../../../components/ui";
+import { AppShell, FrostedPageHeader } from "../../../../components/layouts";
+import { Badge, Button, GlassSurfaceCard, Input } from "../../../../components/ui";
 import { showToast } from "../../components/Toast";
 
 export const ProfileSettingsPage: React.FC = () => {
@@ -32,10 +32,37 @@ export const ProfileSettingsPage: React.FC = () => {
     }
   }, [me]);
 
+  const isDirty =
+    fullName.trim() !== (me?.full_name ?? "").trim() ||
+    userCode.trim().toUpperCase() !== (me?.user_code ?? "").trim().toUpperCase();
+
+  useEffect(() => {
+    if (!isDirty) return;
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [isDirty]);
+
   const isTeacher =
     me?.system_role === "TEACHER" ||
     me?.system_role === "ADMIN" ||
     Boolean(me?.course_roles?.some((r) => r.role === "INSTRUCTOR"));
+
+  const roleLabel =
+    me?.system_role === "ADMIN" || me?.system_role === "SUPER_ADMIN"
+      ? "Quản trị viên"
+      : isTeacher
+      ? "Giảng viên"
+      : "Sinh viên";
+
+  const handleReset = () => {
+    setFullName(me?.full_name || "");
+    setUserCode(me?.user_code || "");
+    setNameError(undefined);
+  };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -51,7 +78,7 @@ export const ProfileSettingsPage: React.FC = () => {
         user_code: userCode.trim() ? userCode.trim().toUpperCase() : undefined,
       });
       setMe(updated);
-      showToast("success", "Cập nhật hồ sơ định danh thành công!");
+      showToast("success", "Cập nhật hồ sơ định danh thành công.");
     } catch (err) {
       showToast(
         "error",
@@ -63,68 +90,98 @@ export const ProfileSettingsPage: React.FC = () => {
   };
 
   return (
-    <AppShell breadcrumbs={[{ label: "Hồ sơ & Định danh" }]}>
+    <AppShell hideSidebar breadcrumbs={[{ label: "Hồ sơ & Định danh" }]}>
       <div className="space-y-6">
-        <PageHeader
+        <FrostedPageHeader
           title="Hồ sơ cá nhân & Định danh"
-          description="Chuẩn hóa họ tên và mã định danh (MSSV / Mã giảng viên) để đồng bộ bài thi và bảng điểm."
+          description="Chuẩn hóa họ tên và mã định danh (MSSV / Mã giảng viên) để đồng bộ bài thi, biên bản Viva và sổ điểm."
+          badge={<Badge variant="primary">{roleLabel}</Badge>}
         />
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Identity Summary Card */}
-          <Card variant="tint" className="lg:col-span-4 space-y-5">
-            <div className="flex flex-col items-center text-center pb-5 border-b border-[rgba(127,187,221,0.45)]">
-              <div className="w-20 h-20 rounded-full bg-[#0F2236] text-white font-display text-2xl font-bold flex items-center justify-center border-4 border-white shadow-sm mb-3">
-                {me?.full_name ? me.full_name.charAt(0).toUpperCase() : <GraduationCap className="w-8 h-8" />}
+          {/* Group Box 1: Read-only Account Metadata (Flat text, zero disabled inputs) */}
+          <GlassSurfaceCard variant="glass" padding="lg" className="lg:col-span-5 space-y-5">
+            <div className="flex items-center gap-4 pb-5 border-b border-[rgba(15,23,42,0.08)]">
+              <div className="w-16 h-16 rounded-2xl bg-[#E0F2FE] border border-[#BAE6FD] text-[#0369A1] font-display text-2xl font-bold flex items-center justify-center shrink-0">
+                {me?.full_name ? (
+                  me.full_name.charAt(0).toUpperCase()
+                ) : (
+                  <GraduationCap className="w-7 h-7" aria-hidden="true" />
+                )}
               </div>
-              <h2 className="font-display text-lg font-bold text-[#0F2236]">
-                {me?.full_name || "Người dùng"}
-              </h2>
-              <p className="text-xs text-[#4A5F75] font-mono mt-0.5">{me?.email}</p>
-
-              <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
-                <Badge variant="amber" className="font-mono tabular-nums">
-                  {me?.user_code
-                    ? `${isTeacher ? "Mã GV" : "MSSV"}: ${me.user_code}`
-                    : "Chưa có mã định danh"}
-                </Badge>
-                <Badge variant="primary">
-                  {me?.system_role === "ADMIN" || me?.system_role === "SUPER_ADMIN"
-                    ? "Quản trị viên"
-                    : isTeacher
-                    ? "Giảng viên"
-                    : "Sinh viên"}
-                </Badge>
-              </div>
-            </div>
-
-            <div className="space-y-2.5 text-xs">
-              <div className="flex items-center justify-between">
-                <span className="text-[#4A5F75]">Trạng thái tài khoản</span>
-                <span className="inline-flex items-center gap-1 font-semibold text-[#15803D]">
-                  <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
-                  Đang hoạt động
-                </span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-[#4A5F75]">Số lớp đang tham gia</span>
-                <span className="font-mono font-bold text-[#0F2236] tabular-nums">
-                  {me?.course_roles?.length ?? 0} lớp
-                </span>
-              </div>
-            </div>
-          </Card>
-
-          {/* Edit Form */}
-          <Card className="lg:col-span-8">
-            <form onSubmit={handleSave} className="space-y-5">
-              <div className="space-y-1">
-                <h2 className="font-display text-lg font-bold text-[#0F2236]">
-                  Thông tin định danh
+              <div className="min-w-0">
+                <h2 className="font-display text-lg font-bold text-[#0F172A] truncate">
+                  {me?.full_name || "Người dùng"}
                 </h2>
-                <p className="text-xs text-[#4A5F75]">
-                  Thông tin này hiển thị trên danh sách lớp, biên bản vấn đáp Viva và sổ điểm.
-                </p>
+                <p className="text-xs text-[#64748B] mt-0.5">Thông tin tài khoản (Chỉ đọc)</p>
+              </div>
+            </div>
+
+            <dl className="space-y-4 text-sm">
+              <div className="flex flex-col gap-1">
+                <dt className="text-xs font-medium text-[#64748B]">Email đăng nhập</dt>
+                <dd className="font-mono text-sm font-semibold text-[#0F172A] break-all">
+                  {me?.email || "—"}
+                </dd>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4 pt-1">
+                <div className="flex flex-col gap-1">
+                  <dt className="text-xs font-medium text-[#64748B]">Vai trò hệ thống</dt>
+                  <dd>
+                    <Badge variant="primary" icon={<ShieldCheck className="w-3.5 h-3.5" />}>
+                      {roleLabel}
+                    </Badge>
+                  </dd>
+                </div>
+
+                <div className="flex flex-col gap-1">
+                  <dt className="text-xs font-medium text-[#64748B]">Trạng thái</dt>
+                  <dd>
+                    <Badge variant="success" icon={<CheckCircle2 className="w-3.5 h-3.5" />}>
+                      Đang hoạt động
+                    </Badge>
+                  </dd>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4 pt-3 border-t border-[rgba(15,23,42,0.07)]">
+                <div className="flex flex-col gap-1">
+                  <dt className="text-xs font-medium text-[#64748B]">
+                    {isTeacher ? "Mã giảng viên" : "Mã số sinh viên"}
+                  </dt>
+                  <dd className="font-mono text-sm font-bold text-[#0F172A] tabular-nums">
+                    {me?.user_code || "Chưa cập nhật"}
+                  </dd>
+                </div>
+
+                <div className="flex flex-col gap-1">
+                  <dt className="text-xs font-medium text-[#64748B]">Số lớp tham gia</dt>
+                  <dd className="font-numeric text-sm font-bold text-[#0F172A] tabular-nums">
+                    {me?.course_roles?.length ?? 0} lớp học phần
+                  </dd>
+                </div>
+              </div>
+            </dl>
+
+            <p className="text-xs text-[#64748B] leading-relaxed pt-2 border-t border-[rgba(15,23,42,0.07)]">
+              Email định danh và quyền hệ thống được quản lý tập trung. Liên hệ Quản trị viên nếu cần điều chỉnh.
+            </p>
+          </GlassSurfaceCard>
+
+          {/* Group Box 2: Editable Identity Details with Dirty-State Guard */}
+          <GlassSurfaceCard variant="glass" padding="lg" className="lg:col-span-7">
+            <form onSubmit={handleSave} className="space-y-5">
+              <div className="flex items-start justify-between gap-3 pb-4 border-b border-[rgba(15,23,42,0.08)]">
+                <div className="space-y-1">
+                  <h2 className="font-display text-lg font-bold text-[#0F172A]">
+                    Cập nhật thông tin định danh
+                  </h2>
+                  <p className="text-xs text-[#475569]">
+                    Hiển thị trực tiếp trên danh sách lớp, bảng điểm danh, biên bản Viva và sổ điểm.
+                  </p>
+                </div>
+                {isDirty && <Badge variant="warning">Chưa lưu thay đổi</Badge>}
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -147,25 +204,28 @@ export const ProfileSettingsPage: React.FC = () => {
                 />
               </div>
 
-              <Input
-                label="Email đăng nhập"
-                value={me?.email ?? ""}
-                disabled
-                hint="Email định danh không thể tự thay đổi. Liên hệ Quản trị viên nếu cần điều chỉnh."
-              />
-
-              <div className="pt-2 flex justify-end">
+              <div className="pt-3 border-t border-[rgba(15,23,42,0.07)] flex flex-wrap items-center justify-end gap-2.5">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  disabled={!isDirty || saving}
+                  onClick={handleReset}
+                  leftIcon={<RotateCcw className="w-4 h-4" />}
+                >
+                  Hủy thay đổi
+                </Button>
                 <Button
                   type="submit"
                   variant="primary"
+                  disabled={!isDirty}
                   loading={saving}
                   leftIcon={<Save className="w-4 h-4" />}
                 >
-                  Lưu thay đổi hồ sơ
+                  Lưu thay đổi
                 </Button>
               </div>
             </form>
-          </Card>
+          </GlassSurfaceCard>
         </div>
       </div>
     </AppShell>

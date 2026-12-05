@@ -110,15 +110,15 @@ export const AuthRegisterForm: React.FC<AuthRegisterFormProps> = ({
   };
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="space-y-3 text-left">
+    <form onSubmit={handleSubmit} noValidate className="space-y-4 text-left">
       {errors.general && (
-        <div role="alert" className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800">
+        <div role="alert" className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{errors.general}</span>
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Vai trò đăng ký">
+      <div className="grid grid-cols-2 gap-3" role="radiogroup" aria-label="Vai trò đăng ký">
         {(["STUDENT", "INSTRUCTOR"] as const).map((r) => (
           <button
             key={r}
@@ -126,7 +126,7 @@ export const AuthRegisterForm: React.FC<AuthRegisterFormProps> = ({
             role="radio"
             aria-checked={role === r}
             onClick={() => setRole(r)}
-            className={`h-9 rounded-[9px] border text-xs font-semibold transition ${
+            className={`h-11 rounded-[10px] border text-sm font-semibold transition ${
               role === r ? "border-[#0a52c4] bg-[#eff6ff] text-[#08306b]" : "border-sky-200 bg-white text-slate-600 hover:bg-sky-50"
             }`}
           >
@@ -136,51 +136,51 @@ export const AuthRegisterForm: React.FC<AuthRegisterFormProps> = ({
       </div>
 
       {role === "INSTRUCTOR" && (
-        <p className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[11.5px] text-amber-900">
+        <p className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900">
           Tài khoản Giảng viên cần Quản trị viên xác minh hoặc gán quyền theo môn học.
         </p>
       )}
 
-      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
-          <label className="mb-1 block text-xs font-semibold text-[#08306b]">Họ và tên *</label>
+          <label className="mb-1.5 block text-sm font-semibold text-[#08306b]">Họ và tên *</label>
           <input
             value={fullName}
             onChange={(e) => setFullName(e.target.value)}
             placeholder="Nguyễn Văn An"
-            className="h-10 w-full rounded-[9px] border-[1.5px] border-sky-200 bg-white/95 px-3 text-xs text-[#0c1733] outline-none focus:border-[#0a52c4]"
+            className="h-12 w-full rounded-[11px] border-[1.5px] border-sky-200 bg-white/95 px-3.5 text-[15px] text-[#0c1733] outline-none focus:border-[#0a52c4]"
           />
-          {errors.fullName && <p className="mt-0.5 text-[11px] text-red-700">{errors.fullName}</p>}
+          {errors.fullName && <p className="mt-1 text-xs text-red-700">{errors.fullName}</p>}
         </div>
         <div>
-          <label className="mb-1 block text-xs font-semibold text-[#08306b]">
+          <label className="mb-1.5 block text-sm font-semibold text-[#08306b]">
             {role === "STUDENT" ? "MSSV *" : "Mã GV (tùy chọn)"}
           </label>
           <input
             value={userCode}
             onChange={(e) => setUserCode(e.target.value.toUpperCase())}
             placeholder={role === "STUDENT" ? "SV2026001" : "GV0012"}
-            className="h-10 w-full rounded-[9px] border-[1.5px] border-sky-200 bg-white/95 px-3 font-mono text-xs uppercase text-[#0c1733] outline-none focus:border-[#0a52c4]"
+            className="h-12 w-full rounded-[11px] border-[1.5px] border-sky-200 bg-white/95 px-3.5 font-mono text-[15px] uppercase text-[#0c1733] outline-none focus:border-[#0a52c4]"
           />
-          {errors.userCode && <p className="mt-0.5 text-[11px] text-red-700">{errors.userCode}</p>}
+          {errors.userCode && <p className="mt-1 text-xs text-red-700">{errors.userCode}</p>}
         </div>
       </div>
 
       <div>
-        <label className="mb-1 block text-xs font-semibold text-[#08306b]">Địa chỉ Email *</label>
+        <label className="mb-1.5 block text-sm font-semibold text-[#08306b]">Địa chỉ Email *</label>
         <input
           type="email"
           autoComplete="email"
           value={sharedEmail}
           onChange={(e) => onSharedEmailChange(e.target.value)}
           placeholder="tenban@adlas.edu.vn"
-          className="h-10 w-full rounded-[9px] border-[1.5px] border-sky-200 bg-white/95 px-3 text-xs text-[#0c1733] outline-none focus:border-[#0a52c4]"
+          className="h-12 w-full rounded-[11px] border-[1.5px] border-sky-200 bg-white/95 px-4 text-[15px] text-[#0c1733] outline-none focus:border-[#0a52c4]"
         />
-        {errors.email && <p className="mt-0.5 text-[11px] text-red-700">{errors.email}</p>}
+        {errors.email && <p className="mt-1 text-xs text-red-700">{errors.email}</p>}
       </div>
 
       <div>
-        <label className="mb-1 block text-xs font-semibold text-[#08306b]">Mật khẩu *</label>
+        <label className="mb-1.5 block text-sm font-semibold text-[#08306b]">Mật khẩu *</label>
         <div className="relative flex items-center">
           <input
             type={showPassword ? "text" : "password"}
@@ -188,47 +188,47 @@ export const AuthRegisterForm: React.FC<AuthRegisterFormProps> = ({
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             placeholder="Tối thiểu 8 ký tự"
-            className="h-10 w-full rounded-[9px] border-[1.5px] border-sky-200 bg-white/95 pl-3 pr-9 text-xs text-[#0c1733] outline-none focus:border-[#0a52c4]"
+            className="h-12 w-full rounded-[11px] border-[1.5px] border-sky-200 bg-white/95 pl-4 pr-11 text-[15px] text-[#0c1733] outline-none focus:border-[#0a52c4]"
           />
           <button
             type="button"
             onClick={() => setShowPassword((p) => !p)}
             aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
-            className="absolute right-2 text-slate-500 hover:text-[#08306b]"
+            className="absolute right-3 text-slate-500 hover:text-[#08306b]"
           >
             {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
           </button>
         </div>
         {password.length > 0 && (
-          <ul className="mt-1.5 grid grid-cols-2 gap-1">
+          <ul className="mt-2 grid grid-cols-2 gap-1.5">
             {passwordChecks.map((item) => (
-              <li key={item.label} className={`flex items-center gap-1 text-[11px] ${item.ok ? "font-semibold text-emerald-700" : "text-slate-500"}`}>
-                <Check className={`h-3 w-3 ${item.ok ? "opacity-100" : "opacity-30"}`} />
+              <li key={item.label} className={`flex items-center gap-1.5 text-xs ${item.ok ? "font-semibold text-emerald-700" : "text-slate-500"}`}>
+                <Check className={`h-3.5 w-3.5 ${item.ok ? "opacity-100" : "opacity-30"}`} />
                 <span>{item.label}</span>
               </li>
             ))}
           </ul>
         )}
-        {errors.password && <p className="mt-0.5 text-[11px] text-red-700">{errors.password}</p>}
+        {errors.password && <p className="mt-1 text-xs text-red-700">{errors.password}</p>}
       </div>
 
       <div>
-        <label className="mb-1 block text-xs font-semibold text-[#08306b]">Xác nhận mật khẩu *</label>
+        <label className="mb-1.5 block text-sm font-semibold text-[#08306b]">Xác nhận mật khẩu *</label>
         <input
           type={showPassword ? "text" : "password"}
           autoComplete="new-password"
           value={confirmPassword}
           onChange={(e) => setConfirmPassword(e.target.value)}
           placeholder="Nhập lại mật khẩu"
-          className="h-10 w-full rounded-[9px] border-[1.5px] border-sky-200 bg-white/95 px-3 text-xs text-[#0c1733] outline-none focus:border-[#0a52c4]"
+          className="h-12 w-full rounded-[11px] border-[1.5px] border-sky-200 bg-white/95 px-4 text-[15px] text-[#0c1733] outline-none focus:border-[#0a52c4]"
         />
-        {errors.confirmPassword && <p className="mt-0.5 text-[11px] text-red-700">{errors.confirmPassword}</p>}
+        {errors.confirmPassword && <p className="mt-1 text-xs text-red-700">{errors.confirmPassword}</p>}
       </div>
 
       <button
         type="submit"
         disabled={loading}
-        className="flex h-10 w-full items-center justify-center gap-2 rounded-[10px] bg-gradient-to-r from-[#0a52c4] to-[#1372dc] text-xs font-semibold text-white shadow-md transition hover:-translate-y-0.5 disabled:opacity-60"
+        className="flex h-12 w-full items-center justify-center gap-2 rounded-[11px] bg-gradient-to-r from-[#0a52c4] to-[#1372dc] text-[15px] font-semibold text-white shadow-md transition hover:-translate-y-0.5 disabled:opacity-60"
       >
         <UserPlus className="h-4 w-4" />
         <span>{loading ? "Đang tạo tài khoản..." : "Đăng ký tài khoản"}</span>

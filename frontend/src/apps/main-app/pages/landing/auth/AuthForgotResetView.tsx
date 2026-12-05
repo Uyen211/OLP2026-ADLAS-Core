@@ -113,15 +113,15 @@ export const AuthForgotResetView: React.FC<AuthForgotResetViewProps> = ({
     }
 
     return (
-      <form onSubmit={handleForgotSubmit} noValidate className="space-y-3.5 text-left">
+      <form onSubmit={handleForgotSubmit} noValidate className="space-y-4 text-left">
         {error && (
-          <div role="alert" className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800">
+          <div role="alert" className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
             <span>{error}</span>
           </div>
         )}
         <div>
-          <label className="mb-1 block text-xs font-semibold text-[#08306b]">Email đã đăng ký *</label>
+          <label className="mb-1.5 block text-sm font-semibold text-[#08306b]">Email đã đăng ký *</label>
           <input
             type="email"
             autoComplete="email"
@@ -131,20 +131,20 @@ export const AuthForgotResetView: React.FC<AuthForgotResetViewProps> = ({
               if (error) setError(null);
             }}
             placeholder="vd: sinhvien@adlas.edu.vn"
-            className="h-[42px] w-full rounded-[10px] border-[1.5px] border-sky-200 bg-white/95 px-3 text-sm text-[#0c1733] outline-none focus:border-[#0a52c4]"
+            className="h-12 w-full rounded-[11px] border-[1.5px] border-sky-200 bg-white/95 px-4 text-[15px] text-[#0c1733] outline-none focus:border-[#0a52c4]"
           />
         </div>
         <button
           type="submit"
           disabled={loading}
-          className="flex h-11 w-full items-center justify-center gap-2 rounded-[10px] bg-gradient-to-r from-[#0a52c4] to-[#1372dc] text-xs font-semibold text-white shadow-md disabled:opacity-60"
+          className="flex h-12 w-full items-center justify-center gap-2 rounded-[11px] bg-gradient-to-r from-[#0a52c4] to-[#1372dc] text-[15px] font-semibold text-white shadow-md disabled:opacity-60"
         >
           <Mail className="h-4 w-4" />
           <span>{loading ? "Đang gửi..." : "Gửi liên kết đặt lại mật khẩu"}</span>
         </button>
-        <div className="flex items-center justify-between pt-1 text-xs">
-          <button type="button" onClick={() => onBackToLogin()} className="inline-flex items-center gap-1 font-semibold text-slate-600 hover:text-[#08306b]">
-            <ArrowLeft className="h-3.5 w-3.5" />
+        <div className="flex items-center justify-between pt-1 text-sm">
+          <button type="button" onClick={() => onBackToLogin()} className="inline-flex items-center gap-1.5 font-semibold text-slate-600 hover:text-[#08306b]">
+            <ArrowLeft className="h-4 w-4" />
             <span>Quay lại đăng nhập</span>
           </button>
           <button type="button" onClick={onSwitchToReset} className="font-semibold text-[#0a52c4] hover:underline">
@@ -156,55 +156,55 @@ export const AuthForgotResetView: React.FC<AuthForgotResetViewProps> = ({
   }
 
   return (
-    <form onSubmit={handleResetSubmit} noValidate className="space-y-3.5 text-left">
+    <form onSubmit={handleResetSubmit} noValidate className="space-y-4 text-left">
       {error && (
-        <div role="alert" className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800">
+        <div role="alert" className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{error}</span>
         </div>
       )}
       <div>
-        <label className="mb-1 block text-xs font-semibold text-[#08306b]">Mã đặt lại mật khẩu *</label>
+        <label className="mb-1.5 block text-sm font-semibold text-[#08306b]">Mã đặt lại mật khẩu *</label>
         <input
           value={token}
           onChange={(e) => setToken(e.target.value)}
           placeholder="Dán mã token nhận được từ email"
-          className="h-10 w-full rounded-[10px] border-[1.5px] border-sky-200 bg-white/95 px-3 font-mono text-xs text-[#0c1733] outline-none focus:border-[#0a52c4]"
+          className="h-12 w-full rounded-[11px] border-[1.5px] border-sky-200 bg-white/95 px-4 font-mono text-[15px] text-[#0c1733] outline-none focus:border-[#0a52c4]"
         />
       </div>
       <div>
-        <label className="mb-1 block text-xs font-semibold text-[#08306b]">Mật khẩu mới *</label>
+        <label className="mb-1.5 block text-sm font-semibold text-[#08306b]">Mật khẩu mới *</label>
         <input
           type="password"
           autoComplete="new-password"
           value={newPassword}
           onChange={(e) => setNewPassword(e.target.value)}
           placeholder="Tối thiểu 8 ký tự"
-          className="h-10 w-full rounded-[10px] border-[1.5px] border-sky-200 bg-white/95 px-3 text-xs text-[#0c1733] outline-none focus:border-[#0a52c4]"
+          className="h-12 w-full rounded-[11px] border-[1.5px] border-sky-200 bg-white/95 px-4 text-[15px] text-[#0c1733] outline-none focus:border-[#0a52c4]"
         />
       </div>
       <div>
-        <label className="mb-1 block text-xs font-semibold text-[#08306b]">Xác nhận mật khẩu mới *</label>
+        <label className="mb-1.5 block text-sm font-semibold text-[#08306b]">Xác nhận mật khẩu mới *</label>
         <input
           type="password"
           autoComplete="new-password"
           value={confirmPassword}
           onChange={(e) => setConfirmPassword(e.target.value)}
           placeholder="Nhập lại mật khẩu mới"
-          className="h-10 w-full rounded-[10px] border-[1.5px] border-sky-200 bg-white/95 px-3 text-xs text-[#0c1733] outline-none focus:border-[#0a52c4]"
+          className="h-12 w-full rounded-[11px] border-[1.5px] border-sky-200 bg-white/95 px-4 text-[15px] text-[#0c1733] outline-none focus:border-[#0a52c4]"
         />
       </div>
       <button
         type="submit"
         disabled={loading}
-        className="flex h-11 w-full items-center justify-center gap-2 rounded-[10px] bg-gradient-to-r from-[#0a52c4] to-[#1372dc] text-xs font-semibold text-white shadow-md disabled:opacity-60"
+        className="flex h-12 w-full items-center justify-center gap-2 rounded-[11px] bg-gradient-to-r from-[#0a52c4] to-[#1372dc] text-[15px] font-semibold text-white shadow-md disabled:opacity-60"
       >
         <KeyRound className="h-4 w-4" />
         <span>{loading ? "Đang lưu..." : "Lưu mật khẩu mới"}</span>
       </button>
       <div className="pt-1 text-center">
-        <button type="button" onClick={() => onBackToLogin()} className="inline-flex items-center gap-1 text-xs font-semibold text-slate-600 hover:text-[#08306b]">
-          <ArrowLeft className="h-3.5 w-3.5" />
+        <button type="button" onClick={() => onBackToLogin()} className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-600 hover:text-[#08306b]">
+          <ArrowLeft className="h-4 w-4" />
           <span>Quay lại đăng nhập</span>
         </button>
       </div>

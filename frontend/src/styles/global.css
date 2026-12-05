@@ -14,8 +14,8 @@
 @layer base {
   html {
     font-family: var(--font-body);
-    color: var(--text-primary);
-    background-color: var(--surface-tint);
+    color: var(--ink-primary);
+    background-color: var(--surface-canvas);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     scroll-behavior: smooth;
@@ -24,15 +24,15 @@
   body {
     margin: 0;
     min-height: 100vh;
-    background-color: var(--surface-tint);
-    color: var(--text-primary);
+    background-color: var(--surface-canvas);
+    color: var(--ink-primary);
     overflow-x: hidden;
   }
 
   h1, h2, h3, h4, .font-display {
     font-family: var(--font-display);
     letter-spacing: -0.02em;
-    color: var(--text-primary);
+    color: var(--ink-primary);
   }
 
   code, pre, .font-mono {
@@ -40,9 +40,167 @@
   }
 
   :focus-visible {
-    outline: 2px solid var(--color-amber-vivid);
+    outline: 2px solid var(--color-primary);
     outline-offset: 2px;
   }
+}
+
+/* Luminous Shinkai Morning × Ghibli Sunlit Watercolor Canvas for Genuine Glass Refraction */
+.adlas-canvas-bg {
+  background-color: var(--surface-canvas);
+  background-image:
+    radial-gradient(ellipse 64% 52% at 8% 4%, rgba(119, 191, 255, 0.42), transparent 60%),
+    radial-gradient(ellipse 52% 46% at 92% 10%, rgba(241, 166, 86, 0.28), transparent 58%),
+    radial-gradient(ellipse 46% 42% at 82% 88%, rgba(60, 157, 42, 0.14), transparent 56%),
+    radial-gradient(ellipse 58% 48% at 18% 92%, rgba(56, 189, 248, 0.24), transparent 62%),
+    linear-gradient(165deg, #DFF1FE 0%, #F1F8FE 46%, #FDF6E7 100%);
+  background-attachment: fixed;
+}
+
+/* Soft Animated Atmospheric Light Orbs behind Glass Surfaces */
+@keyframes adlas-orb-drift {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(18px, -14px, 0) scale(1.06); }
+}
+
+.adlas-orb-float {
+  animation: adlas-orb-drift 16s ease-in-out infinite;
+}
+
+.adlas-orb-float-slow {
+  animation: adlas-orb-drift 22s ease-in-out infinite reverse;
+}
+
+/* 4-Tier Frosted White Glassmorphism Surfaces */
+.glass-surface-1 {
+  background: var(--surface-glass-1);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  box-shadow: 0 8px 24px -10px rgba(2, 132, 199, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+.glass-surface-2 {
+  background: var(--surface-glass-2);
+  backdrop-filter: blur(22px) saturate(170%);
+  -webkit-backdrop-filter: blur(22px) saturate(170%);
+  border: 1px solid rgba(255, 255, 255, 0.88);
+  box-shadow: var(--shadow-glass);
+}
+
+.glass-surface-3 {
+  background: var(--surface-glass-3);
+  backdrop-filter: blur(26px) saturate(175%);
+  -webkit-backdrop-filter: blur(26px) saturate(175%);
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  box-shadow: var(--shadow-popover);
+}
+
+.glass-solid-data {
+  background: var(--surface-solid-data);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  box-shadow: var(--shadow-card);
+}
+
+/* Shinkai 3D Tilt & Sun Lens Flare Glint for Course Cards */
+.sky-card-stage {
+  perspective: 1150px;
+}
+
+.sky-card-tilt {
+  position: relative;
+  transform-style: preserve-3d;
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.sky-sheet-back-1,
+.sky-sheet-back-2 {
+  position: absolute;
+  inset: 0;
+  border-radius: 22px;
+  pointer-events: none;
+  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1), opacity 320ms ease;
+}
+
+.sky-sheet-back-1 {
+  z-index: 1;
+  background: linear-gradient(135deg, rgba(119, 191, 255, 0.34), rgba(255, 255, 255, 0.55));
+  border: 1px solid rgba(2, 132, 199, 0.2);
+  opacity: 0;
+  transform: translate(0, 0) rotate(0deg) scale(0.98);
+}
+
+.sky-sheet-back-2 {
+  z-index: 0;
+  background: linear-gradient(135deg, rgba(241, 166, 86, 0.28), rgba(217, 169, 76, 0.22));
+  border: 1px solid rgba(217, 169, 76, 0.24);
+  opacity: 0;
+  transform: translate(0, 0) rotate(0deg) scale(0.96);
+}
+
+.sky-card-stage:hover .sky-sheet-back-1 {
+  opacity: 0.72;
+  transform: translate(6px, 6px) rotate(1.1deg) scale(1);
+}
+
+.sky-card-stage:hover .sky-sheet-back-2 {
+  opacity: 0.55;
+  transform: translate(11px, 11px) rotate(2.1deg) scale(0.99);
+}
+
+.lens-flare-glint {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background:
+    radial-gradient(circle 220px at var(--mx, 50%) var(--my, 50%), rgba(255, 255, 255, 0.72), transparent 72%),
+    linear-gradient(118deg, transparent 28%, rgba(255, 255, 255, 0.35) 48%, transparent 66%);
+  transition: opacity 320ms ease;
+  z-index: 5;
+}
+
+.sky-card-stage:hover .lens-flare-glint {
+  opacity: 1;
+}
+
+/* Glowing Comet Head on Progress Bar */
+.comet-progress-fill {
+  position: relative;
+  border-radius: 9999px;
+  transition: width 520ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.comet-progress-fill::after {
+  content: "";
+  position: absolute;
+  right: -1px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  background: #ffffff;
+  box-shadow: 0 0 8px 2px rgba(56, 189, 248, 0.75);
+}
+
+/* Smooth Glass Popover Entrance */
+@keyframes adlas-popover-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-popover-in {
+  animation: adlas-popover-in 220ms var(--ease-out-expo) both;
 }
 
 /* Tabular figures for scores, timers, student codes, metrics */
@@ -50,11 +208,9 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Interactive Sketchbook Dot-Grid Canvas for Learning & Assessment surfaces */
-.dot-grid-canvas {
-  background-color: var(--surface-base);
-  background-image: radial-gradient(rgba(15, 34, 54, 0.1) 1px, transparent 1px);
-  background-size: 20px 20px;
+.font-numeric {
+  font-family: var(--font-numeric);
+  font-variant-numeric: tabular-nums;
 }
 
 /* Reading measure constraint (60-75ch) */
@@ -66,14 +222,15 @@
 /* Tactile Press Effect */
 .btn-tactile {
   touch-action: manipulation;
-  transition: transform var(--duration-fast) var(--ease-out),
-              background-color var(--duration-fast) var(--ease-out),
-              border-color var(--duration-fast) var(--ease-out),
-              opacity var(--duration-fast) var(--ease-out);
+  transition: transform 90ms var(--ease-standard),
+              background-color var(--duration-fast) var(--ease-standard),
+              border-color var(--duration-fast) var(--ease-standard),
+              box-shadow var(--duration-fast) var(--ease-standard),
+              opacity var(--duration-fast) var(--ease-standard);
 }
 
 .btn-tactile:active:not(:disabled) {
-  transform: scale(0.97);
+  transform: scale(0.98);
 }
 
 /* Scroll containment inside modals, drawers, code viewers */
@@ -91,7 +248,7 @@
 }
 
 .animate-shake {
-  animation: adlas-shake 320ms var(--ease-out);
+  animation: adlas-shake 320ms var(--ease-out-expo);
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -398,16 +398,16 @@
 .adlas-landing2 .ui.auth-open .auth-portal { opacity: 1; pointer-events: auto; transform: translateY(0) scale(1); }
 .adlas-landing2 .book-page-card {
   width: 100%;
-  max-width: 450px;
-  max-height: 90vh;
+  max-width: 540px;
+  max-height: 92vh;
   overflow-y: auto;
   background: rgba(255, 253, 247, 0.97);
   backdrop-filter: blur(18px);
   color: var(--navy-ink);
-  border-radius: 16px;
+  border-radius: 18px;
   border: 1.5px solid rgba(255, 253, 247, 0.95);
   box-shadow: 0 28px 64px -12px rgba(8, 36, 86, 0.52), 0 0 40px rgba(166, 221, 250, 0.35), inset 5px 0 0 #0a52c4, inset 8px 0 0 #f59e0b;
-  padding: 24px 26px 22px;
+  padding: 32px 36px 30px;
 }
 .adlas-landing2 .spring-tabs {
   position: relative;
@@ -415,16 +415,16 @@
   grid-template-columns: 1fr 1fr;
   background: #eff6ff;
   border: 1px solid #bfdbfe;
-  border-radius: 10px;
-  padding: 3px;
+  border-radius: 12px;
+  padding: 4px;
 }
 .adlas-landing2 .spring-slider {
   position: absolute;
-  top: 3px;
-  bottom: 3px;
-  left: 3px;
-  width: calc(50% - 3px);
-  border-radius: 8px;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc(50% - 4px);
+  border-radius: 9px;
   background: #0a52c4;
   box-shadow: 0 3px 10px rgba(10, 82, 196, 0.25);
   transition: transform 0.42s var(--ease-spring);
@@ -435,8 +435,8 @@
 .adlas-landing2 .spring-tab-btn {
   position: relative;
   z-index: 1;
-  padding: 6px 14px;
-  font-size: 12.5px;
+  padding: 8px 20px;
+  font-size: 14px;
   font-weight: 700;
   color: #1e3a8a;
   transition: color 0.25s ease;
