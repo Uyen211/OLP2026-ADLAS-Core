@@ -65,9 +65,9 @@ export interface HelpDrawerProps {
 }
 
 export const HelpDrawer: React.FC<HelpDrawerProps> = ({ isOpen, onClose }) => {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const { showHints, toggleHints } = useHelpHintsStore();
-  const topic = resolveHelpTopic(pathname);
+  const topic = resolveHelpTopic(pathname, search);
 
   return (
     <SlideOverDrawer
