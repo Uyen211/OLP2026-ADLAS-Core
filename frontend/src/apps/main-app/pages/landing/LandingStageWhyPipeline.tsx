@@ -70,7 +70,7 @@ const PIPELINE_STEPS = [
     flow: ["Buồng chấm 2 cột", "Gợi ý AI", "Giảng viên duyệt", "Khóa sổ"],
     body: (
       <p>
-        Buồng chấm <strong>SpeedGrader 2 cột</strong> xem bài nộp song song biên bản vấn đáp và gợi ý
+        Buồng chấm <strong>2 cột song song</strong> xem bài nộp cùng biên bản vấn đáp và gợi ý
         điểm AI theo thang tiêu chí (giảng viên luôn quyết định cuối cùng); tự kiểm tra điểm liệt,
         khóa niêm phong sổ điểm và xuất bảng điểm Excel chuẩn Bộ Giáo dục và Đào tạo.
       </p>
@@ -111,7 +111,7 @@ export const LandingStageWhyPipeline: React.FC<LandingStageWhyPipelineProps> = (
                 <ShieldCheck className="h-12 w-12 text-[#fff3b0]" aria-hidden="true" />
                 <small>A!HOC giải quyết</small>
                 <b>Minh bạch hóa GenAI thay vì cấm đoán cực đoan</b>
-                <span>Sinh viên ký Cam kết liêm chính học thuật, khai báo <code>%</code> tự làm và công cụ AI sử dụng; sau khi nộp bài sẽ bước vào <strong>Viva Sandbox</strong> để vấn đáp trực tiếp dựa trên chính bài làm của mình.</span>
+                <span>Sinh viên ký Cam kết liêm chính học thuật, khai báo <code>%</code> tự làm và công cụ AI sử dụng; sau khi nộp bài sẽ vào <strong>phòng vấn đáp trực tuyến</strong> để trả lời trực tiếp dựa trên chính bài làm của mình.</span>
                 <i>↻ Quay lại</i>
               </span>
             </button>

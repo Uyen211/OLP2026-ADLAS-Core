@@ -214,7 +214,7 @@ export const GradeEvidenceDrawer: React.FC<GradeEvidenceDrawerProps> = ({
                             className="inline-flex items-center gap-1 font-semibold text-[#a15809] hover:underline"
                           >
                             <ExternalLink className="h-3 w-3" />
-                            <span>Mở bài nộp SpeedGrader</span>
+                            <span>Mở bài nộp trong buồng chấm</span>
                           </Link>
                         )}
                         {col.graded_at && (

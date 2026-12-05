@@ -26,13 +26,13 @@ export const VivaCompletedView: React.FC<{
     <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full border border-[#A7F3D0] bg-[#ECFDF5] text-[#2E7D5B]">
       <Award className="h-8 w-8" />
     </div>
-    <h1 className="mt-5 font-display text-2xl font-bold text-[#0F172A]">Hoàn thành phiên vấn đáp Viva</h1>
+    <h1 className="mt-5 font-display text-2xl font-bold text-[#0F172A]">Hoàn thành phiên vấn đáp trực tuyến</h1>
     <p className="mt-1 text-xs text-[#64748B]">
       Biên bản câu trả lời của bạn đã được niêm phong kỹ thuật số và chuyển tới hội đồng chấm điểm.
     </p>
     <div className="mt-8 rounded-[18px] border border-[rgba(15,23,42,0.08)] bg-white p-6 text-left shadow-sm">
       <h3 className="border-b border-[rgba(15,23,42,0.06)] pb-3 text-xs font-bold uppercase tracking-wider text-[#0F172A]">
-        Biên bản kết thúc phiên Viva Sandbox
+        Biên bản kết thúc phiên vấn đáp trực tuyến
       </h3>
       <dl className="mt-4 grid grid-cols-2 gap-4 text-xs">
         <div>

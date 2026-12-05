@@ -339,7 +339,7 @@ export const InstructorAssignmentDashboard: React.FC<Props> = ({ courseId, assig
                         <Download className="h-3.5 w-3.5" />
                         <span>{downloadingId === sub.id ? "Đang tải..." : "Tải tệp"}</span>
                       </button>
-                      <Link to={`/courses/${courseId}/assignments/${assignment.id}/speedgrader?submissionId=${sub.id}`} className="font-semibold text-[#0284C7] hover:underline">Mở trong SpeedGrader →</Link>
+                      <Link to={`/courses/${courseId}/assignments/${assignment.id}/speedgrader?submissionId=${sub.id}`} className="font-semibold text-[#0284C7] hover:underline">Mở trong buồng chấm bài →</Link>
                     </div>
                   </div>
                 </li>

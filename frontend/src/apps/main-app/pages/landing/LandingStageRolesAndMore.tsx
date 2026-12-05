@@ -93,8 +93,8 @@ export const LandingStageRolesAndMore: React.FC<LandingStageRolesAndMoreProps> =
                   </article>
                   <article className="tile">
                     <div className="tile-icon"><PenTool className="h-6 w-6" /></div>
-                    <h4>Chấm bài tập trung với SpeedGrader</h4>
-                    <p>Xem trước mã nguồn/PDF/DOCX, đối chiếu biên bản vấn đáp Viva, sử dụng đề xuất điểm AI theo Rubric 4 mức và chỉnh điểm từng thành viên nhóm.</p>
+                    <h4>Chấm bài tập trung trực quan</h4>
+                    <p>Xem trước mã nguồn/PDF/DOCX, đối chiếu biên bản vấn đáp, sử dụng đề xuất điểm AI theo thang 4 mức và chỉnh điểm từng thành viên nhóm.</p>
                   </article>
                   <article className="tile">
                     <div className="tile-icon"><BarChart3 className="h-6 w-6" /></div>
@@ -120,7 +120,7 @@ export const LandingStageRolesAndMore: React.FC<LandingStageRolesAndMoreProps> =
                   </article>
                   <article className="tile">
                     <div className="tile-icon"><Mic className="h-6 w-6" /></div>
-                    <h4>Thể hiện năng lực qua Viva Sandbox</h4>
+                    <h4>Thể hiện năng lực qua phỏng vấn trực tuyến</h4>
                     <p>Trả lời các câu hỏi vấn đáp độc bản xoay quanh chính sản phẩm mình làm ra.</p>
                   </article>
                   <article className="tile">
