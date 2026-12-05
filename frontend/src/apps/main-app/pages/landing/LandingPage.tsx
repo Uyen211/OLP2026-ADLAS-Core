@@ -14,7 +14,7 @@ import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Volume2, VolumeX } from "lucide-react";
 import { AdlasLogo } from "../../../../components/ui/AdlasLogo";
 import { useAuthStore } from "../../../../stores/authStore";
-import { LandingAuthPortal, resolveLandingPath } from "./LandingAuthPortal";
+import { type AuthPortalMode, LandingAuthPortal, resolveLandingPath } from "./LandingAuthPortal";
 import { LandingSkyCanvas } from "./LandingSkyCanvas";
 import { LandingStageHero } from "./LandingStageHero";
 import { LandingStageRolesAndMore } from "./LandingStageRolesAndMore";
@@ -22,40 +22,71 @@ import { LandingStageWhyPipeline } from "./LandingStageWhyPipeline";
 import "./landing.css";
 
 const NAV_LINKS = [
-  { idx: 1, label: "Vì sao ADLAS", hash: "#why" },
-  { idx: 2, label: "Quy trình", hash: "#pipeline" },
-  { idx: 3, label: "Vai trò", hash: "#roles" },
-  { idx: 4, label: "Mã nguồn mở", hash: "#architecture" },
-  { idx: 5, label: "FAQ", hash: "#faq" },
+  { idx: 1, label: "Vì sao ADLAS" },
+  { idx: 2, label: "Quy trình" },
+  { idx: 3, label: "Vai trò" },
+  { idx: 4, label: "Mã nguồn mở" },
+  { idx: 5, label: "FAQ" },
 ];
 
 const TOTAL_STAGES = 7;
+
+function resolveAuthRoute(pathname: string): { open: boolean; mode: AuthPortalMode } {
+  if (pathname === "/login") return { open: true, mode: "login" };
+  if (pathname === "/register") return { open: true, mode: "register" };
+  if (pathname === "/forgot-password") return { open: true, mode: "forgot" };
+  if (pathname === "/reset-password") return { open: true, mode: "reset" };
+  return { open: false, mode: "login" };
+}
+
+const MODE_TO_PATH: Record<AuthPortalMode, string> = {
+  login: "/login",
+  register: "/register",
+  forgot: "/forgot-password",
+  reset: "/reset-password",
+};
 
 export const LandingPage: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const { accessToken, me } = useAuthStore();
-  const locationState = (location.state as { registeredEmail?: string; message?: string } | null) ?? null;
 
-  const shouldAutoOpenAuth = !accessToken && searchParams.get("login") === "1";
+  const routeState = resolveAuthRoute(location.pathname);
+  const authOpen = routeState.open;
+  const authMode = routeState.mode;
 
   const [uiOn, setUiOn] = useState(false);
   const [stage, setStage] = useState(0);
-  const [authOpen, setAuthOpen] = useState(shouldAutoOpenAuth);
   const [soundOn, setSoundOn] = useState(false);
+
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const lockUntilRef = useRef(0);
+  const touchYRef = useRef<number | null>(null);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const gainRef = useRef<GainNode | null>(null);
+
+  const isAuthenticated = Boolean(accessToken && me);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setUiOn(true), 100);
     return () => window.clearTimeout(timer);
   }, []);
 
-  const rootRef = useRef<HTMLDivElement | null>(null);
-  const lockUntilRef = useRef(0);
-  const audioCtxRef = useRef<AudioContext | null>(null);
-  const gainRef = useRef<GainNode | null>(null);
+  const openAuthMode = useCallback(
+    (mode: AuthPortalMode) => {
+      if (accessToken && me) {
+        navigate(resolveLandingPath(me.landing));
+        return;
+      }
+      navigate(MODE_TO_PATH[mode] + location.search);
+    },
+    [accessToken, location.search, me, navigate]
+  );
 
-  const isAuthenticated = Boolean(accessToken && me);
+  const closeAuth = useCallback(() => {
+    navigate("/");
+  }, [navigate]);
 
   const getActiveStageEl = useCallback(() => {
     return rootRef.current?.querySelectorAll<HTMLElement>(".stage")[stage] ?? null;
@@ -87,9 +118,13 @@ export const LandingPage: React.FC = () => {
         return;
       }
       lockUntilRef.current = now + 750;
+      if (dir > 0 && stage === TOTAL_STAGES - 1) {
+        openAuthMode("login");
+        return;
+      }
       showStage(stage + dir, dir < 0);
     },
-    [showStage, stage]
+    [openAuthMode, showStage, stage]
   );
 
   useEffect(() => {
@@ -105,11 +140,20 @@ export const LandingPage: React.FC = () => {
       stepStage(dir);
     };
 
+    const onTouchStart = (e: TouchEvent) => {
+      touchYRef.current = e.touches[0].clientY;
+    };
+    const onTouchEnd = (e: TouchEvent) => {
+      if (touchYRef.current === null || authOpen) return;
+      const dy = touchYRef.current - e.changedTouches[0].clientY;
+      touchYRef.current = null;
+      if (Math.abs(dy) < 55) return;
+      const dir = Math.sign(dy);
+      if (!canScrollStage(dir)) stepStage(dir);
+    };
+
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && authOpen) {
-        setAuthOpen(false);
-        return;
-      }
+      if (e.key === "Escape" && authOpen) return closeAuth();
       if (authOpen || (e.target as HTMLElement)?.closest("input, button, a, summary")) return;
       const dir = ["ArrowDown", "PageDown"].includes(e.key)
         ? 1
@@ -122,17 +166,21 @@ export const LandingPage: React.FC = () => {
         const el = getActiveStageEl();
         if (el) el.scrollTop += dir * 120;
       } else {
-        showStage(stage + dir, dir < 0);
+        stepStage(dir);
       }
     };
 
     window.addEventListener("wheel", onWheel, { passive: true });
+    window.addEventListener("touchstart", onTouchStart, { passive: true });
+    window.addEventListener("touchend", onTouchEnd, { passive: true });
     window.addEventListener("keydown", onKeyDown);
     return () => {
       window.removeEventListener("wheel", onWheel);
+      window.removeEventListener("touchstart", onTouchStart);
+      window.removeEventListener("touchend", onTouchEnd);
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [authOpen, canScrollStage, getActiveStageEl, showStage, stage, stepStage]);
+  }, [authOpen, canScrollStage, closeAuth, getActiveStageEl, stepStage]);
 
   const toggleSound = () => {
     const AudioCtx =
@@ -174,18 +222,6 @@ export const LandingPage: React.FC = () => {
     };
   }, []);
 
-  const handleAuthAction = (mode: "login" | "register") => {
-    if (accessToken && me) {
-      navigate(resolveLandingPath(me.landing));
-      return;
-    }
-    if (mode === "register") {
-      navigate("/register");
-      return;
-    }
-    setAuthOpen(true);
-  };
-
   return (
     <div ref={rootRef} className="adlas-landing2">
       <LandingSkyCanvas warped={authOpen} storyStage={stage} />
@@ -195,7 +231,7 @@ export const LandingPage: React.FC = () => {
           <button
             type="button"
             onClick={() => {
-              setAuthOpen(false);
+              if (authOpen) closeAuth();
               showStage(0);
             }}
             aria-label="ADLAS"
@@ -208,16 +244,16 @@ export const LandingPage: React.FC = () => {
               <button
                 key={item.idx}
                 type="button"
-                className={stage === item.idx ? "active" : undefined}
+                className={!authOpen && stage === item.idx ? "active" : undefined}
                 onClick={() => {
-                  setAuthOpen(false);
+                  if (authOpen) closeAuth();
                   showStage(item.idx);
                 }}
               >
                 {item.label}
               </button>
             ))}
-            <button type="button" className="pill" onClick={() => handleAuthAction("login")}>
+            <button type="button" className="pill" onClick={() => openAuthMode("login")}>
               {isAuthenticated ? "Vào không gian học" : "Đăng nhập"}
             </button>
           </nav>
@@ -226,29 +262,27 @@ export const LandingPage: React.FC = () => {
         <LandingStageHero
           active={stage === 0}
           isAuthenticated={isAuthenticated}
-          onOpenAuth={handleAuthAction}
+          onOpenAuth={(m) => openAuthMode(m)}
           onJumpStage={(idx) => showStage(idx)}
         />
         <LandingStageWhyPipeline activeStage={stage} />
         <LandingStageRolesAndMore
           activeStage={stage}
           isAuthenticated={isAuthenticated}
-          onOpenAuth={handleAuthAction}
+          onOpenAuth={(m) => openAuthMode(m)}
         />
 
         <LandingAuthPortal
           open={authOpen}
-          onClose={() => setAuthOpen(false)}
-          initialIdentifier={locationState?.registeredEmail ?? ""}
-          initialMessage={locationState?.message}
+          mode={authMode}
+          onModeChange={(m) => navigate(MODE_TO_PATH[m])}
+          onClose={closeAuth}
           redirectTarget={searchParams.get("redirect")}
+          resetToken={searchParams.get("token") ?? ""}
         />
 
         <div className="corner">
-          <button
-            type="button"
-            onClick={() => showStage(stage === TOTAL_STAGES - 1 ? 0 : stage + 1)}
-          >
+          <button type="button" onClick={() => stepStage(1)}>
             Cuộn để khám phá ↓
           </button>
           <i />

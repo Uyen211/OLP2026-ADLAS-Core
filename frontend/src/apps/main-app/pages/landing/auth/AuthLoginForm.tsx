@@ -9,27 +9,44 @@
 // @see       https://github.com/Uyen211/OLP2026-ADLAS-Core
 // This software is open-source under the MIT License for unrestricted educational reuse.
 
-import React, { useRef, useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import React, { useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { AlertCircle, Eye, EyeOff, Lock, LogIn } from "lucide-react";
-import { authService } from "../../../../services/authService";
-import { ApiError } from "../../../../services/httpClient";
-import { useAuthStore } from "../../../../stores/authStore";
-import { CountdownTimer } from "../../components/CountdownTimer";
-import { showToast } from "../../components/Toast";
-import { resolveLandingPath } from "../landing/LandingAuthPortal";
-import { ShinkaiAuthLayout } from "./ShinkaiAuthLayout";
+import { authService } from "../../../../../services/authService";
+import { ApiError } from "../../../../../services/httpClient";
+import { useAuthStore } from "../../../../../stores/authStore";
+import type { LandingTarget } from "../../../../../types/auth";
+import { CountdownTimer } from "../../../components/CountdownTimer";
+import { showToast } from "../../../components/Toast";
 
-export const LoginPage: React.FC = () => {
+export function resolveLandingPath(landing: LandingTarget): string {
+  if (landing === "ADMIN_CONSOLE") return "/admin/identity";
+  if (landing === "TEACHING") return "/courses?filter=teaching";
+  return "/courses?filter=learning";
+}
+
+interface AuthLoginFormProps {
+  sharedEmail: string;
+  onSharedEmailChange: (val: string) => void;
+  statusMessage?: string | null;
+  redirectTarget?: string | null;
+  autoFocus?: boolean;
+  onGoForgot: () => void;
+}
+
+export const AuthLoginForm: React.FC<AuthLoginFormProps> = ({
+  sharedEmail,
+  onSharedEmailChange,
+  statusMessage,
+  redirectTarget,
+  autoFocus,
+  onGoForgot,
+}) => {
   const navigate = useNavigate();
-  const location = useLocation();
   const { setSession } = useAuthStore();
-  const locationState = (location.state as { registeredEmail?: string; message?: string } | null) ?? null;
-
   const identifierRef = useRef<HTMLInputElement | null>(null);
   const passwordRef = useRef<HTMLInputElement | null>(null);
 
-  const [identifier, setIdentifier] = useState(locationState?.registeredEmail ?? "");
   const [password, setPassword] = useState("");
   const [rememberMe, setRememberMe] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -40,12 +57,20 @@ export const LoginPage: React.FC = () => {
 
   const isLocked = lockSeconds > 0;
 
+  useEffect(() => {
+    if (autoFocus) {
+      const t = window.setTimeout(() => identifierRef.current?.focus(), 180);
+      return () => window.clearTimeout(t);
+    }
+    return undefined;
+  }, [autoFocus]);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isLocked || loading) return;
 
     const nextErrors: { identifier?: string; password?: string } = {};
-    if (!identifier.trim()) nextErrors.identifier = "Vui lòng không để trống trường này.";
+    if (!sharedEmail.trim()) nextErrors.identifier = "Vui lòng không để trống trường này.";
     if (!password) nextErrors.password = "Vui lòng không để trống trường này.";
     if (Object.keys(nextErrors).length > 0) {
       setFieldErrors(nextErrors);
@@ -60,26 +85,29 @@ export const LoginPage: React.FC = () => {
     setLoading(true);
 
     try {
-      const response = await authService.login({ identifier: identifier.trim(), password, remember_me: rememberMe });
-      if (response.access_token && response.refresh_token && response.user) {
+      const res = await authService.login({
+        identifier: sharedEmail.trim(),
+        password,
+        remember_me: rememberMe,
+      });
+      if (res.access_token && res.refresh_token && res.user) {
         setSession({
-          access_token: response.access_token,
-          refresh_token: response.refresh_token,
-          token_type: response.token_type,
-          expires_in: response.expires_in,
-          user: response.user,
+          access_token: res.access_token,
+          refresh_token: res.refresh_token,
+          token_type: res.token_type,
+          expires_in: res.expires_in,
+          user: res.user,
         });
         showToast("success", "Đăng nhập thành công!");
-        const redirectTarget = new URLSearchParams(window.location.search).get("redirect");
         const isSafeRedirect =
           redirectTarget &&
           redirectTarget.startsWith("/") &&
           !redirectTarget.startsWith("//") &&
           !redirectTarget.startsWith("/login") &&
           !redirectTarget.startsWith("/register") &&
-          !(response.user.landing === "ADMIN_CONSOLE" && redirectTarget === "/courses");
+          !(res.user.landing === "ADMIN_CONSOLE" && redirectTarget === "/courses");
         setLoading(false);
-        navigate(isSafeRedirect ? redirectTarget : resolveLandingPath(response.user.landing), { replace: true });
+        navigate(isSafeRedirect ? redirectTarget : resolveLandingPath(res.user.landing), { replace: true });
       }
     } catch (err) {
       setLoading(false);
@@ -103,26 +131,15 @@ export const LoginPage: React.FC = () => {
   };
 
   return (
-    <ShinkaiAuthLayout
-      title="Đăng nhập ADLAS"
-      subtitle="Sử dụng email trường hoặc MSSV / Mã giảng viên để tiếp tục"
-      footer={
-        <span>
-          Chưa có tài khoản?{" "}
-          <Link to="/register" className="font-semibold text-[#0a52c4] underline">
-            Đăng ký tài khoản mới
-          </Link>
-        </span>
-      }
-    >
-      {locationState?.message && !bannerError && (
-        <div role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-xs font-medium text-emerald-800">
-          {locationState.message}
+    <div className="space-y-3.5 text-left">
+      {statusMessage && !bannerError && (
+        <div role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800">
+          {statusMessage}
         </div>
       )}
 
       {bannerError && (
-        <div role="alert" className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-xs text-red-800">
+        <div role="alert" className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <div>
             <p className="font-semibold">{bannerError}</p>
@@ -146,18 +163,18 @@ export const LoginPage: React.FC = () => {
 
       <form onSubmit={handleSubmit} noValidate className="space-y-3.5">
         <div>
-          <label htmlFor="login-identifier" className="mb-1 block text-xs font-semibold text-[#08306b]">
+          <label htmlFor="spa-login-id" className="mb-1 block text-xs font-semibold text-[#08306b]">
             Email hoặc MSSV / Mã giảng viên
           </label>
           <input
             ref={identifierRef}
-            id="login-identifier"
+            id="spa-login-id"
             type="text"
             autoComplete="username"
             disabled={isLocked || loading}
-            value={identifier}
+            value={sharedEmail}
             onChange={(e) => {
-              setIdentifier(e.target.value);
+              onSharedEmailChange(e.target.value);
               if (fieldErrors.identifier) setFieldErrors((p) => ({ ...p, identifier: undefined }));
             }}
             placeholder="vd: gv001@adlas.edu.vn hoặc SV2026001"
@@ -169,13 +186,13 @@ export const LoginPage: React.FC = () => {
         </div>
 
         <div>
-          <label htmlFor="login-password" className="mb-1 block text-xs font-semibold text-[#08306b]">
+          <label htmlFor="spa-login-pw" className="mb-1 block text-xs font-semibold text-[#08306b]">
             Mật khẩu
           </label>
           <div className="relative flex items-center">
             <input
               ref={passwordRef}
-              id="login-password"
+              id="spa-login-pw"
               type={showPassword ? "text" : "password"}
               autoComplete="current-password"
               disabled={isLocked || loading}
@@ -211,9 +228,9 @@ export const LoginPage: React.FC = () => {
             />
             <span>Ghi nhớ đăng nhập 7 ngày</span>
           </label>
-          <Link to="/forgot-password" className="font-semibold text-[#0a52c4] hover:underline">
+          <button type="button" onClick={onGoForgot} className="font-semibold text-[#0a52c4] hover:underline">
             Quên mật khẩu?
-          </Link>
+          </button>
         </div>
 
         <button
@@ -225,6 +242,6 @@ export const LoginPage: React.FC = () => {
           <span>{loading ? "Đang xác thực..." : "Đăng nhập vào giảng đường"}</span>
         </button>
       </form>
-    </ShinkaiAuthLayout>
+    </div>
   );
 };

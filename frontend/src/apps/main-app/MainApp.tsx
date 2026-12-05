@@ -17,20 +17,8 @@ import { useAuthStore } from "../../stores/authStore";
 import { ToastContainer } from "./components/Toast";
 import { TutorWidget } from "./components/TutorWidget";
 
-const ForgotPasswordPage = React.lazy(() =>
-  import("./pages/auth/ForgotPasswordPage").then((m) => ({ default: m.ForgotPasswordPage }))
-);
 const LandingPage = React.lazy(() =>
   import("./pages/landing/LandingPage").then((m) => ({ default: m.LandingPage }))
-);
-const LoginPage = React.lazy(() =>
-  import("./pages/auth/LoginPage").then((m) => ({ default: m.LoginPage }))
-);
-const RegisterPage = React.lazy(() =>
-  import("./pages/auth/RegisterPage").then((m) => ({ default: m.RegisterPage }))
-);
-const ResetPasswordPage = React.lazy(() =>
-  import("./pages/auth/ResetPasswordPage").then((m) => ({ default: m.ResetPasswordPage }))
 );
 const ProfileSettingsPage = React.lazy(() =>
   import("./pages/auth/ProfileSettingsPage").then((m) => ({ default: m.ProfileSettingsPage }))
@@ -143,10 +131,10 @@ export const MainApp: React.FC = () => {
       >
         <Routes>
           <Route path="/" element={<LandingPage />} />
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/register" element={<RegisterPage />} />
-          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-          <Route path="/reset-password" element={<ResetPasswordPage />} />
+          <Route path="/login" element={<LandingPage />} />
+          <Route path="/register" element={<LandingPage />} />
+          <Route path="/forgot-password" element={<LandingPage />} />
+          <Route path="/reset-password" element={<LandingPage />} />
 
           <Route path="/profile" element={<ProtectedRoute><ProfileSettingsPage /></ProtectedRoute>} />
           <Route path="/courses" element={<ProtectedRoute><CourseListPage /></ProtectedRoute>} />
