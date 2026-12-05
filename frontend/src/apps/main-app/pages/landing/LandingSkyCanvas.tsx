@@ -11,15 +11,12 @@
 
 import React, { useEffect, useRef } from "react";
 
-export type SkyMode = "twilight" | "daylight";
-
 interface LandingSkyCanvasProps {
-  skyMode: SkyMode;
   warped: boolean;
   storyStage: number;
 }
 
-interface FloatingItem {
+interface FloatingPage {
   x: number;
   y: number;
   z: number;
@@ -28,20 +25,13 @@ interface FloatingItem {
   rot: number;
   vRot: number;
   speed: number;
-  kind: "page" | "spark";
 }
 
-export const LandingSkyCanvas: React.FC<LandingSkyCanvasProps> = ({
-  skyMode,
-  warped,
-  storyStage,
-}) => {
+export const LandingSkyCanvas: React.FC<LandingSkyCanvasProps> = ({ warped, storyStage }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const modeRef = useRef(skyMode);
   const warpRef = useRef(warped);
   const stageRef = useRef(storyStage);
 
-  modeRef.current = skyMode;
   warpRef.current = warped;
   stageRef.current = storyStage;
 
@@ -60,23 +50,22 @@ export const LandingSkyCanvas: React.FC<LandingSkyCanvasProps> = ({
     let smoothY = 0;
     let warpAmount = 0;
 
-    const items: FloatingItem[] = Array.from({ length: 42 }, (_, i) => ({
+    const pages: FloatingPage[] = Array.from({ length: 24 }, () => ({
       x: Math.random(),
       y: Math.random(),
-      z: 0.25 + Math.random() * 0.85,
-      w: i % 3 === 0 ? 22 + Math.random() * 14 : 4 + Math.random() * 4,
-      h: i % 3 === 0 ? 28 + Math.random() * 16 : 4 + Math.random() * 4,
+      z: 0.3 + Math.random() * 0.85,
+      w: 20 + Math.random() * 18,
+      h: 26 + Math.random() * 20,
       rot: Math.random() * Math.PI * 2,
-      vRot: (Math.random() - 0.5) * 0.008,
-      speed: 0.00018 + Math.random() * 0.00035,
-      kind: i % 3 === 0 ? "page" : "spark",
+      vRot: (Math.random() - 0.5) * 0.007,
+      speed: 0.00018 + Math.random() * 0.00032,
     }));
 
-    const clouds = Array.from({ length: 7 }, (_, i) => ({
-      x: i / 6,
-      y: 0.22 + (i % 3) * 0.2,
-      r: 180 + (i % 4) * 75,
-      speed: 0.00004 + (i % 3) * 0.00002,
+    const clouds = Array.from({ length: 9 }, (_, i) => ({
+      x: i / 8,
+      y: 0.25 + (i % 3) * 0.22,
+      r: 200 + (i % 4) * 90,
+      speed: 0.00003 + (i % 3) * 0.00002,
     }));
 
     const resize = () => {
@@ -100,79 +89,62 @@ export const LandingSkyCanvas: React.FC<LandingSkyCanvasProps> = ({
     const render = () => {
       smoothX += (mouseX - smoothX) * 0.04;
       smoothY += (mouseY - smoothY) * 0.04;
-      const targetWarp = warpRef.current ? 1 : 0;
-      warpAmount += (targetWarp - warpAmount) * 0.06;
+      warpAmount += ((warpRef.current ? 1 : 0) - warpAmount) * 0.06;
 
-      const isDay = modeRef.current === "daylight";
+      // Exact Shinkai Makoto sky palette from adlas-landing2.html
       const grad = ctx.createLinearGradient(0, 0, 0, height);
-      if (isDay) {
-        grad.addColorStop(0, "#15489c");
-        grad.addColorStop(0.55, "#2563eb");
-        grad.addColorStop(1, "#7dd3fc");
-      } else {
-        grad.addColorStop(0, "#09132b");
-        grad.addColorStop(0.45, "#1a4fa3");
-        grad.addColorStop(0.82, "#2f6bc4");
-        grad.addColorStop(1, "#e59f5c");
-      }
+      grad.addColorStop(0, "#0847b8");
+      grad.addColorStop(0.28, "#1372dc");
+      grad.addColorStop(0.58, "#42a5ee");
+      grad.addColorStop(0.84, "#a6ddfa");
+      grad.addColorStop(1, "#e6f8ff");
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, width, height);
 
-      // Horizon glow
-      const glowY = height * (0.82 - stageRef.current * 0.05);
-      const rad = ctx.createRadialGradient(
-        width * 0.5 + smoothX * 40,
-        glowY,
-        20,
-        width * 0.5,
-        glowY,
-        width * 0.65
-      );
-      rad.addColorStop(0, isDay ? "rgba(255, 253, 247, 0.38)" : "rgba(245, 158, 11, 0.34)");
-      rad.addColorStop(0.5, isDay ? "rgba(191, 219, 254, 0.14)" : "rgba(56, 189, 248, 0.12)");
-      rad.addColorStop(1, "rgba(12, 23, 51, 0)");
-      ctx.fillStyle = rad;
+      // Sun disc + sunlit halo
+      const sunX = width * 0.72 + smoothX * 28;
+      const sunY = height * (0.28 + stageRef.current * 0.02) + smoothY * 18;
+      const sunGlow = ctx.createRadialGradient(sunX, sunY, 8, sunX, sunY, width * 0.42);
+      sunGlow.addColorStop(0, "rgba(255, 253, 240, 0.95)");
+      sunGlow.addColorStop(0.14, "rgba(255, 248, 214, 0.45)");
+      sunGlow.addColorStop(0.45, "rgba(166, 221, 250, 0.18)");
+      sunGlow.addColorStop(1, "rgba(66, 165, 238, 0)");
+      ctx.fillStyle = sunGlow;
       ctx.fillRect(0, 0, width, height);
 
-      // Soft volumetric clouds
+      // Volumetric cumulus clouds
       for (const c of clouds) {
         c.x = (c.x + c.speed * (1 + warpAmount * 2)) % 1.3;
-        const cx = (c.x - 0.15) * width + smoothX * 18;
+        const cx = (c.x - 0.15) * width + smoothX * 20;
         const cy = c.y * height + smoothY * 12;
-        const cg = ctx.createRadialGradient(cx, cy, c.r * 0.1, cx, cy, c.r);
-        cg.addColorStop(0, isDay ? "rgba(255,253,247,0.22)" : "rgba(255,237,213,0.14)");
-        cg.addColorStop(1, "rgba(255,253,247,0)");
+        const cg = ctx.createRadialGradient(cx, cy, c.r * 0.12, cx, cy, c.r);
+        cg.addColorStop(0, "rgba(255, 255, 255, 0.34)");
+        cg.addColorStop(0.55, "rgba(230, 248, 255, 0.16)");
+        cg.addColorStop(1, "rgba(255, 255, 255, 0)");
         ctx.fillStyle = cg;
         ctx.beginPath();
         ctx.arc(cx, cy, c.r, 0, Math.PI * 2);
         ctx.fill();
       }
 
-      // Floating book pages & light glyphs
-      for (const item of items) {
-        item.y -= item.speed * (1 + warpAmount * 3.5);
-        item.rot += item.vRot;
-        if (item.y < -0.08) {
-          item.y = 1.08;
-          item.x = Math.random();
+      // Floating open-book pages in sunlight
+      for (const p of pages) {
+        p.y -= p.speed * (1 + warpAmount * 3.5);
+        p.rot += p.vRot;
+        if (p.y < -0.08) {
+          p.y = 1.08;
+          p.x = Math.random();
         }
-        const px = item.x * width + smoothX * 36 * item.z;
-        const py = item.y * height + smoothY * 24 * item.z;
+        const px = p.x * width + smoothX * 36 * p.z;
+        const py = p.y * height + smoothY * 24 * p.z;
         ctx.save();
         ctx.translate(px, py);
-        ctx.rotate(item.rot);
-        if (item.kind === "page") {
-          ctx.fillStyle = isDay ? "rgba(255,253,247,0.28)" : "rgba(255,253,247,0.2)";
-          ctx.strokeStyle = isDay ? "rgba(255,253,247,0.5)" : "rgba(253,230,138,0.45)";
-          ctx.lineWidth = 1;
-          ctx.fillRect(-item.w / 2, -item.h / 2, item.w, item.h);
-          ctx.strokeRect(-item.w / 2, -item.h / 2, item.w, item.h);
-        } else {
-          ctx.fillStyle = isDay ? "rgba(255,253,247,0.55)" : "rgba(253,230,138,0.65)";
-          ctx.beginPath();
-          ctx.arc(0, 0, item.w * 0.35, 0, Math.PI * 2);
-          ctx.fill();
-        }
+        ctx.rotate(p.rot);
+        ctx.fillStyle = "rgba(255, 253, 247, 0.45)";
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.72)";
+        ctx.lineWidth = 1.1;
+        ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+        ctx.strokeRect(-p.w / 2, -p.h / 2, p.w, p.h);
         ctx.restore();
       }
 
