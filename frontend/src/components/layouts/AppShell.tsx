@@ -354,7 +354,7 @@ export const AppShell: React.FC<AppShellProps> = ({
 
             <div className="flex items-center gap-2.5 shrink-0">
               {me && courseId && (
-                <div className="hidden md:block">
+                <div>
                   <CourseContextSwitcher />
                 </div>
               )}

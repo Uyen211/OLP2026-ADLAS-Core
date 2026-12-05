@@ -9,8 +9,8 @@
 // @see       https://github.com/Uyen211/OLP2026-ADLAS-Core
 // This software is open-source under the MIT License for unrestricted educational reuse.
 
-import React, { useState } from "react";
-import { AlertCircle, ArrowLeft, CheckCircle2, KeyRound, Mail } from "lucide-react";
+import React, { useEffect, useState } from "react";
+import { AlertCircle, ArrowLeft, CheckCircle2, Eye, EyeOff, KeyRound, Mail } from "lucide-react";
 import { authService } from "../../../../../services/authService";
 import { ApiError } from "../../../../../services/httpClient";
 import { showToast } from "../../../components/Toast";
@@ -36,8 +36,13 @@ export const AuthForgotResetView: React.FC<AuthForgotResetViewProps> = ({
   const [token, setToken] = useState(initialToken);
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (initialToken) setToken(initialToken);
+  }, [initialToken]);
 
   const handleForgotSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -62,6 +67,7 @@ export const AuthForgotResetView: React.FC<AuthForgotResetViewProps> = ({
     e.preventDefault();
     if (!token.trim()) return setError("Thiếu mã xác thực đặt lại mật khẩu.");
     if (!newPassword || !confirmPassword) return setError("Vui lòng nhập đầy đủ mật khẩu mới và xác nhận mật khẩu.");
+    if (newPassword.length < 8) return setError("Mật khẩu mới phải có ít nhất 8 ký tự.");
     if (newPassword !== confirmPassword) return setError("Mật khẩu xác nhận không trùng khớp.");
 
     setError(null);
@@ -90,6 +96,9 @@ export const AuthForgotResetView: React.FC<AuthForgotResetViewProps> = ({
           </div>
           <p className="text-xs leading-relaxed text-slate-700">
             Nếu địa chỉ email <span className="font-semibold text-[#0c1733]">{sharedEmail}</span> tồn tại trong hệ thống, liên kết đặt lại mật khẩu (hiệu lực 15 phút) đã được gửi đến hộp thư của bạn.
+          </p>
+          <p className="rounded-xl border border-sky-200 bg-sky-50/70 px-3 py-2 text-[11px] leading-relaxed text-slate-600">
+            Nếu không nhận được email hoặc cần hỗ trợ khẩn cấp, hãy liên hệ Quản trị viên học vụ để được cấp lại mật khẩu.
           </p>
           <div className="flex flex-col gap-2">
             <button
@@ -173,20 +182,32 @@ export const AuthForgotResetView: React.FC<AuthForgotResetViewProps> = ({
         />
       </div>
       <div>
-        <label className="mb-1.5 block text-sm font-semibold text-[#08306b]">Mật khẩu mới *</label>
-        <input
-          type="password"
-          autoComplete="new-password"
-          value={newPassword}
-          onChange={(e) => setNewPassword(e.target.value)}
-          placeholder="Tối thiểu 8 ký tự"
-          className="h-12 w-full rounded-[11px] border-[1.5px] border-sky-200 bg-white/95 px-4 text-[15px] text-[#0c1733] outline-none focus:border-[#0a52c4]"
-        />
+        <label htmlFor="reset-new-password" className="mb-1.5 block text-sm font-semibold text-[#08306b]">Mật khẩu mới *</label>
+        <div className="relative flex items-center">
+          <input
+            id="reset-new-password"
+            type={showPassword ? "text" : "password"}
+            autoComplete="new-password"
+            value={newPassword}
+            onChange={(e) => setNewPassword(e.target.value)}
+            placeholder="Tối thiểu 8 ký tự"
+            className="h-12 w-full rounded-[11px] border-[1.5px] border-sky-200 bg-white/95 pl-4 pr-11 text-[15px] text-[#0c1733] outline-none focus:border-[#0a52c4]"
+          />
+          <button
+            type="button"
+            onClick={() => setShowPassword((prev) => !prev)}
+            aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+            className="absolute right-3 text-slate-500 hover:text-[#08306b]"
+          >
+            {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+          </button>
+        </div>
       </div>
       <div>
-        <label className="mb-1.5 block text-sm font-semibold text-[#08306b]">Xác nhận mật khẩu mới *</label>
+        <label htmlFor="reset-confirm-password" className="mb-1.5 block text-sm font-semibold text-[#08306b]">Xác nhận mật khẩu mới *</label>
         <input
-          type="password"
+          id="reset-confirm-password"
+          type={showPassword ? "text" : "password"}
           autoComplete="new-password"
           value={confirmPassword}
           onChange={(e) => setConfirmPassword(e.target.value)}

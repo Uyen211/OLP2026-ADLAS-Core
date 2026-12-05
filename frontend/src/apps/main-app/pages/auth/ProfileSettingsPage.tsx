@@ -164,6 +164,27 @@ export const ProfileSettingsPage: React.FC = () => {
               </div>
             </dl>
 
+            {(me?.course_roles?.length ?? 0) > 0 && (
+              <div className="pt-3 border-t border-[rgba(15,23,42,0.07)] space-y-2">
+                <p className="text-xs font-medium text-[#64748B]">Vai trò theo môn học</p>
+                <div className="max-h-36 overflow-y-auto scroll-contain space-y-1.5 pr-1">
+                  {me?.course_roles.map((cr) => (
+                    <div
+                      key={`${cr.course_id}-${cr.role}`}
+                      className="flex items-center justify-between gap-2 rounded-[10px] border border-[rgba(15,23,42,0.07)] bg-white/75 px-3 py-1.5 text-xs"
+                    >
+                      <span className="truncate font-medium text-[#0F172A]">
+                        {cr.course_name || cr.course_code || cr.course_id}
+                      </span>
+                      <Badge variant={cr.role === "INSTRUCTOR" ? "primary" : "neutral"}>
+                        {cr.role === "INSTRUCTOR" ? "Giảng viên" : cr.role === "TA" ? "Trợ giảng" : "Sinh viên"}
+                      </Badge>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <p className="text-xs text-[#64748B] leading-relaxed pt-2 border-t border-[rgba(15,23,42,0.07)]">
               Email định danh và quyền hệ thống được quản lý tập trung. Liên hệ Quản trị viên nếu cần điều chỉnh.
             </p>

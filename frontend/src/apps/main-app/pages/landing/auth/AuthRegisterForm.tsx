@@ -9,7 +9,7 @@
 // @see       https://github.com/Uyen211/OLP2026-ADLAS-Core
 // This software is open-source under the MIT License for unrestricted educational reuse.
 
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import { AlertCircle, Check, Eye, EyeOff, UserPlus } from "lucide-react";
 import { authService } from "../../../../../services/authService";
 import { ApiError } from "../../../../../services/httpClient";
@@ -52,6 +52,12 @@ export const AuthRegisterForm: React.FC<AuthRegisterFormProps> = ({
     [password]
   );
 
+  const fullNameRef = useRef<HTMLInputElement>(null);
+  const userCodeRef = useRef<HTMLInputElement>(null);
+  const emailRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
+  const confirmRef = useRef<HTMLInputElement>(null);
+
   const validate = () => {
     const next: typeof errors = {};
     const name = fullName.trim();
@@ -70,6 +76,11 @@ export const AuthRegisterForm: React.FC<AuthRegisterFormProps> = ({
     if (password !== confirmPassword) next.confirmPassword = "Mật khẩu xác nhận không khớp.";
 
     setErrors(next);
+    if (next.fullName) fullNameRef.current?.focus();
+    else if (next.userCode) userCodeRef.current?.focus();
+    else if (next.email) emailRef.current?.focus();
+    else if (next.password) passwordRef.current?.focus();
+    else if (next.confirmPassword) confirmRef.current?.focus();
     return Object.keys(next).length === 0;
   };
 
@@ -143,8 +154,11 @@ export const AuthRegisterForm: React.FC<AuthRegisterFormProps> = ({
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
-          <label className="mb-1.5 block text-sm font-semibold text-[#08306b]">Họ và tên *</label>
+          <label htmlFor="reg-fullname" className="mb-1.5 block text-sm font-semibold text-[#08306b]">Họ và tên *</label>
           <input
+            id="reg-fullname"
+            ref={fullNameRef}
+            aria-invalid={Boolean(errors.fullName)}
             value={fullName}
             onChange={(e) => setFullName(e.target.value)}
             placeholder="Nguyễn Văn An"
@@ -153,10 +167,13 @@ export const AuthRegisterForm: React.FC<AuthRegisterFormProps> = ({
           {errors.fullName && <p className="mt-1 text-xs text-red-700">{errors.fullName}</p>}
         </div>
         <div>
-          <label className="mb-1.5 block text-sm font-semibold text-[#08306b]">
+          <label htmlFor="reg-usercode" className="mb-1.5 block text-sm font-semibold text-[#08306b]">
             {role === "STUDENT" ? "MSSV *" : "Mã GV (tùy chọn)"}
           </label>
           <input
+            id="reg-usercode"
+            ref={userCodeRef}
+            aria-invalid={Boolean(errors.userCode)}
             value={userCode}
             onChange={(e) => setUserCode(e.target.value.toUpperCase())}
             placeholder={role === "STUDENT" ? "SV2026001" : "GV0012"}
@@ -167,8 +184,11 @@ export const AuthRegisterForm: React.FC<AuthRegisterFormProps> = ({
       </div>
 
       <div>
-        <label className="mb-1.5 block text-sm font-semibold text-[#08306b]">Địa chỉ Email *</label>
+        <label htmlFor="reg-email" className="mb-1.5 block text-sm font-semibold text-[#08306b]">Địa chỉ Email *</label>
         <input
+          id="reg-email"
+          ref={emailRef}
+          aria-invalid={Boolean(errors.email)}
           type="email"
           autoComplete="email"
           value={sharedEmail}
@@ -180,9 +200,12 @@ export const AuthRegisterForm: React.FC<AuthRegisterFormProps> = ({
       </div>
 
       <div>
-        <label className="mb-1.5 block text-sm font-semibold text-[#08306b]">Mật khẩu *</label>
+        <label htmlFor="reg-password" className="mb-1.5 block text-sm font-semibold text-[#08306b]">Mật khẩu *</label>
         <div className="relative flex items-center">
           <input
+            id="reg-password"
+            ref={passwordRef}
+            aria-invalid={Boolean(errors.password)}
             type={showPassword ? "text" : "password"}
             autoComplete="new-password"
             value={password}
@@ -213,8 +236,11 @@ export const AuthRegisterForm: React.FC<AuthRegisterFormProps> = ({
       </div>
 
       <div>
-        <label className="mb-1.5 block text-sm font-semibold text-[#08306b]">Xác nhận mật khẩu *</label>
+        <label htmlFor="reg-confirm-password" className="mb-1.5 block text-sm font-semibold text-[#08306b]">Xác nhận mật khẩu *</label>
         <input
+          id="reg-confirm-password"
+          ref={confirmRef}
+          aria-invalid={Boolean(errors.confirmPassword)}
           type={showPassword ? "text" : "password"}
           autoComplete="new-password"
           value={confirmPassword}

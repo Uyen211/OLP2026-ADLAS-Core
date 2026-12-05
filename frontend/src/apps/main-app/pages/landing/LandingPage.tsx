@@ -275,7 +275,10 @@ export const LandingPage: React.FC = () => {
         <LandingAuthPortal
           open={authOpen}
           mode={authMode}
-          onModeChange={(m) => navigate(MODE_TO_PATH[m])}
+          onModeChange={(m) => {
+            const qs = searchParams.toString();
+            navigate(qs ? `${MODE_TO_PATH[m]}?${qs}` : MODE_TO_PATH[m]);
+          }}
           onClose={closeAuth}
           redirectTarget={searchParams.get("redirect")}
           resetToken={searchParams.get("token") ?? ""}
