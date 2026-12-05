@@ -170,11 +170,20 @@ export function useExamSession(courseId: string, quizId: string) {
 
   const requestFullscreenSafely = useCallback(async () => {
     try {
-      if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
-        await document.documentElement.requestFullscreen();
+      const docEl = document.documentElement as HTMLElement & { webkitRequestFullscreen?: () => Promise<void> | void };
+      if (!document.fullscreenElement) {
+        if (docEl.requestFullscreen) {
+          await docEl.requestFullscreen();
+        } else if (docEl.webkitRequestFullscreen) {
+          await docEl.webkitRequestFullscreen();
+        }
+      }
+      if (document.fullscreenElement) {
+        setIsFullscreen(true);
+        setViolationBanner(null);
       }
     } catch {
-      // Some browsers restrict fullscreen in headless or embedded contexts
+      showToast("warning", "Trình duyệt đang chặn toàn màn hình tự động. Bạn có thể nhấn phím F11 để bật toàn màn hình.");
     }
   }, []);
 
