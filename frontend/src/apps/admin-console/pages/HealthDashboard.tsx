@@ -196,10 +196,10 @@ export const HealthDashboard: React.FC = () => {
               <ShieldCheck className="w-5 h-5 text-[#0284C7]" />
               <div>
                 <h3 className="font-display text-sm font-bold text-[#0F172A]">
-                  Nhật ký Kiểm toán Bất biến (BR-SYS-11)
+                  Nhật ký Kiểm toán Hệ thống
                 </h3>
                 <p className="text-[11px] text-[#64748B]">
-                  Nhấn vào từng dòng để xem chi tiết JSON payload.
+                  Nhấn vào từng dòng để xem chi tiết dữ liệu (JSON).
                 </p>
               </div>
             </div>
@@ -401,7 +401,7 @@ export const HealthDashboard: React.FC = () => {
             </dl>
 
             <div className="space-y-1.5">
-              <span className="font-bold text-[#0F172A]">Payload JSON chi tiết</span>
+              <span className="font-bold text-[#0F172A]">Dữ liệu chi tiết (JSON)</span>
               <pre className="rounded-[14px] border border-[rgba(15,23,42,0.1)] bg-[#0F172A] text-[#E2E8F0] p-4 font-mono text-[11px] overflow-x-auto leading-relaxed">
                 {JSON.stringify(selectedLog.details, null, 2)}
               </pre>

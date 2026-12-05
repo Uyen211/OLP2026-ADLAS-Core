@@ -126,7 +126,7 @@ export const GradeAuditLogTab: React.FC<GradeAuditLogTabProps> = ({
                 setSearch(e.target.value);
                 setPage(1);
               }}
-              placeholder="Tìm tên SV, MSSV, cột điểm…"
+              placeholder="Tìm tên sinh viên, MSSV, cột điểm…"
               className="min-h-10 w-full rounded-lg border border-mm-border bg-white pl-9 pr-3 text-sm text-[#0F2236] focus:border-[#7FBBDD] focus:outline-none"
             />
           </label>

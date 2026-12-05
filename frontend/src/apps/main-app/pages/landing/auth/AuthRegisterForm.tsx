@@ -168,7 +168,7 @@ export const AuthRegisterForm: React.FC<AuthRegisterFormProps> = ({
         </div>
         <div>
           <label htmlFor="reg-usercode" className="mb-1.5 block text-sm font-semibold text-[#08306b]">
-            {role === "STUDENT" ? "MSSV *" : "Mã GV (tùy chọn)"}
+            {role === "STUDENT" ? "MSSV *" : "Mã giảng viên (tùy chọn)"}
           </label>
           <input
             id="reg-usercode"

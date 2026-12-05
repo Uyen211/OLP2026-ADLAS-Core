@@ -52,7 +52,7 @@ export const StorageQuotasBackupPanel: React.FC<StorageQuotasBackupPanelProps> =
       <div className="bg-white rounded-2xl border border-slate-200 shadow-card p-6">
         <div className="flex items-center gap-2 pb-3 border-b border-slate-100">
           <FileText className="w-5 h-5 text-blue-600" />
-          <h3 className="font-bold text-slate-900 text-sm">Hạn mức lưu trữ toàn hệ thống (BR-STORAGE-02)</h3>
+          <h3 className="font-bold text-slate-900 text-sm">Hạn mức lưu trữ toàn hệ thống</h3>
         </div>
 
         <form onSubmit={onSaveQuotas} className="mt-4 space-y-4">
@@ -111,7 +111,7 @@ export const StorageQuotasBackupPanel: React.FC<StorageQuotasBackupPanelProps> =
                 />
                 <Archive className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
               </div>
-              <p className="text-[10px] text-slate-400 mt-1">Cho phép: 5 - 50 MB (Quy tắc AC-01)</p>
+              <p className="text-[10px] text-slate-400 mt-1">Cho phép: 5 - 50 MB</p>
             </div>
 
             <div>

@@ -101,7 +101,7 @@ export const CreateUserModal: React.FC<CreateUserModalProps> = ({
 
         <div>
           <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-            Mã định danh (MSSV / Mã GV) <span className="text-rose-500">*</span>
+            Mã định danh (MSSV / Mã giảng viên) <span className="text-rose-500">*</span>
           </label>
           <input
             type="text"

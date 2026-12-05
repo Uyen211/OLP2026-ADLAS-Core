@@ -76,7 +76,7 @@ export const VivaBriefingModal: React.FC<{
         <h4 className="text-[11px] font-semibold uppercase tracking-wider text-mm-dark">Quy tắc bắt buộc trong phòng thi:</h4>
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
           <div className="rounded-xl border border-[#e5e7eb] bg-white p-3">
-            <div className="flex items-center gap-2 font-semibold text-mm-dark"><Lock className="h-4 w-4 text-mm-blue-primary" /><span>Khóa Clipboard (BR-VIVA-01)</span></div>
+            <div className="flex items-center gap-2 font-semibold text-mm-dark"><Lock className="h-4 w-4 text-mm-blue-primary" /><span>Khóa sao chép / dán (Clipboard)</span></div>
             <p className="mt-1 text-[11px] leading-relaxed text-[#6b7280]">Mọi thao tác dán nội dung (Ctrl+V) bị vô hiệu hóa. Câu trả lời phải do thí sinh tự gõ trực tiếp.</p>
           </div>
           <div className="rounded-xl border border-[#e5e7eb] bg-white p-3">

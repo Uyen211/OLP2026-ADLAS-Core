@@ -219,7 +219,7 @@ export const GroupPartitionModal: React.FC<GroupPartitionModalProps> = ({
           </div>
 
           <div className="md:col-span-2">
-            <FormField label="SV / nhóm" htmlFor="group-size" required>
+            <FormField label="Số sinh viên / nhóm" htmlFor="group-size" required>
               <input
                 id="group-size"
                 type="number"

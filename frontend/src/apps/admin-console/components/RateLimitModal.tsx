@@ -56,7 +56,7 @@ export const RateLimitModal: React.FC<RateLimitModalProps> = ({
 
     // Rule BR-GATEWAY-01
     if (examRpm < 300) {
-      setErrorMessage("Giới hạn phòng thi phải đạt tối thiểu 300 lượt/phút để bảo vệ lưu bài tự động (Quy tắc BR-GATEWAY-01).");
+      setErrorMessage("Giới hạn phòng thi phải đạt tối thiểu 300 lượt/phút để bảo vệ lưu bài tự động.");
       return;
     }
 
@@ -130,7 +130,7 @@ export const RateLimitModal: React.FC<RateLimitModalProps> = ({
             className="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
           />
           <p className="text-[11px] text-slate-500 mt-1">
-            Ngưỡng tối thiểu: 300 lượt/phút nhằm đảm bảo luồng tự lưu bài thi (BR-GATEWAY-01).
+            Ngưỡng tối thiểu: 300 lượt/phút nhằm đảm bảo luồng tự lưu bài thi.
           </p>
         </div>
 
@@ -148,7 +148,7 @@ export const RateLimitModal: React.FC<RateLimitModalProps> = ({
             <option value={15}>15 phút (Chế độ bảo mật cao)</option>
           </select>
           <p className="text-[11px] text-slate-500 mt-1">
-            Thời gian áp dụng giới hạn tạm thời khi phát hiện gửi yêu cầu dồn dập (BR-GATEWAY-02).
+            Thời gian áp dụng giới hạn tạm thời khi phát hiện gửi yêu cầu dồn dập.
           </p>
         </div>
 

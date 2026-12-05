@@ -50,7 +50,7 @@ export const AppFooter: React.FC = () => {
               <li>
                 <Link to="/profile" className="inline-flex items-center gap-1.5 hover:text-[#F58B05] transition-colors">
                   <User className="h-3.5 w-3.5 text-[#7FBBDD]" />
-                  <span>Hồ sơ Định danh (MSSV / Mã GV)</span>
+                  <span>Hồ sơ Định danh (MSSV / Mã giảng viên)</span>
                 </Link>
               </li>
               <li>

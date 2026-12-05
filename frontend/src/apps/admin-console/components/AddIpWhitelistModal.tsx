@@ -80,7 +80,7 @@ export const AddIpWhitelistModal: React.FC<AddIpWhitelistModalProps> = ({
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={handleClose} title="Cấp quyền dải IP phòng thi (CIDR Whitelist)" maxWidth="md">
+    <Modal isOpen={isOpen} onClose={handleClose} title="Cấp quyền dải IP phòng thi được phép" maxWidth="md">
       <form onSubmit={handleSubmit} className="space-y-4">
         {errorMessage && (
           <div className="flex items-start gap-2.5 p-3.5 bg-rose-50 border border-rose-200 rounded-xl text-rose-700 text-sm">
@@ -105,7 +105,7 @@ export const AddIpWhitelistModal: React.FC<AddIpWhitelistModalProps> = ({
             <Network className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
           </div>
           <p className="text-[11px] text-slate-500 mt-1">
-            Thí sinh trong dải mạng này sẽ được ưu tiên thông suốt khi làm bài thi (BR-SYS-04).
+            Thí sinh trong dải mạng này sẽ được ưu tiên thông suốt khi làm bài thi.
           </p>
         </div>
 

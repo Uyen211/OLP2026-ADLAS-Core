@@ -1,4 +1,4 @@
-﻿// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -162,7 +162,7 @@ export const GatewayMonitoring: React.FC = () => {
                 onClick={() => setIsRateLimitModalOpen(true)}
                 leftIcon={<Sliders className="w-4 h-4" />}
               >
-                Cấu hình Rate Limit...
+                Cấu hình Giới hạn lưu lượng...
               </Button>
             </>
           }

@@ -167,7 +167,7 @@ export const ProjectGroupWorkspacePage: React.FC = () => {
                   },
                   {
                     id: "student_view",
-                    label: "Góc nhìn SV",
+                    label: "Góc nhìn Sinh viên",
                     icon: <Layers className="w-3.5 h-3.5" />,
                   },
                 ]}
