@@ -19,11 +19,9 @@ import { ConfirmModal } from "../../components/ConfirmModal";
 import { CourseWorkspaceLayout } from "../../layouts/CourseWorkspaceLayout";
 import { CourseDetailHeader } from "./components/CourseDetailHeader";
 import { STATUS_CONFIRM_COPY, useCourseDetailData } from "./hooks/useCourseDetailData";
+import { CourseMaterialsView } from "./views/CourseMaterialsView";
 import { CourseOverviewView } from "./views/CourseOverviewView";
 
-const CourseMaterialsView = React.lazy(() =>
-  import("./views/CourseMaterialsView").then((m) => ({ default: m.CourseMaterialsView }))
-);
 const CourseAssessmentsView = React.lazy(() =>
   import("./views/CourseAssessmentsView").then((m) => ({ default: m.CourseAssessmentsView }))
 );
