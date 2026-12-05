@@ -18,12 +18,44 @@ interface LandingStageRolesAndMoreProps {
   onOpenAuth: (mode: "login" | "register") => void;
 }
 
+const FAQ_ITEMS = [
+  {
+    q: "ADLAS có thay thế giảng viên trong việc chấm điểm không?",
+    a: (
+      <>
+        Không. AI chỉ đóng vai trò trợ lý trích xuất bằng chứng và đề xuất điểm tham khảo theo
+        Rubric/LO; giảng viên luôn giữ quyền quyết định, chỉnh sửa và phê duyệt cuối cùng.
+      </>
+    ),
+  },
+  {
+    q: "Khi mất kết nối Internet lúc đang thi trực tuyến thì sao?",
+    a: (
+      <>
+        Bài làm của sinh viên được lưu liên tục tại trình duyệt (<code>localStorage</code>) và
+        đồng bộ lên máy chủ theo số thứ tự (<code>seq_num</code>) ngay khi có mạng trở lại.
+      </>
+    ),
+  },
+  {
+    q: "Hệ thống có chặn hoàn toàn sinh viên dùng AI khi làm bài tập không?",
+    a: (
+      <>
+        ADLAS áp dụng cơ chế phân mức sử dụng AI (<code>GREEN</code> / <code>YELLOW</code> /{" "}
+        <code>RED</code>), yêu cầu cam kết liêm chính, khai báo <code>%</code> tự làm và kiểm
+        chứng lại sự thấu hiểu qua phiên vấn đáp Viva Sandbox.
+      </>
+    ),
+  },
+];
+
 export const LandingStageRolesAndMore: React.FC<LandingStageRolesAndMoreProps> = ({
   activeStage,
   isAuthenticated,
   onOpenAuth,
 }) => {
   const [roleTab, setRoleTab] = useState(0);
+  const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
 
   return (
     <>
@@ -157,18 +189,27 @@ export const LandingStageRolesAndMore: React.FC<LandingStageRolesAndMoreProps> =
           <p className="kick">Hỏi nhanh, đáp gọn</p>
           <h2>Câu hỏi Thường gặp</h2>
           <div className="chat">
-            <details open>
-              <summary>ADLAS có thay thế giảng viên trong việc chấm điểm không?</summary>
-              <div className="ans"><span className="ava">A</span><p>Không. AI chỉ đóng vai trò trợ lý trích xuất bằng chứng và đề xuất điểm tham khảo theo Rubric/LO; giảng viên luôn giữ quyền quyết định, chỉnh sửa và phê duyệt cuối cùng.</p></div>
-            </details>
-            <details>
-              <summary>Khi mất kết nối Internet lúc đang thi trực tuyến thì sao?</summary>
-              <div className="ans"><span className="ava">A</span><p>Bài làm của sinh viên được lưu liên tục tại trình duyệt (<code>localStorage</code>) và đồng bộ lên máy chủ theo số thứ tự (<code>seq_num</code>) ngay khi có mạng trở lại.</p></div>
-            </details>
-            <details>
-              <summary>Hệ thống có chặn hoàn toàn sinh viên dùng AI khi làm bài tập không?</summary>
-              <div className="ans"><span className="ava">A</span><p>ADLAS áp dụng cơ chế phân mức sử dụng AI (<code>GREEN</code> / <code>YELLOW</code> / <code>RED</code>), yêu cầu cam kết liêm chính, khai báo <code>%</code> tự làm và kiểm chứng lại sự thấu hiểu qua phiên vấn đáp Viva Sandbox.</p></div>
-            </details>
+            {FAQ_ITEMS.map((item, idx) => {
+              const isOpen = openFaqIdx === idx;
+              return (
+                <details key={item.q} open={isOpen}>
+                  <summary
+                    onClick={(e) => {
+                      e.preventDefault();
+                      setOpenFaqIdx((prev) => (prev === idx ? null : idx));
+                    }}
+                  >
+                    {item.q}
+                  </summary>
+                  {isOpen && (
+                    <div className="ans">
+                      <span className="ava">A</span>
+                      <p>{item.a}</p>
+                    </div>
+                  )}
+                </details>
+              );
+            })}
           </div>
         </div>
       </section>

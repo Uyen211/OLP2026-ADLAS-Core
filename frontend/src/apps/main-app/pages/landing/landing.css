@@ -148,17 +148,20 @@
   margin-bottom: 18px;
 }
 .adlas-landing2 .stage h1 {
+  color: #ffffff;
   font: 700 clamp(30px, min(4.2vw, 7vh), 58px)/1.18 "Outfit", "Be Vietnam Pro", sans-serif;
   max-width: 1000px;
   margin: 0 auto;
   text-shadow: 0 2px 6px rgba(4, 30, 80, 0.45), 0 8px 36px rgba(4, 30, 80, 0.55);
 }
 .adlas-landing2 .stage h2 {
+  color: #ffffff;
   font: 700 clamp(26px, min(3.4vw, 5.6vh), 46px)/1.22 "Outfit", "Be Vietnam Pro", sans-serif;
   margin-bottom: 20px;
   text-shadow: 0 2px 8px rgba(4, 30, 80, 0.6);
 }
 .adlas-landing2 .lead {
+  color: #ffffff;
   max-width: 760px;
   margin: 18px auto 0;
   font-size: clamp(15px, 1.25vw, 17.5px);
@@ -223,6 +226,11 @@
   color: #08306b;
   box-shadow: 0 12px 28px rgba(4, 30, 80, 0.25);
   animation: bob 6s ease-in-out infinite;
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.3s ease;
+}
+.adlas-landing2 .node:hover {
+  transform: translateY(-4px) scale(1.03);
+  box-shadow: 0 18px 36px rgba(4, 30, 80, 0.35), 0 0 22px rgba(255, 255, 255, 0.45);
 }
 .adlas-landing2 .node b { display: block; font-size: 15.5px; }
 .adlas-landing2 .node span { font-size: 12.5px; line-height: 1.4; display: block; }
@@ -233,8 +241,10 @@
 
 /* 3D Flip Cards */
 .adlas-landing2 .flips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; perspective: 1400px; }
-.adlas-landing2 .flip { display: grid; text-align: left; transform-style: preserve-3d; transition: transform 0.7s; }
+.adlas-landing2 .flip { display: grid; text-align: left; transform-style: preserve-3d; transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1); }
+.adlas-landing2 .flip:hover { transform: translateY(-6px) scale(1.02); }
 .adlas-landing2 .flip[aria-pressed="true"] { transform: rotateY(180deg); }
+.adlas-landing2 .flip[aria-pressed="true"]:hover { transform: rotateY(180deg) translateY(-6px) scale(1.02); }
 .adlas-landing2 .face {
   grid-area: 1/1;
   display: flex;
@@ -259,14 +269,26 @@
 .adlas-landing2 .tablist { display: flex; justify-content: center; gap: 8px; margin-bottom: 18px; }
 .adlas-landing2 .tab { display: flex; align-items: center; justify-content: flex-start; gap: 8px; color: #fff; font-weight: 700; font-size: 14px; }
 .adlas-landing2 .line { position: relative; display: grid; grid-template-columns: repeat(4, 1fr); }
-.adlas-landing2 .line::before { content: ""; position: absolute; left: 12.5%; right: 12.5%; top: 30px; height: 3px; background: rgba(255, 255, 255, 0.7); }
-.adlas-landing2 .line .tab { position: relative; flex-direction: column; text-shadow: 0 1px 8px #04285c; line-height: 1.4; }
+.adlas-landing2 .line::before { content: ""; position: absolute; left: 12.5%; right: 12.5%; top: 30px; height: 3px; background: rgba(255, 255, 255, 0.35); }
+.adlas-landing2 .line-progress {
+  position: absolute;
+  left: 12.5%;
+  top: 30px;
+  height: 3px;
+  background: #ffffff;
+  box-shadow: 0 0 12px rgba(255, 255, 255, 0.75);
+  transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+.adlas-landing2 .line .tab { position: relative; flex-direction: column; text-shadow: 0 1px 8px #04285c; line-height: 1.4; transition: transform 0.25s ease; }
+.adlas-landing2 .line .tab:hover .dot { transform: translateY(-3px) scale(1.08); box-shadow: 0 0 0 6px rgba(255, 255, 255, 0.22); }
 .adlas-landing2 .line .tab b { display: none; }
-.adlas-landing2 .dot { display: grid; place-items: center; width: 60px; height: 60px; border-radius: 50%; background: #0a3d91; border: 3px solid #fff; transition: 0.25s; }
-.adlas-landing2 .tab[aria-selected="true"] .dot { background: #fff; color: #0a3d91; transform: scale(1.12); box-shadow: 0 0 0 8px rgba(255, 255, 255, 0.3); }
-.adlas-landing2 .seg .tab { padding: 10px 20px; border-radius: 99px; background: rgba(8, 38, 92, 0.6); border: 1px solid rgba(255, 255, 255, 0.4); }
-.adlas-landing2 .seg .tab[aria-selected="true"] { background: #fff; color: #08306b; }
-.adlas-landing2 .panel { animation: rise 0.4s ease; }
+.adlas-landing2 .dot { display: grid; place-items: center; width: 60px; height: 60px; border-radius: 50%; background: #0a3d91; border: 3px solid #fff; transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.3s ease, color 0.3s ease, box-shadow 0.35s ease; }
+.adlas-landing2 .tab[aria-selected="true"] .dot { background: #fff; color: #0a3d91; transform: scale(1.14); box-shadow: 0 0 0 8px rgba(255, 255, 255, 0.35), 0 0 22px rgba(255, 255, 255, 0.55); }
+.adlas-landing2 .seg .tab { padding: 10px 20px; border-radius: 99px; background: rgba(8, 38, 92, 0.6); border: 1px solid rgba(255, 255, 255, 0.4); transition: transform 0.25s ease, background-color 0.25s ease, box-shadow 0.25s ease; }
+.adlas-landing2 .seg .tab:hover { transform: translateY(-2px); background: rgba(255, 255, 255, 0.22); box-shadow: 0 8px 20px rgba(4, 30, 80, 0.25); }
+.adlas-landing2 .seg .tab[aria-selected="true"] { background: #fff; color: #08306b; box-shadow: 0 10px 24px rgba(4, 30, 80, 0.28); }
+.adlas-landing2 .panel { animation: rise 0.45s cubic-bezier(0.22, 1, 0.36, 1); }
 .adlas-landing2 .line ~ .panel {
   background: rgba(255, 255, 255, 0.95);
   color: #122b52;
@@ -287,13 +309,55 @@
 /* Tiles & Bento & FAQ */
 .adlas-landing2 .tiles { display: grid; gap: 14px; grid-template-columns: repeat(4, minmax(0, 1fr)); text-align: left; }
 .adlas-landing2 .tiles.c3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.adlas-landing2 .tile { background: rgba(255, 255, 255, 0.94); color: #122b52; border-radius: 20px; padding: 20px; font-size: 13px; line-height: 1.6; box-shadow: 0 16px 34px rgba(4, 30, 80, 0.25); }
-.adlas-landing2 .tile-icon { width: 48px; height: 48px; padding: 11px; border-radius: 14px; background: #0a52c4; color: #fff; display: grid; place-items: center; }
+.adlas-landing2 .tile {
+  position: relative;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.94);
+  color: #122b52;
+  border-radius: 20px;
+  padding: 20px;
+  font-size: 13px;
+  line-height: 1.6;
+  box-shadow: 0 16px 34px rgba(4, 30, 80, 0.25);
+  transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.32s ease;
+}
+.adlas-landing2 .tile::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(120deg, transparent 30%, rgba(255, 255, 255, 0.65) 50%, transparent 70%);
+  transform: translateX(-120%);
+  transition: transform 0.65s ease;
+  pointer-events: none;
+}
+.adlas-landing2 .tile:hover {
+  transform: translateY(-6px) scale(1.03);
+  box-shadow: 0 24px 48px rgba(4, 30, 80, 0.38), 0 0 26px rgba(166, 221, 250, 0.65);
+}
+.adlas-landing2 .tile:hover::after {
+  transform: translateX(120%);
+}
+.adlas-landing2 .tile-icon {
+  width: 48px;
+  height: 48px;
+  padding: 11px;
+  border-radius: 14px;
+  background: #0a52c4;
+  color: #fff;
+  display: grid;
+  place-items: center;
+  transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.3s ease;
+}
+.adlas-landing2 .tile:hover .tile-icon {
+  transform: scale(1.1) rotate(-4deg);
+  background: #1372dc;
+}
 .adlas-landing2 .tile h4 { font-size: 15.5px; font-weight: 700; line-height: 1.4; margin: 14px 0 8px; }
 .adlas-landing2 .tile code { color: #0a52c4; font-family: "JetBrains Mono", monospace; }
 
 .adlas-landing2 .bento { display: grid; grid-template-columns: 1.3fr 0.8fr 1.1fr; gap: 16px; text-align: left; }
-.adlas-landing2 .card { background: rgba(8, 38, 92, 0.66); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.28); border-radius: 14px; padding: 18px 20px; font-size: 13.5px; line-height: 1.6; box-shadow: 0 14px 34px rgba(4, 30, 80, 0.22); }
+.adlas-landing2 .card { background: rgba(8, 38, 92, 0.66); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.28); border-radius: 14px; padding: 18px 20px; font-size: 13.5px; line-height: 1.6; box-shadow: 0 14px 34px rgba(4, 30, 80, 0.22); transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.3s ease, border-color 0.3s ease; }
+.adlas-landing2 .card:hover { transform: translateY(-5px) scale(1.02); border-color: rgba(255, 255, 255, 0.58); box-shadow: 0 20px 44px rgba(4, 30, 80, 0.35), 0 0 22px rgba(166, 221, 250, 0.3); }
 .adlas-landing2 .card h3 { font-size: 16px; font-weight: 700; margin-bottom: 10px; color: #fff; }
 .adlas-landing2 .card code { font-family: "JetBrains Mono", monospace; font-size: 0.92em; color: #bfe9ff; }
 .adlas-landing2 .tier { padding: 14px; border-radius: 10px; margin-bottom: 6px; text-align: center; font-weight: 700; }
@@ -305,8 +369,9 @@
 .adlas-landing2 .grades span { flex: 1; text-align: center; padding: 16px 0; border-radius: 10px; background: #fff; color: #0a3d91; font: 700 22px "Outfit", sans-serif; }
 
 .adlas-landing2 .chat { max-width: 720px; margin: auto; text-align: left; }
-.adlas-landing2 .chat summary { list-style: none; cursor: pointer; width: fit-content; max-width: 85%; margin: 12px 0 0 auto; padding: 13px 20px; border-radius: 22px 22px 4px 22px; background: #fff; color: #08306b; font-weight: 700; font-size: 14.5px; }
-.adlas-landing2 .ans { display: flex; gap: 10px; margin-top: 10px; max-width: 88%; }
+.adlas-landing2 .chat summary { list-style: none; cursor: pointer; width: fit-content; max-width: 85%; margin: 12px 0 0 auto; padding: 13px 20px; border-radius: 22px 22px 4px 22px; background: #fff; color: #08306b; font-weight: 700; font-size: 14.5px; transition: transform 0.25s ease, box-shadow 0.25s ease; }
+.adlas-landing2 .chat summary:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(4, 30, 80, 0.25); }
+.adlas-landing2 .ans { display: flex; gap: 10px; margin-top: 10px; max-width: 88%; animation: rise 0.35s cubic-bezier(0.22, 1, 0.36, 1); }
 .adlas-landing2 .ans p { padding: 13px 18px; border-radius: 4px 22px 22px 22px; background: #0a3d91; font-size: 14px; line-height: 1.6; }
 .adlas-landing2 .ava { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 50%; background: #fff3b0; color: #08306b; font-weight: 800; }
 .adlas-landing2 .foot { margin-top: 22px; font-size: 12px; text-shadow: 0 1px 8px rgba(4, 30, 80, 0.9); }

@@ -160,6 +160,11 @@ export const LandingStageWhyPipeline: React.FC<LandingStageWhyPipelineProps> = (
           <h2>Vòng đời Vận hành Khép kín</h2>
           <div className="tabs">
             <div className="tablist line" role="tablist">
+              <div
+                className="line-progress"
+                style={{ width: `${(pipeTab / (PIPELINE_STEPS.length - 1)) * 75}%` }}
+                aria-hidden="true"
+              />
               {PIPELINE_STEPS.map((st, idx) => {
                 const Icon = st.icon;
                 return (
