@@ -279,7 +279,7 @@ export const InstructorAssignmentDashboard: React.FC<Props> = ({ courseId, assig
                         )}
                       </td>
                       <td className="px-4 py-3 font-mono font-semibold text-[#0F2236]">
-                        {isMultiMilestone ? (weightedTotal != null ? `${weightedTotal} (TH)` : "—") : (latest?.teacher_score != null ? latest.teacher_score : "—")}
+                        {isMultiMilestone ? (weightedTotal != null ? `${weightedTotal} (TB)` : "—") : (latest?.teacher_score != null ? latest.teacher_score : "—")}
                       </td>
                       <td className="px-4 py-3 text-right">
                         <div className="inline-flex items-center gap-2">
