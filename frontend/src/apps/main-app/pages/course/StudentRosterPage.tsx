@@ -50,6 +50,11 @@ export const StudentRosterPage: React.FC<StudentRosterPageProps> = ({
   const [rosterItems, setRosterItems] = useState<RosterItemResponse[]>([]);
   const [totalStudents, setTotalStudents] = useState(0);
   const [searchQuery, setSearchQuery] = useState("");
+  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState("");
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedSearchQuery(searchQuery.trim()), 300);
+    return () => window.clearTimeout(timer);
+  }, [searchQuery]);
   const [loadingRoster, setLoadingRoster] = useState(false);
   const [addStudentOpen, setAddStudentOpen] = useState(false);
   const [confirmRegenerate, setConfirmRegenerate] = useState(false);
@@ -86,7 +91,7 @@ export const StudentRosterPage: React.FC<StudentRosterPageProps> = ({
     setLoadingRoster(true);
     try {
       const page = await courseService.listRoster(courseId, {
-        q: searchQuery.trim() || undefined,
+        q: debouncedSearchQuery || undefined,
         page: 1,
         pageSize: 200,
       });
@@ -100,7 +105,7 @@ export const StudentRosterPage: React.FC<StudentRosterPageProps> = ({
     } finally {
       setLoadingRoster(false);
     }
-  }, [courseId, isInstructor, searchQuery]);
+  }, [courseId, isInstructor, debouncedSearchQuery]);
   useEffect(() => {
     void loadCourseIfNeeded();
   }, [loadCourseIfNeeded]);

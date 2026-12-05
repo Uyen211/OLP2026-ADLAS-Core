@@ -24,15 +24,23 @@ export function cellKey(cell: HeatmapCell) {
   return `${cell.week_number}:${cell.lo_id}`;
 }
 
+const heatmapCache = new Map<string, HeatmapMatrixResponse>();
+const atRiskCache = new Map<string, AtRiskListResponse>();
+
 export function useClassHeatmap(courseId: string) {
   const [activeTab, setActiveTab] = useState<"heatmap" | "at-risk">("heatmap");
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>("ALL");
-  const [matrix, setMatrix] = useState<HeatmapMatrixResponse | null>(null);
-  const [atRisk, setAtRisk] = useState<AtRiskListResponse | null>(null);
+  const heatmapCacheKey = `${courseId}:${sourceFilter}`;
+  const [matrix, setMatrix] = useState<HeatmapMatrixResponse | null>(() =>
+    courseId ? (heatmapCache.get(heatmapCacheKey) ?? null) : null
+  );
+  const [atRisk, setAtRisk] = useState<AtRiskListResponse | null>(() =>
+    courseId ? (atRiskCache.get(courseId) ?? null) : null
+  );
   const [preferredCellKey, setPreferredCellKey] = useState<string | null>(null);
   const [preferredWeek, setPreferredWeek] = useState<number | null>(null);
   const [cellResult, setCellResult] = useState<{ cell: HeatmapCell; detail: CellDetail | null } | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !heatmapCache.has(heatmapCacheKey));
   const [recomputing, setRecomputing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -44,13 +52,16 @@ export function useClassHeatmap(courseId: string) {
   useEffect(() => {
     if (!courseId) return;
     let current = true;
-    setLoading(true);
+    const cacheKey = `${courseId}:${sourceFilter}`;
+    if (!heatmapCache.has(cacheKey)) setLoading(true);
     setError(null);
     void Promise.all([
       heatmapService.getHeatmap(courseId, sourceFilter),
       heatmapService.getAtRiskStudents(courseId),
     ])
       .then(([heatmapRes, atRiskRes]) => {
+        heatmapCache.set(cacheKey, heatmapRes);
+        atRiskCache.set(courseId, atRiskRes);
         if (!current) return;
         setMatrix(heatmapRes);
         setAtRisk(atRiskRes);

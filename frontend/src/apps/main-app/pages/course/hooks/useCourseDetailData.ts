@@ -105,6 +105,21 @@ export function useCourseDetailData(courseId: string) {
     if (!courseId) return;
     if (!courseDetailCache.has(cacheKey)) setLoading(true);
     try {
+      const assignmentsPromise = assessmentService
+        .listCourseAssignments(courseId)
+        .then((list) => {
+          assignmentsCache.set(cacheKey, list);
+          setAssignments(list);
+        })
+        .catch(() => setAssignments([]));
+      const quizzesPromise = examinationService
+        .listQuizzes(courseId)
+        .then((list) => {
+          quizzesCache.set(cacheKey, list);
+          setQuizzes(list);
+        })
+        .catch(() => setQuizzes([]));
+
       const detail = await courseService.getCourseDetail(courseId);
       courseDetailCache.set(cacheKey, detail);
       setCourse(detail);
@@ -112,39 +127,36 @@ export function useCourseDetailData(courseId: string) {
       setCredits(detail.credits);
       setSyllabusHtml(detail.syllabus_text ?? "");
       setActiveCourse({ courseId: detail.id, role: detail.my_role ?? null, courseName: detail.name });
-      assessmentService
-        .listCourseAssignments(courseId)
-        .then((list) => {
-          assignmentsCache.set(cacheKey, list);
-          setAssignments(list);
-        })
-        .catch(() => setAssignments([]));
-      examinationService
-        .listQuizzes(courseId)
-        .then((list) => {
-          quizzesCache.set(cacheKey, list);
-          setQuizzes(list);
-        })
-        .catch(() => setQuizzes([]));
-      const isTeacher =
-        detail.my_role === "INSTRUCTOR" || detail.my_role === "TA" || me?.system_role === "ADMIN";
-      if (isTeacher) {
-        examinationService.listQuestionBanks(courseId).then(setBanks).catch(() => setBanks([]));
-        examinationService.listQuestions(courseId).then(setQuestions).catch(() => setQuestions([]));
-      } else {
-        setBanks([]);
-        setQuestions([]);
-      }
+      void Promise.allSettled([assignmentsPromise, quizzesPromise]);
     } catch (err) {
       showToast("error", err instanceof ApiError ? err.message : "Không thể tải chi tiết môn học.");
     } finally {
       setLoading(false);
     }
-  }, [courseId, cacheKey, setActiveCourse, me?.system_role]);
+  }, [courseId, cacheKey, setActiveCourse]);
 
   useEffect(() => {
     void loadCourse();
   }, [loadCourse]);
+
+  useEffect(() => {
+    if (!quizModalOpen || !courseId) return;
+    const isTeacher =
+      course?.my_role === "INSTRUCTOR" || course?.my_role === "TA" || me?.system_role === "ADMIN";
+    if (!isTeacher) return;
+    let active = true;
+    void Promise.all([
+      examinationService.listQuestionBanks(courseId).catch(() => []),
+      examinationService.listQuestions(courseId).catch(() => []),
+    ]).then(([bankList, questionList]) => {
+      if (!active) return;
+      setBanks(bankList);
+      setQuestions(questionList);
+    });
+    return () => {
+      active = false;
+    };
+  }, [quizModalOpen, courseId, course?.my_role, me?.system_role]);
 
   const isInstructor = course?.my_role === "INSTRUCTOR" || me?.system_role === "ADMIN";
   const isArchived = course?.status === "ARCHIVED";

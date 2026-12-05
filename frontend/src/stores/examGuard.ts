@@ -73,7 +73,7 @@ export function useSyncExamGuard(actor: string | undefined) {
     document.addEventListener("visibilitychange", focus);
     const timer = window.setInterval(() => {
       if (document.visibilityState === "visible") void refresh();
-    }, 5000);
+    }, 15_000);
     void refresh();
     return () => {
       active = false;

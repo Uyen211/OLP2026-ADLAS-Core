@@ -29,11 +29,22 @@ export const CATEGORY_LABELS: Record<GradeCategoryKey, string> = {
 };
 
 export const CATEGORY_ORDER: GradeCategoryKey[] = ["attendance", "assignments", "midterm", "final"];
+const CATEGORY_ORDER_INDEX: Record<GradeCategoryKey, number> = {
+  attendance: 0,
+  assignments: 1,
+  midterm: 2,
+  final: 3,
+};
+
+const gradebookCache = new Map<string, GradebookPageData>();
+const publicationCache = new Map<string, Awaited<ReturnType<typeof gradebookService.getPublicationStatus>>>();
 
 export const scoreText = (value: number | string | null | undefined) => formatFixedScore(value, 1);
 
 export function useGradebook(courseId: string) {
-  const [data, setData] = useState<GradebookPageData | null>(null);
+  const cachedData = courseId ? (gradebookCache.get(courseId) ?? null) : null;
+  const cachedPub = courseId ? (publicationCache.get(courseId) ?? null) : null;
+  const [data, setData] = useState<GradebookPageData | null>(cachedData);
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -63,7 +74,7 @@ export function useGradebook(courseId: string) {
     final: "0",
     midterm: "0",
   });
-  const [publication, setPublication] = useState<Awaited<ReturnType<typeof gradebookService.getPublicationStatus>> | null>(null);
+  const [publication, setPublication] = useState<Awaited<ReturnType<typeof gradebookService.getPublicationStatus>> | null>(cachedPub);
   const [lockDialog, setLockDialog] = useState(false);
   const [lockPhrase, setLockPhrase] = useState("");
   const [unlockDialog, setUnlockDialog] = useState(false);
@@ -72,13 +83,15 @@ export function useGradebook(courseId: string) {
 
   const load = useCallback(async () => {
     if (!courseId) return;
-    setBusy(true);
+    if (!gradebookCache.has(courseId)) setBusy(true);
     setError("");
     try {
       const [next, pub] = await Promise.all([
         gradebookService.get(courseId),
         gradebookService.getPublicationStatus(courseId),
       ]);
+      gradebookCache.set(courseId, next);
+      publicationCache.set(courseId, pub);
       setData(next);
       setPublication(pub);
       setCategoryWeights(
@@ -121,23 +134,29 @@ export function useGradebook(courseId: string) {
     [data]
   );
 
+  const columnById = useMemo(
+    () => new Map(columns.map((column) => [column.id, column])),
+    [columns]
+  );
+
   const orderedCategories = useMemo(() => {
     if (!data?.categories) return [];
     return [...data.categories].sort(
-      (a, b) => CATEGORY_ORDER.indexOf(a.category_key) - CATEGORY_ORDER.indexOf(b.category_key)
+      (a, b) => CATEGORY_ORDER_INDEX[a.category_key] - CATEGORY_ORDER_INDEX[b.category_key]
     );
   }, [data]);
 
-  const students = useMemo(
-    () =>
-      (data?.students ?? []).filter((s) =>
-        `${s.full_name} ${s.user_code ?? ""} ${s.email}`.toLocaleLowerCase().includes(query.toLocaleLowerCase())
-      ),
-    [data, query]
-  );
+  const students = useMemo(() => {
+    const list = data?.students ?? [];
+    const normalizedQuery = query.trim().toLocaleLowerCase();
+    if (!normalizedQuery) return list;
+    return list.filter((s) =>
+      `${s.full_name} ${s.user_code ?? ""} ${s.email}`.toLocaleLowerCase().includes(normalizedQuery)
+    );
+  }, [data, query]);
 
   const saveScore = async (student: StudentGrade, columnId: string, raw: string): Promise<boolean> => {
-    const column = columns.find((item) => item.id === columnId);
+    const column = columnById.get(columnId);
     if (!column) return false;
     const value = raw.trim() === "" ? null : Number(raw);
     if (value !== null && (!Number.isFinite(value) || value < 0 || value > column.max_points)) {
