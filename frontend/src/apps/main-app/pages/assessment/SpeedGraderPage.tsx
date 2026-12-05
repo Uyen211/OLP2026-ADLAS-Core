@@ -16,9 +16,12 @@ import {
   LockKeyhole, PanelLeftClose, PanelRightClose, Search, ShieldCheck, UserRound,
 } from "lucide-react";
 import { clsx } from "clsx";
+import { FrostedPageHeader } from "../../../../components/layouts";
+import { Badge, Button, GlassSurfaceCard } from "../../../../components/ui";
 import { MmButton } from "../../components/MmButton";
 import { MmModal } from "../../components/MmModal";
 import { MarkdownRenderer } from "../../components/MarkdownRenderer";
+import { CourseWorkspaceLayout } from "../../layouts/CourseWorkspaceLayout";
 import { ArtifactPreviewPane } from "./components/ArtifactPreviewPane";
 import { SubmissionArtifactList } from "./components/SubmissionArtifactList";
 import { UnifiedGradingPanel } from "./components/UnifiedGradingPanel";
@@ -41,61 +44,105 @@ export const SpeedGraderPage: React.FC = () => {
   const isGroupAssignment = sg.submissions.some((s) => Boolean(s.group_id));
 
   if (sg.loading) {
-    return <div className="flex min-h-[60vh] items-center justify-center text-sm text-slate-600"><LoaderCircle className="mr-2 h-5 w-5 animate-spin" />Đang mở buồng chấm…</div>;
+    return (
+      <CourseWorkspaceLayout activeSegment="assignments" breadcrumbLabel="SpeedGrader">
+        <div className="flex min-h-[60vh] items-center justify-center text-sm text-[#475569]">
+          <LoaderCircle className="mr-2 h-5 w-5 animate-spin text-[#0284C7]" />
+          Đang mở buồng chấm SpeedGrader…
+        </div>
+      </CourseWorkspaceLayout>
+    );
   }
 
   const pendingTarget = sg.submissions.find((item) => item.id === sg.pendingSubmissionId);
   const activeArtifact = sg.artifacts.find((item) => item.id === sg.selectedArtifact);
 
   return (
-    <main className="min-h-screen adlas-canvas-bg pb-8 text-[#0F172A]">
-      <header className="sticky top-0 z-20 border-b border-[rgba(2,132,199,0.14)] bg-white/86 px-4 py-3 backdrop-blur-xl sm:px-6">
-        <div className="mx-auto flex max-w-[1800px] flex-wrap items-center justify-between gap-3">
-          <div className="min-w-0">
-            <Link to={`/courses/${courseId}/assignments/${assignmentId}`} className="text-xs font-semibold text-[#0284C7] hover:text-[#0369A1] hover:underline">← Quay lại bài tập</Link>
-            <h1 className="mt-1 truncate font-display text-lg font-bold text-[#0F172A]">SpeedGrader</h1>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <label className="relative">
-              <span className="sr-only">Tìm sinh viên</span>
-              <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-slate-400" />
-              <input value={sg.search} onChange={(e) => sg.setSearch(e.target.value)} placeholder="Tìm sinh viên" className="w-36 rounded-lg border border-slate-300 bg-white py-2 pl-8 pr-2 text-xs" />
-            </label>
-            {sg.milestones.length > 0 && (
-              <select
-                aria-label="Chọn giai đoạn chấm"
-                value={sg.milestoneFilter}
-                onChange={(e) => {
-                  const nextMs = e.target.value;
-                  sg.setMilestoneFilter(nextMs);
-                  const firstInStage =
-                    nextMs === "ALL"
-                      ? sg.submissions[0]
-                      : sg.submissions.find((item) => item.milestone_id === nextMs);
-                  if (firstInStage && firstInStage.id !== sg.selectedId) {
-                    sg.navigateTo(firstInStage.id);
-                  }
-                }}
-                className="rounded-lg border border-sky-300 bg-sky-50 px-3 py-2 text-xs font-semibold text-[#0F2236]"
+    <CourseWorkspaceLayout activeSegment="assignments" breadcrumbLabel="SpeedGrader">
+      <div className="space-y-4">
+        <FrostedPageHeader
+          title="SpeedGrader — Buồng chấm bài tập"
+          description={sg.detail?.assignment_title ? `Bài tập: ${sg.detail.assignment_title}` : "Đối chiếu bài nộp, minh chứng Viva và chấm điểm Rubric"}
+          badge={
+            <Badge variant="primary" className="tabular-nums">
+              Đã chấm {sg.gradedCount}/{sg.milestoneScopedSubmissions.length}
+            </Badge>
+          }
+          actions={
+            <div className="flex flex-wrap items-center gap-2">
+              <Link to={`/courses/${courseId}/assignments/${assignmentId}`}>
+                <Button variant="outline" size="sm">
+                  Quay lại bài tập
+                </Button>
+              </Link>
+              <Button
+                variant={showEntityPicker ? "primary" : "accent"}
+                size="sm"
+                onClick={() => { setShowEntityPicker((v) => !v); setLeftCollapsed(false); }}
               >
-                <option value="ALL">Tất cả giai đoạn</option>
-                {sg.milestones.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.title} ({m.weight_percent}%)
-                  </option>
-                ))}
+                {showEntityPicker ? "Đóng danh sách" : isGroupAssignment ? "Chọn nhóm để chấm" : "Chọn sinh viên để chấm"}
+              </Button>
+            </div>
+          }
+        />
+
+        <GlassSurfaceCard variant="level2" padding="sm">
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="relative">
+                <span className="sr-only">Tìm sinh viên</span>
+                <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-[#64748B]" />
+                <input
+                  value={sg.search}
+                  onChange={(e) => sg.setSearch(e.target.value)}
+                  placeholder="Tìm sinh viên hoặc nhóm..."
+                  className="w-44 rounded-[12px] border border-[rgba(15,23,42,0.12)] bg-white/90 py-2 pl-8 pr-3 text-xs text-[#0F172A] focus:border-[#0284C7] focus:outline-none"
+                />
+              </label>
+              {sg.milestones.length > 0 && (
+                <select
+                  aria-label="Chọn giai đoạn chấm"
+                  value={sg.milestoneFilter}
+                  onChange={(e) => {
+                    const nextMs = e.target.value;
+                    sg.setMilestoneFilter(nextMs);
+                    const firstInStage =
+                      nextMs === "ALL"
+                        ? sg.submissions[0]
+                        : sg.submissions.find((item) => item.milestone_id === nextMs);
+                    if (firstInStage && firstInStage.id !== sg.selectedId) {
+                      sg.navigateTo(firstInStage.id);
+                    }
+                  }}
+                  className="rounded-[12px] border border-[#BAE6FD] bg-[#F0F9FF]/90 px-3 py-2 text-xs font-semibold text-[#0369A1]"
+                >
+                  <option value="ALL">Tất cả giai đoạn</option>
+                  {sg.milestones.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.title} ({m.weight_percent}%)
+                    </option>
+                  ))}
+                </select>
+              )}
+              <label className="sr-only" htmlFor="sg-filter">Lọc sinh viên</label>
+              <select
+                id="sg-filter"
+                value={sg.filter}
+                onChange={(e) => sg.setFilter(e.target.value as Filter)}
+                className="rounded-[12px] border border-[rgba(15,23,42,0.12)] bg-white/90 px-3 py-2 text-xs font-semibold text-[#0F172A]"
+              >
+                <option value="ALL">Tất cả</option>
+                <option value="NEEDS_GRADING">Cần chấm</option>
+                <option value="GRADED">Đã chấm</option>
+                <option value="REVIEW">Có cảnh báo cần rà soát</option>
               </select>
-            )}
-            <label className="sr-only" htmlFor="sg-filter">Lọc sinh viên</label>
-            <select id="sg-filter" value={sg.filter} onChange={(e) => sg.setFilter(e.target.value as Filter)} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs">
-              <option value="ALL">Tất cả</option>
-              <option value="NEEDS_GRADING">Cần chấm</option>
-              <option value="GRADED">Đã chấm</option>
-              <option value="REVIEW">Có cảnh báo cần rà soát</option>
-            </select>
-            <div className="flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 p-1">
-              <MmButton variant="secondary" size="sm" disabled={sg.selectedIndex <= 0} onClick={() => sg.changeBy(-1)} aria-label="Sinh viên trước"><ChevronLeft className="h-4 w-4" /></MmButton>
-              <select aria-label="Chọn sinh viên" value={sg.selectedId || ""} onChange={(e) => sg.navigateTo(e.target.value)} className="max-w-48 bg-transparent px-2 text-xs font-medium text-slate-800">
+            </div>
+
+            <div className="flex items-center gap-1 rounded-[12px] border border-[rgba(15,23,42,0.08)] bg-white/80 p-1">
+              <MmButton variant="secondary" size="sm" disabled={sg.selectedIndex <= 0} onClick={() => sg.changeBy(-1)} aria-label="Sinh viên trước" title="Sinh viên trước (K)">
+                <ChevronLeft className="h-4 w-4" />
+              </MmButton>
+              <select aria-label="Chọn sinh viên" value={sg.selectedId || ""} onChange={(e) => sg.navigateTo(e.target.value)} className="max-w-52 bg-transparent px-2 text-xs font-semibold text-[#0F172A] focus:outline-none">
                 {sg.selectedId && !sg.visibleSubmissions.some((item) => item.id === sg.selectedId) && sg.submissions.filter((item) => item.id === sg.selectedId).map((item) => (
                   <option key={item.id} value={item.id}>{item.group_name || item.student_name} · v{item.version}</option>
                 ))}
@@ -103,40 +150,34 @@ export const SpeedGraderPage: React.FC = () => {
                   <option key={item.id} value={item.id}>{item.group_name || item.student_name} · v{item.version}</option>
                 ))}
               </select>
-              <MmButton variant="secondary" size="sm" disabled={sg.selectedIndex < 0 || sg.selectedIndex >= sg.visibleSubmissions.length - 1} onClick={() => sg.changeBy(1)} aria-label="Sinh viên tiếp theo"><ChevronRight className="h-4 w-4" /></MmButton>
+              <MmButton variant="secondary" size="sm" disabled={sg.selectedIndex < 0 || sg.selectedIndex >= sg.visibleSubmissions.length - 1} onClick={() => sg.changeBy(1)} aria-label="Sinh viên tiếp theo" title="Sinh viên tiếp theo (J)">
+                <ChevronRight className="h-4 w-4" />
+              </MmButton>
             </div>
-            <MmButton
-              variant={showEntityPicker ? "primary" : "brand"}
-              size="sm"
-              onClick={() => { setShowEntityPicker((v) => !v); setLeftCollapsed(false); }}
-            >
-              {showEntityPicker ? "Đóng danh sách" : isGroupAssignment ? "Chọn nhóm để chấm" : "Chọn sinh viên để chấm"}
-            </MmButton>
-            <span className="whitespace-nowrap text-xs font-semibold text-slate-600">Đã chấm {sg.gradedCount}/{sg.milestoneScopedSubmissions.length}</span>
           </div>
-        </div>
-      </header>
+        </GlassSurfaceCard>
 
-      <div className="mx-auto max-w-[1800px] px-3 py-4 sm:px-6">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs">
-          <div className="flex min-w-0 items-center gap-2 text-slate-700">
-            <UserRound className="h-4 w-4 text-blue-700" />
-            <span className="truncate font-semibold">{sg.detail?.group_name || sg.detail?.student_name || "Chọn bài nộp"}</span>
-            {sg.detail && <span className="text-slate-500">{sg.detail.assignment_title} · v{sg.detail.version}</span>}
+        <GlassSurfaceCard variant="level1" padding="sm">
+          <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="flex min-w-0 items-center gap-2 text-[#0F172A]">
+              <UserRound className="h-4 w-4 text-[#0284C7]" />
+              <span className="truncate font-semibold">{sg.detail?.group_name || sg.detail?.student_name || "Chọn bài nộp"}</span>
+              {sg.detail && <span className="text-[#64748B]">Phiên bản v{sg.detail.version}</span>}
+            </div>
+            <div className="flex flex-wrap items-center gap-3 text-[#64748B]">
+              <span><Keyboard className="mr-1 inline h-3.5 w-3.5" />J/K chuyển sinh viên</span>
+              {sg.dirty && <span className="font-semibold text-[#B47B1E]">Bản nháp cục bộ chưa lưu{sg.draftSavedAt ? ` · tự lưu ${new Date(sg.draftSavedAt).toLocaleTimeString("vi-VN")}` : ""}</span>}
+              <Badge variant={sg.detail?.is_late ? "warning" : "success"}>
+                {sg.detail?.is_late
+                  ? `Nộp trễ${sg.detail.late_duration_text ? ` (${sg.detail.late_duration_text})` : ""}`
+                  : "Đúng hạn"}
+                {sg.detail?.viva_is_late && sg.detail.viva_late_duration_text
+                  ? ` · Viva trễ (${sg.detail.viva_late_duration_text})`
+                  : ""}
+              </Badge>
+            </div>
           </div>
-          <div className="flex items-center gap-3 text-slate-500">
-            <span><Keyboard className="mr-1 inline h-3.5 w-3.5" />J/K chuyển sinh viên</span>
-            {sg.dirty && <span className="font-medium text-amber-700">Bản nháp cục bộ chưa lưu{sg.draftSavedAt ? ` · tự lưu ${new Date(sg.draftSavedAt).toLocaleTimeString("vi-VN")}` : ""}</span>}
-            <span>
-              {sg.detail?.is_late
-                ? `Nộp trễ${sg.detail.late_duration_text ? ` (${sg.detail.late_duration_text})` : ""}`
-                : "Đúng hạn"}
-              {sg.detail?.viva_is_late && sg.detail.viva_late_duration_text
-                ? ` · Viva trễ (${sg.detail.viva_late_duration_text})`
-                : ""}
-            </span>
-          </div>
-        </div>
+        </GlassSurfaceCard>
         {sg.gradebookLocked && <div role="status" className="mb-3 flex items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-950"><LockKeyhole className="h-4 w-4" />Sổ điểm đã niêm phong. Điểm và nhận xét chỉ đọc cho tới khi có yêu cầu mở khóa được phê duyệt.</div>}
         {sg.detail?.group_beneficiary_snapshot?.length ? (
           <section aria-label="Thành viên nhận điểm nhóm" className="mb-3 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3">
@@ -372,6 +413,6 @@ export const SpeedGraderPage: React.FC = () => {
       >
         <p className="text-sm leading-relaxed text-slate-600">Điểm hoặc nhận xét đã thay đổi. Lưu trước khi chuyển sinh viên để tránh mất dữ liệu.</p>
       </MmModal>
-    </main>
+    </CourseWorkspaceLayout>
   );
 };
