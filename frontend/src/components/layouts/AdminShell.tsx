@@ -20,6 +20,8 @@ import {
   LogOut,
   Menu,
   Network,
+  PanelLeftClose,
+  PanelLeftOpen,
   Users,
   X,
 } from "lucide-react";
@@ -33,42 +35,54 @@ export interface AdminShellProps {
   activeSection?: string;
 }
 
-const ADMIN_NAV = [
+const ADMIN_NAV_GROUPS = [
   {
-    id: "identity",
-    label: "Người dùng & Phân quyền",
-    to: "/admin/identity",
-    icon: <Users className="w-4 h-4" />,
+    id: "access",
+    title: "Định danh & Biên mạng",
+    items: [
+      {
+        id: "identity",
+        label: "Người dùng & Phân quyền",
+        to: "/admin/identity",
+        icon: <Users className="w-4 h-4" />,
+      },
+      {
+        id: "gateway",
+        label: "Cổng API & Lưu lượng",
+        to: "/admin/gateway",
+        icon: <Network className="w-4 h-4" />,
+      },
+      {
+        id: "gradebook-unlocks",
+        label: "Mở khóa Sổ điểm",
+        to: "/admin/gradebook-unlocks",
+        icon: <LockOpen className="w-4 h-4" />,
+      },
+    ],
   },
   {
-    id: "gateway",
-    label: "Cổng API & Lưu lượng",
-    to: "/admin/gateway",
-    icon: <Network className="w-4 h-4" />,
-  },
-  {
-    id: "storage",
-    label: "Lưu trữ & Sao lưu",
-    to: "/admin/storage",
-    icon: <HardDrive className="w-4 h-4" />,
-  },
-  {
-    id: "workflow",
-    label: "Hàng đợi & Nhật ký",
-    to: "/admin/workflow",
-    icon: <Database className="w-4 h-4" />,
-  },
-  {
-    id: "health",
-    label: "Sức khỏe Hạ tầng",
-    to: "/admin/health",
-    icon: <Activity className="w-4 h-4" />,
-  },
-  {
-    id: "gradebook-unlocks",
-    label: "Mở khóa Sổ điểm",
-    to: "/admin/gradebook-unlocks",
-    icon: <LockOpen className="w-4 h-4" />,
+    id: "infra",
+    title: "Hạ tầng & Dữ liệu",
+    items: [
+      {
+        id: "storage",
+        label: "Lưu trữ & Sao lưu",
+        to: "/admin/storage",
+        icon: <HardDrive className="w-4 h-4" />,
+      },
+      {
+        id: "workflow",
+        label: "Hàng đợi & Nhật ký",
+        to: "/admin/workflow",
+        icon: <Database className="w-4 h-4" />,
+      },
+      {
+        id: "health",
+        label: "Sức khỏe Hạ tầng",
+        to: "/admin/health",
+        icon: <Activity className="w-4 h-4" />,
+      },
+    ],
   },
 ];
 
@@ -76,8 +90,27 @@ export const AdminShell: React.FC<AdminShellProps> = ({ children }) => {
   const location = useLocation();
   const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem("adlas-admin-sidebar-collapsed") === "1";
+    } catch {
+      return false;
+    }
+  });
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+
+  const toggleSidebarCollapse = () => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem("adlas-admin-sidebar-collapsed", next ? "1" : "0");
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
 
   const me = useAuthStore((s) => s.me);
   const clearSession = useAuthStore((s) => s.clearSession);
@@ -96,72 +129,107 @@ export const AdminShell: React.FC<AdminShellProps> = ({ children }) => {
     }
   };
 
-  const sidebar = (
+  const renderSidebar = (collapsed: boolean) => (
     <div className="flex flex-col h-full bg-white/85 backdrop-blur-xl border-r border-[rgba(15,23,42,0.07)]">
-      <div className="h-[60px] px-5 flex items-center justify-between border-b border-[rgba(15,23,42,0.07)]">
-        <div>
-          <AdlasLogo size={30} darkText={true} />
-          <span className="text-[11px] font-medium text-[#64748B] block pl-10 -mt-1">
-            Quản trị Hạ tầng Tầng 1
-          </span>
-        </div>
+      <div
+        className={`h-[60px] flex items-center border-b border-[rgba(15,23,42,0.07)] ${
+          collapsed ? "justify-center px-2" : "justify-between px-4"
+        }`}
+      >
+        {!collapsed && (
+          <div>
+            <AdlasLogo size={30} darkText={true} />
+            <span className="text-[11px] font-medium text-[#64748B] block pl-10 -mt-1">
+              Quản trị Hạ tầng Tầng 1
+            </span>
+          </div>
+        )}
+        <button
+          type="button"
+          className="hidden lg:inline-flex p-1.5 rounded-[8px] text-[#475569] hover:text-[#0284C7] hover:bg-[#F1F5F9] transition-colors"
+          onClick={toggleSidebarCollapse}
+          aria-label={collapsed ? "Mở rộng menu quản trị" : "Thu gọn menu quản trị"}
+          title={collapsed ? "Mở rộng menu quản trị" : "Thu gọn menu quản trị"}
+        >
+          {collapsed ? <PanelLeftOpen className="w-4 h-4" /> : <PanelLeftClose className="w-4 h-4" />}
+        </button>
         <button
           type="button"
           className="lg:hidden p-1.5 rounded-[8px] text-[#475569] hover:bg-[#F1F5F9]"
           onClick={() => setMobileOpen(false)}
           aria-label="Đóng menu quản trị"
+          title="Đóng menu quản trị"
         >
           <X className="w-5 h-5" />
         </button>
       </div>
 
-      <nav className="flex-1 p-3 space-y-1 overflow-y-auto scroll-contain" aria-label="Điều hướng quản trị">
-        {ADMIN_NAV.map((item) => {
-          const active =
-            location.pathname === item.to ||
-            (item.id === "workflow" && location.pathname === "/admin/eventbus") ||
-            (item.id === "identity" && location.pathname === "/admin");
-          return (
-            <Link
-              key={item.id}
-              to={item.to}
-              onClick={() => setMobileOpen(false)}
-              className={`relative flex items-center gap-3 px-3.5 py-2.5 rounded-[10px] text-sm font-semibold transition-colors ${
-                active
-                  ? "bg-[#E0F2FE]/75 text-[#0369A1] border border-[#BAE6FD]/70"
-                  : "text-[#475569] border border-transparent hover:bg-[#F8FAFC] hover:text-[#0F172A]"
-              }`}
-            >
-              {active && (
-                <span
-                  className="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-[#0284C7]"
-                  aria-hidden="true"
-                />
-              )}
-              <span className={active ? "text-[#0284C7]" : "text-[#64748B]"}>
-                {item.icon}
-              </span>
-              <span className="truncate">{item.label}</span>
-            </Link>
-          );
-        })}
+      <nav className="flex-1 p-2.5 overflow-y-auto scroll-contain" aria-label="Điều hướng quản trị">
+        {ADMIN_NAV_GROUPS.map((group, groupIdx) => (
+          <div
+            key={group.id}
+            className={groupIdx > 0 ? "mt-3 pt-3 border-t border-[rgba(15,23,42,0.08)]" : ""}
+          >
+            {!collapsed && (
+              <p className="px-3 mb-1.5 text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+                {group.title}
+              </p>
+            )}
+            <div className="space-y-1">
+              {group.items.map((item) => {
+                const active =
+                  location.pathname === item.to ||
+                  (item.id === "workflow" && location.pathname === "/admin/eventbus") ||
+                  (item.id === "identity" && location.pathname === "/admin");
+                return (
+                  <Link
+                    key={item.id}
+                    to={item.to}
+                    title={collapsed ? item.label : undefined}
+                    onClick={() => setMobileOpen(false)}
+                    className={`relative flex items-center rounded-[10px] text-sm font-semibold transition-colors ${
+                      collapsed ? "justify-center px-2 py-2.5" : "gap-3 px-3.5 py-2.5"
+                    } ${
+                      active
+                        ? "bg-[#E0F2FE]/75 text-[#0369A1] border border-[#BAE6FD]/70"
+                        : "text-[#475569] border border-transparent hover:bg-[#F8FAFC] hover:text-[#0F172A]"
+                    }`}
+                  >
+                    {active && (
+                      <span
+                        className="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-[#0284C7]"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span className={active ? "text-[#0284C7]" : "text-[#64748B]"}>
+                      {item.icon}
+                    </span>
+                    {!collapsed && <span className="truncate">{item.label}</span>}
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        ))}
       </nav>
 
-      <div className="p-3 border-t border-[rgba(15,23,42,0.07)] bg-white/60 space-y-2">
+      <div className="p-2.5 border-t border-[rgba(15,23,42,0.07)] bg-white/60 space-y-2">
         <Link
           to="/courses"
-          className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-[9px] text-xs font-semibold text-[#0F172A] bg-white border border-[rgba(15,23,42,0.12)] hover:bg-[#F8FAFC]"
+          title="Về không gian học tập"
+          className="w-full flex items-center justify-center gap-2 px-2.5 py-2 rounded-[9px] text-xs font-semibold text-[#0F172A] bg-white border border-[rgba(15,23,42,0.12)] hover:bg-[#F8FAFC]"
         >
-          <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
-          <span>Về không gian học tập</span>
+          <ArrowLeft className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          {!collapsed && <span>Về không gian học tập</span>}
         </Link>
         <button
           type="button"
+          title="Đăng xuất khỏi hệ thống"
           onClick={() => setLogoutConfirmOpen(true)}
-          className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-[9px] text-xs font-semibold text-[#C83246] bg-[#FFF1F2]/80 border border-[#FECDD3] hover:bg-[#FFE4E6]"
+          className="w-full flex items-center justify-center gap-2 px-2.5 py-2 rounded-[9px] text-xs font-semibold text-[#C83246] bg-[#FFF1F2]/80 border border-[#FECDD3] hover:bg-[#FFE4E6]"
         >
-          <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
-          <span>Đăng xuất</span>
+          <LogOut className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          {!collapsed && <span>Đăng xuất</span>}
         </button>
       </div>
     </div>
@@ -169,8 +237,12 @@ export const AdminShell: React.FC<AdminShellProps> = ({ children }) => {
 
   return (
     <div className="min-h-screen adlas-canvas-bg text-[#0F172A] flex">
-      <aside className="hidden lg:block w-[268px] shrink-0 sticky top-0 h-screen">
-        {sidebar}
+      <aside
+        className={`hidden lg:block shrink-0 sticky top-0 h-screen transition-[width] duration-200 ${
+          sidebarCollapsed ? "w-[76px]" : "w-[268px]"
+        }`}
+      >
+        {renderSidebar(sidebarCollapsed)}
       </aside>
 
       {mobileOpen && (
@@ -180,7 +252,7 @@ export const AdminShell: React.FC<AdminShellProps> = ({ children }) => {
             if (e.target === e.currentTarget) setMobileOpen(false);
           }}
         >
-          <aside className="w-[268px] h-full shadow-2xl">{sidebar}</aside>
+          <aside className="w-[268px] h-full shadow-2xl">{renderSidebar(false)}</aside>
         </div>
       )}
 
