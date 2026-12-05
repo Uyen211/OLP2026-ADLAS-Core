@@ -10,21 +10,28 @@
 // This software is open-source under the MIT License for unrestricted educational reuse.
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowRight, Sun, Sunset, Volume2, VolumeX } from "lucide-react";
 import { AdlasLogo } from "../../../../components/ui/AdlasLogo";
 import { useAuthStore } from "../../../../stores/authStore";
-import { resolveLandingPath } from "../auth/LoginPage";
 import { HERO_VALUE_PILLS, LANDING_CHAPTERS } from "./landingChapters";
-import { LandingAuthPortal } from "./LandingAuthPortal";
+import { LandingAuthPortal, resolveLandingPath } from "./LandingAuthPortal";
 import { LandingSkyCanvas, type SkyMode } from "./LandingSkyCanvas";
 
 export const LandingPage: React.FC = () => {
   const navigate = useNavigate();
+  const location = useLocation();
+  const [searchParams] = useSearchParams();
   const { accessToken, me } = useAuthStore();
+  const locationState = (location.state as { registeredEmail?: string; message?: string } | null) ?? null;
+  const shouldAutoOpenAuth =
+    !accessToken &&
+    (searchParams.get("login") === "1" ||
+      Boolean(locationState?.registeredEmail) ||
+      Boolean(locationState?.message));
   const [stage, setStage] = useState(0);
   const [skyMode, setSkyMode] = useState<SkyMode>("twilight");
-  const [authOpen, setAuthOpen] = useState(false);
+  const [authOpen, setAuthOpen] = useState(shouldAutoOpenAuth);
   const [hoverGo, setHoverGo] = useState(false);
   const [soundOn, setSoundOn] = useState(false);
 
@@ -250,7 +257,13 @@ export const LandingPage: React.FC = () => {
         )}
       </main>
 
-      <LandingAuthPortal open={authOpen} onClose={() => setAuthOpen(false)} />
+      <LandingAuthPortal
+        open={authOpen}
+        onClose={() => setAuthOpen(false)}
+        initialIdentifier={locationState?.registeredEmail ?? ""}
+        initialMessage={locationState?.message}
+        redirectTarget={searchParams.get("redirect")}
+      />
 
       <div className="fixed bottom-6 left-1/2 z-10 flex -translate-x-1/2 items-center gap-3 rounded-full border border-[#fffdf7]/30 bg-[#0c1733]/35 px-4 py-2 font-mono text-[11px] font-semibold uppercase tracking-wider text-[#fffdf7]/90 backdrop-blur-md">
         <div className="flex items-center gap-1.5">

@@ -17,20 +17,35 @@ import { ApiError } from "../../../../services/httpClient";
 import { useAuthStore } from "../../../../stores/authStore";
 import { CountdownTimer } from "../../components/CountdownTimer";
 import { showToast } from "../../components/Toast";
-import { resolveLandingPath } from "../auth/LoginPage";
+import type { LandingTarget } from "../../../../types/auth";
+
+export function resolveLandingPath(landing: LandingTarget): string {
+  if (landing === "ADMIN_CONSOLE") return "/admin/identity";
+  if (landing === "TEACHING") return "/courses?filter=teaching";
+  return "/courses?filter=learning";
+}
 
 interface LandingAuthPortalProps {
   open: boolean;
   onClose: () => void;
+  initialIdentifier?: string;
+  initialMessage?: string;
+  redirectTarget?: string | null;
 }
 
-export const LandingAuthPortal: React.FC<LandingAuthPortalProps> = ({ open, onClose }) => {
+export const LandingAuthPortal: React.FC<LandingAuthPortalProps> = ({
+  open,
+  onClose,
+  initialIdentifier = "",
+  initialMessage,
+  redirectTarget,
+}) => {
   const navigate = useNavigate();
   const { setSession } = useAuthStore();
   const identifierRef = useRef<HTMLInputElement | null>(null);
   const passwordRef = useRef<HTMLInputElement | null>(null);
 
-  const [identifier, setIdentifier] = useState("");
+  const [identifier, setIdentifier] = useState(initialIdentifier);
   const [password, setPassword] = useState("");
   const [rememberMe, setRememberMe] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -40,6 +55,10 @@ export const LandingAuthPortal: React.FC<LandingAuthPortalProps> = ({ open, onCl
   const [lockSeconds, setLockSeconds] = useState(0);
 
   const isLocked = lockSeconds > 0;
+
+  useEffect(() => {
+    if (initialIdentifier) setIdentifier(initialIdentifier);
+  }, [initialIdentifier]);
 
   useEffect(() => {
     if (!open) return;
@@ -89,8 +108,18 @@ export const LandingAuthPortal: React.FC<LandingAuthPortalProps> = ({ open, onCl
           user: response.user,
         });
         showToast("success", "Đăng nhập thành công!");
+        const isSafeRedirect =
+          redirectTarget &&
+          redirectTarget.startsWith("/") &&
+          !redirectTarget.startsWith("//") &&
+          !redirectTarget.startsWith("/login") &&
+          !redirectTarget.startsWith("/register") &&
+          !(response.user.landing === "ADMIN_CONSOLE" && redirectTarget === "/courses");
+        const targetPath = isSafeRedirect
+          ? redirectTarget
+          : resolveLandingPath(response.user.landing);
         setLoading(false);
-        navigate(resolveLandingPath(response.user.landing), { replace: true });
+        navigate(targetPath, { replace: true });
       }
     } catch (err) {
       setLoading(false);
@@ -158,6 +187,15 @@ export const LandingAuthPortal: React.FC<LandingAuthPortalProps> = ({ open, onCl
         <p className="mt-1 mb-4 text-[13px] text-slate-600">
           Sử dụng email trường hoặc MSSV / Mã giảng viên để tiếp tục.
         </p>
+
+        {initialMessage && !bannerError && (
+          <div
+            role="status"
+            className="mb-3.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-xs font-medium text-emerald-800"
+          >
+            {initialMessage}
+          </div>
+        )}
 
         {bannerError && (
           <div
