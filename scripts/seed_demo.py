@@ -76,12 +76,15 @@ from app.modules.learning.tutor_index_cli import run as run_tutor_index
 from app.modules.system.models import User
 from app.modules.assessment.models import (
     AssignmentMilestone,
+    GroupJoinRequest,
+    GroupLeaderNomination,
     GroupMember,
     PeerReview,
     ProjectTopic,
     StudentGroup,
     VivaMemberSession,
 )
+from app.modules.course.announcement_service import CourseAnnouncement
 from app.modules.system.models import UserNotification
 
 OLP_NS = uuid.UUID("a47ac10b-58cc-4372-a567-0e02b2c3d479")
@@ -145,9 +148,10 @@ async def seed_p0(assets_dir: Path, anchor: datetime, dry_run: bool = False) -> 
         # Single-writer advisory lock
         await db.execute(text("SELECT pg_advisory_xact_lock(hashtext('seed_olp_demo_p0'))"))
 
-        # 1. Users (1 Lecturer + 5 Students Personas A-E)
+        # 1. Users (1 Admin + 1 Lecturer + 5 Students Personas A-E)
         pw_hash = hash_password(DEMO_PASS)
         users_spec = [
+            ("olp.admin@example.com", "OLP-ADMIN01", "Quản trị viên Hệ thống ADLAS", "ADMIN"),
             ("olp.gv01@example.com", "OLP-GV01", "TS. Trần Quang Minh", "TEACHER"),
             ("olp.sv01@example.com", "OLP-SV001", "Nguyễn Minh Khôi", "USER"),
             ("olp.sv06@example.com", "OLP-SV006", "Trần Thảo Vy", "USER"),
@@ -1628,6 +1632,176 @@ async def seed_p1(assets_dir: Path, anchor: datetime) -> dict:
                     dedupe_key=f"p1-group-{team_assign.id}-{students[idx].id}",
                     occurred_at=anchor - timedelta(hours=3),
                 ))
+
+        # 12b. Missing Edge Scenarios for TV1, TV2, TV3
+        # [TV1] Course Announcements across IT301, IT201, IT401
+        for c_obj, ann_title, ann_body in [
+            (it301, "Thông báo lịch nộp BT2 & Bảo vệ Viva IT301", "Sinh viên hoàn thành BT2, ký Integrity Pledge và tham gia Viva đúng hạn."),
+            (it201, "Hướng dẫn thực hành Pandas & Pytest (IT201)", "Sử dụng tập dữ liệu tổng hợp sạch trong Chương 7 và viết đủ 5 unit test."),
+            (it401, "Quy trình làm việc nhóm & Peer Review (IT401)", "Các nhóm hoàn tất Milestone 2 và thực hiện đánh giá chéo trước khi bảo vệ Viva."),
+        ]:
+            ann_id = p1id(f"ann:{c_obj.course_code}:1")
+            if await db.get(CourseAnnouncement, ann_id) is None:
+                db.add(CourseAnnouncement(
+                    id=ann_id, course_id=c_obj.id, author_id=teacher.id,
+                    title=ann_title, content=ann_body, is_pinned=True,
+                    created_at=anchor - timedelta(days=3), updated_at=anchor - timedelta(days=3),
+                ))
+
+        # [TV1] Late submission (is_late=True) for SV019 on IT301 BT2 + sample submissions on IT201 BT1 & IT401 BT1
+        bt2_asg = (await db.execute(select(Assignment).where(Assignment.course_id == it301.id, Assignment.title.like("BT2:%")))).scalar_one_or_none()
+        if bt2_asg is not None:
+            late_pledge_id = p1id(f"pledge:{bt2_asg.id}:sv19")
+            if await db.get(IntegrityPledge, late_pledge_id) is None:
+                db.add(IntegrityPledge(
+                    id=late_pledge_id, assignment_id=bt2_asg.id, user_id=students[19].id,
+                    ai_policy_level="YELLOW", self_contribution_pct=80,
+                    ai_disclosure_snapshot={"self_contribution_pct": 80, "tools_used": ["ChatGPT"]},
+                    current_hash=hashlib.sha256(f"{late_pledge_id}:sv19".encode()).hexdigest(),
+                ))
+            late_sub_id = p1id(f"sub:{bt2_asg.id}:sv19")
+            if await db.get(AssignmentSubmission, late_sub_id) is None:
+                db.add(AssignmentSubmission(
+                    id=late_sub_id, assignment_id=bt2_asg.id, user_id=students[19].id, version=1,
+                    project_title="Merge Sort & Quick Sort (Nộp muộn - SV019)",
+                    file_url=g3_furl, comments="Em nộp muộn 1 ngày do lỗi mạng, chấp nhận trừ điểm trễ hạn.",
+                    ai_disclosure_data={"self_contribution_pct": 80, "tools_used": ["ChatGPT"]},
+                    self_contribution_pct=80, is_pledge_signed=True,
+                    submitted_at=anchor + timedelta(days=8), is_late=True, late_penalty_applied=Decimal("1.00"),
+                    status="PENDING_VIVA",
+                ))
+
+        for slug, stu_list in [("it201-bt1", (1, 6)), ("it401-bt1", (1, 28))]:
+            asg_sub_target = assign_objs[slug]
+            for s_idx in stu_list:
+                pl_id = p1id(f"pledge:{slug}:sv{s_idx}")
+                if await db.get(IntegrityPledge, pl_id) is None:
+                    db.add(IntegrityPledge(
+                        id=pl_id, assignment_id=asg_sub_target.id, user_id=students[s_idx].id,
+                        ai_policy_level="YELLOW", self_contribution_pct=90,
+                        ai_disclosure_snapshot={"self_contribution_pct": 90, "tools_used": []},
+                        current_hash=hashlib.sha256(f"{pl_id}:{s_idx}".encode()).hexdigest(),
+                    ))
+                sb_id = p1id(f"sub:{slug}:sv{s_idx}")
+                if await db.get(AssignmentSubmission, sb_id) is None:
+                    db.add(AssignmentSubmission(
+                        id=sb_id, assignment_id=asg_sub_target.id, user_id=students[s_idx].id, version=1,
+                        project_title=f"Bài nộp {slug.upper()} ({students[s_idx].user_code})",
+                        file_url=g3_furl, comments="Hoàn thành bài tập thực hành đúng hạn.",
+                        ai_disclosure_data={"self_contribution_pct": 90, "tools_used": []},
+                        self_contribution_pct=90, is_pledge_signed=True,
+                        submitted_at=anchor - timedelta(days=2), status="SUBMITTED",
+                    ))
+
+        # [TV2] Cross-course Checkpoints (IT201, IT401) & Socratic (IT201)
+        for c_code, fname, lo_c, qtxt, opts, corr in [
+            ("IT201", "py-ch4-lists-loops.pptx", "LO2", "Trong Python, vòng lặp for duyệt qua list có thay đổi được độ dài list an toàn khi đang lặp trực tiếp không?", {"A": "Không nên, dễ bỏ sót phần tử", "B": "Luôn an toàn 100%", "C": "Bắt buộc dùng while", "D": "Chỉ dùng được với tuple"}, "A"),
+            ("IT401", "git-ch5-collab.pptx", "LO3", "Lệnh nào tạo và chuyển ngay sang một nhánh Git mới?", {"A": "git branch -d", "B": "git switch -c feat/new", "C": "git merge --abort", "D": "git status"}, "B"),
+        ]:
+            mat_obj = await db.get(LearningMaterial, p1id(f"mat:{c_code}:{fname}"))
+            if mat_obj is not None:
+                cp_id = p1id(f"cp:{c_code}:1")
+                if await db.get(MaterialCheckpoint, cp_id) is None:
+                    db.add(MaterialCheckpoint(
+                        id=cp_id, material_id=mat_obj.id, lo_id=lo_map[c_code][lo_c].id,
+                        stop_time_seconds=60, question_text=qtxt, question_type="MULTIPLE_CHOICE",
+                        options=opts, correct_option=corr, bloom_level="UNDERSTAND", is_blocking=False,
+                        created_at=anchor - timedelta(days=10),
+                    ))
+                    await db.flush()
+                att_cp_id = p1id(f"cp_att:{c_code}:sv15")
+                if await db.get(StudentCheckpointAttempt, att_cp_id) is None:
+                    db.add(StudentCheckpointAttempt(
+                        id=att_cp_id, checkpoint_id=cp_id, user_id=students[15].id,
+                        selected_option=corr, is_correct=True, attempt_count=1,
+                        passed_at=anchor - timedelta(days=5),
+                    ))
+
+        it201_mat_md = await db.get(LearningMaterial, p1id("mat:IT201:py-ch5-conditionals.md"))
+        if it201_mat_md is not None:
+            soc_ex_id = p1id("soc_ex:IT201:1")
+            if await db.get(SocraticExercise, soc_ex_id) is None:
+                db.add(SocraticExercise(
+                    id=soc_ex_id, material_id=it201_mat_md.id, section_index=1,
+                    lo_id=lo_map["IT201"]["LO2"].id, bloom_level="UNDERSTAND",
+                    is_required=False, revision=1,
+                    question_text="Khi nào nên dùng elif thay vì nhiều câu lệnh if độc lập?",
+                    criteria=[
+                        {"id": "c1", "label": "Loại trừ lẫn nhau", "description": "Chỉ một nhánh đúng được thực thi"},
+                        {"id": "c2", "label": "Tránh kiểm tra thừa", "description": "Không chạy kiểm tra điều kiện sau khi đã khớp nhánh trước"},
+                    ],
+                    created_by=teacher.id,
+                ))
+                await db.flush()
+            soc_sess_id = p1id("soc_sess:IT201:sv15")
+            if await db.get(SocraticSession, soc_sess_id) is None:
+                db.add(SocraticSession(
+                    id=soc_sess_id, user_id=students[15].id, material_id=it201_mat_md.id,
+                    section_index=1, exercise_id=soc_ex_id, exercise_revision=1,
+                    source_revision="p1-rev-1", mode="ASSIGNED",
+                    prompt_snapshot={"question_text": "Khi nào nên dùng elif thay vì nhiều câu lệnh if độc lập?"},
+                    state="CLOSED", confidence_level="VERY_CONFIDENT",
+                    created_at=anchor - timedelta(days=4, minutes=10), closed_at=anchor - timedelta(days=4),
+                ))
+                await db.flush()
+                for t_idx in (1, 2, 3):
+                    db.add(SocraticTurn(
+                        id=p1id(f"soc_turn:IT201:sv15:{t_idx}"), session_id=soc_sess_id,
+                        turn_index=t_idx, request_id=p1id(f"soc_req:IT201:sv15:{t_idx}"),
+                        student_message=f"Lượt {t_idx}: Dùng elif khi các điều kiện loại trừ lẫn nhau để chỉ thực thi tối đa một nhánh.",
+                        submitted_at=anchor - timedelta(days=4, minutes=8 - t_idx),
+                        response_text="Chính xác, elif giúp tránh kiểm tra thừa và ngăn chạy nhầm nhiều nhánh.",
+                        criterion_observations=[{"criterion_id": "c1", "status": "demonstrated"}],
+                        feedback_status="ready",
+                        feedback_started_at=anchor - timedelta(days=4, minutes=8 - t_idx),
+                        responded_at=anchor - timedelta(days=4, minutes=8 - t_idx),
+                    ))
+
+        # [TV3] Flagged Proctoring Submission & Essay Question on IT301 Final Quiz
+        it301_fquiz = await db.get(Quiz, p1id("quiz:it301-final"))
+        it301_fbank = await db.get(QuestionBank, p1id("qbank:it301-final"))
+        it301_ffold = await db.get(QuestionFolder, p1id("qfold:it301-final"))
+        if it301_fquiz and it301_fbank and it301_ffold:
+            essay_qid = p1id("q:it301-final:essay1")
+            if await db.get(Question, essay_qid) is None:
+                db.add(Question(
+                    id=essay_qid, bank_id=it301_fbank.id, folder_id=it301_ffold.id,
+                    question_type=QuestionType.ESSAY.value, difficulty="hard", bloom_level="EVALUATE",
+                    question_text="[IT301 Tự luận] So sánh ưu nhược điểm giữa ChainedHashTable và LinearHashTable khi hệ số tải tăng cao.",
+                    options=[], explanation="Đáp án mẫu phân tích clustering vs pointer overhead.",
+                ))
+                await db.flush()
+                db.add(QuizQuestion(
+                    id=p1id("qq:it301-final:essay1"), quiz_id=it301_fquiz.id, question_id=essay_qid,
+                    lo_id=lo_map["IT301"]["LO4"].id, question_order=31, question_type=QuestionType.ESSAY.value,
+                    question_text_snapshot="[IT301 Tự luận] So sánh ưu nhược điểm giữa ChainedHashTable và LinearHashTable khi hệ số tải tăng cao.",
+                    options_snapshot=[], explanation_snapshot="Chấm tay theo rubric tự luận.", default_points=Decimal("2.00"), bloom_level="EVALUATE",
+                ))
+            sv24_qsub = await db.get(QuizSubmission, p1id("qsub:it301-final:sv24"))
+            if sv24_qsub is not None:
+                sv24_qsub.is_flagged = True
+                sv24_qsub.tab_blur_count = 3
+                sv24_qsub.fullscreen_exit_count = 1
+                sv24_qsub.strike_count = 2
+                sv24_qsub.status = SubmissionStatus.SUBMITTED.value
+                sv24_qsub.violation_logs_json = [
+                    {"event": "TAB_BLUR", "duration_seconds": 12, "at": (anchor - timedelta(days=8)).isoformat()},
+                    {"event": "FULLSCREEN_EXIT", "at": (anchor - timedelta(days=8)).isoformat()},
+                ]
+
+        # [TV3] GroupJoinRequest (PENDING) & GroupLeaderNomination (OPEN) in IT401
+        gjr_id = p1id("gjr:it401:g1:sv10")
+        if await db.get(GroupJoinRequest, gjr_id) is None:
+            db.add(GroupJoinRequest(
+                id=gjr_id, group_id=p1id("grp:it401:1"), requester_id=students[10].id,
+                status="PENDING", requested_at=anchor - timedelta(hours=5),
+            ))
+        gln_id = p1id("gln:it401:g2:sv7")
+        if await db.get(GroupLeaderNomination, gln_id) is None:
+            db.add(GroupLeaderNomination(
+                id=gln_id, group_id=p1id("grp:it401:2"), candidate_id=students[7].id,
+                nominated_by=students[6].id, status="OPEN", created_at=anchor - timedelta(hours=4),
+            ))
 
         await db.commit()
 
