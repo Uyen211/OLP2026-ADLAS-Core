@@ -287,7 +287,13 @@ Apply database migrations and load demo data (for Docker deployment, run inside 
 
 ```bash
 # Using Docker (recommended):
-docker compose exec backend python infra/database/migrations/runner.py auto-upgrade
+# 1. Run database migrations using the container's DATABASE_URL
+docker compose exec backend sh -c 'python infra/database/migrations/runner.py --database-url "$DATABASE_URL" auto-upgrade'
+# 2. Copy the seeder script and OER demo assets into the backend container
+docker compose exec backend mkdir -p /app/scripts
+docker cp scripts/seed_demo.py adlas-backend:/app/scripts/seed_demo.py
+docker cp ../OLP2026-ADLAS-Docs/docx/2-de-tai/6-data-demo/06-resources adlas-backend:/tmp/olp_assets
+# 3. Seed the full P0+P1 demo dataset (courses, users, materials, grades)
 docker compose exec backend python scripts/seed_demo.py
 
 # Or using local Python environment:
