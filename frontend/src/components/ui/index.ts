@@ -9,6 +9,7 @@
 // @see       https://github.com/Uyen211/OLP2026-ADLAS-Core
 // This software is open-source under the MIT License for unrestricted educational reuse.
 
+export * from "./AdlasLogo";
 export * from "./Button";
 export * from "./Card";
 export * from "./Badge";

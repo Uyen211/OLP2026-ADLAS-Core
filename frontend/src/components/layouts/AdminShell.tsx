@@ -24,6 +24,7 @@ import {
   X,
 } from "lucide-react";
 import { useAuthStore } from "../../stores/authStore";
+import { AdlasLogo } from "../ui/AdlasLogo";
 import { authService } from "../../services/authService";
 
 export interface AdminShellProps {
@@ -92,18 +93,11 @@ export const AdminShell: React.FC<AdminShellProps> = ({ children }) => {
   const sidebar = (
     <div className="flex flex-col h-full bg-[#EAF6FA] border-r border-[rgba(127,187,221,0.45)]">
       <div className="h-[60px] px-5 flex items-center justify-between border-b border-[rgba(127,187,221,0.4)] bg-white/80">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-[9px] bg-[#0F2236] text-white font-display font-bold text-sm flex items-center justify-center">
-            A
-          </div>
-          <div>
-            <span className="font-display font-bold text-sm text-[#0F2236] block leading-none">
-              ADLAS Admin
-            </span>
-            <span className="text-[11px] font-medium text-[#4A5F75]">
-              Quản trị Hạ tầng Tầng 1
-            </span>
-          </div>
+        <div>
+          <AdlasLogo size={32} darkText={true} />
+          <span className="text-[11px] font-medium text-[#4A5F75] block pl-11 -mt-1">
+            Quản trị Hạ tầng Tầng 1
+          </span>
         </div>
         <button
           type="button"

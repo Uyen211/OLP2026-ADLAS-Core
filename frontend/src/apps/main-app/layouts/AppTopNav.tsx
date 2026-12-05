@@ -13,6 +13,7 @@ import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { BookOpen, Flame, LogOut, Menu, Shield, X } from "lucide-react";
 import { authService } from "../../../services/authService";
+import { AdlasLogo } from "../../../components/ui/AdlasLogo";
 import { useAuthStore } from "../../../stores/authStore";
 import { useCourseContextStore } from "../../../stores/courseContextStore";
 import { RoleBadge } from "../components/RoleBadge";
@@ -49,13 +50,7 @@ export const AppTopNav: React.FC = () => {
             onClick={() => clearActiveCourse()}
             className="btn-tactile inline-flex items-center gap-2 focus:outline-none"
           >
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0F2236] font-mm-display text-base font-black text-white shadow-md border-2 border-[#F58B05]">
-              A
-            </span>
-            <span className="flex items-center gap-1 font-mm-display text-xl font-bold tracking-tight text-[#0F2236]">
-              ADLAS
-              <span className="inline-block h-2 w-2 rounded-full bg-[#F58B05] animate-pulse" />
-            </span>
+            <AdlasLogo size={36} darkText={true} />
           </Link>
 
           <nav className="hidden items-center gap-1.5 md:flex">

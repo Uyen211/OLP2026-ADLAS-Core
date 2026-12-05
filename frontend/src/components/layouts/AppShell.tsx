@@ -19,6 +19,7 @@ import {
   X,
 } from "lucide-react";
 import { useAuthStore } from "../../stores/authStore";
+import { AdlasLogo } from "../ui/AdlasLogo";
 import { useCourseContextStore } from "../../stores/courseContextStore";
 import { authService } from "../../services/authService";
 import { NotificationsButton } from "../../apps/main-app/layouts/NotificationsButton";
@@ -133,20 +134,10 @@ export const AppShell: React.FC<AppShellProps> = ({
       <div className="h-[60px] px-5 flex items-center justify-between border-b border-[rgba(127,187,221,0.4)] bg-white/75">
         <Link
           to="/courses"
-          className="inline-flex items-center gap-2.5 text-[#0F2236] hover:opacity-90"
+          className="inline-flex items-center gap-2 text-[#0F2236] hover:opacity-90"
           onClick={() => setMobileMenuOpen(false)}
         >
-          <div className="w-8 h-8 rounded-[9px] bg-[#0F2236] text-white font-display font-bold text-sm flex items-center justify-center">
-            A
-          </div>
-          <div>
-            <span className="font-display font-bold text-base tracking-tight block leading-none">
-              ADLAS
-            </span>
-            <span className="text-[11px] font-medium text-[#4A5F75]">
-              Học tập & Thẩm định
-            </span>
-          </div>
+          <AdlasLogo size={32} darkText={true} />
         </Link>
         <button
           type="button"
