@@ -85,7 +85,7 @@ export const QuizListTab: React.FC<{ em: ExamManagementState }> = ({ em }) => {
                                 {quiz.has_passcode && (
                                   <span className="inline-flex items-center gap-1 rounded-mm-tag bg-mm-warning-bg px-2.5 py-0.5 font-mm-mono text-xs text-mm-warning">
                                     <KeyRound className="h-3.5 w-3.5" />
-                                    Passcode: {quiz.passcode ?? "Đã đặt"}
+                                    Mã phòng thi: {quiz.passcode ?? "Đã đặt"}
                                   </span>
                                 )}
                               </div>

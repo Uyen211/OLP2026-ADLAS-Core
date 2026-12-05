@@ -30,8 +30,8 @@ export function resolveHelpTopic(pathname: string, search = ""): HelpTopic {
 
   if (pathname.includes("/speedgrader")) {
     return {
-      title: "Trợ giúp — Buồng chấm SpeedGrader",
-      summary: "Chấm điểm bài tập theo 2 cột song song: đối chiếu tệp bài làm (trái) với biên bản vấn đáp Viva và thang điểm Rubric (phải).",
+      title: "Trợ giúp — Buồng chấm bài tập trung",
+      summary: "Chấm điểm bài tập theo 2 cột song song: đối chiếu tệp bài làm (trái) với biên bản vấn đáp và thang điểm tiêu chí (phải).",
       steps: [
         {
           title: "Chọn sinh viên hoặc nhóm cần chấm",
@@ -46,9 +46,9 @@ export function resolveHelpTopic(pathname: string, search = ""): HelpTopic {
           selector: "main section:first-of-type, main pre, main iframe",
         },
         {
-          title: "Rà soát Minh chứng & Viva (Cột phải - Tab 1)",
-          action: "Chọn tab 'Minh chứng & Viva' để đọc tóm tắt AI, câu hỏi/trả lời vấn đáp và nhật ký chuyển tab.",
-          purpose: "Xác nhận sinh viên đã hoàn thành phỏng vấn Viva trước khi duyệt điểm AI.",
+          title: "Rà soát minh chứng & vấn đáp (Cột phải - Tab 1)",
+          action: "Chọn tab 'Minh chứng & Vấn đáp' để đọc tóm tắt AI, câu hỏi/trả lời vấn đáp và nhật ký chuyển tab.",
+          purpose: "Xác nhận sinh viên đã hoàn thành phỏng vấn trước khi duyệt điểm AI.",
           selector: "[role='tablist'], [role='tab']",
         },
         {
@@ -161,20 +161,20 @@ export function resolveHelpTopic(pathname: string, search = ""): HelpTopic {
           selector: "main button, main a[href*='assignments']",
         },
         {
-          title: "Ký Cam kết Liêm chính AI & Nộp bài (Sinh viên)",
+          title: "Ký cam kết liêm chính AI & nộp bài (Sinh viên)",
           action: "Chọn đề tài, tích xác nhận cam kết liêm chính, kéo thanh trượt khai báo mức độ sử dụng AI (0–100%), tải tệp hoặc dán liên kết GitHub rồi bấm Nộp bài.",
-          purpose: "Hệ thống lưu phiên bản nộp bài bất biến (phiên bản 1, 2...) trước hạn chót và mở khóa phòng Vấn đáp Viva.",
+          purpose: "Hệ thống lưu phiên bản nộp bài bất biến (phiên bản 1, 2...) trước hạn chót và mở khóa phòng vấn đáp trực tuyến.",
           selector: "main form, main input[type='file']",
         },
         {
-          title: "Hoàn thành Phỏng vấn Vấn đáp Viva (Sinh viên)",
-          action: "Mở phòng Vấn đáp Viva ngay sau khi nộp bài, đọc quy chế và trả lời các câu hỏi độc bản (tối thiểu 50 từ/câu, không dán văn bản).",
+          title: "Hoàn thành phỏng vấn vấn đáp trực tuyến (Sinh viên)",
+          action: "Mở phòng vấn đáp ngay sau khi nộp bài, đọc quy chế và trả lời các câu hỏi độc bản (tối thiểu 50 từ/câu, không dán văn bản).",
           purpose: "Niêm phong biên bản phỏng vấn làm minh chứng thực lực để AI và giảng viên đối soát.",
           selector: "main a[href*='viva'], main button",
         },
         {
-          title: "Đối soát AI & Chấm điểm trong SpeedGrader (Giảng viên)",
-          action: "Lọc danh sách bài nộp theo mốc/trạng thái ở bảng theo dõi, sau đó bấm 'Mở SpeedGrader' để xem bài làm, biên bản Viva và chấm theo Rubric.",
+          title: "Đối soát AI & chấm điểm tập trung (Giảng viên)",
+          action: "Lọc danh sách bài nộp theo mốc/trạng thái ở bảng theo dõi, sau đó bấm 'Mở buồng chấm' để xem bài làm, biên bản vấn đáp và chấm theo thang điểm.",
           purpose: "Ghi nhận điểm chính thức kèm lịch sử kiểm toán và đồng bộ thẳng sang Sổ điểm môn học.",
           selector: "main table, main a[href*='speedgrader']",
         },

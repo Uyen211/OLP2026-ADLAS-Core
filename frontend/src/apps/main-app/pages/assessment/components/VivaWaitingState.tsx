@@ -20,7 +20,7 @@ export const VivaLoadingState: React.FC<{ preparingSession: boolean }> = ({ prep
       <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-[#d9f1ff] to-[#fff0c5] text-[#d87900] shadow-inner">
         <Sparkles className="h-8 w-8" aria-hidden="true" />
       </div>
-      <p className="mt-5 text-xs font-bold uppercase tracking-[0.18em] text-[#9b5b00]">Phòng vấn đáp Viva</p>
+      <p className="mt-5 text-xs font-bold uppercase tracking-[0.18em] text-[#9b5b00]">Phòng vấn đáp trực tuyến</p>
       <h1 className="mt-2 font-mm-display text-2xl font-bold text-[#0F2236]">Chuẩn bị cho phần thể hiện của bạn</h1>
       <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-[#4A5F75]">
         {preparingSession
@@ -45,7 +45,7 @@ export const VivaErrorState: React.FC<{
     <section role="alert" className="w-full max-w-lg rounded-2xl border border-amber-300 bg-white p-7 text-center shadow-lg">
       <AlertTriangle className="mx-auto h-9 w-9 text-amber-600" />
       <h1 className="mt-3 font-mm-display text-xl font-bold text-[#0F2236]">
-        {isHumanReview ? "Chuyển sang chấm điểm thủ công" : "Chưa thể mở phiên Viva"}
+        {isHumanReview ? "Chuyển sang chấm điểm thủ công" : "Chưa thể mở phòng vấn đáp"}
       </h1>
       <p className="mt-2 text-sm leading-6 text-slate-600">{message}</p>
       <div className="mt-5 flex justify-center gap-3">

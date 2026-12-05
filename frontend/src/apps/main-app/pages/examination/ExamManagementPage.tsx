@@ -186,7 +186,7 @@ export const ExamManagementPage: React.FC = () => {
                             {quiz.has_passcode && (
                               <span className="inline-flex items-center gap-1 rounded-mm-tag bg-mm-warning-bg px-2.5 py-0.5 font-mm-ui text-xs text-mm-warning">
                                 <KeyRound className="h-3.5 w-3.5" />
-                                Yêu cầu Passcode
+                                Yêu cầu mã phòng thi
                               </span>
                             )}
                           </div>

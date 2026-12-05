@@ -45,10 +45,10 @@ export const SpeedGraderPage: React.FC = () => {
 
   if (sg.loading) {
     return (
-      <CourseWorkspaceLayout activeSegment="assignments" breadcrumbLabel="SpeedGrader">
+      <CourseWorkspaceLayout activeSegment="assignments" breadcrumbLabel="Buồng chấm bài">
         <div className="flex min-h-[60vh] items-center justify-center text-sm text-[#475569]">
           <LoaderCircle className="mr-2 h-5 w-5 animate-spin text-[#0284C7]" />
-          Đang mở buồng chấm SpeedGrader…
+          Đang mở buồng chấm bài tập trung…
         </div>
       </CourseWorkspaceLayout>
     );
@@ -58,11 +58,11 @@ export const SpeedGraderPage: React.FC = () => {
   const activeArtifact = sg.artifacts.find((item) => item.id === sg.selectedArtifact);
 
   return (
-    <CourseWorkspaceLayout activeSegment="assignments" breadcrumbLabel="SpeedGrader">
+    <CourseWorkspaceLayout activeSegment="assignments" breadcrumbLabel="Buồng chấm bài">
       <div className="space-y-4">
         <FrostedPageHeader
-          title="Buồng chấm bài tập (SpeedGrader)"
-          description={sg.detail?.assignment_title ? `Bài tập: ${sg.detail.assignment_title}` : "Đối chiếu bài nộp, minh chứng Viva và chấm điểm Rubric"}
+          title="Buồng chấm bài tập trung"
+          description={sg.detail?.assignment_title ? `Bài tập: ${sg.detail.assignment_title}` : "Đối chiếu bài nộp, biên bản vấn đáp và chấm điểm theo tiêu chí"}
           badge={
             <Badge variant="primary" className="tabular-nums">
               Đã chấm {sg.gradedCount}/{sg.milestoneScopedSubmissions.length}

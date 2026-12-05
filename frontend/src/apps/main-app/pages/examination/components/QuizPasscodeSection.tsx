@@ -33,7 +33,7 @@ export const QuizPasscodeSection: React.FC<{
     <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-mm-ui text-sm font-medium text-mm-heading">
-          Mật khẩu phòng thi (Passcode)
+          Mã phòng thi bảo vệ
         </span>
         {hasPasscode && !removePasscode && (
           <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
@@ -57,7 +57,7 @@ export const QuizPasscodeSection: React.FC<{
         )}
         <MmButton variant="danger" size="sm" loading={regenerating} onClick={onRegenerate}>
           <RefreshCw className="h-3.5 w-3.5" />
-          <span>Đổi Passcode khẩn cấp</span>
+          <span>Đổi mã phòng thi khẩn cấp</span>
         </MmButton>
       </div>
     </div>
