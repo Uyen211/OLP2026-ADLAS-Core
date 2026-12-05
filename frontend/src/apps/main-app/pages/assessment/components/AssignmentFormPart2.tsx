@@ -33,103 +33,22 @@ export const AssignmentFormPart2: React.FC<{ form: AssignmentFormState }> = ({ f
   const singleGroupInfo = getGroupRemainingInfo(gradebookGroups, gradeCategory, excludeIds);
 
   return (
-    <>
+    <div className="space-y-6">
+      {/* 1. Hình thức thực hiện (Cá nhân / Nhóm) */}
       <section className="space-y-4">
-        <div className="border-b border-mm-divider pb-2">
-          <h3 className="font-mm-display text-base font-semibold text-mm-heading">
-            Phân loại nhóm điểm
+        <div className="border-b border-[rgba(15,23,42,0.08)] pb-2">
+          <h3 className="font-display text-base font-bold text-[#0F172A]">
+            1. Hình thức thực hiện
           </h3>
         </div>
-
-        {submissionScheduleMode === "SINGLE" && (
-          <div className="space-y-3">
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <FormField
-                label="Nhóm điểm Sổ điểm"
-                htmlFor="assignment-grade-category"
-                required
-              >
-                <select
-                  id="assignment-grade-category"
-                  value={gradeCategory}
-                  onChange={(e) => {
-                    const value = e.target.value as "ASSIGNMENT" | "MIDTERM" | "FINAL" | "PRACTICE";
-                    setGradeCategory(value);
-                    setGradeGroupId("");
-                  }}
-                  className={mmInputClass(false)}
-                >
-                  <option value="ASSIGNMENT">Bài tập quá trình (Nhóm Bài tập)</option>
-                  <option value="MIDTERM">Giữa kỳ (Nhóm Giữa kỳ)</option>
-                  <option value="FINAL">Cuối kỳ (Nhóm Cuối kỳ)</option>
-                  <option value="PRACTICE">Bài luyện tập không tính điểm</option>
-                </select>
-              </FormField>
-
-              {gradeCategory !== "PRACTICE" && (
-                <FormField
-                  label="Trọng số trong nhóm (%) *"
-                  htmlFor="assignment-weight-percent"
-                  helper={
-                    singleGroupInfo
-                      ? `Bắt buộc (> 0%). Nhóm "${singleGroupInfo.groupName}" đã dùng ${singleGroupInfo.usedByOthers}% · còn trống ${singleGroupInfo.remaining}%`
-                      : "Bắt buộc nhập trọng số (> 0%) khi tính điểm vào sổ điểm"
-                  }
-                >
-                  <input
-                    id="assignment-weight-percent"
-                    type="number"
-                    min={0.01}
-                    max={100}
-                    step="any"
-                    required
-                    value={weightPercent}
-                    onChange={(e) => setWeightPercent(e.target.value)}
-                    placeholder="VD: 20"
-                    className={mmInputClass(false)}
-                  />
-                </FormField>
-              )}
-            </div>
-
-            {gradeCategory !== "PRACTICE" && matchingGroup && matchingGroup.columns.length > 0 && (
-              <div className="rounded-mm-panel border border-mm-border bg-mm-bg/70 px-3.5 py-2.5 text-xs text-mm-text-secondary">
-                <span className="font-semibold text-mm-heading">
-                  Cột điểm hiện có trong nhóm {matchingGroup.group_name}:{" "}
-                </span>
-                {matchingGroup.columns.map((col, idx) => {
-                  const equalPct = Math.round((100 / Math.max(1, matchingGroup.columns.length)) * 10) / 10;
-                  const pctText = col.weight_within_group != null ? `${col.weight_within_group}%` : `${equalPct}%`;
-                  return (
-                    <span key={col.id}>
-                      {idx > 0 ? " · " : ""}
-                      {col.title} ({pctText})
-                    </span>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        )}
-        {submissionScheduleMode === "MILESTONES" && milestones.length > 0 && (
-          <div className="rounded-mm-panel border border-mm-blue-hover/30 bg-mm-blue-light/15 px-3.5 py-2.5 text-xs text-mm-text-secondary">
-            <span className="font-semibold text-mm-heading">Phân bổ tỷ trọng theo các giai đoạn: </span>
-            {milestones.map((m, idx) => (
-              <span key={m.id || idx}>
-                {idx > 0 ? " · " : ""}
-                {m.title || `Mốc ${idx + 1}`} ({m.is_graded !== false ? `${m.weight_percent ?? 0}%` : "0%"})
-              </span>
-            ))}
-          </div>
-        )}
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <label
             className={clsx(
-              "flex cursor-pointer items-start gap-3 rounded-mm-panel border p-3.5 transition-colors",
+              "flex cursor-pointer items-start gap-3 rounded-[14px] border p-3.5 transition-colors",
               !isGroupAssignment
-                ? "border-mm-blue-hover bg-mm-blue-light/15"
-                : "border-mm-border bg-mm-bg hover:border-mm-blue-hover"
+                ? "border-[#0284C7] bg-[#E0F2FE]/45"
+                : "border-[rgba(15,23,42,0.12)] bg-white/80 hover:border-[#7DD3FC]"
             )}
           >
             <input
@@ -137,13 +56,13 @@ export const AssignmentFormPart2: React.FC<{ form: AssignmentFormState }> = ({ f
               name="assignment-mode"
               checked={!isGroupAssignment}
               onChange={() => setIsGroupAssignment(false)}
-              className="mt-0.5 h-4 w-4 border-mm-border text-mm-blue-hover focus:ring-mm-blue-hover/30"
+              className="mt-0.5 h-4 w-4 border-[#CBD5E1] text-[#0284C7] focus:ring-[#0284C7]/30"
             />
             <div>
-              <span className="block font-mm-ui text-sm font-medium text-mm-heading">
+              <span className="block text-sm font-semibold text-[#0F172A]">
                 Bài tập cá nhân
               </span>
-              <span className="block font-mm-ui text-xs text-mm-text-secondary">
+              <span className="block text-xs text-[#475569] mt-0.5">
                 Mỗi sinh viên tự thực hiện và nộp bài độc lập
               </span>
             </div>
@@ -151,10 +70,10 @@ export const AssignmentFormPart2: React.FC<{ form: AssignmentFormState }> = ({ f
 
           <label
             className={clsx(
-              "flex cursor-pointer items-start gap-3 rounded-mm-panel border p-3.5 transition-colors",
+              "flex cursor-pointer items-start gap-3 rounded-[14px] border p-3.5 transition-colors",
               isGroupAssignment
-                ? "border-mm-blue-hover bg-mm-blue-light/15"
-                : "border-mm-border bg-mm-bg hover:border-mm-blue-hover"
+                ? "border-[#0284C7] bg-[#E0F2FE]/45"
+                : "border-[rgba(15,23,42,0.12)] bg-white/80 hover:border-[#7DD3FC]"
             )}
           >
             <input
@@ -162,13 +81,13 @@ export const AssignmentFormPart2: React.FC<{ form: AssignmentFormState }> = ({ f
               name="assignment-mode"
               checked={isGroupAssignment}
               onChange={() => setIsGroupAssignment(true)}
-              className="mt-0.5 h-4 w-4 border-mm-border text-mm-blue-hover focus:ring-mm-blue-hover/30"
+              className="mt-0.5 h-4 w-4 border-[#CBD5E1] text-[#0284C7] focus:ring-[#0284C7]/30"
             />
             <div>
-              <span className="block font-mm-ui text-sm font-medium text-mm-heading">
+              <span className="block text-sm font-semibold text-[#0F172A]">
                 Bài tập nhóm
               </span>
-              <span className="block font-mm-ui text-xs text-mm-text-secondary">
+              <span className="block text-xs text-[#475569] mt-0.5">
                 Một thành viên đại diện nộp bài cho cả nhóm học phần
               </span>
             </div>
@@ -176,8 +95,8 @@ export const AssignmentFormPart2: React.FC<{ form: AssignmentFormState }> = ({ f
         </div>
 
         {isGroupAssignment && (
-          <div className="space-y-4 rounded-mm-card border border-mm-blue-hover/40 bg-mm-blue-light/15 p-4">
-            <h4 className="font-mm-display text-sm font-semibold text-mm-heading">
+          <div className="space-y-4 rounded-[16px] border border-[#BAE6FD] bg-[#F0F9FF]/75 p-4">
+            <h4 className="font-display text-sm font-bold text-[#0F172A]">
               Cấu hình Nhóm, Đề tài &amp; Đánh giá chéo
             </h4>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -259,58 +178,152 @@ export const AssignmentFormPart2: React.FC<{ form: AssignmentFormState }> = ({ f
                 type="checkbox"
                 checked={isPeerReviewRequired}
                 onChange={(e) => setIsPeerReviewRequired(e.target.checked)}
-                className="h-4 w-4 rounded border-mm-border text-mm-blue-hover"
+                className="h-4 w-4 rounded border-[#CBD5E1] text-[#0284C7]"
               />
-              <span className="font-mm-ui text-xs font-medium text-mm-heading">
+              <span className="text-xs font-medium text-[#0F172A]">
                 Yêu cầu thành viên nhóm đánh giá chéo % đóng góp của nhau (Peer Review)
               </span>
             </label>
           </div>
         )}
+      </section>
 
-        <div className="space-y-3 rounded-mm-panel border border-mm-border bg-mm-bg p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="font-mm-ui text-sm font-medium text-mm-heading">
-              Chế độ phân kỳ nộp bài
-            </span>
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={() => setSubmissionScheduleMode("SINGLE")}
-                className={clsx(
-                  "rounded-mm-btn border px-3 py-1.5 text-xs font-semibold transition-colors",
-                  submissionScheduleMode === "SINGLE"
-                    ? "border-mm-blue-hover bg-mm-blue-light/40 text-mm-blue-deep"
-                    : "border-mm-border bg-white text-mm-text-secondary"
-                )}
-              >
-                Nộp 1 lần duy nhất
-              </button>
-              <button
-                type="button"
-                onClick={() => setSubmissionScheduleMode("MILESTONES")}
-                className={clsx(
-                  "rounded-mm-btn border px-3 py-1.5 text-xs font-semibold transition-colors",
-                  submissionScheduleMode === "MILESTONES"
-                    ? "border-mm-blue-hover bg-mm-blue-light/40 text-mm-blue-deep"
-                    : "border-mm-border bg-white text-mm-text-secondary"
-                )}
-              >
-                Chia nhiều giai đoạn (Milestones)
-              </button>
-            </div>
+      {/* 2. Chế độ nộp bài & Phân bổ Sổ điểm */}
+      <section className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[rgba(15,23,42,0.08)] pb-2.5">
+          <div>
+            <h3 className="font-display text-base font-bold text-[#0F172A]">
+              2. Chế độ nộp bài &amp; Cấu hình Sổ điểm
+            </h3>
+            <p className="text-xs text-[#64748B] mt-0.5">
+              {submissionScheduleMode === "SINGLE"
+                ? "Cấu hình chung 1 nhóm điểm và trọng số áp dụng cho toàn bộ bài tập."
+                : "Mỗi giai đoạn bên dưới sẽ tự chọn nhóm điểm Sổ điểm và trọng số (%) riêng."}
+            </p>
           </div>
 
-          {submissionScheduleMode === "MILESTONES" && (
-            <MilestoneBuilder
-              milestones={milestones}
-              onChange={setMilestones}
-              gradebookGroups={gradebookGroups}
-              editingAssignmentId={editingAssignmentId}
-            />
-          )}
+          <div
+            role="tablist"
+            aria-label="Chế độ phân kỳ nộp bài"
+            className="inline-flex items-center gap-1 rounded-[12px] bg-[#F1F5F9] p-1 border border-[rgba(15,23,42,0.08)]"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={submissionScheduleMode === "SINGLE"}
+              onClick={() => setSubmissionScheduleMode("SINGLE")}
+              className={clsx(
+                "rounded-[9px] px-3 py-1.5 text-xs font-semibold transition-all",
+                submissionScheduleMode === "SINGLE"
+                  ? "bg-white text-[#0284C7] shadow-xs"
+                  : "text-[#475569] hover:text-[#0F172A]"
+              )}
+            >
+              Nộp 1 lần duy nhất
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={submissionScheduleMode === "MILESTONES"}
+              onClick={() => setSubmissionScheduleMode("MILESTONES")}
+              className={clsx(
+                "rounded-[9px] px-3 py-1.5 text-xs font-semibold transition-all",
+                submissionScheduleMode === "MILESTONES"
+                  ? "bg-white text-[#0284C7] shadow-xs"
+                  : "text-[#475569] hover:text-[#0F172A]"
+              )}
+            >
+              Chia nhiều giai đoạn
+            </button>
+          </div>
         </div>
+
+        {/* Chế độ 1: Nộp 1 lần duy nhất -> Cấu hình Sổ điểm cấp Bài tập */}
+        {submissionScheduleMode === "SINGLE" && (
+          <div className="space-y-3 rounded-[16px] border border-[rgba(2,132,199,0.16)] bg-[#F8FAFC]/85 p-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <FormField
+                label="Nhóm điểm Sổ điểm"
+                htmlFor="assignment-grade-category"
+                required
+              >
+                <select
+                  id="assignment-grade-category"
+                  value={gradeCategory}
+                  onChange={(e) => {
+                    const value = e.target.value as "ASSIGNMENT" | "MIDTERM" | "FINAL" | "PRACTICE";
+                    setGradeCategory(value);
+                    setGradeGroupId("");
+                  }}
+                  className={mmInputClass(false)}
+                >
+                  <option value="ASSIGNMENT">Bài tập quá trình (Nhóm Bài tập)</option>
+                  <option value="MIDTERM">Giữa kỳ (Nhóm Giữa kỳ)</option>
+                  <option value="FINAL">Cuối kỳ (Nhóm Cuối kỳ)</option>
+                  <option value="PRACTICE">Bài luyện tập không tính điểm</option>
+                </select>
+              </FormField>
+
+              {gradeCategory !== "PRACTICE" ? (
+                <FormField
+                  label="Trọng số trong nhóm (%) *"
+                  htmlFor="assignment-weight-percent"
+                  helper={
+                    singleGroupInfo
+                      ? `Bắt buộc (> 0%). Nhóm "${singleGroupInfo.groupName}" đã dùng ${singleGroupInfo.usedByOthers}% · còn trống ${singleGroupInfo.remaining}%`
+                      : "Bắt buộc nhập trọng số (> 0%) khi tính điểm vào sổ điểm"
+                  }
+                >
+                  <input
+                    id="assignment-weight-percent"
+                    type="number"
+                    min={0.01}
+                    max={100}
+                    step="any"
+                    required
+                    value={weightPercent}
+                    onChange={(e) => setWeightPercent(e.target.value)}
+                    placeholder="VD: 20"
+                    className={mmInputClass(false)}
+                  />
+                </FormField>
+              ) : (
+                <div className="flex items-center rounded-[12px] border border-dashed border-[rgba(15,23,42,0.12)] bg-white/70 px-3.5 py-2.5 text-xs text-[#64748B]">
+                  Bài luyện tập không tạo cột điểm và không chiếm trọng số trong Sổ điểm.
+                </div>
+              )}
+            </div>
+
+            {gradeCategory !== "PRACTICE" && matchingGroup && matchingGroup.columns.length > 0 && (
+              <div className="rounded-[12px] border border-[rgba(15,23,42,0.08)] bg-white/85 px-3.5 py-2.5 text-xs text-[#475569]">
+                <span className="font-semibold text-[#0F172A]">
+                  Cột điểm hiện có trong nhóm {matchingGroup.group_name}:{" "}
+                </span>
+                {matchingGroup.columns.map((col, idx) => {
+                  const equalPct = Math.round((100 / Math.max(1, matchingGroup.columns.length)) * 10) / 10;
+                  const pctText = col.weight_within_group != null ? `${col.weight_within_group}%` : `${equalPct}%`;
+                  return (
+                    <span key={col.id}>
+                      {idx > 0 ? " · " : ""}
+                      {col.title} ({pctText})
+                    </span>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Chế độ 2: Chia nhiều giai đoạn -> Cấu hình Nhóm điểm & Trọng số nằm gọn bên trong từng Giai đoạn */}
+        {submissionScheduleMode === "MILESTONES" && (
+          <MilestoneBuilder
+            milestones={milestones}
+            onChange={setMilestones}
+            gradebookGroups={gradebookGroups}
+            editingAssignmentId={editingAssignmentId}
+          />
+        )}
       </section>
-    </>
+    </div>
   );
 };

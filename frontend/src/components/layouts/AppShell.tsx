@@ -161,7 +161,7 @@ export const AppShell: React.FC<AppShellProps> = ({
       </div>
 
       {courseId && (
-        <div className="p-3.5 border-b border-[rgba(2,132,199,0.1)] space-y-2.5">
+        <div className="px-4 py-3 border-b border-[rgba(2,132,199,0.1)]">
           <Link
             to="/courses"
             onClick={() => {
@@ -173,19 +173,6 @@ export const AppShell: React.FC<AppShellProps> = ({
             <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Quay lại danh sách môn</span>
           </Link>
-          <div className="rounded-[14px] bg-white/75 border border-white/90 p-3 space-y-1 shadow-xs">
-            {courseCode && (
-              <span className="inline-block px-2 py-0.5 rounded-[6px] bg-[#E0F2FE]/85 text-[#0369A1] font-mono text-[11px] font-semibold">
-                {courseCode}
-              </span>
-            )}
-            <p className="text-sm font-bold text-[#0F172A] line-clamp-2">
-              {courseTitle || activeCourseName || "Không gian môn học"}
-            </p>
-            <p className="text-[11px] font-medium text-[#64748B]">
-              Vai trò: {isCourseInstructor ? "Giảng viên / Trợ giảng" : "Sinh viên"}
-            </p>
-          </div>
         </div>
       )}
 
