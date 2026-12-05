@@ -20,6 +20,9 @@ import { TutorWidget } from "./components/TutorWidget";
 const ForgotPasswordPage = React.lazy(() =>
   import("./pages/auth/ForgotPasswordPage").then((m) => ({ default: m.ForgotPasswordPage }))
 );
+const LandingPage = React.lazy(() =>
+  import("./pages/landing/LandingPage").then((m) => ({ default: m.LandingPage }))
+);
 const LoginPage = React.lazy(() =>
   import("./pages/auth/LoginPage").then((m) => ({ default: m.LoginPage }))
 );
@@ -139,6 +142,7 @@ export const MainApp: React.FC = () => {
         }
       >
         <Routes>
+          <Route path="/" element={<LandingPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
