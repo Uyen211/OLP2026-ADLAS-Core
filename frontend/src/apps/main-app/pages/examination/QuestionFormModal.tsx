@@ -92,7 +92,7 @@ export const QuestionFormModal: React.FC<QuestionFormModalProps> = ({
             </select>
           </FormField>
 
-          <FormField label="Chuẩn đầu ra (LO)" htmlFor="q-lo">
+          <FormField label="Chuẩn đầu ra" htmlFor="q-lo">
             <select
               id="q-lo"
               value={loId}

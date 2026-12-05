@@ -161,7 +161,7 @@ export const LoFormModal: React.FC<LoFormModalProps> = ({
   return (
     <MmModal
       open={open}
-      title={editingLo ? "Chỉnh sửa Chuẩn đầu ra (LO)" : "Thêm Chuẩn đầu ra (LO) mới"}
+      title={editingLo ? "Chỉnh sửa Chuẩn đầu ra" : "Thêm Chuẩn đầu ra mới"}
       subtitle="Định nghĩa chuẩn đầu ra theo thang nhận thức Bloom"
       onClose={onClose}
       footer={

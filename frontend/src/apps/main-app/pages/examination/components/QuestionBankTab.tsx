@@ -144,7 +144,7 @@ export const QuestionBankTab: React.FC<{ courseId: string; em: ExamManagementSta
                           onChange={(e) => setFilterLoId(e.target.value)}
                           className="hidden"
                         >
-                          <option value="">Tất cả Chuẩn đầu ra (LO)</option>
+                          <option value="">Tất cả chuẩn đầu ra</option>
                           {(course?.learning_objectives || []).map((lo) => (
                             <option key={lo.id} value={lo.id}>
                               {lo.code} - {lo.description}

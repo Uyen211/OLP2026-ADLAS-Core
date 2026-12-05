@@ -204,7 +204,7 @@ export const CheckpointFormPanel: React.FC<Props> = ({
               </div>
               <div>
                 <label htmlFor="checkpoint-lo-select" className="mb-1 block text-xs font-semibold text-mm-heading">
-                  Chuẩn đầu ra (LO)
+                  Chuẩn đầu ra
                 </label>
                 <select
                   id="checkpoint-lo-select"
@@ -212,7 +212,7 @@ export const CheckpointFormPanel: React.FC<Props> = ({
                   onChange={(e) => onLoChange(e.target.value)}
                   className="w-full rounded-lg border border-mm-border bg-mm-surface px-3 py-2 text-xs font-medium text-mm-heading focus:border-mm-blue-primary focus:outline-none"
                 >
-                  <option value="">-- Không gắn LO --</option>
+                  <option value="">-- Không gắn chuẩn đầu ra --</option>
                   {availableLos.map((lo) => (
                     <option key={lo.id} value={lo.id}>
                       {lo.code} - {lo.description}

@@ -73,7 +73,7 @@ export function AtRiskStudentsPanel({
               <th className="p-2">Tiến độ học liệu</th>
               <th className="p-2">Chuyên cần</th>
               <th className="p-2">Bài tập gần nhất</th>
-              <th className="p-2">LO gặp khó khăn</th>
+              <th className="p-2">Chuẩn đầu ra gặp khó khăn</th>
               <th className="p-2">Lý do cảnh báo</th>
               <th className="p-2">Hỗ trợ</th>
             </tr>

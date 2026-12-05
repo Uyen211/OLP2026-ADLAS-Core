@@ -127,8 +127,8 @@ export const LandingStageWhyPipeline: React.FC<LandingStageWhyPipelineProps> = (
               <span className="face back">
                 <Layers className="h-12 w-12 text-[#fff3b0]" aria-hidden="true" />
                 <small>A!HOC giải quyết</small>
-                <b>Học tập chủ động gắn Chuẩn đầu ra (LO) &amp; Bloom</b>
-                <span>Mọi học liệu, điểm dừng Video/Slide, câu hỏi thi và tiêu chí Rubric đều liên kết chặt chẽ với LO theo 6 mức độ nhận thức Bloom.</span>
+                <b>Học tập chủ động gắn Chuẩn đầu ra &amp; Bloom</b>
+                <span>Mọi học liệu, điểm dừng Video/Slide, câu hỏi thi và tiêu chí đánh giá đều liên kết chặt chẽ với chuẩn đầu ra theo 6 mức độ nhận thức Bloom.</span>
                 <i>↻ Quay lại</i>
               </span>
             </button>
@@ -138,7 +138,7 @@ export const LandingStageWhyPipeline: React.FC<LandingStageWhyPipelineProps> = (
                 <Link2 className="h-12 w-12 text-[#1372dc]" aria-hidden="true" />
                 <small>Thách thức</small>
                 <b>Rời rạc công cụ</b>
-                <span>Điểm danh, học liệu, nộp bài, thi trực tuyến, sổ điểm và phân tích chuẩn đầu ra (LO) nằm ở nhiều hệ thống tách rời.</span>
+                <span>Điểm danh, học liệu, nộp bài, thi trực tuyến, sổ điểm và phân tích chuẩn đầu ra nằm ở nhiều hệ thống tách rời.</span>
                 <i>Xem lời giải ↻</i>
               </span>
               <span className="face back">

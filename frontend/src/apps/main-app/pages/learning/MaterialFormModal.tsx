@@ -203,7 +203,7 @@ export const MaterialFormModal: React.FC<MaterialFormModalProps> = ({
           </FormField>
 
           <FormField
-            label="Chuẩn đầu ra gắn kết (LO)"
+            label="Chuẩn đầu ra gắn kết"
             htmlFor="mat-lo"
             helper="Gắn với Chuẩn đầu ra để theo dõi tiến độ học tập."
           >

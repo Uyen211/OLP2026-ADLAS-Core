@@ -194,15 +194,15 @@ export const ExamDashboardPage: React.FC = () => {
 
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
               <MmCard variant="standard" padding="lg" className="lg:col-span-6 space-y-3">
-                <h2 className="font-mm-display text-base font-bold text-mm-heading">Phân tích theo Chuẩn đầu ra (LO) &amp; Bloom</h2>
+                <h2 className="font-mm-display text-base font-bold text-mm-heading">Phân tích theo Chuẩn đầu ra &amp; Bloom</h2>
                 {!data.lo_breakdown || data.lo_breakdown.length === 0 ? (
-                  <p className="py-6 text-center text-xs text-mm-text-secondary">Đề thi chưa có dữ liệu gắn LO.</p>
+                  <p className="py-6 text-center text-xs text-mm-text-secondary">Đề thi chưa có dữ liệu gắn chuẩn đầu ra.</p>
                 ) : (
                   <div className="overflow-x-auto">
                     <table className="w-full text-left text-xs">
                       <thead>
                         <tr className="border-b border-mm-divider text-mm-text-muted">
-                          <th className="py-2 pr-2">LO</th>
+                          <th className="py-2 pr-2">Chuẩn đầu ra</th>
                           <th className="py-2 px-2">Bloom</th>
                           <th className="py-2 px-2 text-right">Đúng / Tổng</th>
                           <th className="py-2 pl-2 text-right">Tỷ lệ đúng</th>

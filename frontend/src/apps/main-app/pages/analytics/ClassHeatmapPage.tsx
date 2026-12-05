@@ -39,7 +39,7 @@ export const ClassHeatmapPage: React.FC = () => {
       <div className="space-y-6">
         <FrostedPageHeader
           title="Phân tích mức độ nắm bài & Hỗ trợ sinh viên"
-          description="Theo dõi tỷ lệ đạt Chuẩn đầu ra (LO) theo từng tuần học để phát hiện sớm phần kiến thức sinh viên còn yếu và gửi nhắc nhở hỗ trợ kịp thời."
+          description="Theo dõi tỷ lệ đạt chuẩn đầu ra theo từng tuần học để phát hiện sớm phần kiến thức sinh viên còn yếu và gửi nhắc nhở hỗ trợ kịp thời."
           badge={
             hm.matrix ? (
               <span className="inline-flex items-center rounded-full border border-[rgba(2,132,199,0.2)] bg-white/80 px-3 py-1 text-xs font-medium text-[#475569]">
@@ -63,8 +63,8 @@ export const ClassHeatmapPage: React.FC = () => {
           <div className="flex items-center gap-2.5 rounded-[14px] border border-[#FDE68A] bg-[#FFFBEB]/92 px-4 py-3 text-sm text-[#78500F]">
             <AlertTriangle className="h-4 w-4 shrink-0 text-[#B47B1E]" />
             <span>
-              Có <strong>{hm.matrix.unmapped_lo_count}</strong> câu hỏi / điểm dừng chưa gắn Chuẩn đầu
-              ra (LO) nên chưa được đưa vào ma trận Heatmap.
+              Có <strong>{hm.matrix.unmapped_lo_count}</strong> câu hỏi / điểm dừng chưa gắn chuẩn đầu
+              ra nên chưa được đưa vào bản đồ mức độ nắm bài.
             </span>
           </div>
         )}

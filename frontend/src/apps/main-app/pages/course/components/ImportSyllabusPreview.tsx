@@ -90,7 +90,7 @@ export const ImportSyllabusPreview: React.FC<ImportSyllabusPreviewProps> = ({
             className="mt-1 rounded border-slate-300 text-[#0284C7]"
           />
           <span>
-            Tự động tạo Chuẩn đầu ra (LO) nếu tìm thấy trong nội dung
+            Tự động tạo Chuẩn đầu ra nếu tìm thấy trong nội dung
             <span className="ml-1 text-xs text-[#64748B]">({syllabus.parsedLos.length} chuẩn đầu ra)</span>
           </span>
         </label>

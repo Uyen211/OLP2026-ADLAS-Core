@@ -68,7 +68,7 @@ export function resolveHelpTopic(pathname: string, search = ""): HelpTopic {
   if (pathname.includes("/rubric")) {
     return {
       title: "Trợ giúp — Thiết kế Thang điểm Rubric",
-      summary: "Xây dựng bảng tiêu chí đánh giá 4 mức độ gắn với Chuẩn đầu ra (LO) để chấm điểm nhất quán cho cả giảng viên và AI.",
+      summary: "Xây dựng bảng tiêu chí đánh giá 4 mức độ gắn với Chuẩn đầu ra để chấm điểm nhất quán cho cả giảng viên và AI.",
       steps: [
         {
           title: "Đặt tên bảng Rubric",
@@ -77,9 +77,9 @@ export function resolveHelpTopic(pathname: string, search = ""): HelpTopic {
           selector: "#rubric-title-input, main input[type='text']",
         },
         {
-          title: "Thêm tiêu chí & Gắn Chuẩn đầu ra (LO)",
-          action: "Bấm 'Thêm tiêu chí', nhập tên tiêu chí, chọn Chuẩn đầu ra (LO) và mã năng lực EBAF tương ứng.",
-          purpose: "Dữ liệu LO từ Rubric sẽ tự động đổ về Bản đồ mức độ nắm bài và Hồ sơ năng lực.",
+          title: "Thêm tiêu chí & Gắn Chuẩn đầu ra",
+          action: "Bấm 'Thêm tiêu chí', nhập tên tiêu chí, chọn Chuẩn đầu ra và mã năng lực tương ứng.",
+          purpose: "Dữ liệu chuẩn đầu ra từ Rubric sẽ tự động đổ về Bản đồ mức độ nắm bài và Hồ sơ năng lực.",
           selector: "main select, main section",
         },
         {
@@ -229,7 +229,7 @@ export function resolveHelpTopic(pathname: string, search = ""): HelpTopic {
         {
           title: "Tìm kiếm & Lọc câu hỏi",
           action: "Nhập từ khóa hoặc chọn mức độ khó / loại câu hỏi ở thanh công cụ phía trên danh sách.",
-          purpose: "Rà soát nhanh câu hỏi theo Chuẩn đầu ra (LO) và mức Bloom.",
+          purpose: "Rà soát nhanh câu hỏi theo Chuẩn đầu ra và mức Bloom.",
           selector: "main input, main select",
         },
         {
@@ -248,7 +248,7 @@ export function resolveHelpTopic(pathname: string, search = ""): HelpTopic {
   if (pathname.includes("/exams")) {
     return {
       title: "Trợ giúp — Phòng thi & Khảo thí Trực tuyến",
-      summary: "Tạo đề thi Snapshot theo ma trận Bloom/LO, cấu hình phòng thi an ninh hoặc vào làm bài thi trực tuyến.",
+      summary: "Tạo đề thi Snapshot theo ma trận Bloom/Chuẩn đầu ra, cấu hình phòng thi an ninh hoặc vào làm bài thi trực tuyến.",
       steps: [
         {
           title: "Chuẩn bị Ngân hàng Câu hỏi theo Chương & Chuẩn đầu ra",
@@ -314,11 +314,11 @@ export function resolveHelpTopic(pathname: string, search = ""): HelpTopic {
   if (pathname.includes("/reports")) {
     return {
       title: "Trợ giúp — Kết xuất Bảng điểm & Báo cáo Đào tạo",
-      summary: "Xem trước bảng điểm tổng hợp 2 sheet (Điểm tín chỉ & Hồ sơ năng lực LO) và xuất tệp Excel, CSV hoặc PDF.",
+      summary: "Xem trước bảng điểm tổng hợp 2 sheet (Điểm tín chỉ & Hồ sơ năng lực Chuẩn đầu ra) và xuất tệp Excel, CSV hoặc PDF.",
       steps: [
         {
-          title: "Chuyển xem Sheet 1 (Tín chỉ) & Sheet 2 (Năng lực LO)",
-          action: "Nhấp giữa 2 tab để đối chiếu điểm tổng kết hệ 10/4/chữ và mức độ đạt từng LO của lớp.",
+          title: "Chuyển xem Sheet 1 (Tín chỉ) & Sheet 2 (Năng lực Chuẩn đầu ra)",
+          action: "Nhấp giữa 2 tab để đối chiếu điểm tổng kết hệ 10/4/chữ và mức độ đạt từng chuẩn đầu ra của lớp.",
           purpose: "Kiểm tra tính nhất quán giữa điểm số và chuẩn đầu ra trước khi xuất biểu mẫu.",
           selector: "[role='tablist']",
         },
