@@ -34,6 +34,7 @@ export interface RichTextEditorProps {
   onChange: (html: string) => void;
   readOnly?: boolean;
   placeholder?: string;
+  editorClassName?: string;
 }
 
 interface ToolbarBtnProps {
@@ -72,6 +73,7 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
   value,
   onChange,
   readOnly = false,
+  editorClassName,
 }) => {
   const editor = useEditor({
     extensions: [
@@ -191,7 +193,7 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
         </div>
       )}
 
-      <div className="mm-editor-content">
+      <div className={clsx("mm-editor-content", editorClassName)}>
         <EditorContent editor={editor} />
       </div>
     </div>

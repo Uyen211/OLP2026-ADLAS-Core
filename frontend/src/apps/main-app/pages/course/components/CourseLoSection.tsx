@@ -26,6 +26,15 @@ interface CourseLoSectionProps {
   onDeleteLo: (lo: LOResponse) => void;
 }
 
+const BLOOM_SPECTRUM: Array<{ key: LOResponse["bloom_level"]; label: string; color: string }> = [
+  { key: "REMEMBER", label: "Nhớ", color: "bg-[#E0F2FE] text-[#0369A1] border-[#BAE6FD]" },
+  { key: "UNDERSTAND", label: "Hiểu", color: "bg-[#DCFCE7] text-[#15803D] border-[#BBF7D0]" },
+  { key: "APPLY", label: "Vận dụng", color: "bg-[#FEF3C7] text-[#B45309] border-[#FDE68A]" },
+  { key: "ANALYZE", label: "Phân tích", color: "bg-[#EDE9FE] text-[#6D28D9] border-[#DDD6FE]" },
+  { key: "EVALUATE", label: "Đánh giá", color: "bg-[#FCE7F3] text-[#BE185D] border-[#FBCFE8]" },
+  { key: "CREATE", label: "Sáng tạo", color: "bg-[#FFE4E6] text-[#BE123C] border-[#FECDD3]" },
+];
+
 export const CourseLoSection: React.FC<CourseLoSectionProps> = ({
   learningObjectives,
   canEdit,
@@ -54,6 +63,38 @@ export const CourseLoSection: React.FC<CourseLoSectionProps> = ({
           </MmButton>
         )}
       </div>
+
+      {learningObjectives.length > 0 && (
+        <div className="border-b border-mm-divider bg-white/55 px-6 py-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <span className="text-xs font-semibold text-[#475569]">
+              Dải phổ phân bổ 6 mức nhận thức Bloom ({learningObjectives.length} chuẩn đầu ra)
+            </span>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+            {BLOOM_SPECTRUM.map((level) => {
+              const matched = learningObjectives.filter((lo) => lo.bloom_level === level.key);
+              const weightSum = matched.reduce((acc, lo) => acc + (Number(lo.weight) || 0), 0);
+              return (
+                <div
+                  key={level.key}
+                  className={`rounded-[12px] border px-3 py-2 text-xs transition-opacity ${level.color} ${
+                    matched.length === 0 ? "opacity-55" : ""
+                  }`}
+                >
+                  <div className="flex items-center justify-between font-bold">
+                    <span>{level.label}</span>
+                    <span className="tabular-nums">{matched.length} LO</span>
+                  </div>
+                  <div className="mt-0.5 text-[11px] opacity-80 tabular-nums">
+                    {weightSum > 0 ? `${weightSum}% trọng số` : "Chưa gán"}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {learningObjectives.length === 0 ? (
         <div className="p-12 text-center">

@@ -11,7 +11,7 @@
 
 import React, { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, FileSpreadsheet, History, LockKeyhole, ShieldCheck, Table2, TriangleAlert } from "lucide-react";
+import { FileSpreadsheet, History, LockKeyhole, ShieldCheck, Table2, TriangleAlert } from "lucide-react";
 import { Button, GlassSegmentedTabs } from "../../../../components/ui";
 import { useAuthStore } from "../../../../stores/authStore";
 import { TeacherLayout } from "../../layouts/TeacherLayout";
@@ -35,13 +35,6 @@ export const GradebookPage: React.FC = () => {
   return (
     <TeacherLayout>
       <main id="main-content" className="mx-auto w-full max-w-[1440px] space-y-6 px-4 py-6 sm:px-6 lg:px-8">
-        <Link
-          to={`/courses/${courseId}`}
-          className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-mm-text-secondary hover:text-mm-heading focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mm-blue-hover"
-        >
-          <ArrowLeft size={17} /> Trở về môn học
-        </Link>
-
         <GradebookToolbar
           courseName={gb.data?.course_name}
           isAdmin={me?.system_role === "ADMIN"}

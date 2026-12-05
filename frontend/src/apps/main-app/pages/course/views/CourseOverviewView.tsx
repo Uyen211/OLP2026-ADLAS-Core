@@ -56,6 +56,18 @@ export const CourseOverviewView: React.FC<CourseOverviewViewProps> = ({
     <div className="space-y-6">
       {course.my_role === "STUDENT" && <StudentDashboard key={course.id} courseId={course.id} />}
 
+      {/* Phân khu 1: Mục tiêu học tập (LO) & Dải phổ 6 mức Bloom */}
+      <CourseLoSection
+        learningObjectives={course.learning_objectives}
+        canEdit={canEdit}
+        reordering={reordering}
+        onAddLo={onAddLo}
+        onMoveLo={onMoveLo}
+        onEditLo={onEditLo}
+        onDeleteLo={onDeleteLo}
+      />
+
+      {/* Phân khu 2: Đề cương chi tiết môn học (Lộ trình thực hiện) */}
       <CourseSyllabusSection
         courseCode={course.course_code}
         name={name}
@@ -68,16 +80,6 @@ export const CourseOverviewView: React.FC<CourseOverviewViewProps> = ({
         onSyllabusChange={onSyllabusChange}
         onOpenImportTemplate={onOpenImportTemplate}
         onSubmit={onSaveSyllabus}
-      />
-
-      <CourseLoSection
-        learningObjectives={course.learning_objectives}
-        canEdit={canEdit}
-        reordering={reordering}
-        onAddLo={onAddLo}
-        onMoveLo={onMoveLo}
-        onEditLo={onEditLo}
-        onDeleteLo={onDeleteLo}
       />
     </div>
   );
