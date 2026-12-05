@@ -201,7 +201,7 @@ function MaterialViewerDialog({
                               key={exercise.id}
                               className="rounded-[12px] border border-[rgba(15,23,42,0.08)] bg-white p-3 text-xs text-[#334155]"
                             >
-                              <p className="font-semibold text-[#0F172A]">{exercise.prompt}</p>
+                              <p className="font-semibold text-[#0F172A]">{exercise.question_text}</p>
                               <p className="mt-1 text-[11px] text-[#64748B]">
                                 Sinh viên sẽ trả lời và đối thoại tối đa 3 lượt với Gia sư Socratic AI cho câu hỏi này.
                               </p>

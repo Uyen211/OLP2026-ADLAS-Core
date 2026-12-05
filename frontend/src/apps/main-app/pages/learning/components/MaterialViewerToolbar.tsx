@@ -10,8 +10,8 @@
 // This software is open-source under the MIT License for unrestricted educational reuse.
 
 import { CheckCircle2, Clock, Download, FileText, X } from "lucide-react";
-import { Badge, Button } from "../../../../components/ui";
-import type { LearningMaterial } from "../../../../types/learning";
+import { Badge, Button } from "../../../../../components/ui";
+import type { LearningMaterial } from "../../../../../types/learning";
 import { isExternalHttpUrl } from "../hooks/useMaterialViewer";
 
 const TYPE_LABELS: Record<LearningMaterial["material_type"], string> = {
