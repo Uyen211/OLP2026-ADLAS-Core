@@ -27,7 +27,7 @@ const SEGMENT_LABELS: Record<CourseNavSegment, string> = {
   overview: "Tổng quan & Đề cương",
   announcements: "Bảng tin & Thông báo",
   materials: "Học liệu & Bài giảng",
-  heatmap: "Chẩn đoán Sư phạm",
+  heatmap: "Mức độ nắm bài",
   assignments: "Bài tập",
   exams: "Kiểm tra & Khảo thí",
   "question-bank": "Ngân hàng câu hỏi",

@@ -142,7 +142,7 @@ export function buildAppShellNavGroups(
             icon: <Award className="w-4 h-4" />,
           },
           {
-            label: "Chẩn đoán Sư phạm",
+            label: "Mức độ nắm bài",
             to: `${base}/heatmap`,
             icon: <Activity className="w-4 h-4" />,
           },

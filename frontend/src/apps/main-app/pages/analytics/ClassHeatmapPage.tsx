@@ -29,7 +29,7 @@ export const ClassHeatmapPage: React.FC = () => {
   if (hm.matrix?.course_id !== courseId) {
     return (
       <TeacherLayout>
-        <LoadingState label={hm.error ?? "Đang tải dữ liệu chẩn đoán sư phạm…"} rows={4} />
+        <LoadingState label={hm.error ?? "Đang tải dữ liệu mức độ nắm bài…"} rows={4} />
       </TeacherLayout>
     );
   }
@@ -38,11 +38,14 @@ export const ClassHeatmapPage: React.FC = () => {
     <TeacherLayout>
       <div className="space-y-6">
         <FrostedPageHeader
-          title="Chẩn đoán Sư phạm & Điểm mù Lớp học"
-          description={
-            hm.matrix
-              ? `Cập nhật lúc: ${new Date(hm.matrix.updated_at).toLocaleString("vi-VN")}`
-              : undefined
+          title="Phân tích mức độ nắm bài & Hỗ trợ sinh viên"
+          description="Theo dõi tỷ lệ đạt Chuẩn đầu ra (LO) theo từng tuần học để phát hiện sớm phần kiến thức sinh viên còn yếu và gửi nhắc nhở hỗ trợ kịp thời."
+          badge={
+            hm.matrix ? (
+              <span className="inline-flex items-center rounded-full border border-[rgba(2,132,199,0.2)] bg-white/80 px-3 py-1 text-xs font-medium text-[#475569]">
+                Cập nhật lúc: {new Date(hm.matrix.updated_at).toLocaleString("vi-VN")}
+              </span>
+            ) : undefined
           }
           actions={
             <Button
@@ -51,7 +54,7 @@ export const ClassHeatmapPage: React.FC = () => {
               loading={hm.recomputing || hm.loading}
               leftIcon={<RefreshCw className="h-4 w-4" />}
             >
-              {hm.recomputing ? "Đang tính lại…" : "Làm mới chẩn đoán"}
+              {hm.recomputing ? "Đang tính lại…" : "Làm mới phân tích"}
             </Button>
           }
         />

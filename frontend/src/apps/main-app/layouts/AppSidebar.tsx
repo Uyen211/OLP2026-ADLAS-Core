@@ -63,7 +63,7 @@ export const AppSidebar: React.FC = () => {
         ...(isInstructorInCourse
           ? [
               {
-                label: "Chẩn đoán Sư phạm",
+                label: "Mức độ nắm bài",
                 to: `/courses/${currentCourseId}/heatmap`,
                 icon: Activity,
                 active: location.pathname.includes("/heatmap"),

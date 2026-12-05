@@ -98,7 +98,7 @@ it.each(cases)("opens assignments for $role at $url", async ({ role, url }) => {
       name: role === "INSTRUCTOR" ? "Sổ điểm & Báo cáo" : "Bảng điểm của tôi",
     })
   ).toHaveAttribute("href", base + (role === "INSTRUCTOR" ? "/gradebook" : "/my-grades"));
-  const heatmap = screen.queryByRole("link", { name: "Chẩn đoán Sư phạm" });
+  const heatmap = screen.queryByRole("link", { name: "Mức độ nắm bài" });
   if (role === "INSTRUCTOR") {
     expect(heatmap).toHaveAttribute("href", base + "/heatmap");
   } else {

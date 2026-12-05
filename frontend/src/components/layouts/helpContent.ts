@@ -234,7 +234,7 @@ export function resolveHelpTopic(pathname: string, search = ""): HelpTopic {
 
   if (pathname.includes("/heatmap")) {
     return {
-      title: "Trợ giúp — Chẩn đoán Sư phạm & Bản đồ nhiệt",
+      title: "Trợ giúp — Phân tích mức độ nắm bài & Hỗ trợ sinh viên",
       summary: "Phát hiện sớm lỗ hổng kiến thức theo ma trận Tuần học × Chuẩn đầu ra (LO) và gửi nhắc nhở tới sinh viên cần hỗ trợ.",
       steps: [
         "Quan sát các ô màu cảnh báo trên ma trận để xác định tuần học có tỷ lệ đạt thấp.",

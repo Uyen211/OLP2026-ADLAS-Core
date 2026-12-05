@@ -98,7 +98,7 @@ export const CourseSubNav: React.FC<CourseSubNavProps> = ({
     },
     {
       id: "heatmap" as const,
-      label: "Chẩn đoán Sư phạm",
+      label: "Mức độ nắm bài",
       path: `/courses/${courseId}/heatmap`,
       icon: Activity,
       show: resolvedRole === "INSTRUCTOR",
