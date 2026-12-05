@@ -11,7 +11,8 @@
 
 import React, { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, FileSpreadsheet, History, LockKeyhole, ShieldCheck, TriangleAlert } from "lucide-react";
+import { ArrowLeft, FileSpreadsheet, History, LockKeyhole, ShieldCheck, Table2, TriangleAlert } from "lucide-react";
+import { Button, GlassSegmentedTabs } from "../../../../components/ui";
 import { useAuthStore } from "../../../../stores/authStore";
 import { TeacherLayout } from "../../layouts/TeacherLayout";
 import { ExcelImportModal } from "./components/ExcelImportModal";
@@ -85,32 +86,25 @@ export const GradebookPage: React.FC = () => {
           </div>
         )}
 
-        <div className="flex flex-wrap items-center gap-2 border-b border-mm-border pb-3">
-          <button
-            type="button"
-            onClick={() => setActiveTab("gradebook")}
-            className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors ${
-              activeTab === "gradebook" ? "bg-[#0F2236] text-white" : "bg-slate-100 text-[#4A5F75] hover:bg-slate-200"
-            }`}
-          >
-            Bảng điểm &amp; Cấu hình
-          </button>
-          <button
-            type="button"
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <GlassSegmentedTabs
+            activeId={activeTab}
+            onChange={setActiveTab}
+            ariaLabel="Phân mục Sổ điểm"
+            items={[
+              { id: "gradebook", label: "Bảng điểm & Cấu hình", icon: <Table2 className="w-4 h-4" /> },
+              { id: "audit", label: "Lịch sử thay đổi điểm", icon: <History className="w-4 h-4" /> },
+            ]}
+          />
+
+          <Button
+            variant="secondary"
+            size="sm"
             onClick={() => navigate(`/courses/${courseId}/reports`)}
-            className="inline-flex items-center gap-2 rounded-lg bg-slate-100 px-4 py-2 text-sm font-semibold text-[#4A5F75] transition-colors hover:bg-slate-200"
+            leftIcon={<FileSpreadsheet className="w-4 h-4 text-[#0284C7]" />}
           >
-            <FileSpreadsheet size={15} /> Báo cáo &amp; Xuất Excel
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab("audit")}
-            className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors ${
-              activeTab === "audit" ? "bg-[#0F2236] text-white" : "bg-slate-100 text-[#4A5F75] hover:bg-slate-200"
-            }`}
-          >
-            <History size={15} /> Lịch sử thay đổi điểm
-          </button>
+            Báo cáo &amp; Xuất Excel
+          </Button>
         </div>
 
         {activeTab === "audit" ? (

@@ -12,6 +12,8 @@
 import React from "react";
 import { useParams } from "react-router-dom";
 import { AlertTriangle, BarChart3, RefreshCw, ShieldAlert } from "lucide-react";
+import { FrostedPageHeader } from "../../../../components/layouts";
+import { Button, GlassSegmentedTabs, LoadingState } from "../../../../components/ui";
 import { TeacherLayout } from "../../layouts/TeacherLayout";
 import { AtRiskStudentsPanel } from "./components/AtRiskStudentsPanel";
 import { CellDetailDrawer } from "./components/CellDetailDrawer";
@@ -27,43 +29,36 @@ export const ClassHeatmapPage: React.FC = () => {
   if (hm.matrix?.course_id !== courseId) {
     return (
       <TeacherLayout>
-        <p role={hm.error ? "alert" : "status"} className="p-6 text-sm text-slate-700">
-          {hm.error ?? "Đang tải dữ liệu môn học…"}
-        </p>
+        <LoadingState label={hm.error ?? "Đang tải dữ liệu chẩn đoán sư phạm…"} rows={4} />
       </TeacherLayout>
     );
   }
 
   return (
     <TeacherLayout>
-      <div className="mx-auto max-w-7xl space-y-6 p-4 md:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h1 className="flex items-center gap-2 font-mm-display text-2xl font-bold text-[#0F2236]">
-              <BarChart3 className="h-6 w-6 text-[#0284C7]" />
-              Chẩn Đoán Sư Phạm & Điểm Mù Lớp Học
-            </h1>
-            {hm.matrix && (
-              <p className="mt-1 text-xs text-slate-500">
-                Cập nhật lúc: {new Date(hm.matrix.updated_at).toLocaleString("vi-VN")}
-              </p>
-            )}
-          </div>
-
-          <button
-            type="button"
-            onClick={() => void hm.handleRecompute()}
-            disabled={hm.recomputing || hm.loading}
-            className="inline-flex items-center gap-2 rounded-xl bg-[#0284C7] px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-[#0369A1] disabled:opacity-60"
-          >
-            <RefreshCw className={`h-4 w-4 ${hm.recomputing ? "animate-spin" : ""}`} />
-            {hm.recomputing ? "Đang tính lại..." : "Làm mới chẩn đoán"}
-          </button>
-        </div>
+      <div className="space-y-6">
+        <FrostedPageHeader
+          title="Chẩn đoán Sư phạm & Điểm mù Lớp học"
+          description={
+            hm.matrix
+              ? `Cập nhật lúc: ${new Date(hm.matrix.updated_at).toLocaleString("vi-VN")}`
+              : undefined
+          }
+          actions={
+            <Button
+              variant="primary"
+              onClick={() => void hm.handleRecompute()}
+              loading={hm.recomputing || hm.loading}
+              leftIcon={<RefreshCw className="h-4 w-4" />}
+            >
+              {hm.recomputing ? "Đang tính lại…" : "Làm mới chẩn đoán"}
+            </Button>
+          }
+        />
 
         {hm.matrix && hm.matrix.unmapped_lo_count > 0 && (
-          <div className="flex items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-            <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
+          <div className="flex items-center gap-2.5 rounded-[14px] border border-[#FDE68A] bg-[#FFFBEB]/92 px-4 py-3 text-sm text-[#78500F]">
+            <AlertTriangle className="h-4 w-4 shrink-0 text-[#B47B1E]" />
             <span>
               Có <strong>{hm.matrix.unmapped_lo_count}</strong> câu hỏi / điểm dừng chưa gắn Chuẩn đầu
               ra (LO) nên chưa được đưa vào ma trận Heatmap.
@@ -71,33 +66,25 @@ export const ClassHeatmapPage: React.FC = () => {
           </div>
         )}
 
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3">
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={() => hm.setActiveTab("heatmap")}
-              className={`rounded-lg px-4 py-2 text-sm font-semibold ${
-                hm.activeTab === "heatmap"
-                  ? "bg-[#0F2236] text-white"
-                  : "bg-white text-slate-600 hover:bg-slate-100"
-              }`}
-            >
-              Ma trận Điểm mù (Heatmap)
-            </button>
-            <button
-              type="button"
-              onClick={() => hm.setActiveTab("at-risk")}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold ${
-                hm.activeTab === "at-risk"
-                  ? "bg-[#0F2236] text-white"
-                  : "bg-white text-slate-600 hover:bg-slate-100"
-              }`}
-            >
-              <ShieldAlert className="h-4 w-4" />
-              Cảnh báo Học tập (Riêng tư)
-              {hm.atRisk ? ` (${hm.atRisk.at_risk_count})` : ""}
-            </button>
-          </div>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <GlassSegmentedTabs
+            activeId={hm.activeTab}
+            onChange={hm.setActiveTab}
+            ariaLabel="Phân mục Heatmap"
+            items={[
+              {
+                id: "heatmap",
+                label: "Ma trận Điểm mù (Heatmap)",
+                icon: <BarChart3 className="w-4 h-4" />,
+              },
+              {
+                id: "at-risk",
+                label: "Cảnh báo Học tập (Riêng tư)",
+                badge: hm.atRisk ? hm.atRisk.at_risk_count : undefined,
+                icon: <ShieldAlert className="w-4 h-4" />,
+              },
+            ]}
+          />
 
           {hm.activeTab === "heatmap" && (
             <div className="flex gap-1.5">

@@ -11,7 +11,6 @@
 
 import React, { useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { clsx } from "clsx";
 import {
   AlertCircle,
   ArrowLeft,
@@ -25,9 +24,9 @@ import {
   Target,
 } from "lucide-react";
 import type { ExportFormat } from "../../../../types/reporting";
-import { MmButton } from "../../components/MmButton";
+import { FrostedPageHeader } from "../../../../components/layouts";
+import { Badge, Button, GlassSegmentedTabs, LoadingState } from "../../../../components/ui";
 import { MmCard } from "../../components/MmCard";
-import { PillTabs, type PillTabItem } from "../../components/PillTabs";
 import { TeacherLayout } from "../../layouts/TeacherLayout";
 import { GradeEvidenceDrawer } from "../gradebook/GradeEvidenceDrawer";
 import { ReportLoSummaryTable } from "./components/ReportLoSummaryTable";
@@ -60,19 +59,19 @@ export const GradeReportPage: React.FC = () => {
   };
 
   const hasLoData = (preview?.lo_rows.length ?? 0) > 0;
-  const sheetTabs: PillTabItem<SheetTab>[] = [
+  const sheetTabs = [
     {
-      value: "tt08",
+      id: "tt08" as SheetTab,
       label: "Sheet 1: Diem_Tin_Chi_TT08",
-      count: preview?.grade_rows.length ?? 0,
+      badge: preview?.grade_rows.length ?? 0,
       icon: <FileSpreadsheet className="h-4 w-4" />,
     },
     ...(hasLoData
       ? [
           {
-            value: "lo" as const,
+            id: "lo" as SheetTab,
             label: "Sheet 2: Ho_So_Nang_Luc_LO",
-            count: preview?.lo_rows.length ?? 0,
+            badge: preview?.lo_rows.length ?? 0,
             icon: <Target className="h-4 w-4" />,
           },
         ]
@@ -82,87 +81,61 @@ export const GradeReportPage: React.FC = () => {
   return (
     <TeacherLayout>
       {loading ? (
-        <div className="space-y-4">
-          <div className="h-10 w-80 animate-pulse rounded-mm-btn bg-mm-divider" />
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
-            <div className="h-24 animate-pulse rounded-mm-card bg-mm-divider/60" />
-            <div className="h-24 animate-pulse rounded-mm-card bg-mm-divider/60" />
-            <div className="h-24 animate-pulse rounded-mm-card bg-mm-divider/60" />
-            <div className="h-24 animate-pulse rounded-mm-card bg-mm-divider/60" />
-          </div>
-          <div className="h-80 animate-pulse rounded-mm-card bg-mm-divider/50" />
-        </div>
+        <LoadingState label="Đang tổng hợp báo cáo bảng điểm…" rows={5} />
       ) : errorMessage || !preview ? (
         <MmCard variant="standard" className="space-y-4 py-12 text-center">
-          <AlertCircle className="mx-auto h-10 w-10 text-mm-danger" />
+          <AlertCircle className="mx-auto h-10 w-10 text-[#C83246]" />
           <div className="space-y-1">
-            <h1 className="font-mm-display text-xl font-semibold text-mm-heading">
+            <h1 className="font-display text-xl font-bold text-[#0F172A]">
               Không thể truy cập Báo cáo Bảng điểm
             </h1>
-            <p className="mx-auto max-w-lg font-mm-ui text-sm text-mm-text-secondary">
+            <p className="mx-auto max-w-lg text-sm text-[#475569]">
               {errorMessage || "Chưa có dữ liệu sổ điểm cho lớp học phần này."}
             </p>
           </div>
           <div className="flex items-center justify-center gap-2.5 pt-2">
             <Link to={`/courses/${courseId}`}>
-              <MmButton variant="secondary">
-                <ArrowLeft className="h-4 w-4" />
-                <span>Quay lại môn học</span>
-              </MmButton>
+              <Button variant="secondary" leftIcon={<ArrowLeft className="h-4 w-4" />}>
+                Quay lại môn học
+              </Button>
             </Link>
-            <MmButton variant="brand" onClick={() => void loadPreview()}>
-              <RefreshCw className="h-4 w-4" />
-              <span>Thử tải lại</span>
-            </MmButton>
+            <Button variant="primary" onClick={() => void loadPreview()} leftIcon={<RefreshCw className="h-4 w-4" />}>
+              Thử tải lại
+            </Button>
           </div>
         </MmCard>
       ) : (
         <div className="space-y-6">
-          <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-start">
-            <div className="space-y-2">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <h1 className="font-mm-display text-2xl font-semibold text-mm-heading">
-                  Kết xuất Bảng điểm &amp; Báo cáo Đào tạo
-                </h1>
-                <span
-                  className={clsx(
-                    "inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-mm-ui text-xs font-medium",
-                    preview.is_locked
-                      ? "bg-mm-success-bg text-mm-success"
-                      : "bg-mm-warning-bg text-mm-warning"
-                  )}
-                >
-                  {preview.is_locked ? <ShieldCheck className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />}
-                  <span>
-                    {preview.is_locked
-                      ? "SỔ ĐIỂM ĐÃ NIÊM PHONG CHÍNH THỨC"
-                      : "SỔ ĐIỂM ĐANG Ở CHẾ ĐỘ DỰ KIẾN (Đóng dấu mờ Watermark)"}
-                  </span>
-                </span>
-              </div>
-              <p className="font-mm-ui text-sm text-mm-text-secondary">
-                Học phần: <span className="font-medium text-mm-heading">{preview.course_name}</span> ({preview.course_code} · Lớp {preview.section_code})
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <MmButton variant="secondary" size="sm" onClick={() => openExportWithFormat("csv")}>
-                <Table2 className="h-4 w-4" />
-                <span>CSV</span>
-              </MmButton>
-              <MmButton variant="secondary" size="sm" onClick={() => openExportWithFormat("pdf")}>
-                <FileText className="h-4 w-4" />
-                <span>PDF In ấn</span>
-              </MmButton>
-              <MmButton variant="brand" onClick={() => openExportWithFormat("xlsx")}>
-                <Download className="h-4 w-4" />
-                <span>Xuất bảng điểm &amp; Xem trước in</span>
-              </MmButton>
-            </div>
-          </div>
+          <FrostedPageHeader
+            title="Kết xuất Bảng điểm & Báo cáo Đào tạo"
+            description={`Học phần: ${preview.course_name} (${preview.course_code} · Lớp ${preview.section_code})`}
+            badge={
+              <Badge
+                variant={preview.is_locked ? "success" : "warning"}
+                icon={preview.is_locked ? <ShieldCheck className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />}
+              >
+                {preview.is_locked
+                  ? "Đã niêm phong chính thức"
+                  : "Chế độ dự kiến (Watermark)"}
+              </Badge>
+            }
+            actions={
+              <>
+                <Button variant="secondary" size="sm" onClick={() => openExportWithFormat("csv")} leftIcon={<Table2 className="h-4 w-4 text-[#0284C7]" />}>
+                  CSV
+                </Button>
+                <Button variant="secondary" size="sm" onClick={() => openExportWithFormat("pdf")} leftIcon={<FileText className="h-4 w-4 text-[#475569]" />}>
+                  PDF In ấn
+                </Button>
+                <Button variant="primary" onClick={() => openExportWithFormat("xlsx")} leftIcon={<Download className="h-4 w-4" />}>
+                  Xuất bảng điểm...
+                </Button>
+              </>
+            }
+          />
 
           <ReportSummaryCards preview={preview} />
-          <PillTabs items={sheetTabs} value={activeSheet} onChange={setActiveSheet} />
+          <GlassSegmentedTabs items={sheetTabs} activeId={activeSheet} onChange={setActiveSheet} ariaLabel="Bảng báo cáo" />
 
           {activeSheet === "tt08" ? (
             <ReportStudentTable preview={preview} onSelectStudent={(row) => void handleOpenStudentEvidence(row)} />
