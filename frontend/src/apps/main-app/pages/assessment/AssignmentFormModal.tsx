@@ -9,13 +9,14 @@
 // @see       https://github.com/Uyen211/OLP2026-ADLAS-Core
 // This software is open-source under the MIT License for unrestricted educational reuse.
 
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import { clsx } from "clsx";
 import { AlertCircle, FileUp, Paperclip, Send, Trash2 } from "lucide-react";
 import { RichTextEditor } from "../../../../components/editors/RichTextEditor";
 import type { AssignmentAuthoringResponse, AssignmentDetail } from "../../../../types/assessment";
 import { FormField, mmInputClass } from "../../components/FormField";
 import { MmButton } from "../../components/MmButton";
+import { showToast } from "../../components/Toast";
 import { SlideOverDrawer } from "../../../../components/ui/Drawer";
 import { AssignmentFormPart2 } from "./components/AssignmentFormPart2";
 import { AssignmentFormPart3And4 } from "./components/AssignmentFormPart3And4";
@@ -36,9 +37,35 @@ export const AssignmentFormModal: React.FC<AssignmentFormModalProps> = ({
   const {
     title, setTitle, instructions, setInstructions, attachmentUrl, setAttachmentUrl,
     uploadingAttachment, savingMode, titleError, setTitleError,
-    instructionsError, setInstructionsError, bannerError, scheduleValidation,
+    instructionsError, setInstructionsError, dueDateError, maxAttemptsError,
+    bannerError, scheduleValidation,
     isBusy, isAlreadyPublished, handleAttachmentUpload, handleSave,
   } = form;
+
+  const titleWrapRef = useRef<HTMLDivElement | null>(null);
+  const instructionsWrapRef = useRef<HTMLDivElement | null>(null);
+  const bannerWrapRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (titleError) titleWrapRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    else if (instructionsError) instructionsWrapRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    else if (bannerError) bannerWrapRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [titleError, instructionsError, bannerError]);
+
+  const handlePublishClick = () => {
+    void handleSave(true);
+    window.setTimeout(() => {
+      if (titleWrapRef.current?.querySelector("[role='alert'], .text-mm-danger")) {
+        titleWrapRef.current.scrollIntoView({ behavior: "smooth", block: "center" });
+        showToast("warning", "Vui lòng kiểm tra lại: Tiêu đề bài tập.");
+      } else if (instructionsWrapRef.current?.querySelector("[role='alert'], .text-mm-danger")) {
+        instructionsWrapRef.current.scrollIntoView({ behavior: "smooth", block: "center" });
+        showToast("warning", "Vui lòng bổ sung Nội dung đề bài & Hướng dẫn thực hiện.");
+      } else if (dueDateError || maxAttemptsError) {
+        showToast("warning", "Vui lòng kiểm tra lại thông tin lịch nộp hoặc số lần nộp.");
+      }
+    }, 30);
+  };
 
   return (
     <SlideOverDrawer
@@ -57,7 +84,7 @@ export const AssignmentFormModal: React.FC<AssignmentFormModalProps> = ({
             variant="brand"
             loading={savingMode === "publish"}
             disabled={isBusy || scheduleValidation.hasError}
-            onClick={() => void handleSave(true)}
+            onClick={handlePublishClick}
           >
             <Send className="h-4 w-4" />
             <span>{isAlreadyPublished ? "Lưu thay đổi" : "Lưu & Xuất bản"}</span>
@@ -68,6 +95,7 @@ export const AssignmentFormModal: React.FC<AssignmentFormModalProps> = ({
       <div className="space-y-6">
         {bannerError && (
           <div
+            ref={bannerWrapRef}
             role="alert"
             className="flex items-start gap-2.5 rounded-mm-panel border border-mm-danger/30 bg-mm-danger-bg px-4 py-3 text-mm-danger"
           >
@@ -83,40 +111,45 @@ export const AssignmentFormModal: React.FC<AssignmentFormModalProps> = ({
             </h3>
           </div>
 
-          <FormField
-            label="Tiêu đề bài tập"
-            htmlFor="assignment-title"
-            required
-            error={titleError}
-            helper={`Độ dài yêu cầu: 5 - 150 ký tự (hiện tại ${title.trim().length}/150)`}
-          >
-            <input
-              id="assignment-title"
-              type="text"
-              maxLength={150}
-              value={title}
-              onChange={(e) => {
-                setTitle(e.target.value);
-                if (titleError) setTitleError(null);
-              }}
-              placeholder="Ví dụ: Bài tập giữa kỳ — Xây dựng dịch vụ quản lý thư viện"
-              className={mmInputClass(Boolean(titleError))}
-            />
-          </FormField>
+          <div ref={titleWrapRef}>
+            <FormField
+              label="Tiêu đề bài tập"
+              htmlFor="assignment-title"
+              required
+              error={titleError}
+              helper={`Độ dài yêu cầu: 5 - 150 ký tự (hiện tại ${title.trim().length}/150)`}
+            >
+              <input
+                id="assignment-title"
+                type="text"
+                maxLength={150}
+                value={title}
+                onChange={(e) => {
+                  setTitle(e.target.value);
+                  if (titleError) setTitleError(null);
+                }}
+                placeholder="Ví dụ: Bài tập giữa kỳ — Xây dựng dịch vụ quản lý thư viện"
+                className={mmInputClass(Boolean(titleError))}
+              />
+            </FormField>
+          </div>
 
-          <FormField
-            label="Nội dung đề bài & Hướng dẫn thực hiện"
-            required
-            error={instructionsError}
-          >
-            <RichTextEditor
-              value={instructions}
-              onChange={(html) => {
-                setInstructions(html);
-                if (instructionsError) setInstructionsError(null);
-              }}
-            />
-          </FormField>
+          <div ref={instructionsWrapRef}>
+            <FormField
+              label="Nội dung đề bài & Hướng dẫn thực hiện"
+              required
+              error={instructionsError}
+            >
+              <RichTextEditor
+                value={instructions}
+                editorClassName="min-h-[180px] max-h-[300px] overflow-y-auto scroll-contain"
+                onChange={(html) => {
+                  setInstructions(html);
+                  if (instructionsError) setInstructionsError(null);
+                }}
+              />
+            </FormField>
+          </div>
 
           <FormField
             label="Tệp đính kèm đề bài (tùy chọn)"

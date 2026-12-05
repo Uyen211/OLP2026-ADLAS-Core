@@ -11,7 +11,7 @@
 
 import React from "react";
 import { Link } from "react-router-dom";
-import { LockKeyhole, RefreshCw, ShieldCheck, Upload } from "lucide-react";
+import { LockKeyhole, RefreshCw, Settings2, ShieldCheck, Upload } from "lucide-react";
 import { FrostedPageHeader } from "../../../../../components/layouts";
 import { Badge, Button } from "../../../../../components/ui";
 import type { GradebookPageData } from "../../../../../types/gradebook";
@@ -22,6 +22,7 @@ interface GradebookToolbarProps {
   isLocked: boolean;
   busy: boolean;
   data: GradebookPageData | null;
+  onOpenConfig: () => void;
   onOpenImport: () => void;
   onRecalculate: () => void;
   onOpenLock: () => void;
@@ -34,17 +35,18 @@ export const GradebookToolbar: React.FC<GradebookToolbarProps> = ({
   isLocked,
   busy,
   data,
+  onOpenConfig,
   onOpenImport,
   onRecalculate,
   onOpenLock,
   onOpenUnlock,
 }) => (
   <FrostedPageHeader
-    title="Sổ điểm & Đánh giá"
+    title="Sổ điểm tổng hợp môn học"
     description={
       courseName
-        ? `Học phần: ${courseName} · Cấu hình trọng số 4 nhóm điểm, theo dõi tỷ lệ thành phần và quản lý điểm tổng kết.`
-        : "Cấu hình trọng số 4 nhóm điểm, theo dõi tỷ lệ thành phần và quản lý điểm tổng kết của từng sinh viên."
+        ? `Học phần: ${courseName} · Chấm điểm trực tiếp trên ma trận, đối soát minh chứng và khóa sổ cuối kỳ.`
+        : "Chấm điểm trực tiếp trên ma trận, đối soát minh chứng và khóa sổ cuối kỳ."
     }
     badge={
       <Badge
@@ -67,11 +69,10 @@ export const GradebookToolbar: React.FC<GradebookToolbarProps> = ({
           <Button
             variant="outline"
             size="sm"
-            title="Tải file mẫu và nhập điểm từ Excel hoặc CSV theo Mã sinh viên"
-            onClick={onOpenImport}
-            leftIcon={<Upload className="w-4 h-4" />}
+            onClick={onOpenConfig}
+            leftIcon={<Settings2 className="w-4 h-4" />}
           >
-            Nhập điểm (Excel/CSV)
+            Cấu hình trọng số
           </Button>
         )}
         <Button
@@ -85,6 +86,17 @@ export const GradebookToolbar: React.FC<GradebookToolbarProps> = ({
         >
           Tính lại
         </Button>
+        {!isLocked && (
+          <Button
+            variant="outline"
+            size="sm"
+            title="Tải file mẫu và nhập điểm từ Excel hoặc CSV theo Mã sinh viên"
+            onClick={onOpenImport}
+            leftIcon={<Upload className="w-4 h-4" />}
+          >
+            Nhập Excel…
+          </Button>
+        )}
         {isLocked ? (
           <Button
             variant="secondary"

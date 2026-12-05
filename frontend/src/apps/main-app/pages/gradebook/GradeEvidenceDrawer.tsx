@@ -9,7 +9,7 @@
 // @see       https://github.com/Uyen211/OLP2026-ADLAS-Core
 // This software is open-source under the MIT License for unrestricted educational reuse.
 
-import React from "react";
+import React, { useEffect } from "react";
 import { Link } from "react-router-dom";
 import {
   X,
@@ -37,6 +37,15 @@ export const GradeEvidenceDrawer: React.FC<GradeEvidenceDrawerProps> = ({
   breakdown,
   courseId,
 }) => {
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [isOpen, onClose]);
+
   if (!isOpen || !student || !breakdown) return null;
 
   const scoreText = (val: number | string | null | undefined) =>

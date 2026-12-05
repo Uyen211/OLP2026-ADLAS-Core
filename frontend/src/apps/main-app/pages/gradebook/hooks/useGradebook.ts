@@ -73,6 +73,7 @@ export function useGradebook(courseId: string) {
   const [unlockDialog, setUnlockDialog] = useState(false);
   const [unlockReference, setUnlockReference] = useState("");
   const [unlockReason, setUnlockReason] = useState("");
+  const [hurdleMinScore, setHurdleMinScore] = useState("4.0");
 
   const load = useCallback(async () => {
     if (!courseId) return;
@@ -91,6 +92,10 @@ export function useGradebook(courseId: string) {
         Object.fromEntries(next.categories.map((c) => [c.category_key, String(c.weight_percent)])) as Record<GradeCategoryKey, string>
       );
       setGroupWeights(Object.fromEntries(next.groups.map((g) => [g.id, String(g.weight_percent)])));
+      const finalGroup = next.groups.find((g) => g.category_scope === "final" && g.is_active);
+      if (finalGroup?.hurdle_min_score != null) {
+        setHurdleMinScore(String(finalGroup.hurdle_min_score));
+      }
       setGroupSettings(
         Object.fromEntries(
           next.groups.map((g) => [
@@ -260,11 +265,15 @@ export function useGradebook(courseId: string) {
     setBusy(true);
     setError("");
     try {
-      const groups = data.groups.map(({ id, version, group_name }) => ({
+      const parsedHurdle = Number(hurdleMinScore);
+      const groups = data.groups.map(({ id, version, group_name, category_scope }) => ({
         id,
         version,
         group_name,
         ...groupSettings[id],
+        ...(category_scope === "final" && Number.isFinite(parsedHurdle)
+          ? { is_hurdle: true, hurdle_min_score: Math.min(5, Math.max(1, parsedHurdle)) }
+          : {}),
         weight_percent: Number(groupWeights[id] ?? 0),
       }));
       const categories = data.categories.map((c) => ({ ...c, weight_percent: Number(categoryWeights[c.category_key] ?? 0) }));
@@ -332,7 +341,7 @@ export function useGradebook(courseId: string) {
     editStudent, setEditStudent, importModal, setImportModal, importPreview, setImportPreview,
     categoryWeights, setCategoryWeights, publication, lockDialog, setLockDialog,
     lockPhrase, setLockPhrase, unlockDialog, setUnlockDialog, unlockReference, setUnlockReference,
-    unlockReason, setUnlockReason, orderedCategories, students,
+    unlockReason, setUnlockReason, orderedCategories, students, hurdleMinScore, setHurdleMinScore,
     saveScore, saveManualCategory, reload: load, handleImportFile, handleConfirmImport,
     recalculate, saveWeights, showBreakdown, lockBook, requestEmergencyUnlock,
   };

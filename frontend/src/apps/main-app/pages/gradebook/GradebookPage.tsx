@@ -11,15 +11,16 @@
 
 import React, { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { FileSpreadsheet, History, LockKeyhole, ShieldCheck, Table2, TriangleAlert } from "lucide-react";
-import { Button, GlassSegmentedTabs } from "../../../../components/ui";
+import { History, LockKeyhole, ShieldCheck, Table2, TriangleAlert } from "lucide-react";
+import { GlassSegmentedTabs } from "../../../../components/ui";
 import { useAuthStore } from "../../../../stores/authStore";
 import { TeacherLayout } from "../../layouts/TeacherLayout";
 import { ExcelImportModal } from "./components/ExcelImportModal";
 import { GradebookToolbar } from "./components/GradebookToolbar";
 import { GradeMatrixTable } from "./components/GradeMatrixTable";
 import { LockGradebookModal } from "./components/LockGradebookModal";
-import { StructureWeightsCard } from "./components/StructureWeightsCard";
+import { StructureStatusBar } from "./components/StructureStatusBar";
+import { StructureWeightsModal } from "./components/StructureWeightsModal";
 import { GradeAuditLogTab } from "./GradeAuditLogTab";
 import { GradeEditMatrixModal } from "./GradeEditMatrixModal";
 import { GradeEvidenceDrawer } from "./GradeEvidenceDrawer";
@@ -30,17 +31,21 @@ export const GradebookPage: React.FC = () => {
   const navigate = useNavigate();
   const me = useAuthStore((state) => state.me);
   const [activeTab, setActiveTab] = useState<"gradebook" | "audit">("gradebook");
+  const [configOpen, setConfigOpen] = useState(false);
   const gb = useGradebook(courseId);
+  const hurdleNum = Number(gb.hurdleMinScore) || 4.0;
+  void navigate;
 
   return (
     <TeacherLayout>
-      <div className="space-y-6">
+      <div className="space-y-4">
         <GradebookToolbar
           courseName={gb.data?.course_name}
           isAdmin={me?.system_role === "ADMIN"}
           isLocked={Boolean(gb.publication?.is_locked)}
           busy={gb.busy}
           data={gb.data}
+          onOpenConfig={() => setConfigOpen(true)}
           onOpenImport={() => {
             gb.setImportPreview(null);
             gb.setImportModal(true);
@@ -85,35 +90,25 @@ export const GradebookPage: React.FC = () => {
             onChange={setActiveTab}
             ariaLabel="Phân mục Sổ điểm"
             items={[
-              { id: "gradebook", label: "Bảng điểm & Cấu hình", icon: <Table2 className="w-4 h-4" /> },
-              { id: "audit", label: "Lịch sử thay đổi điểm", icon: <History className="w-4 h-4" /> },
+              { id: "gradebook", label: "Ma trận điểm", icon: <Table2 className="w-4 h-4" /> },
+              { id: "audit", label: "Nhật ký kiểm toán", icon: <History className="w-4 h-4" /> },
             ]}
           />
-
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => navigate(`/courses/${courseId}/reports`)}
-            leftIcon={<FileSpreadsheet className="w-4 h-4 text-[#0284C7]" />}
-          >
-            Báo cáo &amp; Xuất Excel
-          </Button>
         </div>
 
         {activeTab === "audit" ? (
           <GradeAuditLogTab courseId={courseId} />
         ) : (
           <>
-            <StructureWeightsCard
-              data={gb.data}
+            <StructureStatusBar
               orderedCategories={gb.orderedCategories}
               categoryWeights={gb.categoryWeights}
-              onChangeWeight={(key, value) => gb.setCategoryWeights((cur) => ({ ...cur, [key]: value }))}
-              onSaveWeights={() => void gb.saveWeights()}
+              hurdleMinScore={hurdleNum}
               isLocked={Boolean(gb.publication?.is_locked)}
-              busy={gb.busy}
+              onOpenConfig={() => setConfigOpen(true)}
             />
             <GradeMatrixTable
+              courseId={courseId}
               data={gb.data}
               students={gb.students}
               orderedCategories={gb.orderedCategories}
@@ -121,11 +116,32 @@ export const GradebookPage: React.FC = () => {
               onQueryChange={gb.setQuery}
               busy={gb.busy}
               isLocked={Boolean(gb.publication?.is_locked)}
+              hurdleMinScore={hurdleNum}
               onShowBreakdown={(s) => void gb.showBreakdown(s)}
               onEditStudent={gb.setEditStudent}
+              onSaveScore={gb.saveScore}
+              onOpenImport={() => {
+                gb.setImportPreview(null);
+                gb.setImportModal(true);
+              }}
             />
           </>
         )}
+
+        <StructureWeightsModal
+          open={configOpen}
+          onClose={() => setConfigOpen(false)}
+          orderedCategories={gb.orderedCategories}
+          categoryWeights={gb.categoryWeights}
+          hurdleMinScore={gb.hurdleMinScore}
+          onChangeWeight={(key, value) => gb.setCategoryWeights((cur) => ({ ...cur, [key]: value }))}
+          onChangeHurdle={gb.setHurdleMinScore}
+          onSave={() => {
+            void gb.saveWeights().then(() => setConfigOpen(false));
+          }}
+          isLocked={Boolean(gb.publication?.is_locked)}
+          busy={gb.busy}
+        />
 
         <GradeEvidenceDrawer
           isOpen={Boolean(gb.detail)}
