@@ -126,7 +126,9 @@ export const HealthDashboard: React.FC = () => {
               Thăm dò dịch vụ lõi ({healthList.length})
             </h2>
             <span className="text-xs font-mono text-[#475569] tabular-nums">
-              {healthList.filter((p) => statusOf(p) === "HEALTHY").length} khỏe
+              {healthList.filter((p) => statusOf(p) === "HEALTHY").length} khỏe ·{" "}
+              {healthList.filter((p) => statusOf(p) === "DEGRADED" || statusOf(p) === "STALE").length} chậm ·{" "}
+              {healthList.filter((p) => statusOf(p) === "UNHEALTHY").length} lỗi
             </span>
           </div>
 

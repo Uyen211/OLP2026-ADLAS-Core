@@ -101,42 +101,42 @@ export const CreateUserModal: React.FC<CreateUserModalProps> = ({
 
         <div>
           <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-            User Code <span className="text-rose-500">*</span>
+            Mã định danh (MSSV / Mã GV) <span className="text-rose-500">*</span>
           </label>
           <input
             type="text"
             required
             value={userCode}
             onChange={(e) => setUserCode(e.target.value)}
-            placeholder="e.g., ADLAS-ADM-01 or SV2026001"
+            placeholder="Ví dụ: ADLAS-ADM-01 hoặc SV2026001"
             className="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
           />
         </div>
 
         <div>
           <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-            Full Name <span className="text-rose-500">*</span>
+            Họ và tên <span className="text-rose-500">*</span>
           </label>
           <input
             type="text"
             required
             value={fullName}
             onChange={(e) => setFullName(e.target.value)}
-            placeholder="e.g., Nguyen Van A"
+            placeholder="Ví dụ: Nguyễn Văn An"
             className="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
           />
         </div>
 
         <div>
           <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-            Institutional Email <span className="text-rose-500">*</span>
+            Email học vụ <span className="text-rose-500">*</span>
           </label>
           <input
             type="email"
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            placeholder="name@adlas.edu.vn"
+            placeholder="tenban@adlas.edu.vn"
             className="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
           />
         </div>
@@ -144,28 +144,28 @@ export const CreateUserModal: React.FC<CreateUserModalProps> = ({
         <div className="grid grid-cols-2 gap-4">
           <div>
             <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-              System Role
+              Vai trò hệ thống
             </label>
             <select
               value={systemRole}
               onChange={(e) => setSystemRole(e.target.value as SystemRole)}
               className="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
             >
-              <option value="USER">USER (Standard Member)</option>
-              <option value="ADMIN">ADMIN (Platform Operator)</option>
+              <option value="USER">Người dùng (Giảng viên / Sinh viên)</option>
+              <option value="ADMIN">Quản trị viên (Admin)</option>
             </select>
           </div>
 
           <div>
             <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-              Initial Password
+              Mật khẩu khởi tạo
             </label>
             <div className="relative">
               <input
                 type="password"
                 value={initialPassword}
                 onChange={(e) => setInitialPassword(e.target.value)}
-                placeholder="Leave blank to auto-generate"
+                placeholder="Để trống để hệ thống tự sinh"
                 className="w-full pl-9 pr-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
               />
               <Key className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
@@ -174,7 +174,7 @@ export const CreateUserModal: React.FC<CreateUserModalProps> = ({
         </div>
 
         <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 text-xs text-slate-500">
-          Note: If initial password is left blank, the system will auto-generate a secure 10-character password meeting Business Rule BR-02 (uppercase, lowercase, digits, and special characters).
+          Lưu ý: Nếu để trống mật khẩu khởi tạo, hệ thống sẽ tự động sinh mật khẩu bảo mật 10 ký tự (chữ hoa, chữ thường, chữ số và ký tự đặc biệt).
         </div>
 
         <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
@@ -183,7 +183,7 @@ export const CreateUserModal: React.FC<CreateUserModalProps> = ({
             onClick={handleClose}
             className="px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 rounded-pill transition-colors"
           >
-            Cancel
+            Hủy bỏ
           </button>
           <button
             type="submit"
@@ -191,7 +191,7 @@ export const CreateUserModal: React.FC<CreateUserModalProps> = ({
             className="inline-flex items-center gap-2 px-5 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50 rounded-pill shadow-brand transition-all"
           >
             <UserPlus className="w-4 h-4" />
-            {isSubmitting ? "Creating..." : "Create Identity"}
+            {isSubmitting ? "Đang tạo..." : "Tạo tài khoản"}
           </button>
         </div>
       </form>

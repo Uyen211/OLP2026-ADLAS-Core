@@ -1,4 +1,4 @@
-﻿// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -329,12 +329,14 @@ export const StorageConfiguration: React.FC = () => {
         maxVideoMb={maxVideoMb}
         maxSubmissionMb={maxSubmissionMb}
         maxCourseStorageGb={maxCourseStorageGb}
+        warningThresholdPct={warningThresholdPct}
         isSavingQuotas={isSavingQuotas}
         backups={backups}
         onChangeSlideMb={setMaxSlideMb}
         onChangeVideoMb={setMaxVideoMb}
         onChangeSubmissionMb={setMaxSubmissionMb}
         onChangeCourseStorageGb={setMaxCourseStorageGb}
+        onChangeWarningThresholdPct={setWarningThresholdPct}
         onSaveQuotas={handleSaveQuotas}
         onDownloadBackup={(id) => void handleDownloadBackup(id)}
       />

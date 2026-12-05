@@ -255,6 +255,11 @@ export const TaskQueueMonitor: React.FC = () => {
                     </span>
                     <span>Thử lại: <b className="text-[#0F172A]">{task.retry_count}</b></span>
                   </div>
+                  {task.oldest_pending_at && (
+                    <p className="text-[11px] font-mono text-[#64748B]">
+                      Chờ lâu nhất từ: {new Date(task.oldest_pending_at).toLocaleString("vi-VN")}
+                    </p>
+                  )}
                 </div>
               ))
             )}
