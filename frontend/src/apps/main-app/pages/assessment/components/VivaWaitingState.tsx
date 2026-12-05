@@ -61,7 +61,7 @@ export const VivaBriefingModal: React.FC<{
   onBack: () => void;
   onAccept: () => void;
 }> = ({ open, onBack, onAccept }) => (
-  <MmModal open={open} onClose={onBack} title="Quy chế phòng thi Vấn đáp Viva Sandbox" maxWidthClass="max-w-2xl">
+  <MmModal open={open} onClose={onBack} title="Quy chế phòng phỏng vấn Viva" maxWidthClass="max-w-2xl">
     <div className="space-y-4 text-xs font-mm-ui text-mm-dark">
       <div className="flex items-start gap-3 rounded-xl border border-[#dbeafe] bg-[#f8fbff] p-4 text-[#1e40af]">
         <ShieldCheck className="mt-0.5 h-5 w-5 flex-shrink-0 text-mm-blue-primary" />

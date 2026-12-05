@@ -44,7 +44,7 @@ export const ArtifactPreviewPane: React.FC<{
         </pre>
       ) : cannotPreview && activeArtifact ? (
         <div className="flex flex-col items-start gap-3 bg-slate-900 p-5 text-xs text-slate-300">
-          <p>Định dạng hoặc kích thước tệp ({activeArtifact.original_name || "artifact"}) không hỗ trợ xem trước trực tiếp.</p>
+          <p>Định dạng hoặc kích thước tệp ({activeArtifact.original_name || "tệp bài nộp"}) không hỗ trợ xem trước trực tiếp.</p>
           <MmButton variant="secondary" size="sm" onClick={() => onDownload(activeArtifact)}>
             <ArrowDownToLine className="h-3.5 w-3.5" />Tải tệp gốc về máy
           </MmButton>

@@ -61,7 +61,7 @@ export const SpeedGraderPage: React.FC = () => {
     <CourseWorkspaceLayout activeSegment="assignments" breadcrumbLabel="SpeedGrader">
       <div className="space-y-4">
         <FrostedPageHeader
-          title="SpeedGrader — Buồng chấm bài tập"
+          title="Buồng chấm bài tập (SpeedGrader)"
           description={sg.detail?.assignment_title ? `Bài tập: ${sg.detail.assignment_title}` : "Đối chiếu bài nộp, minh chứng Viva và chấm điểm Rubric"}
           badge={
             <Badge variant="primary" className="tabular-nums">
@@ -256,7 +256,7 @@ export const SpeedGraderPage: React.FC = () => {
               ) : (
                 <>
                   <div className="mb-3 flex items-center justify-between">
-                    <div><h2 className="font-mm-display text-sm font-bold text-slate-900">1 · Bài nộp</h2><p className="text-[11px] text-slate-500">Artifact snapshot và khai báo AI</p></div>
+                    <div><h2 className="font-mm-display text-sm font-bold text-slate-900">1 · Bài nộp</h2><p className="text-[11px] text-slate-500">Tệp bài nộp và khai báo AI</p></div>
                     <span className="rounded-full bg-slate-100 px-2 py-1 text-[10px] font-semibold text-slate-600">{sg.artifacts.length} tệp</span>
                   </div>
                   <div className="mb-4 grid grid-cols-2 gap-2 text-[11px]">

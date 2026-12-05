@@ -48,7 +48,7 @@ const PIPELINE_STEPS = [
     id: "line2",
     label: "Đánh giá Thực lực & Khảo thí An toàn",
     icon: ShieldCheck,
-    flow: ["Nộp bài / Thi", "Cam kết liêm chính", "Viva Sandbox", "Autosave 2 tầng"],
+    flow: ["Nộp bài / Thi", "Cam kết liêm chính", "Phòng vấn đáp Viva", "Tự động lưu 2 tầng"],
     body: (
       <>
         <p style={{ marginTop: 8 }}>
@@ -68,7 +68,7 @@ const PIPELINE_STEPS = [
     id: "line3",
     label: "Chấm điểm SpeedGrader & Sổ điểm Chính xác",
     icon: PenTool,
-    flow: ["SpeedGrader", "Gợi ý AI", "Giảng viên quyết định", "Khóa sổ"],
+    flow: ["Buồng chấm bài tập", "Gợi ý AI", "Giảng viên quyết định", "Khóa sổ"],
     body: (
       <p>
         Buồng lái <strong>SpeedGrader 2 cột</strong> xem trước bài nộp song song biên bản Viva và

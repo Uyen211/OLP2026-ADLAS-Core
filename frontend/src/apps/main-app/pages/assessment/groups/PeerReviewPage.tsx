@@ -101,13 +101,13 @@ export const PeerReviewPage: React.FC = () => {
       breadcrumbs={[
         { label: "Khóa học", to: "/courses" },
         { label: "Bài tập & Đồ án", to: courseId ? `/courses/${courseId}?tab=assignments` : "/courses" },
-        { label: "Đánh giá chéo (Peer Review)" },
+        { label: "Đánh giá chéo thành viên" },
       ]}
       isInstructorOverride={isInstructor}
     >
       <div className="space-y-6">
         <FrostedPageHeader
-          title="Đánh giá chéo năng lực & đóng góp (Peer Review)"
+          title="Đánh giá chéo năng lực & đóng góp thành viên"
           description="Đánh giá ẩn danh sự đóng góp của các thành viên trong nhóm nhằm xác định hệ số điều chỉnh điểm Fi công bằng và minh bạch."
         />
 

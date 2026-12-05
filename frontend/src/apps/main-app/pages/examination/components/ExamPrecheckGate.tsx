@@ -107,7 +107,7 @@ export const ExamPrecheckGate: React.FC<{ courseId: string; session: ExamSession
 
                 {quizInfo.has_passcode && !activeSession?.has_active_session && (
                   <FormField
-                    label="Mật khẩu phòng thi (Passcode)"
+                    label="Mật khẩu phòng thi (Mã PIN)"
                     htmlFor="exam-passcode"
                     required
                     helper="Nhập đúng mật khẩu do Giảng viên cung cấp tại phòng thi"

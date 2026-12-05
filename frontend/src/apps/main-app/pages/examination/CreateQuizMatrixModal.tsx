@@ -247,7 +247,7 @@ export const CreateQuizMatrixModal: React.FC<CreateQuizMatrixModalProps> = ({
   return (
     <SlideOverDrawer
       isOpen={open}
-      title="Tạo đề thi theo Ma trận bốc đề Snapshot"
+      title="Tạo đề thi theo Ma trận câu hỏi (Đề cố định)"
       subtitle="Hệ thống sẽ đóng băng bản chụp câu hỏi bất biến ngay khi tạo đề"
       width="xl"
       onClose={onClose}
