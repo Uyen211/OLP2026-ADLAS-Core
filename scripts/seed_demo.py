@@ -28,6 +28,7 @@ from pathlib import Path
 import shutil
 import sys
 import uuid
+import zipfile
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BACKEND_DIR = os.path.join(REPO_ROOT, "backend")
@@ -129,6 +130,16 @@ def copy_to_upload_submissions(src: Path, sub_id: uuid.UUID) -> tuple[str, int, 
 async def seed_p0(assets_dir: Path, anchor: datetime, dry_run: bool = False) -> dict:
     transformed = assets_dir / "transformed" / "it301"
     synthetic = assets_dir / "synthetic"
+    synthetic.mkdir(parents=True, exist_ok=True)
+    for repo_name, zip_name in [("it301-sorting", "it301-sorting-sv06.zip"), ("it401-team-project", "it401-team-project.zip")]:
+        zpath = synthetic / zip_name
+        rdir = assets_dir / "repositories" / repo_name
+        if not zpath.is_file() and rdir.is_dir():
+            with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED) as zf:
+                for f in rdir.rglob("*"):
+                    if f.is_file():
+                        zf.write(f, arcname=f"{repo_name}/{f.relative_to(rdir).as_posix()}")
+
     required_files = [
         transformed / "ods-ch11-sorting.pdf",
         transformed / "ch4-sorting-slides.pptx",
