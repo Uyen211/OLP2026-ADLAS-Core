@@ -9,9 +9,10 @@
 // @see       https://github.com/Uyen211/OLP2026-ADLAS-Core
 // This software is open-source under the MIT License for unrestricted educational reuse.
 
-import React, { useMemo } from "react";
+import React, { useEffect, useMemo } from "react";
 import { useParams } from "react-router-dom";
 import type { CourseDetail } from "../../../types/course";
+import { useCourseContextStore } from "../../../stores/courseContextStore";
 import { AppShell, type BreadcrumbItem } from "../../../components/layouts";
 import type { CourseNavSegment } from "./CourseSubNav";
 
@@ -42,6 +43,16 @@ export const CourseWorkspaceLayout: React.FC<CourseWorkspaceLayoutProps> = ({
   breadcrumbLabel,
 }) => {
   const { courseId } = useParams<{ courseId?: string }>();
+  const setActiveCourse = useCourseContextStore((s) => s.setActiveCourse);
+
+  useEffect(() => {
+    if (!courseId || !course) return;
+    setActiveCourse({
+      courseId,
+      role: course.my_role ?? null,
+      courseName: course.name ?? course.course_code ?? null,
+    });
+  }, [courseId, course, setActiveCourse]);
 
   const breadcrumbs: BreadcrumbItem[] = useMemo(() => {
     const list: BreadcrumbItem[] = [{ label: "Khóa học", to: "/courses" }];

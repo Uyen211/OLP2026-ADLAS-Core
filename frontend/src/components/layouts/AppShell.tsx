@@ -15,6 +15,8 @@ import {
   ArrowLeft,
   ChevronRight,
   Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
   X,
 } from "lucide-react";
 import { useAuthStore } from "../../stores/authStore";
@@ -23,7 +25,8 @@ import { useCourseContextStore } from "../../stores/courseContextStore";
 import { authService } from "../../services/authService";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { NotificationsButton } from "../../apps/main-app/layouts/NotificationsButton";
-import { buildAppShellNavItems, type NavItem } from "./appShellNav";
+import { CourseContextSwitcher } from "../../apps/main-app/layouts/CourseContextSwitcher";
+import { buildAppShellNavGroups, type NavGroup, type NavItem } from "./appShellNav";
 import { ProfileMenuButton } from "./ProfileMenuButton";
 
 export interface BreadcrumbItem {
@@ -54,7 +57,26 @@ export const AppShell: React.FC<AppShellProps> = ({
   const location = useLocation();
   const navigate = useNavigate();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem("adlas-sidebar-collapsed") === "1";
+    } catch {
+      return false;
+    }
+  });
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
+
+  const toggleSidebarCollapse = () => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem("adlas-sidebar-collapsed", next ? "1" : "0");
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
   const [loggingOut, setLoggingOut] = useState(false);
 
   const me = useAuthStore((s) => s.me);
@@ -87,8 +109,8 @@ export const AppShell: React.FC<AppShellProps> = ({
     ? "Giảng viên"
     : "Sinh viên";
 
-  const navItems: NavItem[] = useMemo(
-    () => buildAppShellNavItems(courseId, isCourseInstructor, isAdmin),
+  const navGroups: NavGroup[] = useMemo(
+    () => buildAppShellNavGroups(courseId, isCourseInstructor, isAdmin),
     [courseId, isCourseInstructor, isAdmin]
   );
 
@@ -139,70 +161,104 @@ export const AppShell: React.FC<AppShellProps> = ({
     }
   };
 
-  const sidebarContent = (
+  const renderSidebarContent = (collapsed: boolean) => (
     <div className="flex flex-col h-full glass-surface-2 lg:rounded-[22px] overflow-hidden">
-      <div className="h-[62px] px-5 flex items-center justify-between border-b border-[rgba(2,132,199,0.1)] bg-white/40">
-        <Link
-          to="/courses"
-          className="inline-flex items-center gap-2 text-[#0F172A] hover:opacity-90"
-          onClick={() => setMobileMenuOpen(false)}
+      <div
+        className={`h-[62px] flex items-center border-b border-[rgba(2,132,199,0.1)] bg-white/40 ${
+          collapsed ? "justify-center px-2" : "justify-between px-4"
+        }`}
+      >
+        {!collapsed && (
+          <Link
+            to="/courses"
+            className="inline-flex items-center gap-2 text-[#0F172A] hover:opacity-90"
+            onClick={() => setMobileMenuOpen(false)}
+          >
+            <AdlasLogo size={32} darkText={true} />
+          </Link>
+        )}
+        <button
+          type="button"
+          className="hidden lg:inline-flex p-1.5 rounded-[10px] text-[#475569] hover:text-[#0284C7] hover:bg-white/75 transition-colors"
+          onClick={toggleSidebarCollapse}
+          aria-label={collapsed ? "Mở rộng thanh điều hướng" : "Thu gọn thanh điều hướng"}
+          title={collapsed ? "Mở rộng thanh điều hướng" : "Thu gọn thanh điều hướng"}
         >
-          <AdlasLogo size={32} darkText={true} />
-        </Link>
+          {collapsed ? <PanelLeftOpen className="w-4 h-4" /> : <PanelLeftClose className="w-4 h-4" />}
+        </button>
         <button
           type="button"
           className="lg:hidden p-1.5 rounded-[10px] text-[#475569] hover:bg-white/70"
           onClick={() => setMobileMenuOpen(false)}
           aria-label="Đóng thanh điều hướng"
+          title="Đóng thanh điều hướng"
         >
           <X className="w-5 h-5" />
         </button>
       </div>
 
       {courseId && (
-        <div className="px-4 py-3 border-b border-[rgba(2,132,199,0.1)]">
+        <div className={`py-3 border-b border-[rgba(2,132,199,0.1)] ${collapsed ? "px-2 flex justify-center" : "px-4"}`}>
           <Link
             to="/courses"
+            title="Quay lại danh sách môn học"
             onClick={() => {
               clearActiveCourse();
               setMobileMenuOpen(false);
             }}
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0284C7] hover:text-[#0369A1]"
           >
-            <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Quay lại danh sách môn</span>
+            <ArrowLeft className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            {!collapsed && <span>Quay lại danh sách môn</span>}
           </Link>
         </div>
       )}
 
-      <nav className="flex-1 p-3 space-y-1.5 overflow-y-auto scroll-contain" aria-label="Điều hướng chính">
-        {navItems.map((item) => {
-          const active = isNavActive(item);
-          return (
-            <Link
-              key={item.to}
-              to={item.to}
-              aria-current={active ? "page" : undefined}
-              onClick={() => setMobileMenuOpen(false)}
-              className={`relative flex items-center gap-3 px-3.5 py-2.5 rounded-[13px] text-sm font-semibold transition-all duration-200 ${
-                active
-                  ? "bg-white/92 text-[#0284C7] border border-[#BAE6FD]/85 shadow-[0_6px_16px_-6px_rgba(2,132,199,0.22)]"
-                  : "text-[#334155] border border-transparent hover:bg-white/60 hover:text-[#0F172A]"
-              }`}
-            >
-              {active && (
-                <span
-                  className="absolute left-0 top-2.5 bottom-2.5 w-1 rounded-r-full bg-[#0284C7]"
-                  aria-hidden="true"
-                />
-              )}
-              <span className={active ? "text-[#0284C7]" : "text-[#64748B]"}>
-                {item.icon}
-              </span>
-              <span className="truncate">{item.label}</span>
-            </Link>
-          );
-        })}
+      <nav className="flex-1 p-2.5 overflow-y-auto scroll-contain" aria-label="Điều hướng chính">
+        {navGroups.map((group, groupIdx) => (
+          <div
+            key={group.id}
+            className={groupIdx > 0 ? "mt-3 pt-3 border-t border-[rgba(2,132,199,0.12)]" : ""}
+          >
+            {!collapsed && (
+              <p className="px-3 mb-1.5 text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+                {group.title}
+              </p>
+            )}
+            <div className="space-y-1">
+              {group.items.map((item) => {
+                const active = isNavActive(item);
+                return (
+                  <Link
+                    key={item.to}
+                    to={item.to}
+                    title={collapsed ? item.label : undefined}
+                    aria-current={active ? "page" : undefined}
+                    onClick={() => setMobileMenuOpen(false)}
+                    className={`relative flex items-center rounded-[13px] text-sm font-semibold transition-all duration-200 ${
+                      collapsed ? "justify-center px-2 py-2.5" : "gap-3 px-3.5 py-2.5"
+                    } ${
+                      active
+                        ? "bg-white/92 text-[#0284C7] border border-[#BAE6FD]/85 shadow-[0_6px_16px_-6px_rgba(2,132,199,0.22)]"
+                        : "text-[#334155] border border-transparent hover:bg-white/60 hover:text-[#0F172A]"
+                    }`}
+                  >
+                    {active && (
+                      <span
+                        className="absolute left-0 top-2.5 bottom-2.5 w-1 rounded-r-full bg-[#0284C7]"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span className={active ? "text-[#0284C7]" : "text-[#64748B]"}>
+                      {item.icon}
+                    </span>
+                    {!collapsed && <span className="truncate">{item.label}</span>}
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        ))}
       </nav>
     </div>
   );
@@ -219,8 +275,12 @@ export const AppShell: React.FC<AppShellProps> = ({
 
       {/* Desktop Floating Rounded Glass Sidebar */}
       {!hideSidebar && (
-        <aside className="relative z-20 hidden lg:block w-[276px] shrink-0 p-3 sticky top-0 h-screen">
-          {sidebarContent}
+        <aside
+          className={`relative z-20 hidden lg:block shrink-0 p-3 sticky top-0 h-screen transition-[width] duration-200 ${
+            sidebarCollapsed ? "w-[84px]" : "w-[276px]"
+          }`}
+        >
+          {renderSidebarContent(sidebarCollapsed)}
         </aside>
       )}
 
@@ -232,7 +292,7 @@ export const AppShell: React.FC<AppShellProps> = ({
             if (e.target === e.currentTarget) setMobileMenuOpen(false);
           }}
         >
-          <aside className="w-[272px] h-full shadow-2xl">{sidebarContent}</aside>
+          <aside className="w-[272px] h-full shadow-2xl">{renderSidebarContent(false)}</aside>
         </div>
       )}
 
@@ -292,6 +352,11 @@ export const AppShell: React.FC<AppShellProps> = ({
             </div>
 
             <div className="flex items-center gap-2.5 shrink-0">
+              {me && courseId && (
+                <div className="hidden md:block">
+                  <CourseContextSwitcher />
+                </div>
+              )}
               {me && <NotificationsButton />}
               {me && (
                 <ProfileMenuButton

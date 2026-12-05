@@ -33,127 +33,189 @@ export interface NavItem {
   matchPrefixes?: string[];
 }
 
-export function buildAppShellNavItems(
+export interface NavGroup {
+  id: string;
+  title: string;
+  items: NavItem[];
+}
+
+export function buildAppShellNavGroups(
   courseId: string | undefined,
   isCourseInstructor: boolean,
   isAdmin: boolean
-): NavItem[] {
+): NavGroup[] {
   if (!courseId) {
-    const items: NavItem[] = [
+    const groups: NavGroup[] = [
       {
-        label: "Khóa học của tôi",
-        to: "/courses",
-        icon: <LayoutDashboard className="w-4 h-4" />,
-      },
-      {
-        label: "Hồ sơ & Định danh",
-        to: "/profile",
-        icon: <UserCircle className="w-4 h-4" />,
+        id: "main",
+        title: "Không gian cá nhân",
+        items: [
+          {
+            label: "Khóa học của tôi",
+            to: "/courses",
+            icon: <LayoutDashboard className="w-4 h-4" />,
+          },
+          {
+            label: "Hồ sơ & Định danh",
+            to: "/profile",
+            icon: <UserCircle className="w-4 h-4" />,
+          },
+        ],
       },
     ];
     if (isAdmin) {
-      items.push({
-        label: "Cổng Quản trị Kỹ thuật",
-        to: "/admin/identity",
-        icon: <Shield className="w-4 h-4" />,
+      groups.push({
+        id: "admin",
+        title: "Quản trị hệ thống",
+        items: [
+          {
+            label: "Cổng Quản trị Kỹ thuật",
+            to: "/admin/identity",
+            icon: <Shield className="w-4 h-4" />,
+          },
+        ],
       });
     }
-    return items;
+    return groups;
   }
 
   const base = `/courses/${courseId}`;
   if (isCourseInstructor) {
     return [
       {
-        label: "Tổng quan & Đề cương",
-        to: base,
-        icon: <BookOpen className="w-4 h-4" />,
+        id: "classroom",
+        title: "Không gian lớp học",
+        items: [
+          {
+            label: "Tổng quan & Đề cương",
+            to: base,
+            icon: <BookOpen className="w-4 h-4" />,
+          },
+          {
+            label: "Bảng tin & Thông báo",
+            to: `${base}?tab=announcements`,
+            icon: <Megaphone className="w-4 h-4" />,
+          },
+          {
+            label: "Thành viên & Nhóm",
+            to: `${base}/roster`,
+            icon: <Users className="w-4 h-4" />,
+          },
+          {
+            label: "Điểm danh QR/PIN",
+            to: `${base}/attendance`,
+            icon: <QrCode className="w-4 h-4" />,
+          },
+        ],
       },
       {
-        label: "Bảng tin & Thông báo",
-        to: `${base}?tab=announcements`,
-        icon: <Megaphone className="w-4 h-4" />,
+        id: "teaching",
+        title: "Giảng dạy & Đánh giá",
+        items: [
+          {
+            label: "Học liệu & Bài giảng",
+            to: `${base}/materials`,
+            icon: <Layers className="w-4 h-4" />,
+            matchPrefixes: [`${base}/materials`],
+          },
+          {
+            label: "Bài tập",
+            to: `${base}/assignments`,
+            icon: <FolderKanban className="w-4 h-4" />,
+            matchPrefixes: [`${base}/assignments`, "/assignments"],
+          },
+          {
+            label: "Ngân hàng đề & Khảo thí",
+            to: `${base}/exams`,
+            icon: <ClipboardCheck className="w-4 h-4" />,
+            matchPrefixes: [`${base}/exams`, `${base}/question-bank`],
+          },
+        ],
       },
       {
-        label: "Học liệu & Bài giảng",
-        to: `${base}/materials`,
-        icon: <Layers className="w-4 h-4" />,
-        matchPrefixes: [`${base}/materials`],
-      },
-      {
-        label: "Thành viên & Nhóm",
-        to: `${base}/roster`,
-        icon: <Users className="w-4 h-4" />,
-      },
-      {
-        label: "Điểm danh QR/PIN",
-        to: `${base}/attendance`,
-        icon: <QrCode className="w-4 h-4" />,
-      },
-      {
-        label: "Bài tập",
-        to: `${base}/assignments`,
-        icon: <FolderKanban className="w-4 h-4" />,
-        matchPrefixes: [`${base}/assignments`, "/assignments"],
-      },
-      {
-        label: "Ngân hàng đề & Khảo thí",
-        to: `${base}/exams`,
-        icon: <ClipboardCheck className="w-4 h-4" />,
-        matchPrefixes: [`${base}/exams`, `${base}/question-bank`],
-      },
-      {
-        label: "Sổ điểm & Báo cáo",
-        to: `${base}/gradebook`,
-        icon: <Award className="w-4 h-4" />,
-      },
-      {
-        label: "Chẩn đoán Sư phạm",
-        to: `${base}/heatmap`,
-        icon: <Activity className="w-4 h-4" />,
+        id: "analytics",
+        title: "Tổng hợp & Phân tích",
+        items: [
+          {
+            label: "Sổ điểm & Báo cáo",
+            to: `${base}/gradebook`,
+            icon: <Award className="w-4 h-4" />,
+          },
+          {
+            label: "Chẩn đoán Sư phạm",
+            to: `${base}/heatmap`,
+            icon: <Activity className="w-4 h-4" />,
+          },
+        ],
       },
     ];
   }
 
   return [
     {
-      label: "Tổng quan & Đề cương",
-      to: base,
-      icon: <BookOpen className="w-4 h-4" />,
+      id: "classroom",
+      title: "Lớp học & Chuyên cần",
+      items: [
+        {
+          label: "Tổng quan & Đề cương",
+          to: base,
+          icon: <BookOpen className="w-4 h-4" />,
+        },
+        {
+          label: "Bảng tin & Thông báo",
+          to: `${base}?tab=announcements`,
+          icon: <Megaphone className="w-4 h-4" />,
+        },
+        {
+          label: "Điểm danh của tôi",
+          to: `${base}/attendance`,
+          icon: <QrCode className="w-4 h-4" />,
+        },
+      ],
     },
     {
-      label: "Bảng tin & Thông báo",
-      to: `${base}?tab=announcements`,
-      icon: <Megaphone className="w-4 h-4" />,
+      id: "learning",
+      title: "Học tập & Đánh giá",
+      items: [
+        {
+          label: "Học liệu & Bài giảng",
+          to: `${base}/materials`,
+          icon: <Layers className="w-4 h-4" />,
+          matchPrefixes: [`${base}/materials`],
+        },
+        {
+          label: "Bài tập",
+          to: `${base}/assignments`,
+          icon: <FolderKanban className="w-4 h-4" />,
+          matchPrefixes: [`${base}/assignments`, "/assignments"],
+        },
+        {
+          label: "Kiểm tra trực tuyến",
+          to: `${base}/exams`,
+          icon: <ClipboardCheck className="w-4 h-4" />,
+          matchPrefixes: [`${base}/exams`],
+        },
+      ],
     },
     {
-      label: "Học liệu & Bài giảng",
-      to: `${base}/materials`,
-      icon: <Layers className="w-4 h-4" />,
-      matchPrefixes: [`${base}/materials`],
-    },
-    {
-      label: "Điểm danh của tôi",
-      to: `${base}/attendance`,
-      icon: <QrCode className="w-4 h-4" />,
-    },
-    {
-      label: "Bài tập",
-      to: `${base}/assignments`,
-      icon: <FolderKanban className="w-4 h-4" />,
-      matchPrefixes: [`${base}/assignments`, "/assignments"],
-    },
-    {
-      label: "Kiểm tra trực tuyến",
-      to: `${base}/exams`,
-      icon: <ClipboardCheck className="w-4 h-4" />,
-      matchPrefixes: [`${base}/exams`],
-    },
-    {
-      label: "Bảng điểm của tôi",
-      to: `${base}/my-grades`,
-      icon: <BarChart3 className="w-4 h-4" />,
-      matchPrefixes: [`${base}/my-grades`, `${base}/grades`],
+      id: "results",
+      title: "Kết quả cá nhân",
+      items: [
+        {
+          label: "Bảng điểm của tôi",
+          to: `${base}/my-grades`,
+          icon: <BarChart3 className="w-4 h-4" />,
+          matchPrefixes: [`${base}/my-grades`, `${base}/grades`],
+        },
+      ],
     },
   ];
+}
+
+export function buildAppShellNavItems(
+  courseId: string | undefined,
+  isCourseInstructor: boolean,
+  isAdmin: boolean
+): NavItem[] {
+  return buildAppShellNavGroups(courseId, isCourseInstructor, isAdmin).flatMap((g) => g.items);
 }
