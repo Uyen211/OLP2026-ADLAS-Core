@@ -386,7 +386,7 @@ export const AppShell: React.FC<AppShellProps> = ({
         onClose={() => !loggingOut && setLogoutConfirmOpen(false)}
         onConfirm={handleLogout}
         title="Xác nhận đăng xuất"
-        description="Bạn có chắc chắn muốn đăng xuất khỏi phiên làm việc hiện tại trên ADLAS không?"
+        description="Bạn có chắc chắn muốn đăng xuất khỏi phiên làm việc hiện tại trên A!HOC không?"
         confirmLabel="Đăng xuất"
         cancelLabel="Ở lại"
         variant="danger"

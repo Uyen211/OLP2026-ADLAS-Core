@@ -11,7 +11,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { AlertCircle, Eye, EyeOff, Lock, LogIn } from "lucide-react";
+import { AlertCircle, Eye, EyeOff, Lock, Mail } from "lucide-react";
 import { authService } from "../../../../../services/authService";
 import { ApiError } from "../../../../../services/httpClient";
 import { useAuthStore } from "../../../../../stores/authStore";
@@ -161,38 +161,40 @@ export const AuthLoginForm: React.FC<AuthLoginFormProps> = ({
         </div>
       )}
 
-      <form onSubmit={handleSubmit} noValidate className="space-y-5">
+      <form onSubmit={handleSubmit} noValidate className="space-y-[14px]">
         <div>
-          <label htmlFor="spa-login-id" className="mb-1.5 block text-sm font-semibold text-[#08306b]">
-            Email hoặc MSSV / Mã giảng viên
-          </label>
-          <input
-            ref={identifierRef}
-            id="spa-login-id"
-            type="text"
-            autoComplete="username"
-            disabled={isLocked || loading}
-            value={sharedEmail}
-            onChange={(e) => {
-              onSharedEmailChange(e.target.value);
-              if (fieldErrors.identifier) setFieldErrors((p) => ({ ...p, identifier: undefined }));
-            }}
-            placeholder="vd: gv001@adlas.edu.vn hoặc SV2026001"
-            className={`h-12 w-full rounded-[11px] border-[1.5px] bg-white/95 px-4 text-[15px] text-[#0c1733] outline-none transition focus:border-[#0a52c4] focus:ring-2 focus:ring-[#38bdf8]/30 ${
-              fieldErrors.identifier ? "border-red-500 bg-red-50" : "border-sky-200"
-            }`}
-          />
-          {fieldErrors.identifier && <p className="mt-1.5 text-xs font-medium text-red-700">{fieldErrors.identifier}</p>}
+          <div className="relative flex items-center">
+            <Mail className="pointer-events-none absolute left-3.5 h-4 w-4 text-[#6B7280]" aria-hidden="true" />
+            <input
+              ref={identifierRef}
+              id="spa-login-id"
+              aria-label="Email hoặc mã sinh viên / mã giảng viên"
+              type="text"
+              autoComplete="username"
+              disabled={isLocked || loading}
+              value={sharedEmail}
+              onChange={(e) => {
+                onSharedEmailChange(e.target.value);
+                if (fieldErrors.identifier) setFieldErrors((p) => ({ ...p, identifier: undefined }));
+              }}
+              placeholder="Email hoặc mã số (vd: sv2026@ahoc.edu.vn)"
+              className={`h-[44px] w-full rounded-[12px] pl-10 pr-4 text-[14px] text-[#111827] placeholder:text-[#9CA3AF] outline-none transition border ${
+                fieldErrors.identifier
+                  ? "border-red-400 bg-red-50"
+                  : "border-transparent bg-[#F3F4F6] focus:bg-white focus:border-[#7DD3FC] focus:ring-2 focus:ring-[#38BDF8]/20"
+              }`}
+            />
+          </div>
+          {fieldErrors.identifier && <p className="mt-1 text-xs font-medium text-red-700">{fieldErrors.identifier}</p>}
         </div>
 
         <div>
-          <label htmlFor="spa-login-pw" className="mb-1.5 block text-sm font-semibold text-[#08306b]">
-            Mật khẩu
-          </label>
           <div className="relative flex items-center">
+            <Lock className="pointer-events-none absolute left-3.5 h-4 w-4 text-[#6B7280]" aria-hidden="true" />
             <input
               ref={passwordRef}
               id="spa-login-pw"
+              aria-label="Mật khẩu"
               type={showPassword ? "text" : "password"}
               autoComplete="current-password"
               disabled={isLocked || loading}
@@ -201,45 +203,46 @@ export const AuthLoginForm: React.FC<AuthLoginFormProps> = ({
                 setPassword(e.target.value);
                 if (fieldErrors.password) setFieldErrors((p) => ({ ...p, password: undefined }));
               }}
-              placeholder="Nhập mật khẩu của bạn"
-              className={`h-12 w-full rounded-[11px] border-[1.5px] bg-white/95 pl-4 pr-11 text-[15px] text-[#0c1733] outline-none transition focus:border-[#0a52c4] focus:ring-2 focus:ring-[#38bdf8]/30 ${
-                fieldErrors.password ? "border-red-500 bg-red-50" : "border-sky-200"
+              placeholder="Mật khẩu"
+              className={`h-[44px] w-full rounded-[12px] pl-10 pr-10 text-[14px] text-[#111827] placeholder:text-[#9CA3AF] outline-none transition border ${
+                fieldErrors.password
+                  ? "border-red-400 bg-red-50"
+                  : "border-transparent bg-[#F3F4F6] focus:bg-white focus:border-[#7DD3FC] focus:ring-2 focus:ring-[#38BDF8]/20"
               }`}
             />
             <button
               type="button"
               onClick={() => setShowPassword((p) => !p)}
               aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
-              className="absolute right-2.5 grid h-8 w-8 place-items-center rounded-lg text-slate-500 hover:bg-sky-50 hover:text-[#08306b]"
+              className="absolute right-2.5 grid h-8 w-8 place-items-center rounded-lg text-[#6B7280] hover:text-[#111827]"
             >
               {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
             </button>
           </div>
-          {fieldErrors.password && <p className="mt-1.5 text-xs font-medium text-red-700">{fieldErrors.password}</p>}
-        </div>
+          {fieldErrors.password && <p className="mt-1 text-xs font-medium text-red-700">{fieldErrors.password}</p>}
 
-        <div className="flex items-center justify-between pt-0.5 text-sm text-slate-700">
-          <label className="inline-flex cursor-pointer items-center gap-2.5">
-            <input
-              type="checkbox"
-              checked={rememberMe}
-              onChange={(e) => setRememberMe(e.target.checked)}
-              className="h-4 w-4 rounded accent-[#0a52c4]"
-            />
-            <span>Ghi nhớ đăng nhập 7 ngày</span>
-          </label>
-          <button type="button" onClick={onGoForgot} className="font-semibold text-[#0a52c4] hover:underline">
-            Quên mật khẩu?
-          </button>
+          <div className="mt-2 flex items-center justify-between text-[12.5px] text-[#4B5563]">
+            <label className="inline-flex cursor-pointer items-center gap-2">
+              <input
+                type="checkbox"
+                checked={rememberMe}
+                onChange={(e) => setRememberMe(e.target.checked)}
+                className="h-3.5 w-3.5 rounded accent-[#111318]"
+              />
+              <span>Ghi nhớ 7 ngày</span>
+            </label>
+            <button type="button" onClick={onGoForgot} className="font-medium text-[#4B5563] hover:text-[#111827] hover:underline">
+              Quên mật khẩu?
+            </button>
+          </div>
         </div>
 
         <button
           type="submit"
           disabled={isLocked || loading}
-          className="flex h-12 w-full items-center justify-center gap-2 rounded-[11px] bg-gradient-to-r from-[#0a52c4] to-[#1372dc] text-[15px] font-semibold text-white shadow-[0_8px_20px_rgba(10,82,196,0.32)] transition hover:-translate-y-0.5 disabled:opacity-60"
+          className="flex h-[44px] w-full items-center justify-center rounded-[12px] bg-gradient-to-b from-[#2B303A] to-[#111318] text-[14px] font-medium text-white shadow-sm transition hover:opacity-95 disabled:opacity-60"
         >
-          <LogIn className="h-4 w-4" />
-          <span>{loading ? "Đang xác thực..." : "Đăng nhập vào giảng đường"}</span>
+          {loading ? "Đang xác thực..." : "Đăng nhập"}
         </button>
       </form>
     </div>

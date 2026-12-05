@@ -523,7 +523,7 @@ export function resolveHelpTopic(pathname: string, search = ""): HelpTopic {
 
   if (pathname.startsWith("/admin")) {
     return {
-      title: "Trợ giúp — Cổng Quản trị Hạ tầng ADLAS",
+      title: "Trợ giúp — Cổng Quản trị Hạ tầng A!HOC",
       summary: "Quản lý người dùng, phiên đăng nhập, giới hạn lưu lượng Gateway, sao lưu lưu trữ và giám sát hàng đợi/sức khỏe hệ thống.",
       steps: [
         {
@@ -612,7 +612,7 @@ export function resolveHelpTopic(pathname: string, search = ""): HelpTopic {
   }
 
   return {
-    title: "Trợ giúp — Danh sách Môn học ADLAS",
+    title: "Trợ giúp — Danh sách Môn học A!HOC",
     summary: "Cổng điều phối các môn học bạn đang giảng dạy hoặc theo học, kèm bảng việc cần làm sắp đến hạn.",
     steps: [
       {

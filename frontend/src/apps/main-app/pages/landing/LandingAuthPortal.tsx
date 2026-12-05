@@ -10,7 +10,8 @@
 // This software is open-source under the MIT License for unrestricted educational reuse.
 
 import React, { useState } from "react";
-import { X } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
+import { AdlasMarkIcon } from "../../../../components/ui/AdlasLogo";
 import { AuthForgotResetView } from "./auth/AuthForgotResetView";
 import { AuthLoginForm, resolveLandingPath } from "./auth/AuthLoginForm";
 import { AuthRegisterForm } from "./auth/AuthRegisterForm";
@@ -29,20 +30,20 @@ interface LandingAuthPortalProps {
 
 const HEADINGS: Record<AuthPortalMode, { title: string; subtitle: string }> = {
   login: {
-    title: "Chào mừng trở lại ADLAS",
-    subtitle: "Đăng nhập bằng email trường hoặc MSSV / Mã giảng viên để tiếp tục.",
+    title: "Đăng nhập A!HOC",
+    subtitle: "Chào mừng trở lại giảng đường số. Nhập tài khoản để tiếp tục học tập và thi cử.",
   },
   register: {
-    title: "Tạo tài khoản học thuật",
-    subtitle: "Đăng ký tài khoản để tham gia học tập và khảo thí trên ADLAS.",
+    title: "Tạo tài khoản A!HOC",
+    subtitle: "Đăng ký tài khoản mới để tham gia lớp học, làm bài tập và kiểm tra trực tuyến.",
   },
   forgot: {
     title: "Khôi phục mật khẩu",
-    subtitle: "Nhập email đã đăng ký để nhận mã/liên kết đặt lại mật khẩu.",
+    subtitle: "Nhập địa chỉ email đã đăng ký để nhận liên kết đặt lại mật khẩu.",
   },
   reset: {
     title: "Đặt lại mật khẩu mới",
-    subtitle: "Tạo mật khẩu mới có ít nhất 8 ký tự gồm chữ hoa, thường và số.",
+    subtitle: "Tạo mật khẩu mới có ít nhất 8 ký tự gồm chữ hoa, chữ thường và chữ số.",
   },
 };
 
@@ -57,85 +58,94 @@ export const LandingAuthPortal: React.FC<LandingAuthPortalProps> = ({
   const [sharedEmail, setSharedEmail] = useState("");
   const [loginStatusMsg, setLoginStatusMsg] = useState<string | null>(null);
   const { title, subtitle } = HEADINGS[mode];
-  const isRegister = mode === "register";
 
   return (
-    <section className="auth-portal" aria-label="Cổng xác thực tài khoản ADLAS" aria-hidden={!open}>
-      <div className="book-page-card">
-        <div className="mb-6 flex items-center justify-between gap-3">
-          <div className="spring-tabs" role="tablist" aria-label="Chế độ xác thực">
-            <span className={`spring-slider ${isRegister ? "is-right" : ""}`} aria-hidden="true" />
+    <section
+      aria-label="Cổng xác thực tài khoản A!HOC"
+      aria-hidden={!open}
+      className="relative z-10 w-full max-w-[400px] rounded-[28px] border border-white/80 p-8 shadow-[0_20px_50px_rgba(15,23,42,0.08)]"
+      style={{
+        background: "linear-gradient(180deg, #D8F1FC 0%, #FFFFFF 40%, #FFFFFF 100%)",
+      }}
+    >
+      <div className="mx-auto flex h-[52px] w-[52px] items-center justify-center rounded-[16px] border border-white bg-white/90 shadow-sm">
+        <AdlasMarkIcon size={28} />
+      </div>
+
+      <h1 className="mt-4 text-center text-[22px] font-bold leading-snug tracking-tight text-[#111827]">
+        {title}
+      </h1>
+      <p className="mx-auto mt-1.5 mb-6 max-w-[300px] text-center text-[13px] leading-relaxed text-[#6B7280] line-clamp-2">
+        {subtitle}
+      </p>
+
+      <div key={mode}>
+        {mode === "login" && (
+          <AuthLoginForm
+            sharedEmail={sharedEmail}
+            onSharedEmailChange={setSharedEmail}
+            statusMessage={loginStatusMsg}
+            redirectTarget={redirectTarget}
+            autoFocus={open}
+            onGoForgot={() => onModeChange("forgot")}
+          />
+        )}
+
+        {mode === "register" && (
+          <AuthRegisterForm
+            sharedEmail={sharedEmail}
+            onSharedEmailChange={setSharedEmail}
+            onSuccessToLogin={(email, msg) => {
+              setSharedEmail(email);
+              setLoginStatusMsg(msg);
+              onModeChange("login");
+            }}
+          />
+        )}
+
+        {(mode === "forgot" || mode === "reset") && (
+          <AuthForgotResetView
+            mode={mode}
+            sharedEmail={sharedEmail}
+            onSharedEmailChange={setSharedEmail}
+            initialToken={resetToken}
+            onBackToLogin={(msg) => {
+              if (msg) setLoginStatusMsg(msg);
+              onModeChange("login");
+            }}
+            onSwitchToReset={() => onModeChange("reset")}
+          />
+        )}
+      </div>
+
+      <div className="my-5 flex items-center gap-3">
+        <span className="h-px flex-1 border-t border-dotted border-slate-300" />
+        <span className="text-[11px] font-medium text-[#9CA3AF]">hoặc</span>
+        <span className="h-px flex-1 border-t border-dotted border-slate-300" />
+      </div>
+
+      <div className="flex flex-col items-center gap-2.5 text-center text-[13px]">
+        {(mode === "login" || mode === "register") && (
+          <p className="text-[#6B7280]">
+            {mode === "login" ? "Chưa có tài khoản?" : "Đã có tài khoản?"}{" "}
             <button
               type="button"
-              role="tab"
-              aria-selected={mode === "login"}
-              onClick={() => onModeChange("login")}
-              className={`spring-tab-btn ${!isRegister ? "active" : ""}`}
+              onClick={() => onModeChange(mode === "login" ? "register" : "login")}
+              className="font-semibold text-[#111827] hover:underline"
             >
-              Đăng nhập
+              {mode === "login" ? "Đăng ký ngay" : "Đăng nhập"}
             </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={isRegister}
-              onClick={() => onModeChange("register")}
-              className={`spring-tab-btn ${isRegister ? "active" : ""}`}
-            >
-              Đăng ký
-            </button>
-          </div>
+          </p>
+        )}
 
-          <button
-            type="button"
-            onClick={onClose}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 bg-white/85 px-3 py-2 text-sm font-semibold text-[#0c1733] transition hover:bg-[#0c1733] hover:text-[#fffdf7]"
-          >
-            <X className="h-4 w-4" />
-            <span>Đóng</span>
-          </button>
-        </div>
-
-        <div key={mode} className="auth-inline-view">
-          <h2 className="text-[26px] font-bold leading-tight tracking-tight text-[#0c1733]">{title}</h2>
-          <p className="mt-1.5 mb-6 text-sm text-slate-600">{subtitle}</p>
-
-          {mode === "login" && (
-            <AuthLoginForm
-              sharedEmail={sharedEmail}
-              onSharedEmailChange={setSharedEmail}
-              statusMessage={loginStatusMsg}
-              redirectTarget={redirectTarget}
-              autoFocus={open}
-              onGoForgot={() => onModeChange("forgot")}
-            />
-          )}
-
-          {mode === "register" && (
-            <AuthRegisterForm
-              sharedEmail={sharedEmail}
-              onSharedEmailChange={setSharedEmail}
-              onSuccessToLogin={(email, msg) => {
-                setSharedEmail(email);
-                setLoginStatusMsg(msg);
-                onModeChange("login");
-              }}
-            />
-          )}
-
-          {(mode === "forgot" || mode === "reset") && (
-            <AuthForgotResetView
-              mode={mode}
-              sharedEmail={sharedEmail}
-              onSharedEmailChange={setSharedEmail}
-              initialToken={resetToken}
-              onBackToLogin={(msg) => {
-                if (msg) setLoginStatusMsg(msg);
-                onModeChange("login");
-              }}
-              onSwitchToReset={() => onModeChange("reset")}
-            />
-          )}
-        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-[#4B5563] hover:text-[#111827]"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" />
+          <span>Quay lại trang giới thiệu A!HOC</span>
+        </button>
       </div>
     </section>
   );

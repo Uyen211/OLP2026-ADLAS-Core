@@ -20,11 +20,11 @@ interface LandingStageRolesAndMoreProps {
 
 const FAQ_ITEMS = [
   {
-    q: "ADLAS có thay thế giảng viên trong việc chấm điểm không?",
+    q: "A!HOC có thay thế giảng viên trong việc chấm điểm không?",
     a: (
       <>
         Không. AI chỉ đóng vai trò trợ lý trích xuất bằng chứng và đề xuất điểm tham khảo theo
-        Rubric/LO; giảng viên luôn giữ quyền quyết định, chỉnh sửa và phê duyệt cuối cùng.
+        thang tiêu chí của giảng viên; giảng viên luôn giữ quyền quyết định và phê duyệt cuối cùng.
       </>
     ),
   },
@@ -32,8 +32,8 @@ const FAQ_ITEMS = [
     q: "Khi mất kết nối Internet lúc đang thi trực tuyến thì sao?",
     a: (
       <>
-        Bài làm của sinh viên được lưu liên tục tại trình duyệt (<code>localStorage</code>) và
-        đồng bộ lên máy chủ theo số thứ tự (<code>seq_num</code>) ngay khi có mạng trở lại.
+        Bài làm của sinh viên được lưu liên tục ngay trên trình duyệt và tự động đồng bộ lên máy
+        chủ ngay khi kết nối mạng ổn định trở lại.
       </>
     ),
   },
@@ -41,9 +41,8 @@ const FAQ_ITEMS = [
     q: "Hệ thống có chặn hoàn toàn sinh viên dùng AI khi làm bài tập không?",
     a: (
       <>
-        ADLAS áp dụng cơ chế phân mức sử dụng AI (<code>GREEN</code> / <code>YELLOW</code> /{" "}
-        <code>RED</code>), yêu cầu cam kết liêm chính, khai báo <code>%</code> tự làm và kiểm
-        chứng lại sự thấu hiểu qua phiên vấn đáp Viva Sandbox.
+        A!HOC khuyến khích sử dụng AI minh bạch: sinh viên ký cam kết liêm chính, khai báo mức độ
+        tự làm và kiểm chứng lại sự thấu hiểu qua phiên vấn đáp ngắn sau khi nộp bài.
       </>
     ),
   },
@@ -85,7 +84,7 @@ export const LandingStageRolesAndMore: React.FC<LandingStageRolesAndMoreProps> =
                   <article className="tile">
                     <div className="tile-icon"><Users className="h-6 w-6" /></div>
                     <h4>Quản trị lớp học gọn nhẹ</h4>
-                    <p>Nhân bản đề cương từ môn mẫu, nhập DSSV Excel có kiểm tra lỗi dòng, điểm danh QR động 30s và tự động cảnh báo ngưỡng cấm thi (20%).</p>
+                    <p>Nhân bản đề cương từ môn mẫu, nhập danh sách sinh viên từ Excel, điểm danh QR đổi mới mỗi 30 giây và tự động cảnh báo ngưỡng vắng mặt (20%).</p>
                   </article>
                   <article className="tile">
                     <div className="tile-icon"><BookOpen className="h-6 w-6" /></div>
@@ -99,8 +98,8 @@ export const LandingStageRolesAndMore: React.FC<LandingStageRolesAndMoreProps> =
                   </article>
                   <article className="tile">
                     <div className="tile-icon"><BarChart3 className="h-6 w-6" /></div>
-                    <h4>Chẩn đoán sư phạm trực quan</h4>
-                    <p>Theo dõi <strong>Bản đồ nhiệt lỗ hổng kiến thức (Tuần × LO)</strong>, nhận diện danh sách sinh viên có nguy cơ (<code>At-Risk</code>) để gửi nhắc nhở kịp thời.</p>
+                    <h4>Phân tích mức độ nắm bài trực quan</h4>
+                    <p>Theo dõi <strong>Bản đồ mức độ nắm bài theo tuần</strong>, nhận diện sớm danh sách sinh viên cần hỗ trợ để gửi nhắc nhở ôn tập kịp thời.</p>
                   </article>
                 </div>
               </div>
@@ -149,7 +148,7 @@ export const LandingStageRolesAndMore: React.FC<LandingStageRolesAndMoreProps> =
                   <article className="tile">
                     <div className="tile-icon"><Layers className="h-6 w-6" /></div>
                     <h4>Quản trị Dữ liệu &amp; Hạ tầng</h4>
-                    <p>Theo dõi schema PostgreSQL, tái lập chỉ mục <code>pgvector</code>, quản lý bucket MinIO, dọn tệp mồ côi, sao lưu <code>pg_dump</code> và xử lý hàng đợi Outbox / Dead-Letter Queue kèm nhật ký kiểm toán bất biến.</p>
+                    <p>Giám sát cơ sở dữ liệu, chỉ mục tìm kiếm học liệu, lưu trữ tệp bài giảng, sao lưu định kỳ và nhật ký kiểm toán hệ thống.</p>
                   </article>
                 </div>
               </div>
@@ -164,21 +163,21 @@ export const LandingStageRolesAndMore: React.FC<LandingStageRolesAndMoreProps> =
           <h2>Điểm nhấn Kiến trúc &amp; Cam kết Mã nguồn Mở</h2>
           <div className="bento">
             <article className="card">
-              <h3>Kiến trúc 2 Tầng Open-Core</h3>
-              <div className="tier t2">Tầng 2 · Nghiệp vụ LMS/EBAF</div>
-              <div className="tier t1">Tầng 1 · Hạ tầng quản trị &amp; biên mạng</div>
+              <h3>Kiến trúc 2 Tầng Rõ ràng</h3>
+              <div className="tier t2">Tầng 2 · Học tập, Khảo thí &amp; Đánh giá</div>
+              <div className="tier t1">Tầng 1 · Hạ tầng quản trị &amp; An ninh</div>
               <div className="tier t0">Docker</div>
-              <p>Tách biệt rõ Tầng 1 (Hạ tầng quản trị &amp; biên mạng) và Tầng 2 (Nghiệp vụ LMS/EBAF), vận hành gọn nhẹ qua Docker.</p>
+              <p>Tách biệt rõ lớp hạ tầng quản trị với nghiệp vụ giảng dạy – học tập, dễ dàng triển khai trọn gói qua Docker.</p>
             </article>
             <article className="card">
               <div className="big">MIT</div>
-              <h3>Giấy phép MIT (<code>SPDX-License-Identifier: MIT</code>)</h3>
-              <p>Tự do triển khai, tùy biến và tái sử dụng cho mục đích giáo dục và nghiên cứu.</p>
+              <h3>Giấy phép Mã nguồn Mở MIT</h3>
+              <p>Các trường đại học và giảng viên có thể tự do triển khai, tùy biến và tái sử dụng cho mục đích đào tạo.</p>
             </article>
             <article className="card">
               <h3>Chuẩn mực Học vụ Việt Nam</h3>
               <div className="grades"><span>A</span><span>B</span><span>C</span><span>D</span><span>F</span></div>
-              <p>Hỗ trợ đầy đủ thang điểm hệ 10, hệ 4, điểm chữ <code>A..F</code>, quy tắc điểm liệt Hurdle và xuất bảng điểm Excel 2-Sheet theo Thông tư 08/2021/TT-BGDĐT.</p>
+              <p>Hỗ trợ đầy đủ thang điểm hệ 10, hệ 4, điểm chữ <code>A..F</code>, điều kiện điểm liệt và xuất bảng điểm Excel chuẩn quy chế đại học Việt Nam.</p>
             </article>
           </div>
         </div>
@@ -227,7 +226,7 @@ export const LandingStageRolesAndMore: React.FC<LandingStageRolesAndMoreProps> =
               </button>
             )}
           </div>
-          <p className="foot">© 2026 ADLAS Team · OLP 2026 Open Source Software Track · MIT</p>
+          <p className="foot">© 2026 A!HOC Team · Nền tảng Học tập &amp; Đánh giá Năng lực · MIT</p>
         </div>
       </section>
     </>

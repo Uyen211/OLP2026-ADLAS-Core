@@ -21,13 +21,12 @@ const PIPELINE_STEPS = [
     id: "line0",
     label: "Khởi tạo & Thiết lập môn học",
     icon: BookOpen,
-    flow: ["Đề cương", "LO & Bloom", "Join Code", "Sổ điểm 4 nhóm"],
+    flow: ["Đề cương", "Chuẩn đầu ra", "Mã tham gia", "Sổ điểm 4 nhóm"],
     body: (
       <p>
-        Soạn đề cương (1–6 tín chỉ), thiết lập danh mục LO theo thang Bloom, nhập danh sách
-        sinh viên từ Excel hoặc cấp mã tham gia lớp 6 ký tự (<code>Join Code</code>), cấu hình
-        Sổ điểm 4 nhóm cố định (<code>Chuyên cần</code>, <code>Bài tập</code>,{" "}
-        <code>Giữa kỳ</code>, <code>Cuối kỳ</code>).
+        Soạn đề cương 16 mục chuẩn đại học, thiết lập Chuẩn đầu ra theo mức độ tư duy, nhập danh sách
+        sinh viên từ Excel hoặc cấp mã tham gia lớp 6 ký tự, và cấu hình Sổ điểm 4 nhóm (Chuyên cần,
+        Bài tập, Giữa kỳ, Cuối kỳ).
       </p>
     ),
   },
@@ -52,28 +51,28 @@ const PIPELINE_STEPS = [
     body: (
       <>
         <p style={{ marginTop: 8 }}>
-          <strong>Nhánh Bài tập &amp; Đồ án nhóm:</strong> Lập nhóm/đề tài, đánh giá chéo thành
-          viên, ký cam kết liêm chính GenAI, nộp bài đa phiên bản/GitHub snapshot và phỏng vấn{" "}
-          <strong>Viva Sandbox</strong> khóa dán Clipboard.
+          <strong>Nhánh Bài tập &amp; Đồ án nhóm:</strong> Lập nhóm, đánh giá chéo thành viên, ký
+          cam kết liêm chính khi dùng AI, nộp bài đa phiên bản hoặc mã nguồn GitHub rồi trả lời
+          phỏng vấn vấn đáp (khóa sao chép/dán).
         </p>
         <p style={{ marginTop: 8 }}>
-          <strong>Nhánh Thi trực tuyến:</strong> Ngân hàng đề đóng băng Snapshot, phòng thi bảo mật
-          PIN, lưu bài tự động 2 tầng (<code>localStorage</code> + Server theo <code>seq_num</code>)
-          chống mất bài khi rớt mạng, tự khóa gia sư AI trong giờ thi.
+          <strong>Nhánh Thi trực tuyến:</strong> Đề thi đóng băng ngẫu nhiên theo ma trận, phòng thi
+          bảo mật bằng mã PIN, tự động lưu bài làm liên tục chống mất dữ liệu khi rớt mạng và tạm
+          khóa gia sư AI trong giờ thi.
         </p>
       </>
     ),
   },
   {
     id: "line3",
-    label: "Chấm điểm SpeedGrader & Sổ điểm Chính xác",
+    label: "Chấm bài tập trung & Sổ điểm Chính xác",
     icon: PenTool,
-    flow: ["Buồng chấm bài tập", "Gợi ý AI", "Giảng viên quyết định", "Khóa sổ"],
+    flow: ["Buồng chấm 2 cột", "Gợi ý AI", "Giảng viên duyệt", "Khóa sổ"],
     body: (
       <p>
-        Buồng lái <strong>SpeedGrader 2 cột</strong> xem trước bài nộp song song biên bản Viva và
-        gợi ý điểm AI theo Rubric/LO (giảng viên nắm quyền quyết định cuối cùng); kiểm tra điểm
-        liệt Hurdle; khóa sổ Poka-yoke và xuất Bảng điểm 2-Sheet chuẩn Bộ GD&amp;ĐT.
+        Buồng chấm <strong>SpeedGrader 2 cột</strong> xem bài nộp song song biên bản vấn đáp và gợi ý
+        điểm AI theo thang tiêu chí (giảng viên luôn quyết định cuối cùng); tự kiểm tra điểm liệt,
+        khóa niêm phong sổ điểm và xuất bảng điểm Excel chuẩn Bộ Giáo dục và Đào tạo.
       </p>
     ),
   },
@@ -110,7 +109,7 @@ export const LandingStageWhyPipeline: React.FC<LandingStageWhyPipelineProps> = (
               </span>
               <span className="face back">
                 <ShieldCheck className="h-12 w-12 text-[#fff3b0]" aria-hidden="true" />
-                <small>ADLAS giải quyết</small>
+                <small>A!HOC giải quyết</small>
                 <b>Minh bạch hóa GenAI thay vì cấm đoán cực đoan</b>
                 <span>Sinh viên ký Cam kết liêm chính học thuật, khai báo <code>%</code> tự làm và công cụ AI sử dụng; sau khi nộp bài sẽ bước vào <strong>Viva Sandbox</strong> để vấn đáp trực tiếp dựa trên chính bài làm của mình.</span>
                 <i>↻ Quay lại</i>
@@ -127,7 +126,7 @@ export const LandingStageWhyPipeline: React.FC<LandingStageWhyPipelineProps> = (
               </span>
               <span className="face back">
                 <Layers className="h-12 w-12 text-[#fff3b0]" aria-hidden="true" />
-                <small>ADLAS giải quyết</small>
+                <small>A!HOC giải quyết</small>
                 <b>Học tập chủ động gắn Chuẩn đầu ra (LO) &amp; Bloom</b>
                 <span>Mọi học liệu, điểm dừng Video/Slide, câu hỏi thi và tiêu chí Rubric đều liên kết chặt chẽ với LO theo 6 mức độ nhận thức Bloom.</span>
                 <i>↻ Quay lại</i>
@@ -144,7 +143,7 @@ export const LandingStageWhyPipeline: React.FC<LandingStageWhyPipelineProps> = (
               </span>
               <span className="face back">
                 <CheckCircle2 className="h-12 w-12 text-[#fff3b0]" aria-hidden="true" />
-                <small>ADLAS giải quyết</small>
+                <small>A!HOC giải quyết</small>
                 <b>Khép kín vòng đời môn học trên một nền tảng</b>
                 <span>Đồng bộ tự động từ điểm danh QR, bài tập, khảo thí trực tuyến đến Sổ điểm 4 nhóm và Bản đồ nhiệt lỗ hổng kiến thức.</span>
                 <i>↻ Quay lại</i>

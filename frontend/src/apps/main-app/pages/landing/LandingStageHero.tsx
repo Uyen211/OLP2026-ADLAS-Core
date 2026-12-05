@@ -31,16 +31,15 @@ export const LandingStageHero: React.FC<LandingStageHeroProps> = ({
         <div className="hero2">
           <div className="hcopy">
             <span className="eyebrow">
-              DX-OS Open-Core · Khung đánh giá EBAF · Mã nguồn mở MIT (OLP 2026)
+              Nền tảng học tập &amp; đánh giá năng lực mã nguồn mở · Giấy phép MIT
             </span>
             <h1>
-              Học tập Tương tác &amp; Thẩm định Năng lực Đa chiều{" "}
-              <em>trong Kỷ nguyên GenAI</em>
+              Học tập Tương tác &amp; Đánh giá Thực chất{" "}
+              <em>trong Kỷ nguyên AI</em>
             </h1>
             <p className="lead">
-              ADLAS kết hợp quản trị học vụ, học liệu tương tác cùng trợ lý Socratic AI,
-              phỏng vấn vấn đáp độc bản (Viva Sandbox), khảo thí an toàn và sổ điểm chuẩn
-              Thông tư 08/2021/TT-BGDĐT trên một nền tảng mã nguồn mở thống nhất.
+              A!HOC kết nối trọn vẹn giảng dạy, học liệu tương tác với gia sư AI gợi mở tư duy,
+              phòng vấn đáp sau nộp bài, thi trực tuyến an toàn và sổ điểm tự động chuẩn quy chế đại học.
             </p>
             <div className="cta-row">
               <button
@@ -64,42 +63,42 @@ export const LandingStageHero: React.FC<LandingStageHeroProps> = ({
                 className="btn ghost"
                 onClick={() => onJumpStage(2)}
               >
-                Khám phá quy trình đánh giá →
+                Khám phá quy trình →
               </button>
             </div>
           </div>
 
           <div className="orbit">
             <div className="ring" />
-            <div className="core">ADLAS</div>
+            <div className="core">A!HOC</div>
             <ul>
               <li className="node n0">
                 <BookOpen className="h-7 w-7 shrink-0 text-[#0a52c4]" aria-hidden="true" />
                 <div>
-                  <b>29 Use Cases</b>
-                  <span>hoàn chỉnh từ học liệu đến sổ điểm</span>
+                  <b>Chu trình Khép kín</b>
+                  <span>từ thiết lập đề cương, học liệu đến xuất bảng điểm</span>
                 </div>
               </li>
               <li className="node n1">
                 <MessageSquare className="h-7 w-7 shrink-0 text-[#0a52c4]" aria-hidden="true" />
                 <div>
-                  <b>Socratic AI</b>
-                  <span>gợi mở tư duy, kiên quyết không giải hộ</span>
+                  <b>Gia sư AI Gợi mở</b>
+                  <span>đồng hành từng bước, kiên quyết không giải bài hộ</span>
                 </div>
               </li>
               <li className="node n2">
                 <Mic className="h-7 w-7 shrink-0 text-[#0a52c4]" aria-hidden="true" />
                 <div>
-                  <b>Viva Sandbox</b>
-                  <span>vấn đáp độc bản xác thực thực lực sau nộp bài</span>
+                  <b>Vấn đáp Sau nộp bài</b>
+                  <span>hỏi đáp trực tiếp trên chính bài làm để xác thực năng lực</span>
                 </div>
               </li>
               <li className="node n3">
                 <Table2 className="h-7 w-7 shrink-0 text-[#0a52c4]" aria-hidden="true" />
                 <div>
-                  <b>Sổ điểm chuẩn TT 08</b>
+                  <b>Sổ điểm Chuẩn Quy chế</b>
                   <span>
-                    tính toán chính xác bằng <code>Decimal</code> &amp; khóa sổ Poka-yoke
+                    tính điểm chính xác hệ 10, hệ 4, điểm chữ và khóa sổ an toàn
                   </span>
                 </div>
               </li>

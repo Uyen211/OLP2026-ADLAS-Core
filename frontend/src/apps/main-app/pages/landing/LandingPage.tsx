@@ -25,7 +25,7 @@ const LandingSkyCanvas = React.lazy(() =>
 );
 
 const NAV_LINKS = [
-  { idx: 1, label: "Vì sao ADLAS" },
+  { idx: 1, label: "Vì sao A!HOC" },
   { idx: 2, label: "Quy trình" },
   { idx: 3, label: "Vai trò" },
   { idx: 4, label: "Mã nguồn mở" },
@@ -235,15 +235,44 @@ export const LandingPage: React.FC = () => {
     />
   );
 
+  if (authOpen) {
+    return (
+      <div className="relative min-h-screen flex items-center justify-center p-4 overflow-hidden bg-gradient-to-b from-[#B8E3FF] via-[#DCF1FF] to-[#F5FAFF]">
+        {/* Concentric subtle rings behind the card */}
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 flex items-center justify-center">
+          <div className="h-[460px] w-[460px] rounded-full border border-white/35" />
+          <div className="absolute h-[640px] w-[640px] rounded-full border border-white/35" />
+          <div className="absolute h-[840px] w-[840px] rounded-full border border-white/25" />
+        </div>
+
+        {/* Soft bottom clouds */}
+        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-44 overflow-hidden">
+          <div className="absolute -bottom-16 -left-16 h-48 w-96 rounded-full bg-white/75 blur-2xl" />
+          <div className="absolute -bottom-20 left-1/4 h-52 w-[28rem] rounded-full bg-white/85 blur-2xl" />
+          <div className="absolute -bottom-16 right-1/4 h-48 w-96 rounded-full bg-white/80 blur-2xl" />
+          <div className="absolute -bottom-20 -right-12 h-52 w-[26rem] rounded-full bg-white/75 blur-2xl" />
+        </div>
+
+        <LandingAuthPortal
+          open={authOpen}
+          mode={authMode}
+          onModeChange={(m) => {
+            const qs = searchParams.toString();
+            navigate(qs ? `${MODE_TO_PATH[m]}?${qs}` : MODE_TO_PATH[m]);
+          }}
+          onClose={closeAuth}
+          redirectTarget={searchParams.get("redirect")}
+          resetToken={searchParams.get("token") ?? ""}
+        />
+      </div>
+    );
+  }
+
   return (
     <div ref={rootRef} className="adlas-landing2">
-      {authOpen ? (
-        skyBackdrop
-      ) : (
-        <React.Suspense fallback={skyBackdrop}>
-          <LandingSkyCanvas warped={authOpen} storyStage={stage} />
-        </React.Suspense>
-      )}
+      <React.Suspense fallback={skyBackdrop}>
+        <LandingSkyCanvas warped={false} storyStage={stage} />
+      </React.Suspense>
 
       <div className={`ui ${uiOn ? "on" : ""} ${authOpen ? "auth-open" : ""}`}>
         <header>

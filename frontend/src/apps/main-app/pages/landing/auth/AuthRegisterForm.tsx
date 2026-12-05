@@ -10,7 +10,7 @@
 // This software is open-source under the MIT License for unrestricted educational reuse.
 
 import React, { useMemo, useRef, useState } from "react";
-import { AlertCircle, Check, Eye, EyeOff, UserPlus } from "lucide-react";
+import { AlertCircle, Check, Eye, EyeOff, Hash, Lock, Mail, User } from "lucide-react";
 import { authService } from "../../../../../services/authService";
 import { ApiError } from "../../../../../services/httpClient";
 import { showToast } from "../../../components/Toast";
@@ -121,7 +121,7 @@ export const AuthRegisterForm: React.FC<AuthRegisterFormProps> = ({
   };
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="space-y-4 text-left">
+    <form onSubmit={handleSubmit} noValidate className="space-y-[14px] text-left">
       {errors.general && (
         <div role="alert" className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
@@ -129,7 +129,7 @@ export const AuthRegisterForm: React.FC<AuthRegisterFormProps> = ({
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-3" role="radiogroup" aria-label="Vai trò đăng ký">
+      <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Vai trò đăng ký">
         {(["STUDENT", "INSTRUCTOR"] as const).map((r) => (
           <button
             key={r}
@@ -137,8 +137,10 @@ export const AuthRegisterForm: React.FC<AuthRegisterFormProps> = ({
             role="radio"
             aria-checked={role === r}
             onClick={() => setRole(r)}
-            className={`h-11 rounded-[10px] border text-sm font-semibold transition ${
-              role === r ? "border-[#0a52c4] bg-[#eff6ff] text-[#08306b]" : "border-sky-200 bg-white text-slate-600 hover:bg-sky-50"
+            className={`h-[40px] rounded-[12px] text-[13px] font-semibold transition border ${
+              role === r
+                ? "border-[#111318] bg-[#111318] text-white"
+                : "border-transparent bg-[#F3F4F6] text-[#4B5563] hover:bg-slate-200/70"
             }`}
           >
             {r === "STUDENT" ? "Sinh viên" : "Giảng viên"}
@@ -147,77 +149,84 @@ export const AuthRegisterForm: React.FC<AuthRegisterFormProps> = ({
       </div>
 
       {role === "INSTRUCTOR" && (
-        <p className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900">
-          Tài khoản Giảng viên cần Quản trị viên xác minh hoặc gán quyền theo môn học.
+        <p className="rounded-[12px] border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+          Tài khoản Giảng viên cần Quản trị viên xác minh trước khi kích hoạt.
         </p>
       )}
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <div>
-          <label htmlFor="reg-fullname" className="mb-1.5 block text-sm font-semibold text-[#08306b]">Họ và tên *</label>
+      <div>
+        <div className="relative flex items-center">
+          <User className="pointer-events-none absolute left-3.5 h-4 w-4 text-[#6B7280]" aria-hidden="true" />
           <input
             id="reg-fullname"
+            aria-label="Họ và tên"
             ref={fullNameRef}
             aria-invalid={Boolean(errors.fullName)}
             value={fullName}
             onChange={(e) => setFullName(e.target.value)}
-            placeholder="Nguyễn Văn An"
-            className="h-12 w-full rounded-[11px] border-[1.5px] border-sky-200 bg-white/95 px-3.5 text-[15px] text-[#0c1733] outline-none focus:border-[#0a52c4]"
+            placeholder="Họ và tên (ví dụ: Nguyễn Văn An)"
+            className="h-[44px] w-full rounded-[12px] border border-transparent bg-[#F3F4F6] pl-10 pr-4 text-[14px] text-[#111827] placeholder:text-[#9CA3AF] outline-none transition focus:bg-white focus:border-[#7DD3FC] focus:ring-2 focus:ring-[#38BDF8]/20"
           />
-          {errors.fullName && <p className="mt-1 text-xs text-red-700">{errors.fullName}</p>}
         </div>
-        <div>
-          <label htmlFor="reg-usercode" className="mb-1.5 block text-sm font-semibold text-[#08306b]">
-            {role === "STUDENT" ? "MSSV *" : "Mã giảng viên (tùy chọn)"}
-          </label>
+        {errors.fullName && <p className="mt-1 text-xs text-red-700">{errors.fullName}</p>}
+      </div>
+
+      <div>
+        <div className="relative flex items-center">
+          <Hash className="pointer-events-none absolute left-3.5 h-4 w-4 text-[#6B7280]" aria-hidden="true" />
           <input
             id="reg-usercode"
+            aria-label={role === "STUDENT" ? "Mã sinh viên" : "Mã giảng viên"}
             ref={userCodeRef}
             aria-invalid={Boolean(errors.userCode)}
             value={userCode}
             onChange={(e) => setUserCode(e.target.value.toUpperCase())}
-            placeholder={role === "STUDENT" ? "SV2026001" : "GV0012"}
-            className="h-12 w-full rounded-[11px] border-[1.5px] border-sky-200 bg-white/95 px-3.5 font-mono text-[15px] uppercase text-[#0c1733] outline-none focus:border-[#0a52c4]"
+            placeholder={role === "STUDENT" ? "Mã sinh viên (ví dụ: SV2026001)" : "Mã giảng viên (không bắt buộc)"}
+            className="h-[44px] w-full rounded-[12px] border border-transparent bg-[#F3F4F6] pl-10 pr-4 font-mono text-[14px] uppercase text-[#111827] placeholder:font-sans placeholder:normal-case placeholder:text-[#9CA3AF] outline-none transition focus:bg-white focus:border-[#7DD3FC] focus:ring-2 focus:ring-[#38BDF8]/20"
           />
-          {errors.userCode && <p className="mt-1 text-xs text-red-700">{errors.userCode}</p>}
         </div>
+        {errors.userCode && <p className="mt-1 text-xs text-red-700">{errors.userCode}</p>}
       </div>
 
       <div>
-        <label htmlFor="reg-email" className="mb-1.5 block text-sm font-semibold text-[#08306b]">Địa chỉ Email *</label>
-        <input
-          id="reg-email"
-          ref={emailRef}
-          aria-invalid={Boolean(errors.email)}
-          type="email"
-          autoComplete="email"
-          value={sharedEmail}
-          onChange={(e) => onSharedEmailChange(e.target.value)}
-          placeholder="tenban@adlas.edu.vn"
-          className="h-12 w-full rounded-[11px] border-[1.5px] border-sky-200 bg-white/95 px-4 text-[15px] text-[#0c1733] outline-none focus:border-[#0a52c4]"
-        />
+        <div className="relative flex items-center">
+          <Mail className="pointer-events-none absolute left-3.5 h-4 w-4 text-[#6B7280]" aria-hidden="true" />
+          <input
+            id="reg-email"
+            aria-label="Địa chỉ Email"
+            ref={emailRef}
+            aria-invalid={Boolean(errors.email)}
+            type="email"
+            autoComplete="email"
+            value={sharedEmail}
+            onChange={(e) => onSharedEmailChange(e.target.value)}
+            placeholder="Email (ví dụ: tenban@ahoc.edu.vn)"
+            className="h-[44px] w-full rounded-[12px] border border-transparent bg-[#F3F4F6] pl-10 pr-4 text-[14px] text-[#111827] placeholder:text-[#9CA3AF] outline-none transition focus:bg-white focus:border-[#7DD3FC] focus:ring-2 focus:ring-[#38BDF8]/20"
+          />
+        </div>
         {errors.email && <p className="mt-1 text-xs text-red-700">{errors.email}</p>}
       </div>
 
       <div>
-        <label htmlFor="reg-password" className="mb-1.5 block text-sm font-semibold text-[#08306b]">Mật khẩu *</label>
         <div className="relative flex items-center">
+          <Lock className="pointer-events-none absolute left-3.5 h-4 w-4 text-[#6B7280]" aria-hidden="true" />
           <input
             id="reg-password"
+            aria-label="Mật khẩu"
             ref={passwordRef}
             aria-invalid={Boolean(errors.password)}
             type={showPassword ? "text" : "password"}
             autoComplete="new-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            placeholder="Tối thiểu 8 ký tự"
-            className="h-12 w-full rounded-[11px] border-[1.5px] border-sky-200 bg-white/95 pl-4 pr-11 text-[15px] text-[#0c1733] outline-none focus:border-[#0a52c4]"
+            placeholder="Mật khẩu (tối thiểu 8 ký tự)"
+            className="h-[44px] w-full rounded-[12px] border border-transparent bg-[#F3F4F6] pl-10 pr-10 text-[14px] text-[#111827] placeholder:text-[#9CA3AF] outline-none transition focus:bg-white focus:border-[#7DD3FC] focus:ring-2 focus:ring-[#38BDF8]/20"
           />
           <button
             type="button"
             onClick={() => setShowPassword((p) => !p)}
             aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
-            className="absolute right-3 text-slate-500 hover:text-[#08306b]"
+            className="absolute right-2.5 grid h-8 w-8 place-items-center rounded-lg text-[#6B7280] hover:text-[#111827]"
           >
             {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
           </button>
@@ -236,28 +245,30 @@ export const AuthRegisterForm: React.FC<AuthRegisterFormProps> = ({
       </div>
 
       <div>
-        <label htmlFor="reg-confirm-password" className="mb-1.5 block text-sm font-semibold text-[#08306b]">Xác nhận mật khẩu *</label>
-        <input
-          id="reg-confirm-password"
-          ref={confirmRef}
-          aria-invalid={Boolean(errors.confirmPassword)}
-          type={showPassword ? "text" : "password"}
-          autoComplete="new-password"
-          value={confirmPassword}
-          onChange={(e) => setConfirmPassword(e.target.value)}
-          placeholder="Nhập lại mật khẩu"
-          className="h-12 w-full rounded-[11px] border-[1.5px] border-sky-200 bg-white/95 px-4 text-[15px] text-[#0c1733] outline-none focus:border-[#0a52c4]"
-        />
+        <div className="relative flex items-center">
+          <Lock className="pointer-events-none absolute left-3.5 h-4 w-4 text-[#6B7280]" aria-hidden="true" />
+          <input
+            id="reg-confirm-password"
+            aria-label="Xác nhận mật khẩu"
+            ref={confirmRef}
+            aria-invalid={Boolean(errors.confirmPassword)}
+            type={showPassword ? "text" : "password"}
+            autoComplete="new-password"
+            value={confirmPassword}
+            onChange={(e) => setConfirmPassword(e.target.value)}
+            placeholder="Xác nhận mật khẩu"
+            className="h-[44px] w-full rounded-[12px] border border-transparent bg-[#F3F4F6] pl-10 pr-4 text-[14px] text-[#111827] placeholder:text-[#9CA3AF] outline-none transition focus:bg-white focus:border-[#7DD3FC] focus:ring-2 focus:ring-[#38BDF8]/20"
+          />
+        </div>
         {errors.confirmPassword && <p className="mt-1 text-xs text-red-700">{errors.confirmPassword}</p>}
       </div>
 
       <button
         type="submit"
         disabled={loading}
-        className="flex h-12 w-full items-center justify-center gap-2 rounded-[11px] bg-gradient-to-r from-[#0a52c4] to-[#1372dc] text-[15px] font-semibold text-white shadow-md transition hover:-translate-y-0.5 disabled:opacity-60"
+        className="flex h-[44px] w-full items-center justify-center rounded-[12px] bg-gradient-to-b from-[#2B303A] to-[#111318] text-[14px] font-medium text-white shadow-sm transition hover:opacity-95 disabled:opacity-60"
       >
-        <UserPlus className="h-4 w-4" />
-        <span>{loading ? "Đang tạo tài khoản..." : "Đăng ký tài khoản"}</span>
+        {loading ? "Đang tạo tài khoản..." : "Đăng ký tài khoản"}
       </button>
     </form>
   );
