@@ -51,6 +51,30 @@ def test_extract_pptx_success():
             os.remove(tmp_path)
 
 
+def test_extract_pdf_preserves_text_and_page_numbers_before_blank_last_page(tmp_path):
+    from reportlab.pdfgen import canvas
+
+    path = tmp_path / "lecture.pdf"
+    pdf = canvas.Canvas(str(path))
+    first = "The first page introduces the merge operation and explains why ordered inputs matter."
+    second = "The second page describes how stable sorting preserves the order of equivalent records."
+    for text in (first, second):
+        pdf.drawString(40, 700, text)
+        pdf.showPage()
+    pdf.showPage()
+    pdf.save()
+
+    doc = SectionExtractor().extract_document(str(path))
+
+    assert doc.total_pages == 3
+    assert doc.page_word_counts == {1: len(first.split()), 2: len(second.split()), 3: 0}
+    assert doc.page_titles == {1: first, 2: second, 3: "Trang 3"}
+    assert [(p.page, p.paragraph, p.text) for p in doc.paragraphs] == [
+        (1, 1, first),
+        (2, 1, second),
+    ]
+
+
 def test_extract_pdf_scan_raises_no_text_layer():
     """Verify PDF without text layer triggers E-RAG-01 (NoTextLayerException)."""
     import pypdf
