@@ -1,4 +1,4 @@
-// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -28,7 +28,7 @@ export const GatewayServiceModulesTable: React.FC<GatewayServiceModulesTableProp
         <div>
           <h3 className="text-sm font-bold text-slate-900">Sức khỏe Phân hệ Dịch vụ & Telemetry</h3>
           <p className="text-xs text-slate-500 mt-0.5">
-            Theo dõi heartbeat các phân hệ nghiệp vụ và điều tiết quá tải tự động (BR-GATEWAY-01).
+            Theo dõi tín hiệu hoạt động các phân hệ nghiệp vụ và điều tiết quá tải tự động.
           </p>
         </div>
       </div>

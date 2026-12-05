@@ -1,6 +1,6 @@
-# Contributing to ADLAS
+# Contributing to A!HOC
 
-Thank you for your interest in contributing to ADLAS. We welcome contributions from the community to help improve this interactive learning and competency assessment platform.
+Thank you for your interest in contributing to A!HOC. We welcome contributions from the community to help improve this interactive learning and competency assessment platform.
 
 ## Before You Start
 
@@ -89,7 +89,7 @@ See [README.md](README.md) for detailed local and Docker setup instructions.
 Every newly created source, SQL, or infrastructure file (`.py`, `.ts`, `.tsx`, `.js`, `.mjs`, `.css`, `.sql`, `.sh`, `Dockerfile`, `Makefile`) must include the standardized 10-line copyright and SPDX license header at the top:
 
 ```python
-# ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+# A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 # Core Architecture: DX-OS Open-Core | Framework: EBAF
 #
 # SPDX-License-Identifier: MIT

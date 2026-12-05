@@ -1,4 +1,4 @@
-// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -16,6 +16,7 @@ import { assessmentService } from "../../../../../services/assessmentService";
 import { courseAnnouncementService, type CourseAnnouncement } from "../../../../../services/courseAnnouncementService";
 import { useAuthStore } from "../../../../../stores/authStore";
 import { showToast } from "../../../components/Toast";
+import { ConfirmDialog } from "../../../../../components/ui/ConfirmDialog";
 
 interface Props {
   courseId: string;
@@ -27,6 +28,7 @@ export const CourseAnnouncementsTab: React.FC<Props> = ({ courseId, isInstructor
   const [items, setItems] = useState<CourseAnnouncement[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedAnnouncementId, setSelectedAnnouncementId] = useState<string | null>(null);
+  const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
   const selectedAnnouncement = items.find((item) => item.id === selectedAnnouncementId) ?? null;
   const [composerOpen, setComposerOpen] = useState(false);
   const [editing, setEditing] = useState<CourseAnnouncement | null>(null);
@@ -113,8 +115,9 @@ export const CourseAnnouncementsTab: React.FC<Props> = ({ courseId, isInstructor
   };
 
   const handleDelete = async (id: string) => {
-    if (!window.confirm("Xóa bài thông báo này?")) return;
+    setDeleteTargetId(null);
     await courseAnnouncementService.remove(courseId, id);
+    showToast("success", "Đã xóa bài thông báo.");
     await load();
   };
 
@@ -296,11 +299,21 @@ export const CourseAnnouncementsTab: React.FC<Props> = ({ courseId, isInstructor
           onDelete={() => {
             const id = selectedAnnouncement.id;
             setSelectedAnnouncementId(null);
-            void handleDelete(id);
+            setDeleteTargetId(id);
           }}
           onClose={() => setSelectedAnnouncementId(null)}
         />
       )}
+
+      <ConfirmDialog
+        isOpen={Boolean(deleteTargetId)}
+        onClose={() => setDeleteTargetId(null)}
+        onConfirm={() => { if (deleteTargetId) void handleDelete(deleteTargetId); }}
+        title="Xóa bài thông báo"
+        description="Bạn có chắc chắn muốn xóa bài thông báo này? Thao tác không thể hoàn tác."
+        confirmLabel="Xóa thông báo"
+        variant="danger"
+      />
     </div>
   );
 };

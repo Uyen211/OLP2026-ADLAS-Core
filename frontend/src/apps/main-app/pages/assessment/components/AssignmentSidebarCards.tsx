@@ -1,4 +1,4 @@
-// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -47,9 +47,9 @@ export const AssignmentSidebarCards: React.FC<AssignmentSidebarCardsProps> = ({
         <div className="rounded-2xl border border-[#dbeafe] bg-white p-6 shadow-xs space-y-4">
           <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-mm-blue-primary">
             <ShieldCheck className="h-4 w-4" />
-            <span>Phòng Vấn Đáp Cô Lập</span>
+            <span>Phòng vấn đáp trực tuyến</span>
           </div>
-          <h3 className="font-mm-display text-lg font-bold text-mm-dark">Bảo Vệ Viva Sandbox Theo Giai Đoạn</h3>
+          <h3 className="font-mm-display text-lg font-bold text-mm-dark">Bảo vệ vấn đáp theo giai đoạn</h3>
           <div className="space-y-3">
             {vivaMilestones.map((m) => {
               const mLatest = submissions.find((s) => s.milestone_id === m.id);
@@ -72,7 +72,7 @@ export const AssignmentSidebarCards: React.FC<AssignmentSidebarCardsProps> = ({
                     isDone ? (
                       <div className="flex items-center justify-center gap-2 rounded-full border border-[#a7f3d0] bg-[#ecfdf5] px-3 py-2 text-xs font-semibold text-[#047857]">
                         <CheckCircle2 className="h-4 w-4" />
-                        <span>Đã hoàn tất Viva ({m.title} · v{mLatest.version})</span>
+                        <span>Đã hoàn tất vấn đáp ({m.title} · phiên bản {mLatest.version})</span>
                       </div>
                     ) : (
                       <MmButton
@@ -82,7 +82,7 @@ export const AssignmentSidebarCards: React.FC<AssignmentSidebarCardsProps> = ({
                         onClick={() => onEnterViva(mLatest.id)}
                         className="rounded-full shadow-sm"
                       >
-                        <span>Vào Viva — {m.title} (v{mLatest.version})</span>
+                        <span>Vào vấn đáp — {m.title} (phiên bản {mLatest.version})</span>
                         <ArrowRight className="h-4 w-4 ml-1.5" />
                       </MmButton>
                     )
@@ -100,9 +100,9 @@ export const AssignmentSidebarCards: React.FC<AssignmentSidebarCardsProps> = ({
         <div className="rounded-2xl border border-[#dbeafe] bg-white p-6 shadow-xs">
           <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-mm-blue-primary">
             <ShieldCheck className="h-4 w-4" />
-            <span>Phòng Vấn Đáp Cô Lập</span>
+            <span>Phòng vấn đáp trực tuyến</span>
           </div>
-          <h3 className="mt-2 font-mm-display text-lg font-bold text-mm-dark">Bảo Vệ Viva Sandbox</h3>
+          <h3 className="mt-2 font-mm-display text-lg font-bold text-mm-dark">Bảo vệ vấn đáp trực tuyến</h3>
           <p className="mt-1 text-xs text-[#6b7280] leading-relaxed">
             Hệ thống AI sẽ đặt{" "}
             {latestSubmissionMilestone?.viva_question_count || assignment.viva_question_count || 3} câu hỏi
@@ -129,7 +129,7 @@ export const AssignmentSidebarCards: React.FC<AssignmentSidebarCardsProps> = ({
               latestSubmission.status === "GRADED" ? (
                 <div className="flex items-center justify-center gap-2 rounded-full border border-[#a7f3d0] bg-[#ecfdf5] px-4 py-2.5 text-xs font-semibold text-[#047857]">
                   <CheckCircle2 className="h-4 w-4" />
-                  <span>Đã hoàn tất vấn đáp Viva (v{latestSubmission.version})</span>
+                  <span>Đã hoàn tất vấn đáp (phiên bản {latestSubmission.version})</span>
                 </div>
               ) : (
                 <MmButton
@@ -139,14 +139,14 @@ export const AssignmentSidebarCards: React.FC<AssignmentSidebarCardsProps> = ({
                   onClick={() => onEnterViva(latestSubmission.id)}
                   className="rounded-full shadow-sm"
                 >
-                  <span>Vào Phòng Vấn Đáp Viva</span>
+                  <span>Vào phòng vấn đáp</span>
                   <ArrowRight className="h-4 w-4 ml-1.5" />
                 </MmButton>
               )}
             </div>
           ) : (
             <div className="mt-4 rounded-xl bg-gray-50 p-3 text-center text-xs text-[#6b7280]">
-              Vui lòng nộp bài tập trước khi kích hoạt phòng thi Viva Sandbox.
+              Vui lòng nộp bài tập trước khi mở phòng vấn đáp trực tuyến.
             </div>
           )}
         </div>

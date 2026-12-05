@@ -1,4 +1,4 @@
-// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -54,7 +54,7 @@ export const ReportSummaryCards: React.FC<ReportSummaryCardsProps> = ({ preview 
 
       <MmCard variant="standard" padding="md" className="space-y-1">
         <div className="flex items-center justify-between text-mm-text-secondary">
-          <span className="font-mm-ui text-xs">Chuẩn đầu ra (LO)</span>
+          <span className="font-mm-ui text-xs">Chuẩn đầu ra</span>
           <Target className="h-4 w-4 text-mm-blue-hover" />
         </div>
         <p className="font-mm-data text-2xl font-semibold text-mm-heading">

@@ -1,4 +1,4 @@
-// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -40,27 +40,27 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     ref
   ) => {
     const base =
-      "btn-tactile inline-flex items-center justify-center gap-2 font-semibold rounded-[10px] border select-none whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed";
+      "btn-tactile inline-flex items-center justify-center gap-2 font-semibold rounded-[10px] border select-none whitespace-nowrap disabled:opacity-48 disabled:cursor-not-allowed";
 
     const variants: Record<ButtonVariant, string> = {
       primary:
-        "bg-[#0F2236] text-white border-[#0F2236] hover:bg-[#173452] hover:border-[#173452] shadow-sm",
+        "bg-[#0284C7] text-white border-[#0284C7] hover:bg-[#0369A1] hover:border-[#0369A1] shadow-[0_2px_10px_-2px_rgba(2,132,199,0.38)]",
       accent:
-        "bg-[#F58B05] text-[#1A1400] border-[#F58B05] hover:bg-[#D97706] hover:border-[#D97706] shadow-sm",
+        "bg-[#0284C7] text-white border-[#0284C7] hover:bg-[#0369A1] hover:border-[#0369A1] shadow-[0_2px_10px_-2px_rgba(2,132,199,0.38)]",
       secondary:
-        "bg-[#EAF6FA] text-[#0F2236] border-[#7FBBDD] hover:bg-[#C4E9F2] hover:border-[#2A6E94]",
+        "bg-white/88 backdrop-blur-md text-[#0F172A] border-[rgba(15,23,42,0.12)] hover:bg-[#F0F9FF] hover:border-[#BAE6FD] hover:text-[#0369A1] shadow-[0_1px_3px_rgba(15,23,42,0.04)]",
       outline:
-        "bg-white text-[#0F2236] border-[rgba(15,34,54,0.2)] hover:bg-[#F5FBFD] hover:border-[#7FBBDD]",
+        "bg-white/75 backdrop-blur-sm text-[#0F172A] border-[rgba(15,23,42,0.16)] hover:bg-white hover:border-[#0284C7]/40 hover:text-[#0369A1]",
       ghost:
-        "bg-transparent text-[#2B4257] border-transparent hover:bg-[#EAF6FA] hover:text-[#0F2236]",
+        "bg-transparent text-[#475569] border-transparent hover:bg-[#F1F5F9]/85 hover:text-[#0F172A]",
       danger:
-        "bg-[#B91C1C] text-white border-[#B91C1C] hover:bg-[#991B1B] hover:border-[#991B1B] shadow-sm",
+        "bg-[#C83246] text-white border-[#C83246] hover:bg-[#A62537] hover:border-[#A62537] shadow-[0_2px_10px_-2px_rgba(200,50,70,0.32)]",
     };
 
     const sizes: Record<ButtonSize, string> = {
       sm: "min-h-[34px] px-3 py-1.5 text-xs",
       md: "min-h-[40px] px-4 py-2 text-sm",
-      lg: "min-h-[46px] px-5 py-2.5 text-base",
+      lg: "min-h-[44px] px-5 py-2.5 text-sm",
     };
 
     return (

@@ -1,4 +1,4 @@
-// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -11,16 +11,21 @@
 
 import React from "react";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
-import { App } from "./App";
-import { MainApp } from "./apps/main-app/MainApp";
+
+const App = React.lazy(() => import("./App").then((m) => ({ default: m.App })));
+const MainApp = React.lazy(() =>
+  import("./apps/main-app/MainApp").then((m) => ({ default: m.MainApp }))
+);
 
 export const RootRouter: React.FC = () => {
   return (
     <BrowserRouter>
-      <Routes>
-        <Route path="/admin/*" element={<App />} />
-        <Route path="/*" element={<MainApp />} />
-      </Routes>
+      <React.Suspense fallback={<div className="min-h-screen bg-[#F5FBFD]" />}>
+        <Routes>
+          <Route path="/admin/*" element={<App />} />
+          <Route path="/*" element={<MainApp />} />
+        </Routes>
+      </React.Suspense>
     </BrowserRouter>
   );
 };

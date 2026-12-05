@@ -1,4 +1,4 @@
-// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -12,15 +12,10 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Sparkles, Layers, Search, Calendar } from "lucide-react";
-import {
-  EduBadge,
-  EduButton,
-  EduCard,
-  EduEmptyState,
-  SplitPaneWorkspace,
-} from "../../../../design-system";
 import { QuestionFolderTree } from "./components/QuestionFolderTree";
 import { OneClickExtractorWizard } from "./components/OneClickExtractorWizard";
+import { Badge, Button, EmptyState, GlassSurfaceCard, LoadingState } from "../../../../components/ui";
+import { FrostedPageHeader } from "../../../../components/layouts";
 import { CourseWorkspaceLayout } from "../../layouts/CourseWorkspaceLayout";
 import { examinationService } from "../../../../services/examinationService";
 import type {
@@ -109,31 +104,27 @@ export const QuestionBankPage: React.FC = () => {
   return (
     <CourseWorkspaceLayout activeSegment="question-bank">
       <div className="space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[rgba(15,34,54,0.1)]">
-              <div>
-                <h1 className="font-display text-xl sm:text-2xl font-bold text-[#0F2236]">
-                  Ngân Hàng Câu Hỏi & Trích Xuất AI
-                </h1>
-                <p className="text-xs sm:text-sm text-[#4A5F75] mt-1">
-                  Quản lý thư mục, phân loại độ khó, soạn câu hỏi và bóc tách tự động bằng Gemini AI.
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <Link to={`/courses/${courseId}/exams`}>
-                  <EduButton variant="sky" size="sm">
-                    <Calendar className="w-4 h-4 mr-1.5" />
-                    <span>Tạo đề &amp; Phòng thi</span>
-                  </EduButton>
-                </Link>
-                <EduButton
-                  variant="amber"
-                  onClick={() => setShowExtractorWizard(true)}
-                >
-                  <Sparkles className="w-4 h-4 mr-2" />
-                  <span>Trích xuất AI 1-Click (Gemini)</span>
-                </EduButton>
-              </div>
+        <FrostedPageHeader
+          title="Ngân hàng câu hỏi & Tạo câu hỏi bằng AI"
+          description="Quản lý thư mục câu hỏi theo chương, lọc độ khó và bóc tách tự động câu hỏi từ tài liệu Word/PDF."
+          actions={
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Link to={`/courses/${courseId}/exams`}>
+                <Button variant="outline" size="sm" leftIcon={<Calendar className="w-4 h-4 text-[#0284C7]" />}>
+                  Tạo đề &amp; Phòng thi
+                </Button>
+              </Link>
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => setShowExtractorWizard(true)}
+                leftIcon={<Sparkles className="w-4 h-4" />}
+              >
+                Tạo câu hỏi bằng AI…
+              </Button>
             </div>
+          }
+        />
 
             {showExtractorWizard ? (
               <OneClickExtractorWizard
@@ -147,8 +138,8 @@ export const QuestionBankPage: React.FC = () => {
                 onCancel={() => setShowExtractorWizard(false)}
               />
             ) : (
-              <SplitPaneWorkspace
-                leftPane={
+              <div className="grid grid-cols-1 lg:grid-cols-[280px_minmax(0,1fr)] gap-5 items-start">
+                <aside className="lg:sticky lg:top-20">
                   <QuestionFolderTree
                     folders={folders}
                     selectedFolderId={selectedFolderId}
@@ -157,38 +148,37 @@ export const QuestionBankPage: React.FC = () => {
                     onCreateFolder={handleCreateFolder}
                     onDeleteFolder={handleDeleteFolder}
                   />
-                }
-                rightPane={
-                  <div className="space-y-4">
+                </aside>
+                <div className="min-w-0 space-y-4">
                     {/* Filter Bar */}
-                    <div className="card-sky-tint rounded-2xl p-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3">
-                      <div className="flex items-center gap-2 text-sm font-bold text-[#0f2236]">
-                        <Layers className="w-4 h-4 text-[#F58B05]" />
+                    <GlassSurfaceCard variant="glass" padding="sm" className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                      <div className="flex items-center gap-2 text-sm font-bold text-[#0F172A]">
+                        <Layers className="w-4 h-4 text-[#0284C7]" />
                         <span>
                           {selectedFolderId
                             ? folders.find((f) => f.id === selectedFolderId)?.folder_name || "Thư mục"
                             : "Tất cả câu hỏi"}
                         </span>
-                        <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-mono font-bold text-[#0f2236] border border-[#7FBBDD]">
+                        <Badge variant="info" className="tabular-nums">
                           {filteredQuestions.length} câu
-                        </span>
+                        </Badge>
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2">
                         <div className="relative">
-                          <Search className="w-3.5 h-3.5 text-[#4A5F75] absolute left-3 top-1/2 -translate-y-1/2" />
+                          <Search className="w-3.5 h-3.5 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2" />
                           <input
                             type="search"
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
-                            placeholder="Tìm câu hỏi..."
-                            className="rounded-xl border border-[#7FBBDD] bg-white pl-8 pr-3 py-1.5 text-xs text-[#0F2236] focus:outline-none focus:border-[#F58B05]"
+                            placeholder="Tìm câu hỏi…"
+                            className="h-9 rounded-[10px] border border-[rgba(15,23,42,0.12)] bg-white/90 pl-8 pr-3 text-xs text-[#0F172A] focus:outline-none focus:border-[#0284C7]"
                           />
                         </div>
                         <select
                           value={filterDifficulty}
                           onChange={(e) => setFilterDifficulty(e.target.value)}
-                          className="rounded-xl border border-[#7FBBDD] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#0F2236]"
+                          className="h-9 rounded-[10px] border border-[rgba(15,23,42,0.12)] bg-white/90 px-2.5 text-xs font-semibold text-[#0F172A]"
                         >
                           <option value="">Tất cả độ khó</option>
                           <option value="EASY">Dễ</option>
@@ -198,7 +188,7 @@ export const QuestionBankPage: React.FC = () => {
                         <select
                           value={filterType}
                           onChange={(e) => setFilterType(e.target.value)}
-                          className="rounded-xl border border-[#7FBBDD] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#0F2236]"
+                          className="h-9 rounded-[10px] border border-[rgba(15,23,42,0.12)] bg-white/90 px-2.5 text-xs font-semibold text-[#0F172A]"
                         >
                           <option value="">Tất cả loại câu</option>
                           <option value="MULTIPLE_CHOICE">Trắc nghiệm 1 đáp án</option>
@@ -206,72 +196,67 @@ export const QuestionBankPage: React.FC = () => {
                           <option value="ESSAY">Tự luận</option>
                         </select>
                       </div>
-                    </div>
+                    </GlassSurfaceCard>
 
                     {isLoading ? (
-                      <div className="py-12 text-center text-sm text-[#4a5f75]">
-                        Đang tải câu hỏi ngân hàng...
-                      </div>
+                      <LoadingState label="Đang tải câu hỏi ngân hàng…" rows={3} />
                     ) : filteredQuestions.length === 0 ? (
-                      <EduEmptyState
+                      <EmptyState
                         title="Chưa có câu hỏi nào phù hợp"
-                        description="Hãy bấm 'Trích xuất AI 1-Click (Gemini)' để bóc tách câu hỏi từ file PDF/DOCX/Văn bản, hoặc điều chỉnh bộ lọc."
-                        actionLabel="Trích xuất ngay"
+                        description="Hãy tải lên đề thi mẫu (PDF, Word) hoặc dán văn bản để AI tự động nhận diện, phân loại và lưu vào ngân hàng câu hỏi."
+                        actionLabel="Tạo câu hỏi bằng AI"
                         onAction={() => setShowExtractorWizard(true)}
                       />
                     ) : (
                       <div className="space-y-3">
                         {filteredQuestions.map((q, idx) => (
-                          <EduCard
+                          <GlassSurfaceCard
                             key={q.id}
-                            variant="surface"
+                            variant="glass"
                             padding="md"
-                            className="border-2 border-[rgba(127,187,221,0.45)] space-y-2.5 hover:border-[#F58B05] transition-colors"
+                            className="space-y-2.5 hover:border-[#7DD3FC] transition-colors"
                           >
                             <div className="flex items-start justify-between gap-3">
                               <div className="flex items-center gap-2 flex-wrap">
-                                <span className="w-6 h-6 rounded-full bg-[#FFC22F] text-[#1A1400] text-xs font-black flex items-center justify-center">
+                                <span className="w-6 h-6 rounded-full bg-sky-100 border border-sky-200 text-[#0284C7] text-xs font-bold flex items-center justify-center tabular-nums">
                                   {idx + 1}
                                 </span>
-                                <EduBadge
+                                <Badge
                                   variant={
                                     (q.difficulty || "").toUpperCase() === "EASY"
-                                      ? "correct"
+                                      ? "success"
                                       : (q.difficulty || "").toUpperCase() === "HARD"
-                                      ? "incorrect"
-                                      : "hint"
+                                      ? "danger"
+                                      : "warning"
                                   }
-                                  label={
-                                    (q.difficulty || "").toUpperCase() === "EASY"
-                                      ? "Dễ"
-                                      : (q.difficulty || "").toUpperCase() === "HARD"
-                                      ? "Khó"
-                                      : "Trung bình"
-                                  }
-                                />
-                                <span className="rounded-full bg-[#EAF6FA] border border-[#7FBBDD] px-2.5 py-0.5 text-[11px] font-bold text-[#0F2236]">
+                                >
+                                  {(q.difficulty || "").toUpperCase() === "EASY"
+                                    ? "Dễ"
+                                    : (q.difficulty || "").toUpperCase() === "HARD"
+                                    ? "Khó"
+                                    : "Trung bình"}
+                                </Badge>
+                                <Badge variant="info">
                                   {q.question_type === "ESSAY"
                                     ? "Tự luận"
                                     : q.question_type === "MULTI_SELECT"
                                     ? "Nhiều đáp án"
                                     : "1 đáp án"}
-                                </span>
-                                <span className="rounded-full bg-[#FFFBEB] border border-[#FFC22F] px-2.5 py-0.5 text-[11px] font-bold text-[#7A4100]">
-                                  {q.bloom_level}
-                                </span>
-                                <span className="text-xs font-mono font-bold text-[#4a5f75]">
+                                </Badge>
+                                <Badge variant="neutral">{q.bloom_level}</Badge>
+                                <span className="text-xs font-mono font-semibold text-[#64748B] tabular-nums">
                                   {q.default_points} điểm
                                 </span>
                               </div>
                             </div>
 
-                            <p className="text-sm font-bold text-[#0f2236] pl-8">
+                            <p className="text-sm font-semibold text-[#0F172A] pl-8">
                               {q.question_text}
                             </p>
 
                             {q.question_type === "ESSAY" ? (
                               <div className="pl-8">
-                                <div className="rounded-xl bg-[#FFFBEB] border border-[#FFC22F]/50 p-3 text-xs text-[#7A4100]">
+                                <div className="rounded-xl bg-amber-50/90 border border-amber-200 p-3 text-xs text-amber-900">
                                   <strong>Gợi ý đáp án / Thang chấm:</strong>{" "}
                                   {q.explanation || "Chấm tự luận theo nội dung sinh viên trình bày."}
                                 </div>
@@ -283,23 +268,22 @@ export const QuestionBankPage: React.FC = () => {
                                     key={opt.key}
                                     className={`p-2.5 rounded-xl border ${
                                       opt.is_correct
-                                        ? "bg-[#ecfdf5] border-[#15803d]/40 font-bold text-[#15803d]"
-                                        : "bg-[#F5FBFD] border-[rgba(15,34,54,0.08)] text-[#4a5f75]"
+                                        ? "bg-emerald-50 border-emerald-300 font-semibold text-emerald-800"
+                                        : "bg-white/75 border-slate-200 text-[#475569]"
                                     }`}
                                   >
-                                    <span className="font-black mr-1.5">{opt.key}.</span>
+                                    <span className="font-bold mr-1.5">{opt.key}.</span>
                                     {opt.text}
                                   </div>
                                 ))}
                               </div>
                             )}
-                          </EduCard>
+                          </GlassSurfaceCard>
                         ))}
                       </div>
                     )}
                   </div>
-                }
-              />
+                </div>
             )}
       </div>
     </CourseWorkspaceLayout>

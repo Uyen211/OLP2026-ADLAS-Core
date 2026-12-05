@@ -1,4 +1,4 @@
-﻿// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+﻿// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -10,6 +10,8 @@
 // This software is open-source under the MIT License for unrestricted educational reuse.
 
 import React, { useEffect, useState } from "react";
+import { Save, ShieldCheck } from "lucide-react";
+import { Button, GlassSurfaceCard } from "../../../../../components/ui";
 import type { AttendancePolicy } from "../../../../../services/attendanceService";
 
 interface AttendancePolicyFormProps {
@@ -36,44 +38,91 @@ export const AttendancePolicyForm: React.FC<AttendancePolicyFormProps> = ({
   }, [policy]);
 
   return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault();
-        onSavePolicy({
-          count_excused_as_present: countExcused,
-          exam_ban_enabled: examBanEnabled,
-          absence_threshold_percent: thresholdPct,
-        });
-      }}
-      className="rounded-2xl border border-[#539189]/20 bg-white p-5 shadow-sm space-y-4 text-xs"
-    >
-      <h3 className="font-bold text-sm text-[#0f2236]">Cấu hình chính sách chuyên cần &amp; cấm thi</h3>
-      <label className="flex items-center gap-2 font-medium text-slate-700">
-        <input type="checkbox" checked={countExcused} onChange={(e) => setCountExcused(e.target.checked)} />
-        <span>Tính buổi vắng có phép (ABSENT_EXCUSED) là có chuyên cần</span>
-      </label>
-      <label className="flex items-center gap-2 font-medium text-slate-700">
-        <input type="checkbox" checked={examBanEnabled} onChange={(e) => setExamBanEnabled(e.target.checked)} />
-        <span>Bật quy tắc cảnh báo / cấm thi khi vắng quá ngưỡng</span>
-      </label>
-      <div>
-        <label className="block font-semibold text-slate-600 mb-1">Ngưỡng vắng tối đa (%)</label>
-        <input
-          type="number"
-          min={5}
-          max={100}
-          value={thresholdPct}
-          onChange={(e) => setThresholdPct(Number(e.target.value))}
-          className="w-32 rounded-xl border border-slate-300 p-2"
-        />
-      </div>
-      <button
-        type="submit"
-        disabled={savingPolicy}
-        className="px-4 py-2 rounded-xl font-bold bg-[#0f2236] text-white hover:bg-slate-800"
+    <GlassSurfaceCard variant="glass" padding="lg">
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          onSavePolicy({
+            count_excused_as_present: countExcused,
+            exam_ban_enabled: examBanEnabled,
+            absence_threshold_percent: thresholdPct,
+          });
+        }}
+        className="space-y-5 text-sm"
       >
-        {savingPolicy ? "Đang lưu..." : "Lưu chính sách"}
-      </button>
-    </form>
+        <div className="flex items-center gap-2.5 border-b border-[rgba(15,23,42,0.08)] pb-3">
+          <ShieldCheck className="w-4 h-4 text-[#0284C7]" aria-hidden="true" />
+          <h3 className="font-display font-bold text-base text-[#0F172A]">
+            Cấu hình chính sách chuyên cần &amp; cấm thi
+          </h3>
+        </div>
+
+        <div className="space-y-3">
+          <label className="flex items-center gap-2.5 text-xs sm:text-sm font-medium text-[#334155] cursor-pointer">
+            <input
+              type="checkbox"
+              checked={countExcused}
+              onChange={(e) => setCountExcused(e.target.checked)}
+              className="h-4 w-4 rounded border-[#CBD5E1] text-[#0284C7]"
+            />
+            <span>Tính buổi vắng có phép (ABSENT_EXCUSED) là đạt chuyên cần</span>
+          </label>
+
+          <label className="flex items-center gap-2.5 text-xs sm:text-sm font-medium text-[#334155] cursor-pointer">
+            <input
+              type="checkbox"
+              checked={examBanEnabled}
+              onChange={(e) => setExamBanEnabled(e.target.checked)}
+              className="h-4 w-4 rounded border-[#CBD5E1] text-[#0284C7]"
+            />
+            <span>Bật quy tắc cảnh báo / cấm thi khi sinh viên vắng vượt ngưỡng</span>
+          </label>
+        </div>
+
+        <div className="max-w-xs">
+          <label htmlFor="absence-threshold-input" className="block text-xs font-semibold text-[#0F172A] mb-1.5">
+            Ngưỡng vắng tối đa (%)
+          </label>
+          <div className="inline-flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setThresholdPct((v) => Math.max(5, v - 5))}
+              className="w-9 h-9 rounded-[10px] border border-[rgba(15,23,42,0.14)] bg-white text-sm font-bold text-[#0F172A] hover:bg-[#F1F5F9]"
+              aria-label="Giảm ngưỡng 5%"
+            >
+              −
+            </button>
+            <input
+              id="absence-threshold-input"
+              type="number"
+              min={5}
+              max={100}
+              value={thresholdPct}
+              onChange={(e) => setThresholdPct(Number(e.target.value))}
+              className="w-20 h-9 text-center rounded-[10px] border border-[rgba(15,23,42,0.14)] bg-white font-numeric font-bold text-sm text-[#0F172A] tabular-nums"
+            />
+            <button
+              type="button"
+              onClick={() => setThresholdPct((v) => Math.min(100, v + 5))}
+              className="w-9 h-9 rounded-[10px] border border-[rgba(15,23,42,0.14)] bg-white text-sm font-bold text-[#0F172A] hover:bg-[#F1F5F9]"
+              aria-label="Tăng ngưỡng 5%"
+            >
+              +
+            </button>
+          </div>
+        </div>
+
+        <div className="pt-2">
+          <Button
+            type="submit"
+            variant="primary"
+            loading={savingPolicy}
+            leftIcon={<Save className="w-4 h-4" />}
+          >
+            Lưu chính sách
+          </Button>
+        </div>
+      </form>
+    </GlassSurfaceCard>
   );
 };

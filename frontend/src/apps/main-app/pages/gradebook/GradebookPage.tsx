@@ -1,4 +1,4 @@
-// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -10,15 +10,17 @@
 // This software is open-source under the MIT License for unrestricted educational reuse.
 
 import React, { useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, FileSpreadsheet, History, LockKeyhole, ShieldCheck, TriangleAlert } from "lucide-react";
+import { useNavigate, useParams } from "react-router-dom";
+import { History, LockKeyhole, ShieldCheck, Table2, TriangleAlert } from "lucide-react";
+import { GlassSegmentedTabs } from "../../../../components/ui";
 import { useAuthStore } from "../../../../stores/authStore";
 import { TeacherLayout } from "../../layouts/TeacherLayout";
 import { ExcelImportModal } from "./components/ExcelImportModal";
 import { GradebookToolbar } from "./components/GradebookToolbar";
 import { GradeMatrixTable } from "./components/GradeMatrixTable";
 import { LockGradebookModal } from "./components/LockGradebookModal";
-import { StructureWeightsCard } from "./components/StructureWeightsCard";
+import { StructureStatusBar } from "./components/StructureStatusBar";
+import { StructureWeightsModal } from "./components/StructureWeightsModal";
 import { GradeAuditLogTab } from "./GradeAuditLogTab";
 import { GradeEditMatrixModal } from "./GradeEditMatrixModal";
 import { GradeEvidenceDrawer } from "./GradeEvidenceDrawer";
@@ -29,24 +31,21 @@ export const GradebookPage: React.FC = () => {
   const navigate = useNavigate();
   const me = useAuthStore((state) => state.me);
   const [activeTab, setActiveTab] = useState<"gradebook" | "audit">("gradebook");
+  const [configOpen, setConfigOpen] = useState(false);
   const gb = useGradebook(courseId);
+  const hurdleNum = Number(gb.hurdleMinScore) || 4.0;
+  void navigate;
 
   return (
     <TeacherLayout>
-      <main id="main-content" className="mx-auto w-full max-w-[1440px] space-y-6 px-4 py-6 sm:px-6 lg:px-8">
-        <Link
-          to={`/courses/${courseId}`}
-          className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-mm-text-secondary hover:text-mm-heading focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mm-blue-hover"
-        >
-          <ArrowLeft size={17} /> Trở về môn học
-        </Link>
-
+      <div className="space-y-4">
         <GradebookToolbar
           courseName={gb.data?.course_name}
           isAdmin={me?.system_role === "ADMIN"}
           isLocked={Boolean(gb.publication?.is_locked)}
           busy={gb.busy}
           data={gb.data}
+          onOpenConfig={() => setConfigOpen(true)}
           onOpenImport={() => {
             gb.setImportPreview(null);
             gb.setImportModal(true);
@@ -85,48 +84,31 @@ export const GradebookPage: React.FC = () => {
           </div>
         )}
 
-        <div className="flex flex-wrap items-center gap-2 border-b border-mm-border pb-3">
-          <button
-            type="button"
-            onClick={() => setActiveTab("gradebook")}
-            className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors ${
-              activeTab === "gradebook" ? "bg-[#0F2236] text-white" : "bg-slate-100 text-[#4A5F75] hover:bg-slate-200"
-            }`}
-          >
-            Bảng điểm &amp; Cấu hình
-          </button>
-          <button
-            type="button"
-            onClick={() => navigate(`/courses/${courseId}/reports`)}
-            className="inline-flex items-center gap-2 rounded-lg bg-slate-100 px-4 py-2 text-sm font-semibold text-[#4A5F75] transition-colors hover:bg-slate-200"
-          >
-            <FileSpreadsheet size={15} /> Báo cáo &amp; Xuất Excel
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab("audit")}
-            className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors ${
-              activeTab === "audit" ? "bg-[#0F2236] text-white" : "bg-slate-100 text-[#4A5F75] hover:bg-slate-200"
-            }`}
-          >
-            <History size={15} /> Lịch sử thay đổi điểm
-          </button>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <GlassSegmentedTabs
+            activeId={activeTab}
+            onChange={setActiveTab}
+            ariaLabel="Phân mục Sổ điểm"
+            items={[
+              { id: "gradebook", label: "Ma trận điểm", icon: <Table2 className="w-4 h-4" /> },
+              { id: "audit", label: "Nhật ký kiểm toán", icon: <History className="w-4 h-4" /> },
+            ]}
+          />
         </div>
 
         {activeTab === "audit" ? (
           <GradeAuditLogTab courseId={courseId} />
         ) : (
           <>
-            <StructureWeightsCard
-              data={gb.data}
+            <StructureStatusBar
               orderedCategories={gb.orderedCategories}
               categoryWeights={gb.categoryWeights}
-              onChangeWeight={(key, value) => gb.setCategoryWeights((cur) => ({ ...cur, [key]: value }))}
-              onSaveWeights={() => void gb.saveWeights()}
+              hurdleMinScore={hurdleNum}
               isLocked={Boolean(gb.publication?.is_locked)}
-              busy={gb.busy}
+              onOpenConfig={() => setConfigOpen(true)}
             />
             <GradeMatrixTable
+              courseId={courseId}
               data={gb.data}
               students={gb.students}
               orderedCategories={gb.orderedCategories}
@@ -134,11 +116,32 @@ export const GradebookPage: React.FC = () => {
               onQueryChange={gb.setQuery}
               busy={gb.busy}
               isLocked={Boolean(gb.publication?.is_locked)}
+              hurdleMinScore={hurdleNum}
               onShowBreakdown={(s) => void gb.showBreakdown(s)}
               onEditStudent={gb.setEditStudent}
+              onSaveScore={gb.saveScore}
+              onOpenImport={() => {
+                gb.setImportPreview(null);
+                gb.setImportModal(true);
+              }}
             />
           </>
         )}
+
+        <StructureWeightsModal
+          open={configOpen}
+          onClose={() => setConfigOpen(false)}
+          orderedCategories={gb.orderedCategories}
+          categoryWeights={gb.categoryWeights}
+          hurdleMinScore={gb.hurdleMinScore}
+          onChangeWeight={(key, value) => gb.setCategoryWeights((cur) => ({ ...cur, [key]: value }))}
+          onChangeHurdle={gb.setHurdleMinScore}
+          onSave={() => {
+            void gb.saveWeights().then(() => setConfigOpen(false));
+          }}
+          isLocked={Boolean(gb.publication?.is_locked)}
+          busy={gb.busy}
+        />
 
         <GradeEvidenceDrawer
           isOpen={Boolean(gb.detail)}
@@ -185,7 +188,7 @@ export const GradebookPage: React.FC = () => {
           data={gb.data}
           busy={gb.busy}
         />
-      </main>
+      </div>
     </TeacherLayout>
   );
 };

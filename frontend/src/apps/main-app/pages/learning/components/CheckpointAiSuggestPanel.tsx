@@ -1,4 +1,4 @@
-// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -182,7 +182,7 @@ export const CheckpointAiSuggestPanel: React.FC<Props> = ({
                 onChange={(e) => onAiLoChange(e.target.value)}
                 className="min-w-0 flex-1 rounded-lg border border-mm-border bg-mm-surface px-2.5 py-1.5 text-xs text-mm-heading focus:border-mm-blue-primary focus:outline-none"
               >
-                <option value="">-- Không gắn LO --</option>
+                <option value="">-- Không gắn chuẩn đầu ra --</option>
                 {availableLos.map((lo) => (
                   <option key={lo.id} value={lo.id}>
                     {lo.code} - {lo.description}

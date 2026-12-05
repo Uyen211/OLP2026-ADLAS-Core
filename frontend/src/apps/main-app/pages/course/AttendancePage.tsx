@@ -1,4 +1,4 @@
-// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -12,7 +12,8 @@
 import React from "react";
 import { useParams } from "react-router-dom";
 import { QRCodeSVG } from "qrcode.react";
-import { AlertCircle, CheckCircle2 } from "lucide-react";
+import { AlertCircle, CheckCircle2, X } from "lucide-react";
+import { Button, Modal } from "../../../../components/ui";
 import { CourseWorkspaceLayout } from "../../layouts/CourseWorkspaceLayout";
 import { AttendanceSessionListView } from "./components/AttendanceSessionListView";
 import { AttendanceSessionLiveView } from "./components/AttendanceSessionLiveView";
@@ -27,21 +28,42 @@ export const AttendancePage: React.FC = () => {
     <CourseWorkspaceLayout activeSegment="attendance">
       <div className="space-y-6">
         {data.error && (
-          <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs sm:text-sm text-rose-700 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <AlertCircle className="h-4 w-4 text-rose-500" />
+          <div
+            role="alert"
+            className="rounded-[14px] border border-[#FECDD3] bg-[#FFF1F2]/92 backdrop-blur-md px-4 py-3 text-xs sm:text-sm text-[#9F1239] flex items-center justify-between gap-3"
+          >
+            <div className="flex items-center gap-2.5">
+              <AlertCircle className="h-4 w-4 shrink-0 text-[#C83246]" aria-hidden="true" />
               <span>{data.error}</span>
             </div>
-            <button onClick={() => data.setError("")} className="text-rose-500 font-bold">&times;</button>
+            <button
+              type="button"
+              onClick={() => data.setError("")}
+              aria-label="Đóng thông báo lỗi"
+              className="p-1 rounded-lg text-[#C83246] hover:bg-white/60 transition-colors"
+            >
+              <X className="w-4 h-4" />
+            </button>
           </div>
         )}
+
         {data.notice && (
-          <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs sm:text-sm text-emerald-700 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+          <div
+            role="status"
+            className="rounded-[14px] border border-[#A7F3D0] bg-[#ECFDF5]/92 backdrop-blur-md px-4 py-3 text-xs sm:text-sm text-[#1E5B42] flex items-center justify-between gap-3"
+          >
+            <div className="flex items-center gap-2.5">
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-[#2E7D5B]" aria-hidden="true" />
               <span>{data.notice}</span>
             </div>
-            <button onClick={() => data.setNotice("")} className="text-emerald-500 font-bold">&times;</button>
+            <button
+              type="button"
+              onClick={() => data.setNotice("")}
+              aria-label="Đóng thông báo"
+              className="p-1 rounded-lg text-[#2E7D5B] hover:bg-white/60 transition-colors"
+            >
+              <X className="w-4 h-4" />
+            </button>
           </div>
         )}
 
@@ -114,31 +136,34 @@ export const AttendancePage: React.FC = () => {
           />
         )}
 
-        {data.isQrModalOpen && data.activeSession && (
-          <div
-            role="dialog"
-            aria-modal="true"
-            className="fixed inset-0 z-50 bg-black/85 flex flex-col items-center justify-center p-6 text-white"
-          >
-            <div className="bg-white p-6 rounded-3xl text-center text-slate-900 max-w-sm w-full space-y-4 shadow-2xl">
-              <h3 className="font-extrabold text-lg">MÃ QR ĐIỂM DANH BUỔI HỌC</h3>
-              <div className="p-3 bg-white border border-slate-200 rounded-2xl inline-block">
-                <QRCodeSVG value={data.activeSession.qr_payload} size={260} level="H" />
+        <Modal
+          isOpen={Boolean(data.isQrModalOpen && data.activeSession)}
+          onClose={() => data.setIsQrModalOpen(false)}
+          title="Mã QR điểm danh buổi học"
+          subtitle="Mã tự động làm mới mỗi 30 giây để chống điểm danh hộ."
+          maxWidth="sm"
+          footer={
+            <Button variant="primary" className="w-full" onClick={() => data.setIsQrModalOpen(false)}>
+              Đóng cửa sổ chiếu
+            </Button>
+          }
+        >
+          {data.activeSession && (
+            <div className="text-center space-y-4">
+              <div className="p-4 bg-white border border-[rgba(2,132,199,0.16)] rounded-[20px] inline-block shadow-sm">
+                <QRCodeSVG value={data.activeSession.qr_payload} size={240} level="H" />
               </div>
-              <div className="text-4xl font-extrabold font-mono tracking-widest text-[#a15809]">
-                {data.activeSession.pin}
+              <div className="rounded-[14px] bg-[#F0F9FF] border border-[#BAE6FD] py-3 px-4">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[#0369A1]">
+                  Mã PIN 6 số
+                </p>
+                <div className="text-4xl font-bold font-mono tracking-[0.22em] text-[#0F172A] tabular-nums mt-1">
+                  {data.activeSession.pin}
+                </div>
               </div>
-              <p className="text-xs text-slate-500">Mã tự làm mới sau 30 giây để chống gian lận.</p>
-              <button
-                type="button"
-                onClick={() => data.setIsQrModalOpen(false)}
-                className="w-full py-2.5 rounded-xl font-bold text-xs bg-[#0f2236] text-white hover:bg-slate-800"
-              >
-                Đóng cửa sổ
-              </button>
             </div>
-          </div>
-        )}
+          )}
+        </Modal>
       </div>
     </CourseWorkspaceLayout>
   );

@@ -1,4 +1,4 @@
-// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -53,7 +53,7 @@ export const ReportLoSummaryTable: React.FC<ReportLoSummaryTableProps> = ({ loRo
       <table className="w-full min-w-[700px] border-collapse text-left">
         <thead>
           <tr className="border-b border-mm-divider bg-mm-divider/35 font-mm-ui text-xs font-medium text-mm-text-secondary">
-            <th className="px-5 py-3">Mã LO</th>
+            <th className="px-5 py-3">Mã chuẩn đầu ra</th>
             <th className="px-5 py-3">Mô tả chuẩn đầu ra</th>
             <th className="px-5 py-3">Mức Bloom</th>
             <th className="px-5 py-3">Tiêu chí Rubric gắn kết</th>
@@ -64,7 +64,7 @@ export const ReportLoSummaryTable: React.FC<ReportLoSummaryTableProps> = ({ loRo
           {loRows.length === 0 ? (
             <tr>
               <td colSpan={5} className="px-6 py-10 text-center text-sm text-mm-text-muted">
-                Chưa có chuẩn đầu ra (LO) nào được cấu hình cho môn học này.
+                Chưa có chuẩn đầu ra nào được cấu hình cho môn học này.
               </td>
             </tr>
           ) : (

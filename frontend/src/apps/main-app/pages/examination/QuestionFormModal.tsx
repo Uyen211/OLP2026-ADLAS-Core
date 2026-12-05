@@ -1,4 +1,4 @@
-// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -20,7 +20,7 @@ import type {
 import { FormField, mmInputClass } from "../../components/FormField";
 import { MathCodeContent } from "../../components/MathCodeContent";
 import { MmButton } from "../../components/MmButton";
-import { MmModal } from "../../components/MmModal";
+import { SlideOverDrawer } from "../../../../components/ui/Drawer";
 import { BLOOM_OPTIONS } from "./examHelpers";
 import { QuestionOptionsEditor } from "./components/QuestionOptionsEditor";
 import { useQuestionForm } from "./hooks/useQuestionForm";
@@ -47,11 +47,11 @@ export const QuestionFormModal: React.FC<QuestionFormModalProps> = ({
   } = useQuestionForm({ open, courseId, banks, editingQuestion, defaultBankId, onClose, onSaved });
 
   return (
-    <MmModal
-      open={open}
+    <SlideOverDrawer
+      isOpen={open}
       title={editingQuestion ? "Chỉnh sửa câu hỏi" : "Soạn câu hỏi mới"}
       subtitle="Hỗ trợ công thức Toán KaTeX ($...$, $$...$$) và khối mã nguồn (```...```)"
-      maxWidthClass="max-w-3xl"
+      width="xl"
       onClose={onClose}
       footer={
         <>
@@ -92,7 +92,7 @@ export const QuestionFormModal: React.FC<QuestionFormModalProps> = ({
             </select>
           </FormField>
 
-          <FormField label="Chuẩn đầu ra (LO)" htmlFor="q-lo">
+          <FormField label="Chuẩn đầu ra" htmlFor="q-lo">
             <select
               id="q-lo"
               value={loId}
@@ -222,6 +222,6 @@ export const QuestionFormModal: React.FC<QuestionFormModalProps> = ({
           />
         </FormField>
       </form>
-    </MmModal>
+    </SlideOverDrawer>
   );
 };

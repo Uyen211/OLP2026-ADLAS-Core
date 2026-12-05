@@ -1,4 +1,4 @@
-// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -11,6 +11,7 @@
 
 import React from "react";
 import { ShieldCheck, Sparkles, BookOpenCheck } from "lucide-react";
+import { AdlasLogo } from "../ui/AdlasLogo";
 
 export interface AuthShellProps {
   title: string;
@@ -39,18 +40,11 @@ export const AuthShell: React.FC<AuthShellProps> = ({
         />
 
         <div className="relative z-10 space-y-8">
-          <div className="inline-flex items-center gap-3">
-            <div className="w-10 h-10 rounded-[12px] bg-[#F58B05] text-[#1A1400] font-display font-bold text-lg flex items-center justify-center shadow-sm">
-              A
-            </div>
-            <div>
-              <p className="font-display font-bold text-lg tracking-tight text-white">
-                ADLAS
-              </p>
-              <p className="text-xs text-[#C4E9F2]">
-                Nền tảng Thẩm định Năng lực Đa chiều
-              </p>
-            </div>
+          <div className="space-y-1">
+            <AdlasLogo size={38} darkText={false} />
+            <p className="text-xs text-[#C4E9F2] pl-12">
+              Nền tảng Thẩm định Năng lực Đa chiều
+            </p>
           </div>
 
           <div className="space-y-4 max-w-md">
@@ -94,7 +88,7 @@ export const AuthShell: React.FC<AuthShellProps> = ({
         </div>
 
         <p className="relative z-10 text-xs text-[#C4E9F2]/65 pt-8">
-          ADLAS Open-Core Platform (MIT License)
+          A!HOC Open-Core Platform (MIT License)
         </p>
       </aside>
 

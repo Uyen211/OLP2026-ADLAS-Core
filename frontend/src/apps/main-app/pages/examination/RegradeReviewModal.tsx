@@ -1,4 +1,4 @@
-// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -203,7 +203,7 @@ export const RegradeReviewModal: React.FC<RegradeReviewModalProps> = ({
                   type="number"
                   min={0}
                   max={10}
-                  step="0.1"
+                  step="0.01"
                   value={newScore}
                   onChange={(e) => setNewScore(e.target.value)}
                   className={mmInputClass(false)}

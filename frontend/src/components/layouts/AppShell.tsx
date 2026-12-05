@@ -1,4 +1,4 @@
-// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -13,16 +13,23 @@ import React, { useMemo, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import {
   ArrowLeft,
-  GraduationCap,
-  LogOut,
+  ChevronRight,
   Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
   X,
 } from "lucide-react";
 import { useAuthStore } from "../../stores/authStore";
+import { AdlasLogo } from "../ui/AdlasLogo";
 import { useCourseContextStore } from "../../stores/courseContextStore";
 import { authService } from "../../services/authService";
+import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { NotificationsButton } from "../../apps/main-app/layouts/NotificationsButton";
-import { buildAppShellNavItems, type NavItem } from "./appShellNav";
+import { CourseContextSwitcher } from "../../apps/main-app/layouts/CourseContextSwitcher";
+import { buildAppShellNavGroups, type NavGroup, type NavItem } from "./appShellNav";
+import { HelpDrawer, HelpTriggerButton } from "./HelpDrawer";
+import { GuideSpotlightOverlay } from "./GuideSpotlightOverlay";
+import { ProfileMenuButton } from "./ProfileMenuButton";
 
 export interface BreadcrumbItem {
   label: string;
@@ -35,25 +42,50 @@ export interface AppShellProps {
   courseTitle?: string;
   courseCode?: string;
   isInstructorOverride?: boolean;
+  fullWidth?: boolean;
+  hideSidebar?: boolean;
 }
 
 export const AppShell: React.FC<AppShellProps> = ({
   children,
   breadcrumbs = [],
-  courseTitle,
-  courseCode,
+  courseTitle: _courseTitle,
+  courseCode: _courseCode,
   isInstructorOverride,
+  fullWidth = false,
+  hideSidebar = false,
 }) => {
   const { courseId } = useParams<{ courseId: string }>();
   const location = useLocation();
   const navigate = useNavigate();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem("adlas-sidebar-collapsed") === "1";
+    } catch {
+      return false;
+    }
+  });
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
+
+  const toggleSidebarCollapse = () => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem("adlas-sidebar-collapsed", next ? "1" : "0");
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
+  const [loggingOut, setLoggingOut] = useState(false);
 
   const me = useAuthStore((s) => s.me);
   const clearSession = useAuthStore((s) => s.clearSession);
 
   const activeCourseId = useCourseContextStore((s) => s.activeCourseId);
-  const activeCourseName = useCourseContextStore((s) => s.activeCourseName);
   const activeRole = useCourseContextStore((s) => s.activeRole);
   const clearActiveCourse = useCourseContextStore((s) => s.clearActiveCourse);
 
@@ -74,8 +106,14 @@ export const AppShell: React.FC<AppShellProps> = ({
     return isAdmin;
   }, [isInstructorOverride, activeCourseId, activeRole, courseId, me, isAdmin]);
 
-  const navItems: NavItem[] = useMemo(
-    () => buildAppShellNavItems(courseId, isCourseInstructor, isAdmin),
+  const roleLabel = isAdmin
+    ? "Quản trị viên"
+    : isCourseInstructor
+    ? "Giảng viên"
+    : "Sinh viên";
+
+  const navGroups: NavGroup[] = useMemo(
+    () => buildAppShellNavGroups(courseId, isCourseInstructor, isAdmin),
     [courseId, isCourseInstructor, isAdmin]
   );
 
@@ -92,9 +130,7 @@ export const AppShell: React.FC<AppShellProps> = ({
       Boolean(courseId) &&
       location.pathname === `/courses/${courseId}` &&
       location.search.includes("tab=announcements");
-    if (courseId && item.to === `/courses/${courseId}?tab=announcements`) {
-      return isAnnouncementsQuery;
-    }
+    if (courseId && item.to === `/courses/${courseId}?tab=announcements`) return isAnnouncementsQuery;
     if (courseId && item.to === `/courses/${courseId}/materials`) {
       return isMaterialQuery || location.pathname.startsWith(item.to);
     }
@@ -109,226 +145,253 @@ export const AppShell: React.FC<AppShellProps> = ({
       return location.pathname === item.to && !isMaterialQuery && !isAssignmentsQuery && !isAnnouncementsQuery;
     }
     if (location.pathname === item.to) return true;
-    if (item.matchPrefixes) {
-      return item.matchPrefixes.some((prefix) => location.pathname.startsWith(prefix));
-    }
+    if (item.matchPrefixes) return item.matchPrefixes.some((prefix) => location.pathname.startsWith(prefix));
     return location.pathname.startsWith(`${item.to}/`);
   };
 
   const handleLogout = async () => {
+    setLoggingOut(true);
     try {
       await authService.logout();
     } catch {
       // Clear local credentials even if server revocation fails
     } finally {
+      setLoggingOut(false);
+      setLogoutConfirmOpen(false);
       clearActiveCourse();
       clearSession();
       navigate("/login", { replace: true });
     }
   };
 
-  const sidebarContent = (
-    <div className="flex flex-col h-full bg-[#EAF6FA] border-r border-[rgba(127,187,221,0.45)]">
-      {/* Brand Header */}
-      <div className="h-[60px] px-5 flex items-center justify-between border-b border-[rgba(127,187,221,0.4)] bg-white/75">
+  const renderSidebarContent = (collapsed: boolean) => (
+    <div className="flex flex-col h-full glass-surface-2 lg:rounded-[22px] overflow-hidden">
+      <div
+        className={`flex items-center border-b border-[rgba(2,132,199,0.1)] bg-white/40 ${
+          collapsed ? "flex-col justify-center gap-1.5 px-2 py-2.5" : "h-[62px] justify-between px-4"
+        }`}
+      >
         <Link
           to="/courses"
-          className="inline-flex items-center gap-2.5 text-[#0F2236] hover:opacity-90"
+          className="inline-flex items-center gap-2 text-[#0F172A] hover:opacity-90"
           onClick={() => setMobileMenuOpen(false)}
+          title="Trang chủ A!HOC"
         >
-          <div className="w-8 h-8 rounded-[9px] bg-[#0F2236] text-white font-display font-bold text-sm flex items-center justify-center">
-            A
-          </div>
-          <div>
-            <span className="font-display font-bold text-base tracking-tight block leading-none">
-              ADLAS
-            </span>
-            <span className="text-[11px] font-medium text-[#4A5F75]">
-              Học tập & Thẩm định
-            </span>
-          </div>
+          <AdlasLogo size={collapsed ? 24 : 32} darkText={true} compact={collapsed} />
         </Link>
         <button
           type="button"
-          className="lg:hidden p-1.5 rounded-[8px] text-[#4A5F75] hover:bg-[#C4E9F2]"
+          className="hidden lg:inline-flex p-1.5 rounded-[10px] text-[#475569] hover:text-[#0284C7] hover:bg-white/75 transition-colors"
+          onClick={toggleSidebarCollapse}
+          aria-label={collapsed ? "Mở rộng thanh điều hướng" : "Thu gọn thanh điều hướng"}
+          title={collapsed ? "Mở rộng thanh điều hướng" : "Thu gọn thanh điều hướng"}
+        >
+          {collapsed ? <PanelLeftOpen className="w-4 h-4" /> : <PanelLeftClose className="w-4 h-4" />}
+        </button>
+        <button
+          type="button"
+          className="lg:hidden p-1.5 rounded-[10px] text-[#475569] hover:bg-white/70"
           onClick={() => setMobileMenuOpen(false)}
           aria-label="Đóng thanh điều hướng"
+          title="Đóng thanh điều hướng"
         >
           <X className="w-5 h-5" />
         </button>
       </div>
 
-      {/* Course Context Card when inside a course */}
       {courseId && (
-        <div className="p-4 border-b border-[rgba(127,187,221,0.4)] space-y-2.5">
+        <div className={`py-3 border-b border-[rgba(2,132,199,0.1)] ${collapsed ? "px-2 flex justify-center" : "px-4"}`}>
           <Link
             to="/courses"
+            title="Quay lại danh sách môn học"
             onClick={() => {
               clearActiveCourse();
               setMobileMenuOpen(false);
             }}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#2A6E94] hover:text-[#0F2236]"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0284C7] hover:text-[#0369A1]"
           >
-            <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Quay lại danh sách môn</span>
+            <ArrowLeft className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            {!collapsed && <span>Quay lại danh sách môn</span>}
           </Link>
-          <div className="rounded-[12px] bg-white border border-[rgba(127,187,221,0.55)] p-3 space-y-1">
-            {courseCode && (
-              <span className="inline-block px-2 py-0.5 rounded bg-[#EAF6FA] text-[#2A6E94] font-mono text-[11px] font-semibold">
-                {courseCode}
-              </span>
-            )}
-            <p className="text-sm font-bold text-[#0F2236] line-clamp-2">
-              {courseTitle || activeCourseName || "Không gian môn học"}
-            </p>
-            <p className="text-[11px] font-medium text-[#4A5F75]">
-              Vai trò: {isCourseInstructor ? "Giảng viên / Trợ giảng" : "Sinh viên"}
-            </p>
-          </div>
         </div>
       )}
 
-      {/* Navigation Links */}
-      <nav className="flex-1 p-3 space-y-1 overflow-y-auto scroll-contain" aria-label="Điều hướng chính">
-        {navItems.map((item) => {
-          const active = isNavActive(item);
-          return (
-            <Link
-              key={item.to}
-              to={item.to}
-              aria-current={active ? "page" : undefined}
-              onClick={() => setMobileMenuOpen(false)}
-              className={`relative flex items-center gap-3 px-3.5 py-2.5 rounded-[10px] text-sm font-semibold transition-colors duration-150 ${
-                active
-                  ? "bg-[#C4E9F2] text-[#0F2236] shadow-sm"
-                  : "text-[#2B4257] hover:bg-white/70 hover:text-[#0F2236]"
-              }`}
-            >
-              {active && (
-                <span
-                  className="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-[#F58B05]"
-                  aria-hidden="true"
-                />
-              )}
-              <span className={active ? "text-[#0F2236]" : "text-[#2A6E94]"}>
-                {item.icon}
-              </span>
-              <span className="truncate">{item.label}</span>
-            </Link>
-          );
-        })}
+      <nav className="flex-1 p-2.5 overflow-y-auto scroll-contain" aria-label="Điều hướng chính">
+        {navGroups.map((group, groupIdx) => (
+          <div
+            key={group.id}
+            className={groupIdx > 0 ? "mt-3 pt-3 border-t border-[rgba(2,132,199,0.12)]" : ""}
+          >
+            {!collapsed && (
+              <p className="px-3 mb-1.5 text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+                {group.title}
+              </p>
+            )}
+            <div className="space-y-1">
+              {group.items.map((item) => {
+                const active = isNavActive(item);
+                return (
+                  <Link
+                    key={item.to}
+                    to={item.to}
+                    title={collapsed ? item.label : undefined}
+                    aria-current={active ? "page" : undefined}
+                    onClick={() => setMobileMenuOpen(false)}
+                    className={`relative flex items-center rounded-[13px] text-sm font-semibold transition-all duration-200 ${
+                      collapsed ? "justify-center px-2 py-2.5" : "gap-3 px-3.5 py-2.5"
+                    } ${
+                      active
+                        ? "bg-white/92 text-[#0284C7] border border-[#BAE6FD]/85 shadow-[0_6px_16px_-6px_rgba(2,132,199,0.22)]"
+                        : "text-[#334155] border border-transparent hover:bg-white/60 hover:text-[#0F172A]"
+                    }`}
+                  >
+                    {active && (
+                      <span
+                        className="absolute left-0 top-2.5 bottom-2.5 w-1 rounded-r-full bg-[#0284C7]"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span className={active ? "text-[#0284C7]" : "text-[#64748B]"}>
+                      {item.icon}
+                    </span>
+                    {!collapsed && <span className="truncate">{item.label}</span>}
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        ))}
       </nav>
-
-      {/* Bottom User Card */}
-      <div className="p-3 border-t border-[rgba(127,187,221,0.4)] bg-white/60 space-y-2">
-        <Link
-          to="/profile"
-          onClick={() => setMobileMenuOpen(false)}
-          className="flex items-center gap-2.5 p-2 rounded-[10px] hover:bg-white transition-colors"
-        >
-          <div className="w-9 h-9 rounded-full bg-[#0F2236] text-white flex items-center justify-center text-xs font-bold shrink-0">
-            {me?.full_name ? me.full_name.slice(0, 2).toUpperCase() : <GraduationCap className="w-4 h-4" />}
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="text-xs font-bold text-[#0F2236] truncate">
-              {me?.full_name || "Người dùng"}
-            </p>
-            <p className="text-[11px] font-mono text-[#4A5F75] truncate tabular-nums">
-              {me?.user_code || me?.email || ""}
-            </p>
-          </div>
-        </Link>
-        <button
-          type="button"
-          onClick={handleLogout}
-          className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-[9px] text-xs font-semibold text-[#B91C1C] bg-[#FEF2F2] border border-[rgba(185,28,28,0.2)] hover:bg-[#FEE2E2] transition-colors"
-        >
-          <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
-          <span>Đăng xuất</span>
-        </button>
-      </div>
     </div>
   );
 
   return (
-    <div className="min-h-screen bg-[#F5FBFD] text-[#0F2236] flex">
-      {/* Desktop Fixed Sidebar */}
-      <aside className="hidden lg:block w-[272px] shrink-0 sticky top-0 h-screen">
-        {sidebarContent}
-      </aside>
+    <div className="relative min-h-screen adlas-canvas-bg text-[#0F172A] flex">
+      {/* Subtle Luminous Shinkai × Ghibli Atmospheric Orbs for Genuine Glass Blur Refraction */}
+      <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden="true">
+        <div className="adlas-orb-float absolute -top-24 -left-16 w-[440px] h-[440px] rounded-full bg-[#77BFFF]/28 blur-[88px]" />
+        <div className="adlas-orb-float-slow absolute top-[14%] right-[4%] w-[380px] h-[380px] rounded-full bg-[#F1A656]/22 blur-[96px]" />
+        <div className="adlas-orb-float absolute bottom-[-10%] left-[34%] w-[420px] h-[420px] rounded-full bg-[#38BDF8]/18 blur-[100px]" />
+        <div className="adlas-orb-float-slow absolute bottom-[8%] right-[22%] w-[280px] h-[280px] rounded-full bg-[#3C9D2A]/12 blur-[84px]" />
+      </div>
+
+      {/* Desktop Floating Rounded Glass Sidebar */}
+      {!hideSidebar && (
+        <aside
+          className={`relative z-20 hidden lg:block shrink-0 p-3 sticky top-0 h-screen transition-[width] duration-200 ${
+            sidebarCollapsed ? "w-[92px]" : "w-[276px]"
+          }`}
+        >
+          {renderSidebarContent(sidebarCollapsed)}
+        </aside>
+      )}
 
       {/* Mobile Drawer Sidebar */}
-      {mobileMenuOpen && (
+      {!hideSidebar && mobileMenuOpen && (
         <div
-          className="fixed inset-0 z-50 lg:hidden flex bg-[#0F2236]/40"
+          className="fixed inset-0 z-50 lg:hidden flex bg-[#0F172A]/28 backdrop-blur-[4px]"
           onMouseDown={(e) => {
             if (e.target === e.currentTarget) setMobileMenuOpen(false);
           }}
         >
-          <aside className="w-[272px] h-full shadow-2xl">{sidebarContent}</aside>
+          <aside className="w-[272px] h-full shadow-2xl">{renderSidebarContent(false)}</aside>
         </div>
       )}
 
       {/* Main Content Area */}
-      <div className="flex-1 min-w-0 flex flex-col">
-        {/* Single TopBar */}
-        <header className="sticky top-0 z-30 h-[60px] bg-white/95 backdrop-blur-sm border-b border-[rgba(15,34,54,0.1)] px-4 sm:px-6 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3 min-w-0">
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen(true)}
-              className="lg:hidden p-2 rounded-[8px] text-[#0F2236] hover:bg-[#EAF6FA]"
-              aria-label="Mở thanh điều hướng"
-            >
-              <Menu className="w-5 h-5" />
-            </button>
+      <div className="relative z-10 flex-1 min-w-0 flex flex-col">
+        {/* Floating Rounded Frosted White Sticky TopBar */}
+        <div className="sticky top-0 z-30 px-4 sm:px-6 lg:px-8 pt-3">
+          <header
+            className={`h-[60px] rounded-[18px] glass-surface-2 px-4 sm:px-5 flex items-center justify-between gap-4 mx-auto ${
+              hideSidebar && !fullWidth ? "max-w-[1680px] 2xl:max-w-[1840px]" : ""
+            }`}
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              {hideSidebar ? (
+                <Link
+                  to="/courses"
+                  className="inline-flex items-center gap-2 text-[#0F172A] hover:opacity-90 shrink-0 pr-2 border-r border-[rgba(2,132,199,0.14)]"
+                >
+                  <AdlasLogo size={30} darkText={true} />
+                </Link>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setMobileMenuOpen(true)}
+                  className="lg:hidden p-2 rounded-[10px] text-[#0F172A] hover:bg-white/75"
+                  aria-label="Mở thanh điều hướng"
+                >
+                  <Menu className="w-5 h-5" />
+                </button>
+              )}
 
-            <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-sm min-w-0 overflow-x-auto">
-              <Link
-                to="/courses"
-                className="font-medium text-[#4A5F75] hover:text-[#0F2236] whitespace-nowrap"
-              >
-                Trang chủ
-              </Link>
-              {breadcrumbs.map((crumb, idx) => (
-                <React.Fragment key={`${crumb.label}-${idx}`}>
-                  <span className="text-[#7FBBDD]" aria-hidden="true">
-                    /
-                  </span>
-                  {crumb.to ? (
-                    <Link
-                      to={crumb.to}
-                      className="font-medium text-[#4A5F75] hover:text-[#0F2236] whitespace-nowrap truncate max-w-[200px]"
-                    >
-                      {crumb.label}
-                    </Link>
-                  ) : (
-                    <span className="font-semibold text-[#0F2236] whitespace-nowrap truncate max-w-[240px]">
-                      {crumb.label}
-                    </span>
-                  )}
-                </React.Fragment>
-              ))}
-            </nav>
-          </div>
+              <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-sm min-w-0 overflow-x-auto">
+                <Link
+                  to="/courses"
+                  className="font-medium text-[#64748B] hover:text-[#0F172A] whitespace-nowrap"
+                >
+                  Trang chủ
+                </Link>
+                {breadcrumbs.map((crumb, idx) => (
+                  <React.Fragment key={`${crumb.label}-${idx}`}>
+                    <ChevronRight className="w-3.5 h-3.5 text-[#94A3B8] shrink-0" aria-hidden="true" />
+                    {crumb.to ? (
+                      <Link
+                        to={crumb.to}
+                        className="font-medium text-[#64748B] hover:text-[#0F172A] whitespace-nowrap truncate max-w-[200px]"
+                      >
+                        {crumb.label}
+                      </Link>
+                    ) : (
+                      <span className="font-semibold text-[#0F172A] whitespace-nowrap truncate max-w-[240px]">
+                        {crumb.label}
+                      </span>
+                    )}
+                  </React.Fragment>
+                ))}
+              </nav>
+            </div>
 
-          <div className="flex items-center gap-2 shrink-0">
-            {me && <NotificationsButton />}
-            <span className="hidden sm:inline-flex items-center px-2.5 py-1 rounded-full bg-[#EAF6FA] border border-[#7FBBDD]/60 text-xs font-semibold text-[#0F2236]">
-              {isAdmin
-                ? "Quản trị viên"
-                : isCourseInstructor
-                ? "Giảng viên"
-                : "Sinh viên"}
-            </span>
-          </div>
-        </header>
+            <div className="flex items-center gap-2.5 shrink-0">
+              {me && courseId && (
+                <div>
+                  <CourseContextSwitcher />
+                </div>
+              )}
+              <HelpTriggerButton onClick={() => setHelpOpen(true)} />
+              {me && <NotificationsButton />}
+              {me && (
+                <ProfileMenuButton
+                  roleLabel={roleLabel}
+                  isAdmin={isAdmin}
+                  onLogout={() => setLogoutConfirmOpen(true)}
+                />
+              )}
+            </div>
+          </header>
+        </div>
 
         {/* Page Body */}
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1360px] w-full mx-auto">
+        <main className={`flex-1 p-4 sm:p-6 lg:p-8 w-full mx-auto ${fullWidth ? "max-w-full" : "max-w-[1680px] 2xl:max-w-[1840px]"}`}>
           {children}
         </main>
       </div>
+
+      <HelpDrawer isOpen={helpOpen} onClose={() => setHelpOpen(false)} />
+      <GuideSpotlightOverlay />
+
+      <ConfirmDialog
+        isOpen={logoutConfirmOpen}
+        onClose={() => !loggingOut && setLogoutConfirmOpen(false)}
+        onConfirm={handleLogout}
+        title="Xác nhận đăng xuất"
+        description="Bạn có chắc chắn muốn đăng xuất khỏi phiên làm việc hiện tại trên A!HOC không?"
+        confirmLabel="Đăng xuất"
+        cancelLabel="Ở lại"
+        variant="danger"
+        loading={loggingOut}
+      />
     </div>
   );
 };

@@ -1,4 +1,4 @@
-// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -9,7 +9,7 @@
 // @see       https://github.com/Uyen211/OLP2026-ADLAS-Core
 // This software is open-source under the MIT License for unrestricted educational reuse.
 
-import React from "react";
+import React, { useEffect } from "react";
 import { Link } from "react-router-dom";
 import {
   X,
@@ -37,6 +37,15 @@ export const GradeEvidenceDrawer: React.FC<GradeEvidenceDrawerProps> = ({
   breakdown,
   courseId,
 }) => {
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [isOpen, onClose]);
+
   if (!isOpen || !student || !breakdown) return null;
 
   const scoreText = (val: number | string | null | undefined) =>
@@ -205,7 +214,7 @@ export const GradeEvidenceDrawer: React.FC<GradeEvidenceDrawerProps> = ({
                             className="inline-flex items-center gap-1 font-semibold text-[#a15809] hover:underline"
                           >
                             <ExternalLink className="h-3 w-3" />
-                            <span>Mở bài nộp SpeedGrader</span>
+                            <span>Mở bài nộp trong buồng chấm</span>
                           </Link>
                         )}
                         {col.graded_at && (

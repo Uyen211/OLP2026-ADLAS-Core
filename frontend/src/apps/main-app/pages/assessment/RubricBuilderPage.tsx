@@ -1,4 +1,4 @@
-// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -10,11 +10,18 @@
 // This software is open-source under the MIT License for unrestricted educational reuse.
 
 import React from "react";
-import { Link, useParams } from "react-router-dom";
 import { clsx } from "clsx";
+import { Link, useParams } from "react-router-dom";
 import { AlertCircle, ArrowLeft, CheckCircle2, ClipboardList, Lock, Plus, Save } from "lucide-react";
+import { FrostedPageHeader } from "../../../../components/layouts";
+import {
+  Badge,
+  Button,
+  CometProgressBar,
+  GlassSurfaceCard,
+  LoadingState,
+} from "../../../../components/ui";
 import { FormField, mmInputClass } from "../../components/FormField";
-import { MmButton } from "../../components/MmButton";
 import { MmCard } from "../../components/MmCard";
 import { TeacherLayout } from "../../layouts/TeacherLayout";
 import { RubricCriterionCard } from "./components/RubricCriterionCard";
@@ -33,133 +40,112 @@ export const RubricBuilderPage: React.FC = () => {
   return (
     <TeacherLayout>
       {loading ? (
-        <div className="space-y-4">
-          <div className="h-10 w-72 animate-pulse rounded-mm-btn bg-mm-divider" />
-          <div className="h-28 animate-pulse rounded-mm-card bg-mm-divider/60" />
-          <div className="h-80 animate-pulse rounded-mm-card bg-mm-divider/50" />
-        </div>
+        <LoadingState label="Đang tải bảng tiêu chí Rubric…" rows={5} />
       ) : (
         <div className="space-y-6">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="space-y-1.5">
+          <FrostedPageHeader
+            title="Thiết kế bảng tiêu chí chấm điểm (Rubric)"
+            description={assignment ? `Bài tập: ${assignment.title}` : undefined}
+            meta={
               <Link
                 to={`/courses/${courseId}/assignments/${assignmentId}`}
-                className="inline-flex items-center gap-1.5 font-mm-ui text-sm font-medium text-mm-text-secondary transition-colors hover:text-mm-heading"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0284C7] hover:text-[#0369A1]"
               >
-                <ArrowLeft className="h-4 w-4" />
+                <ArrowLeft className="h-3.5 w-3.5" />
                 <span>Quay lại chi tiết bài tập</span>
               </Link>
-              <div className="flex flex-wrap items-center gap-3">
-                <h1 className="font-mm-display text-2xl font-semibold text-mm-heading">
-                  Thiết kế Bảng Tiêu chí Chấm Điểm (Rubric)
-                </h1>
-                {rubricMeta?.exists && (
-                  <span className="rounded-full bg-mm-btn-secondary px-3 py-1 font-mm-data text-xs font-medium text-mm-text-secondary">
-                    Phiên bản v{rubricMeta.version}
-                  </span>
+            }
+            badge={
+              rubricMeta?.exists ? (
+                <Badge variant="primary" className="font-mono">
+                  Phiên bản v{rubricMeta.version}
+                </Badge>
+              ) : undefined
+            }
+            actions={
+              <>
+                {!isFrozen && (
+                  <Button
+                    variant="secondary"
+                    onClick={handleAddCriterion}
+                    disabled={saving}
+                    leftIcon={<Plus className="h-4 w-4 text-[#0284C7]" />}
+                  >
+                    Thêm tiêu chí
+                  </Button>
                 )}
-              </div>
-              {assignment && (
-                <p className="font-mm-ui text-sm text-mm-text-secondary">
-                  Bài tập: <span className="font-medium text-mm-heading">{assignment.title}</span>
-                </p>
-              )}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2.5">
-              {!isFrozen && (
-                <MmButton variant="secondary" onClick={handleAddCriterion} disabled={saving}>
-                  <Plus className="h-4 w-4" />
-                  <span>Thêm tiêu chí</span>
-                </MmButton>
-              )}
-              <MmButton
-                variant="brand"
-                loading={saving}
-                disabled={isFrozen || !isTotalExact || criteria.length === 0}
-                onClick={() => void handleSave()}
-              >
-                <Save className="h-4 w-4" />
-                <span>Lưu bảng Rubric</span>
-              </MmButton>
-            </div>
-          </div>
+                <Button
+                  variant="primary"
+                  loading={saving}
+                  disabled={isFrozen || !isTotalExact || criteria.length === 0}
+                  onClick={() => void handleSave()}
+                  leftIcon={<Save className="h-4 w-4" />}
+                >
+                  Lưu bảng Rubric
+                </Button>
+              </>
+            }
+          />
 
           {isFrozen && (
             <div
               role="status"
-              className="flex items-start gap-3 rounded-mm-card border border-mm-warning/40 bg-mm-warning-bg px-5 py-4 text-mm-warning"
+              className="flex items-start gap-3 rounded-[16px] border border-[#FDE68A] bg-[#FFFBEB]/92 backdrop-blur-md px-5 py-4 text-[#78500F]"
             >
-              <Lock className="mt-0.5 h-5 w-5 shrink-0" />
+              <Lock className="mt-0.5 h-5 w-5 shrink-0 text-[#B47B1E]" />
               <div className="space-y-1">
-                <p className="font-mm-mid text-sm font-semibold">
+                <p className="text-sm font-bold text-[#926114]">
                   Bảng Rubric đã khóa (đang áp dụng chấm cho {submissionCount} bài nộp)
                 </p>
-                <p className="font-mm-ui text-xs">
+                <p className="text-xs">
                   Theo quy tắc nghiệp vụ BR-RUB-02 (E-RUB-02), bảng tiêu chí tự động chuyển sang chế độ chỉ đọc ngay khi có bài nộp đầu tiên nhằm đảm bảo công bằng đánh giá.
                 </p>
               </div>
             </div>
           )}
 
-          <MmCard variant="standard" padding="md" className="sticky top-4 z-10 bg-mm-bg">
+          <GlassSurfaceCard variant="elevated" padding="md" className="sticky top-[74px] z-20 space-y-3">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2.5">
-                  <ClipboardList className="h-4 w-4 text-mm-blue-hover" />
-                  <span className="font-mm-mid text-sm font-medium text-mm-heading">
+                  <ClipboardList className="h-4 w-4 text-[#0284C7]" />
+                  <span className="text-sm font-semibold text-[#0F172A]">
                     Tổng điểm thời gian thực:
                   </span>
                   <span
-                    className={clsx(
-                      "font-mm-data text-lg font-semibold",
-                      isTotalExact ? "text-mm-success" : "text-mm-danger"
-                    )}
+                    className={`font-numeric text-lg font-bold tabular-nums ${
+                      isTotalExact ? "text-[#2E7D5B]" : "text-[#C83246]"
+                    }`}
                   >
                     {totalPoints.toFixed(1)} / 10.0 điểm
                   </span>
                 </div>
-                <p className="font-mm-ui text-xs text-mm-text-secondary">
-                  {criteria.length} tiêu chí đánh giá · Ma trận chuẩn 4 mức độ năng lực (Xuất sắc, Khá / Giỏi, Đạt chuẩn cơ bản, Chưa đạt)
+                <p className="text-xs text-[#64748B]">
+                  {criteria.length} tiêu chí đánh giá · Ma trận chuẩn 4 mức độ năng lực
                 </p>
               </div>
 
               {isTotalExact ? (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-mm-success-bg px-3.5 py-1.5 font-mm-ui text-xs font-medium text-mm-success">
-                  <CheckCircle2 className="h-4 w-4" />
-                  <span>Hợp lệ · Tổng điểm đạt đúng 10.0</span>
-                </span>
+                <Badge variant="success" icon={<CheckCircle2 className="h-3.5 w-3.5" />}>
+                  Hợp lệ · Tổng điểm đạt đúng 10.0
+                </Badge>
               ) : (
-                <span
-                  role="alert"
-                  className="inline-flex items-center gap-1.5 rounded-full bg-mm-danger-bg px-3.5 py-1.5 font-mm-ui text-xs font-medium text-mm-danger"
-                >
-                  <AlertCircle className="h-4 w-4" />
-                  <span>
-                    E-RUB-01: Tổng điểm phải đúng 10.0 (
-                    {totalPoints < 10
-                      ? `còn thiếu ${(10 - totalPoints).toFixed(1)} điểm`
-                      : `đang dư ${(totalPoints - 10).toFixed(1)} điểm`}
-                    )
-                  </span>
-                </span>
+                <Badge variant="danger" icon={<AlertCircle className="h-3.5 w-3.5" />}>
+                  E-RUB-01: Phải đúng 10.0 (
+                  {totalPoints < 10
+                    ? `thiếu ${(10 - totalPoints).toFixed(1)}`
+                    : `dư ${(totalPoints - 10).toFixed(1)}`}
+                  )
+                </Badge>
               )}
             </div>
 
-            <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-mm-divider">
-              <div
-                className={clsx(
-                  "h-full rounded-full transition-all duration-200",
-                  isTotalExact
-                    ? "bg-mm-success"
-                    : totalPoints > 10
-                      ? "bg-mm-danger"
-                      : "bg-mm-blue-hover"
-                )}
-                style={{ width: `${progressPct}%` }}
-              />
-            </div>
-          </MmCard>
+            <CometProgressBar
+              value={progressPct}
+              tone={isTotalExact ? "success" : totalPoints > 10 ? "danger" : "primary"}
+              size="md"
+            />
+          </GlassSurfaceCard>
 
           {errorBanner && (
             <div
@@ -201,14 +187,14 @@ export const RubricBuilderPage: React.FC = () => {
                   Chưa có tiêu chí đánh giá nào. Hãy thêm tiêu chí để xây dựng bảng Rubric tổng 10.0 điểm.
                 </p>
                 {!isFrozen && (
-                  <MmButton
-                    variant="secondary"
+                  <Button
+                    variant="outline"
                     className="mt-4"
                     onClick={handleAddCriterion}
                   >
                     <Plus className="h-4 w-4" />
                     <span>Thêm tiêu chí đầu tiên</span>
-                  </MmButton>
+                  </Button>
                 )}
               </MmCard>
             ) : (

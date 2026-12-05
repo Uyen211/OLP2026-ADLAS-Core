@@ -1,4 +1,4 @@
-// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -136,7 +136,7 @@ export const StorageSchemasBucketsPanel: React.FC<StorageSchemasBucketsPanelProp
         <div className="mt-4 p-3 bg-amber-50/70 border border-amber-200 rounded-xl text-xs text-amber-800 flex items-start gap-2">
           <AlertTriangle className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
           <span>
-            Quy tắc BR-STORAGE-01: Bài nộp của sinh viên và bảng điểm chính thức không bao giờ bị xóa tự động. Việc dọn dẹp chỉ áp dụng cho tệp tạm không tham chiếu quá 24 giờ.
+            Lưu ý bảo toàn: Bài nộp của sinh viên và bảng điểm chính thức không bao giờ bị xóa tự động. Việc dọn dẹp chỉ áp dụng cho tệp tạm không tham chiếu quá 24 giờ.
           </span>
         </div>
       </div>

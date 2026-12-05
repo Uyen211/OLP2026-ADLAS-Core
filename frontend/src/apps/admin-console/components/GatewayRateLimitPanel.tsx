@@ -1,4 +1,4 @@
-// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -36,7 +36,7 @@ export const GatewayRateLimitPanel: React.FC<GatewayRateLimitPanelProps> = ({
           <div className="flex items-center justify-between pb-3 border-b border-slate-100">
             <div className="flex items-center gap-2">
               <Sliders className="w-5 h-5 text-blue-600" />
-              <h3 className="font-bold text-slate-900 text-sm">Chính sách Giới hạn Lưu lượng (Rate Limit)</h3>
+              <h3 className="font-bold text-slate-900 text-sm">Chính sách Giới hạn Lưu lượng Truy cập</h3>
             </div>
             <Badge variant={rateLimits?.exam_mode_enabled ? "primary" : "neutral"}>
               {rateLimits?.exam_mode_enabled ? "ĐANG BẬT CHẾ ĐỘ THI" : "CHẾ ĐỘ TIÊU CHUẨN"}
@@ -56,7 +56,7 @@ export const GatewayRateLimitPanel: React.FC<GatewayRateLimitPanelProps> = ({
 
             <div className="flex justify-between items-center p-3 bg-blue-50/60 border border-blue-100 rounded-xl">
               <div>
-                <p className="text-xs font-semibold text-blue-900">Giới hạn ưu tiên phòng thi (BR-GATEWAY-01)</p>
+                <p className="text-xs font-semibold text-blue-900">Giới hạn ưu tiên phòng thi</p>
                 <p className="text-[11px] text-blue-700">Ưu tiên băng thông tự động lưu bài (&gt;= 300 req/phút)</p>
               </div>
               <span className="font-mono text-sm font-bold text-blue-900">
@@ -95,7 +95,7 @@ export const GatewayRateLimitPanel: React.FC<GatewayRateLimitPanelProps> = ({
           <div className="flex items-center justify-between pb-3 border-b border-slate-100">
             <div className="flex items-center gap-2">
               <Network className="w-5 h-5 text-blue-600" />
-              <h3 className="font-bold text-slate-900 text-sm">Dải mạng phòng thi (CIDR Whitelist)</h3>
+              <h3 className="font-bold text-slate-900 text-sm">Dải mạng phòng thi được phép</h3>
             </div>
             <button
               type="button"

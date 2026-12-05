@@ -1,4 +1,4 @@
-// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -12,7 +12,7 @@
 import React from "react";
 import { create } from "zustand";
 import { clsx } from "clsx";
-import { AlertCircle, CheckCircle2, Info, X } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Info, X, XCircle } from "lucide-react";
 
 export type ToastType = "success" | "error" | "warning" | "info";
 
@@ -73,14 +73,15 @@ export const ToastContainer: React.FC = () => {
         <div
           key={toast.id}
           className={clsx(
-            "flex items-start gap-3 rounded-mm-panel border px-4 py-3 shadow-mm-elevated",
+            "flex items-start gap-3 rounded-mm-panel border px-4 py-3 shadow-mm-elevated backdrop-blur-md",
             STYLE_BY_TYPE[toast.type]
           )}
+          role={toast.type === "error" ? "alert" : "status"}
         >
-          {toast.type === "success" && <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" />}
-          {toast.type === "error" && <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />}
-          {toast.type === "warning" && <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />}
-          {toast.type === "info" && <Info className="mt-0.5 h-5 w-5 shrink-0" />}
+          {toast.type === "success" && <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />}
+          {toast.type === "error" && <XCircle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />}
+          {toast.type === "warning" && <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />}
+          {toast.type === "info" && <Info className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />}
           <p className="flex-1 font-mm-ui text-sm font-medium">{toast.message}</p>
           <button
             type="button"

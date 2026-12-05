@@ -1,4 +1,4 @@
-﻿// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+﻿// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -9,9 +9,29 @@
 // @see       https://github.com/Uyen211/OLP2026-ADLAS-Core
 // This software is open-source under the MIT License for unrestricted educational reuse.
 
-import React from "react";
+import React, { useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
-import { Ban, Clock, Download, FileSpreadsheet, Lock, Maximize2, QrCode } from "lucide-react";
+import {
+  ArrowLeft,
+  Ban,
+  Check,
+  Clock,
+  Download,
+  FileCheck2,
+  FileSpreadsheet,
+  Lock,
+  Maximize2,
+  QrCode,
+  X,
+} from "lucide-react";
+import { FrostedPageHeader } from "../../../../../components/layouts";
+import {
+  Badge,
+  Button,
+  CometProgressBar,
+  ConfirmDialog,
+  GlassSurfaceCard,
+} from "../../../../../components/ui";
 import type {
   AttendanceCredential,
   AttendanceRecord,
@@ -34,6 +54,38 @@ interface AttendanceSessionLiveViewProps {
   onUpdateStatus: (record: AttendanceRecord, status: AttendanceStatus) => void;
 }
 
+const QUICK_STATUS_BUTTONS: Array<{
+  status: AttendanceStatus;
+  label: string;
+  activeCls: string;
+  icon: React.ReactNode;
+}> = [
+  {
+    status: "PRESENT",
+    label: "Có mặt",
+    activeCls: "bg-[#ECFDF5] text-[#2E7D5B] border-[#A7F3D0]",
+    icon: <Check className="w-3.5 h-3.5" />,
+  },
+  {
+    status: "LATE",
+    label: "Muộn",
+    activeCls: "bg-[#FFFBEB] text-[#B47B1E] border-[#FDE68A]",
+    icon: <Clock className="w-3.5 h-3.5" />,
+  },
+  {
+    status: "ABSENT_EXCUSED",
+    label: "Có phép",
+    activeCls: "bg-[#E0F2FE] text-[#0369A1] border-[#BAE6FD]",
+    icon: <FileCheck2 className="w-3.5 h-3.5" />,
+  },
+  {
+    status: "ABSENT_UNEXCUSED",
+    label: "Vắng",
+    activeCls: "bg-[#FFF1F2] text-[#C83246] border-[#FECDD3]",
+    icon: <X className="w-3.5 h-3.5" />,
+  },
+];
+
 export const AttendanceSessionLiveView: React.FC<AttendanceSessionLiveViewProps> = ({
   inspectingSession,
   activeSession,
@@ -48,207 +100,231 @@ export const AttendanceSessionLiveView: React.FC<AttendanceSessionLiveViewProps>
   onVoidSession,
   onUpdateStatus,
 }) => {
+  const [confirmVoidOpen, setConfirmVoidOpen] = useState(false);
+
   const isOpen = inspectingSession.status === "ACTIVE" || inspectingSession.status === "OPEN";
   const presentCount = inspectingSession.present_count ?? 0;
   const studentCount = inspectingSession.student_count ?? records.length;
+  const rate = studentCount > 0 ? Math.round((presentCount / studentCount) * 100) : 0;
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#539189]/15 pb-4">
-        <div>
+      <FrostedPageHeader
+        title={`${inspectingSession.title} (${new Date(inspectingSession.starts_at).toLocaleDateString("vi-VN")})`}
+        description={
+          activeSession?.generation
+            ? `Phiên trực tiếp · Thế hệ mã số ${activeSession.generation}`
+            : "Chi tiết và điều chỉnh trạng thái điểm danh theo thời gian thực."
+        }
+        meta={
           <button
             type="button"
             onClick={onBack}
-            className="text-xs font-semibold text-[#a15809] hover:underline mb-1 inline-block"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0284C7] hover:text-[#0369A1]"
           >
-            &larr; Quay lại danh sách phiên điểm danh
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Quay lại danh sách phiên điểm danh</span>
           </button>
-          <h1 className="text-xl sm:text-2xl font-bold text-[#0f2236]">
-            {inspectingSession.title} ({new Date(inspectingSession.starts_at).toLocaleDateString("vi-VN")})
-          </h1>
-          <p className="text-xs text-slate-500">
-            {activeSession?.generation ? (
-              <span>Phiên trực tiếp · Mã số {activeSession.generation}</span>
-            ) : (
-              <span>Chi tiết phiên điểm danh</span>
+        }
+        badge={
+          <Badge variant={isOpen ? "success" : "neutral"}>
+            {isOpen ? "Đang mở" : "Đã đóng"}
+          </Badge>
+        }
+        actions={
+          <>
+            {isOpen && (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => onCloseSession(inspectingSession.id)}
+                leftIcon={<Lock className="h-3.5 w-3.5 text-[#B47B1E]" />}
+              >
+                Đóng phiên
+              </Button>
             )}
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {isOpen && (
-            <button
-              type="button"
-              onClick={() => onCloseSession(inspectingSession.id)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-600 text-white hover:bg-amber-700 shadow-sm transition-all"
+            <Button
+              variant="danger"
+              size="sm"
+              onClick={() => setConfirmVoidOpen(true)}
+              leftIcon={<Ban className="h-3.5 w-3.5" />}
             >
-              <Lock className="h-3.5 w-3.5" />
-              <span>Đóng phiên</span>
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => onVoidSession(inspectingSession.id)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-rose-600 text-white hover:bg-rose-700 shadow-sm transition-all"
-          >
-            <Ban className="h-3.5 w-3.5" />
-            <span>Hủy phiên</span>
-          </button>
-          <button
-            type="button"
-            onClick={onExportExcel}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#539189] text-white hover:bg-[#539189]/90 shadow-sm transition-all"
-          >
-            <FileSpreadsheet className="h-4 w-4" />
-            <span>Export Excel (.xls)</span>
-          </button>
-          <button
-            type="button"
-            onClick={onExportCsv}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm transition-all"
-          >
-            <Download className="h-4 w-4" />
-            <span>Export CSV (.csv)</span>
-          </button>
-        </div>
-      </div>
+              Hủy phiên...
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={onExportExcel}
+              leftIcon={<FileSpreadsheet className="h-4 w-4 text-[#0284C7]" />}
+            >
+              Excel (.xls)
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={onExportCsv}
+              leftIcon={<Download className="h-4 w-4 text-[#2E7D5B]" />}
+            >
+              CSV
+            </Button>
+          </>
+        }
+      />
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-        <div className="rounded-2xl border border-[#539189]/20 bg-[#0f2236] text-white p-6 shadow-sm flex flex-col justify-center items-center text-center">
-          <span className="text-xs uppercase font-semibold text-slate-300 tracking-wider">
-            MÃ PIN ĐIỂM DANH
-          </span>
-          <div className="text-5xl font-extrabold tracking-widest my-3 font-mono text-[#dda547]">
-            {activeSession?.pin || "—"}
-          </div>
-          <div className="flex items-center gap-1 text-xs text-slate-300">
-            <Clock className="h-3.5 w-3.5" />
-            <span>
-              Còn lại: {Math.floor(remainingTime / 60)}:{(remainingTime % 60).toString().padStart(2, "0")}
+      {/* 2-Column Live Cockpit */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <GlassSurfaceCard
+          variant="elevated"
+          padding="lg"
+          className="lg:col-span-5 flex flex-col justify-between gap-4 border border-[#BAE6FD]"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#0369A1]">
+              <QrCode className="h-4 w-4" />
+              Mã PIN &amp; QR Điểm danh
+            </span>
+            <span className="inline-flex items-center gap-1 text-xs font-mono font-semibold text-[#64748B] tabular-nums">
+              <Clock className="h-3.5 w-3.5 text-[#0284C7]" />
+              {Math.floor(remainingTime / 60)}:{(remainingTime % 60).toString().padStart(2, "0")}
             </span>
           </div>
-        </div>
 
-        <div className="md:col-span-2 rounded-2xl border border-[#539189]/20 bg-white p-6 shadow-sm flex flex-col justify-between">
+          <div className="flex flex-col sm:flex-row items-center gap-5">
+            {activeSession && (
+              <div className="p-2.5 rounded-[16px] border border-[rgba(2,132,199,0.16)] bg-white shrink-0 shadow-xs">
+                <QRCodeSVG value={activeSession.qr_payload} size={136} level="H" />
+              </div>
+            )}
+            <div className="space-y-2.5 text-center sm:text-left flex-1">
+              <div className="text-4xl font-bold tracking-[0.2em] font-mono text-[#0F172A] tabular-nums">
+                {activeSession?.pin || "------"}
+              </div>
+              {activeSession && (
+                <p className="text-xs font-medium text-[#B47B1E] tabular-nums">
+                  Mã QR tự đổi sau <strong>{qrRotationsLeft}</strong> giây
+                </p>
+              )}
+              {activeSession && (
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={onOpenQrModal}
+                  leftIcon={<Maximize2 className="h-3.5 w-3.5" />}
+                >
+                  Phóng to để chiếu...
+                </Button>
+              )}
+            </div>
+          </div>
+        </GlassSurfaceCard>
+
+        <GlassSurfaceCard
+          variant="glass"
+          padding="lg"
+          className="lg:col-span-7 flex flex-col justify-between gap-4"
+        >
           <div>
-            <h3 className="font-bold text-sm text-[#0f2236]">Thống kê điểm danh</h3>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Lớp có tổng số <strong>{studentCount}</strong> sinh viên. Các chỉ số được tự động cập nhật.
+            <h3 className="font-display font-bold text-base text-[#0F172A]">
+              Thống kê điểm danh thời gian thực
+            </h3>
+            <p className="text-xs text-[#64748B] mt-0.5">
+              Tổng sĩ số lớp: <strong className="text-[#0F172A]">{studentCount}</strong> sinh viên.
             </p>
           </div>
-          <div className="grid grid-cols-3 gap-4 text-center pt-4">
-            <div>
-              <div className="text-3xl font-extrabold text-emerald-600">{presentCount}</div>
-              <div className="text-xs text-slate-500 font-medium mt-1">Đã điểm danh</div>
-            </div>
-            <div>
-              <div className="text-3xl font-extrabold text-rose-500">{Math.max(0, studentCount - presentCount)}</div>
-              <div className="text-xs text-slate-500 font-medium mt-1">Vắng mặt</div>
-            </div>
-            <div>
-              <div className="text-3xl font-extrabold text-[#0f2236]">
-                {studentCount > 0 ? Math.round((presentCount / studentCount) * 100) : 0}%
+
+          <div className="grid grid-cols-3 gap-4 text-center py-2">
+            <div className="rounded-[14px] bg-[#ECFDF5]/80 border border-[#A7F3D0] p-3">
+              <div className="font-numeric text-3xl font-bold text-[#2E7D5B] tabular-nums">
+                {presentCount}
               </div>
-              <div className="text-xs text-slate-500 font-medium mt-1">Tỉ lệ tham gia</div>
+              <div className="text-xs text-[#475569] font-medium mt-1">Đã điểm danh</div>
+            </div>
+            <div className="rounded-[14px] bg-[#FFF1F2]/80 border border-[#FECDD3] p-3">
+              <div className="font-numeric text-3xl font-bold text-[#C83246] tabular-nums">
+                {Math.max(0, studentCount - presentCount)}
+              </div>
+              <div className="text-xs text-[#475569] font-medium mt-1">Vắng mặt</div>
+            </div>
+            <div className="rounded-[14px] bg-[#E0F2FE]/70 border border-[#BAE6FD] p-3">
+              <div className="font-numeric text-3xl font-bold text-[#0369A1] tabular-nums">
+                {rate}%
+              </div>
+              <div className="text-xs text-[#475569] font-medium mt-1">Tỉ lệ tham gia</div>
             </div>
           </div>
-        </div>
+
+          <CometProgressBar value={rate} label="Tỉ lệ có mặt hiện tại" showPercent size="md" />
+        </GlassSurfaceCard>
       </div>
 
-      {activeSession && (
-        <div className="rounded-2xl border border-[#539189]/20 bg-white p-6 shadow-sm flex flex-col sm:flex-row items-center gap-6">
-          <div className="p-3 rounded-2xl border border-slate-200 bg-white shadow-sm">
-            <QRCodeSVG value={activeSession.qr_payload} size={160} level="H" />
-          </div>
-          <div className="space-y-2 flex-1">
-            <h4 className="font-bold text-sm text-[#0f2236] flex items-center gap-2">
-              <QrCode className="h-4 w-4 text-[#a15809]" />
-              <span>Điểm danh bằng mã QR</span>
-            </h4>
-            <ol className="text-xs text-slate-600 space-y-1 list-decimal list-inside">
-              <li>Chiếu mã này lên màn hình lớp (bấm vào nút phóng to).</li>
-              <li>Sinh viên mở camera điện thoại, quét mã và bấm vào đường dẫn hiện ra.</li>
-              <li>Sinh viên đã đăng nhập sẽ được điểm danh ngay.</li>
-            </ol>
-            <p className="text-xs font-semibold text-[#a15809]">
-              Mã đổi sau <strong>{qrRotationsLeft}</strong> giây.
-            </p>
-            <button
-              type="button"
-              onClick={onOpenQrModal}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#0f2236] text-white hover:bg-slate-800 transition-all mt-2"
-            >
-              <Maximize2 className="h-3.5 w-3.5" />
-              <span>Phóng to để chiếu</span>
-            </button>
-          </div>
-        </div>
-      )}
-
-      <div className="rounded-2xl border border-[#539189]/20 bg-white p-5 shadow-sm space-y-4">
-        <div className="border-b border-[#539189]/15 pb-3">
-          <h3 className="font-bold text-sm text-[#0f2236]">
-            Danh sách sinh viên trong lớp ({records.length} sinh viên)
+      {/* Real-time Student Roster with 4 Quick Status Buttons */}
+      <GlassSurfaceCard variant="solid" padding="none" className="overflow-hidden">
+        <div className="border-b border-[rgba(15,23,42,0.08)] px-6 py-4 bg-white/60">
+          <h3 className="font-display font-bold text-base text-[#0F172A]">
+            Danh sách sinh viên ({records.length} sinh viên)
           </h3>
-          <p className="text-xs text-slate-500">
-            Giảng viên có thể tùy ý thay đổi trạng thái điểm danh của sinh viên bất cứ lúc nào.
+          <p className="text-xs text-[#64748B] mt-0.5">
+            Chọn nhanh trạng thái điểm danh bằng một chạm cho từng sinh viên.
           </p>
         </div>
 
-        <div className="overflow-x-auto border border-slate-200 rounded-xl">
+        <div className="overflow-x-auto">
           <table className="w-full border-collapse text-left text-xs">
             <thead>
-              <tr className="bg-slate-50 border-b border-slate-200 font-bold text-slate-700">
-                <th className="py-3 px-4">SINH VIÊN</th>
-                <th className="py-3 px-4">MSSV / EMAIL</th>
-                <th className="py-3 px-4">PHƯƠNG THỨC</th>
-                <th className="py-3 px-4">THỜI GIAN ĐIỂM DANH</th>
-                <th className="py-3 px-4 text-right">TRẠNG THÁI</th>
+              <tr className="bg-[#F8FAFC] border-b border-[rgba(15,23,42,0.08)] font-semibold text-[#475569]">
+                <th className="py-3 px-4">Sinh viên</th>
+                <th className="py-3 px-4">Email</th>
+                <th className="py-3 px-4">Phương thức</th>
+                <th className="py-3 px-4">Thời gian</th>
+                <th className="py-3 px-4 text-right">Trạng thái</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 font-medium">
+            <tbody className="divide-y divide-[rgba(15,23,42,0.06)]">
               {records.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="py-8 text-center text-slate-500">
+                  <td colSpan={5} className="py-10 text-center text-[#64748B]">
                     Chưa có dữ liệu sinh viên trong phiên này.
                   </td>
                 </tr>
               ) : (
                 records.map((r) => (
-                  <tr key={r.user_id} className="hover:bg-slate-50/80 transition-colors">
-                    <td className="py-3 px-4 font-bold text-slate-900">{r.full_name}</td>
-                    <td className="py-3 px-4 text-slate-600">{r.email}</td>
-                    <td className="py-3 px-4 text-slate-500">
+                  <tr key={r.user_id} className="hover:bg-[#F0F9FF]/45 transition-colors">
+                    <td className="py-3 px-4 font-semibold text-[#0F172A]">{r.full_name}</td>
+                    <td className="py-3 px-4 text-[#475569]">{r.email}</td>
+                    <td className="py-3 px-4">
                       {r.check_in_method ? (
-                        <span className="rounded bg-slate-100 px-2 py-0.5 text-[10px] font-bold">
+                        <Badge variant="neutral" className="font-mono text-[10px]">
                           {r.check_in_method}
-                        </span>
+                        </Badge>
                       ) : (
-                        "—"
+                        <span className="text-[#94A3B8]">—</span>
                       )}
                     </td>
-                    <td className="py-3 px-4 text-slate-500">
+                    <td className="py-3 px-4 font-mono text-[#64748B] tabular-nums">
                       {r.checked_in_at ? new Date(r.checked_in_at).toLocaleTimeString("vi-VN") : "—"}
                     </td>
-                    <td className="py-3 px-4 text-right">
-                      <select
-                        value={r.status}
-                        onChange={(e) => onUpdateStatus(r, e.target.value as AttendanceStatus)}
-                        className={`text-xs font-bold rounded-lg border p-1.5 focus:outline-none ${
-                          r.status === "PRESENT"
-                            ? "bg-emerald-50 text-emerald-800 border-emerald-300"
-                            : r.status === "LATE"
-                            ? "bg-amber-50 text-amber-800 border-amber-300"
-                            : r.status === "ABSENT_EXCUSED"
-                            ? "bg-sky-50 text-sky-800 border-sky-300"
-                            : "bg-rose-50 text-rose-800 border-rose-300"
-                        }`}
-                      >
-                        <option value="PRESENT">Có mặt</option>
-                        <option value="LATE">Đi muộn</option>
-                        <option value="ABSENT_EXCUSED">Vắng có phép</option>
-                        <option value="ABSENT_UNEXCUSED">Vắng không phép</option>
-                      </select>
+                    <td className="py-3 px-4">
+                      <div className="flex items-center justify-end gap-1.5 flex-wrap">
+                        {QUICK_STATUS_BUTTONS.map((btn) => {
+                          const isCurrent = r.status === btn.status;
+                          return (
+                            <button
+                              key={btn.status}
+                              type="button"
+                              aria-pressed={isCurrent}
+                              onClick={() => onUpdateStatus(r, btn.status)}
+                              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[9px] border text-[11px] font-semibold transition-all ${
+                                isCurrent
+                                  ? `${btn.activeCls} shadow-2xs`
+                                  : "bg-white border-[rgba(15,23,42,0.1)] text-[#64748B] hover:text-[#0F172A] hover:bg-[#F8FAFC]"
+                              }`}
+                            >
+                              {btn.icon}
+                              <span>{btn.label}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
                     </td>
                   </tr>
                 ))
@@ -256,7 +332,20 @@ export const AttendanceSessionLiveView: React.FC<AttendanceSessionLiveViewProps>
             </tbody>
           </table>
         </div>
-      </div>
+      </GlassSurfaceCard>
+
+      <ConfirmDialog
+        isOpen={confirmVoidOpen}
+        onClose={() => setConfirmVoidOpen(false)}
+        onConfirm={() => {
+          setConfirmVoidOpen(false);
+          onVoidSession(inspectingSession.id);
+        }}
+        title="Hủy phiên điểm danh?"
+        description="Phiên điểm danh bị hủy sẽ không được tính vào chuyên cần của sinh viên. Bạn có chắc muốn tiếp tục?"
+        confirmLabel="Hủy phiên"
+        variant="danger"
+      />
     </div>
   );
 };

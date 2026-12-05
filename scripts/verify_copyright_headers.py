@@ -1,4 +1,4 @@
-# ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+# A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 # Core Architecture: DX-OS Open-Core | Framework: EBAF
 #
 # SPDX-License-Identifier: MIT
@@ -39,7 +39,7 @@ HTML_EXTS = (".html",)
 SQL_EXTS = (".sql",)
 
 COMMON_LINES = [
-    "ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform",
+    "A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform",
     "Core Architecture: DX-OS Open-Core | Framework: EBAF",
     "SPDX-License-Identifier: MIT",
     "@version   1.0.0",
@@ -108,7 +108,7 @@ def _strip_existing_header(lines: list[str], style: str) -> list[str]:
                     break
                 j += 1
             joined = "\n".join(block)
-            if "ADLAS" in joined or "SPDX-License-Identifier" in joined:
+            if "A!HOC" in joined or "ADLAS" in joined or "SPDX-License-Identifier" in joined:
                 lines = lines[j + 1 :]
                 continue
             return lines
@@ -122,7 +122,7 @@ def _strip_existing_header(lines: list[str], style: str) -> list[str]:
                     break
                 j += 1
             joined = "\n".join(block)
-            if "ADLAS" in joined or "SPDX-License-Identifier" in joined:
+            if "A!HOC" in joined or "ADLAS" in joined or "SPDX-License-Identifier" in joined:
                 lines = lines[j + 1 :]
                 continue
             return lines
@@ -140,6 +140,7 @@ def _strip_existing_header(lines: list[str], style: str) -> list[str]:
             if any(
                 k in stripped
                 for k in (
+                    "A!HOC",
                     "ADLAS",
                     "SPDX-License-Identifier",
                     "Copyright",

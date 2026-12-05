@@ -1,4 +1,4 @@
-﻿// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -12,6 +12,8 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { AlertTriangle, Users } from "lucide-react";
+import { FrostedPageHeader } from "../../../../components/layouts";
+import { Badge, ConfirmDialog } from "../../../../components/ui";
 import { courseService } from "../../../../services/courseService";
 import { ApiError } from "../../../../services/httpClient";
 import { useAuthStore } from "../../../../stores/authStore";
@@ -19,7 +21,6 @@ import type {
   CourseDetail,
   RosterItemResponse,
 } from "../../../../types/course";
-import { ConfirmModal } from "../../components/ConfirmModal";
 import { showToast } from "../../components/Toast";
 import { CourseWorkspaceLayout } from "../../layouts/CourseWorkspaceLayout";
 import { AddStudentModal } from "./AddStudentModal";
@@ -49,6 +50,11 @@ export const StudentRosterPage: React.FC<StudentRosterPageProps> = ({
   const [rosterItems, setRosterItems] = useState<RosterItemResponse[]>([]);
   const [totalStudents, setTotalStudents] = useState(0);
   const [searchQuery, setSearchQuery] = useState("");
+  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState("");
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedSearchQuery(searchQuery.trim()), 300);
+    return () => window.clearTimeout(timer);
+  }, [searchQuery]);
   const [loadingRoster, setLoadingRoster] = useState(false);
   const [addStudentOpen, setAddStudentOpen] = useState(false);
   const [confirmRegenerate, setConfirmRegenerate] = useState(false);
@@ -85,7 +91,7 @@ export const StudentRosterPage: React.FC<StudentRosterPageProps> = ({
     setLoadingRoster(true);
     try {
       const page = await courseService.listRoster(courseId, {
-        q: searchQuery.trim() || undefined,
+        q: debouncedSearchQuery || undefined,
         page: 1,
         pageSize: 200,
       });
@@ -99,7 +105,7 @@ export const StudentRosterPage: React.FC<StudentRosterPageProps> = ({
     } finally {
       setLoadingRoster(false);
     }
-  }, [courseId, isInstructor, searchQuery]);
+  }, [courseId, isInstructor, debouncedSearchQuery]);
   useEffect(() => {
     void loadCourseIfNeeded();
   }, [loadCourseIfNeeded]);
@@ -189,37 +195,29 @@ export const StudentRosterPage: React.FC<StudentRosterPageProps> = ({
   };
   const content = (
     <div className="space-y-6">
-      {/* Top Banner Solar Pop */}
-      <div className="relative overflow-hidden rounded-[24px] bg-gradient-to-r from-[#F58B05] via-[#FFC22F] to-[#F58B05] p-6 text-[#1A1000] shadow-lg">
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-          <div>
-            <div className="inline-flex items-center gap-1.5 rounded-full bg-white/90 px-3 py-0.5 text-xs font-bold text-[#0F2236] shadow-sm mb-2">
-              <Users className="h-3.5 w-3.5 text-[#F58B05]" />
-              <span>Ghi Danh Lớp Học</span>
-            </div>
-            <h1 className="font-mm-ui text-2xl md:text-3xl font-extrabold tracking-tight text-[#1A1000]">
-              Danh Sách Sinh Viên &amp; Mã Vào Lớp
-            </h1>
-            <p className="font-mm-ui text-sm md:text-base font-medium text-[#3F2900] mt-1">
-              Sinh viên tự nhập mã 6 ký tự để ghi danh và đồng bộ kết quả học vụ
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="rounded-2xl bg-white/90 border-2 border-[#1A1000] px-4 py-2 font-mm-data text-sm font-black text-[#0F2236] shadow">
-              Sĩ số: {totalStudents} sinh viên
-            </span>
-          </div>
-        </div>
-      </div>
+      <FrostedPageHeader
+        title="Danh sách sinh viên & Mã vào lớp"
+        description="Sinh viên tự nhập mã 6 ký tự để ghi danh và đồng bộ kết quả học vụ."
+        meta={
+          <Badge variant="primary" icon={<Users className="w-3.5 h-3.5" />}>
+            Ghi danh lớp học
+          </Badge>
+        }
+        badge={
+          <Badge variant="neutral" className="font-numeric tabular-nums">
+            Sĩ số: {totalStudents} sinh viên
+          </Badge>
+        }
+      />
       {isInstructor && course && course.status === "UNPUBLISHED" && (
         <div
           role="alert"
-          className="flex items-start gap-3 rounded-2xl border border-amber-300 bg-amber-50 px-5 py-4 text-sm text-amber-950 shadow-xs"
+          className="flex items-start gap-3 rounded-[16px] border border-[#FDE68A] bg-[#FFFBEB]/92 backdrop-blur-md px-5 py-4 text-sm text-[#78500F]"
         >
-          <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
+          <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-[#C98A2C]" />
           <div>
-            <p className="font-bold">Môn học chưa được xuất bản</p>
-            <p className="mt-0.5 text-xs text-amber-900">
+            <p className="font-bold text-[#926114]">Môn học chưa được xuất bản</p>
+            <p className="mt-0.5 text-xs text-[#78500F]">
               Môn học hiện đang ở trạng thái bản nháp. Sinh viên sẽ chưa thể tham gia lớp học bằng mã cho đến khi bạn xuất bản môn học.
             </p>
           </div>
@@ -259,25 +257,25 @@ export const StudentRosterPage: React.FC<StudentRosterPageProps> = ({
           void loadRoster();
         }}
       />
-      <ConfirmModal
-        open={confirmRegenerate}
+      <ConfirmDialog
+        isOpen={confirmRegenerate}
         title="Cấp mã vào lớp mới?"
         description="Mã vào lớp cũ sẽ lập tức hết hiệu lực. Sinh viên chưa ghi danh sẽ cần sử dụng mã mới để tham gia lớp."
         confirmLabel="Cấp mã mới"
-        danger={false}
+        variant="primary"
         loading={regenerating}
         onConfirm={handleRegenerateCode}
-        onCancel={() => setConfirmRegenerate(false)}
+        onClose={() => setConfirmRegenerate(false)}
       />
-      <ConfirmModal
-        open={Boolean(removingStudent)}
+      <ConfirmDialog
+        isOpen={Boolean(removingStudent)}
         title="Xóa sinh viên khỏi lớp học?"
         description={`Bạn có chắc muốn xóa sinh viên ${removingStudent?.full_name ?? ""} khỏi danh sách lớp? Lịch sử học tập sẽ được giữ lại và có thể thêm lại sau.`}
         confirmLabel="Xóa khỏi lớp"
-        danger
+        variant="danger"
         loading={removingLoading}
         onConfirm={handleRemoveStudent}
-        onCancel={() => setRemovingStudent(null)}
+        onClose={() => setRemovingStudent(null)}
       />
     </div>
   );

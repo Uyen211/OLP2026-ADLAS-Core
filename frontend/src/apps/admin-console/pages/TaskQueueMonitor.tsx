@@ -1,4 +1,4 @@
-// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -16,18 +16,23 @@ import {
   AlertTriangle,
   CheckCircle2,
   Cpu,
-  Radio,
   RefreshCw,
   RotateCw,
   Trash2,
   Zap,
 } from "lucide-react";
-import { Badge } from "../../../components/ui/Badge";
+import { FrostedPageHeader } from "../../../components/layouts";
+import {
+  Badge,
+  Button,
+  ConfirmDialog,
+  GlassSurfaceCard,
+} from "../../../components/ui";
 import { WorkflowService } from "../../../services/workflowService";
 import {
-  TaskQueueSummary,
   DeadLetterItem,
   OutboxEventItem,
+  TaskQueueSummary,
 } from "../../../types/workflow";
 
 export const TaskQueueMonitor: React.FC = () => {
@@ -37,6 +42,8 @@ export const TaskQueueMonitor: React.FC = () => {
 
   const [isLoading, setIsLoading] = useState(false);
   const [retryingId, setRetryingId] = useState<string | null>(null);
+  const [pendingDiscardItem, setPendingDiscardItem] = useState<DeadLetterItem | null>(null);
+  const [discarding, setDiscarding] = useState(false);
 
   const [notification, setNotification] = useState<{
     type: "success" | "error";
@@ -45,130 +52,244 @@ export const TaskQueueMonitor: React.FC = () => {
 
   const showNotification = (type: "success" | "error", message: string) => {
     setNotification({ type, message });
-    setTimeout(() => setNotification(null), 5000);
+    window.setTimeout(() => setNotification(null), 5000);
   };
 
   const loadAllQueueData = useCallback(async () => {
-    try {
-      const [eventsData, tasksData, dlqData] = await Promise.all([
-        WorkflowService.getOutboxEvents(15),
-        WorkflowService.getActiveTasks(),
-        WorkflowService.getDlqEvents(),
-      ]);
+    const [eventsRes, tasksRes, dlqRes] = await Promise.allSettled([
+      WorkflowService.getOutboxEvents(15),
+      WorkflowService.getActiveTasks(),
+      WorkflowService.getDlqEvents(),
+    ]);
 
-      setEvents(eventsData);
-      setTasks(tasksData);
-      setDlqItems(dlqData);
-    } catch (err: unknown) {
-      if (err instanceof Error) {
-        showNotification("error", err.message);
-      }
+    if (eventsRes.status === "fulfilled") setEvents(eventsRes.value);
+    if (tasksRes.status === "fulfilled") setTasks(tasksRes.value);
+    if (dlqRes.status === "fulfilled") setDlqItems(dlqRes.value);
+
+    const firstRejected = [eventsRes, tasksRes, dlqRes].find(
+      (item): item is PromiseRejectedResult => item.status === "rejected"
+    );
+    if (firstRejected) {
+      showNotification(
+        "error",
+        firstRejected.reason instanceof Error
+          ? firstRejected.reason.message
+          : "Một số hàng đợi sự kiện tạm thời không phản hồi."
+      );
     }
   }, []);
 
   useEffect(() => {
     setIsLoading(true);
-    loadAllQueueData().finally(() => setIsLoading(false));
+    void loadAllQueueData().finally(() => setIsLoading(false));
   }, [loadAllQueueData]);
 
-  // Handle Retry DLQ Event
   const handleRetryDlq = async (item: DeadLetterItem) => {
     setRetryingId(item.id);
     try {
       const res = await WorkflowService.retryDlqEvent(item.id);
       showNotification("success", res.message);
-      loadAllQueueData();
+      void loadAllQueueData();
     } catch (err: unknown) {
-      if (err instanceof Error) {
-        showNotification("error", err.message);
-      }
+      if (err instanceof Error) showNotification("error", err.message);
     } finally {
       setRetryingId(null);
     }
   };
 
-  // Handle Discard DLQ Event
-  const handleDiscardDlq = async (item: DeadLetterItem) => {
-    if (!window.confirm(`Hủy bỏ sự kiện lỗi '${item.event_type}' (${item.id})?`)) {
-      return;
-    }
-
+  const confirmDiscardDlq = async () => {
+    if (!pendingDiscardItem) return;
+    setDiscarding(true);
     try {
-      await WorkflowService.discardDlqEvent(item.id);
-      showNotification("success", `Đã loại bỏ sự kiện lỗi ${item.id.slice(0, 8)}.`);
-      loadAllQueueData();
+      await WorkflowService.discardDlqEvent(pendingDiscardItem.id);
+      showNotification(
+        "success",
+        `Đã loại bỏ sự kiện lỗi ${pendingDiscardItem.id.slice(0, 8)}.`
+      );
+      setPendingDiscardItem(null);
+      void loadAllQueueData();
     } catch (err: unknown) {
-      if (err instanceof Error) {
-        showNotification("error", err.message);
-      }
+      if (err instanceof Error) showNotification("error", err.message);
+    } finally {
+      setDiscarding(false);
     }
   };
 
   return (
     <div className="space-y-6">
-      {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-slate-200">
-        <div>
-          <div className="flex items-center gap-2">
-            <Radio className="w-6 h-6 text-blue-600" />
-            <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
-              Giám sát Hàng đợi Sự kiện &amp; Tiến trình Nền
-            </h1>
-          </div>
-          <p className="text-sm text-slate-500 mt-1">
-            Hàng đợi outbox trong cơ sở dữ liệu, trạng thái retry/DLQ và số lượng tác vụ theo event type.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => loadAllQueueData()}
-            className="inline-flex items-center gap-2 px-3.5 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-pill shadow-sm transition-colors"
+      <FrostedPageHeader
+        title="Giám sát Hàng đợi Sự kiện & Tiến trình nền"
+        description="Theo dõi luồng Outbox trong cơ sở dữ liệu, trạng thái xử lý và cách ly sự kiện lỗi (DLQ)."
+        actions={
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => void loadAllQueueData()}
+            loading={isLoading}
+            leftIcon={<RefreshCw className="w-4 h-4 text-[#0284C7]" />}
           >
-            <RefreshCw className={`w-4 h-4 ${isLoading ? "animate-spin" : ""}`} />
             Làm mới
-          </button>
-        </div>
-      </div>
+          </Button>
+        }
+      />
 
-      {/* Notification Banner */}
       {notification && (
         <div
-          className={`flex items-center gap-3 p-4 rounded-xl border text-sm transition-all ${
+          role={notification.type === "error" ? "alert" : "status"}
+          className={`flex items-center gap-3 p-4 rounded-[14px] border text-sm ${
             notification.type === "success"
-              ? "bg-emerald-50 border-emerald-200 text-emerald-800"
-              : "bg-rose-50 border-rose-200 text-rose-800"
+              ? "bg-[#ECFDF5]/92 border-[#A7F3D0] text-[#1E5B42]"
+              : "bg-[#FFF1F2]/92 border-[#FECDD3] text-[#9F1239]"
           }`}
         >
           {notification.type === "success" ? (
-            <CheckCircle2 className="w-5 h-5 flex-shrink-0 text-emerald-600" />
+            <CheckCircle2 className="w-5 h-5 shrink-0 text-[#2E7D5B]" />
           ) : (
-            <AlertCircle className="w-5 h-5 flex-shrink-0 text-rose-600" />
+            <AlertCircle className="w-5 h-5 shrink-0 text-[#C83246]" />
           )}
           <span className="font-medium">{notification.message}</span>
         </div>
       )}
 
-      {/* Dead-Letter Queue (DLQ) Alert Card (BR-SYS-09) */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-card p-6">
-        <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+      {/* Stage 1 & 2: Outbox Stream & Active Tasks */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <GlassSurfaceCard variant="glass" padding="lg" className="flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between pb-3 border-b border-[rgba(15,23,42,0.08)]">
+              <div className="flex items-center gap-2">
+                <Zap className="w-4 h-4 text-[#0284C7]" />
+                <h3 className="font-display font-bold text-[#0F172A] text-sm">
+                  1. Sự kiện Outbox gần đây
+                </h3>
+              </div>
+              <Badge variant="neutral">Ảnh chụp DB</Badge>
+            </div>
+
+            <div className="mt-4 divide-y divide-[rgba(15,23,42,0.06)] max-h-80 overflow-y-auto scroll-contain pr-1">
+              {events.length === 0 ? (
+                <p className="py-8 text-center text-xs text-[#64748B]">
+                  Chưa có bản ghi Outbox gần đây.
+                </p>
+              ) : (
+                events.map((ev) => (
+                  <div key={ev.id} className="py-2.5 flex items-start justify-between gap-3 text-xs">
+                    <div className="space-y-0.5 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-mono font-bold text-[#0F172A]">{ev.event_type}</span>
+                        <Badge variant="neutral" className="font-mono text-[10px]">
+                          {ev.aggregate_type}
+                        </Badge>
+                      </div>
+                      <p className="text-[11px] text-[#64748B] font-mono truncate max-w-xs">
+                        Payload được bảo mật trong màn hình quản trị.
+                      </p>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <span className="font-mono text-[10px] text-[#64748B] tabular-nums">
+                        {new Date(ev.created_at).toLocaleTimeString("vi-VN")}
+                      </span>
+                      <div className="mt-1">
+                        <Badge
+                          variant={
+                            ev.status === "FAILED"
+                              ? "danger"
+                              : ev.status === "COMPLETED"
+                              ? "success"
+                              : "warning"
+                          }
+                        >
+                          {ev.status}
+                        </Badge>
+                      </div>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+
+          <div className="pt-3 mt-3 border-t border-[rgba(15,23,42,0.07)] text-[11px] text-[#64748B] flex items-center gap-1.5">
+            <Activity className="w-3.5 h-3.5 text-[#2E7D5B]" />
+            <span>Trạng thái phản ánh bản ghi Outbox đã lưu bền vững.</span>
+          </div>
+        </GlassSurfaceCard>
+
+        <GlassSurfaceCard variant="glass" padding="lg">
+          <div className="flex items-center justify-between pb-3 border-b border-[rgba(15,23,42,0.08)]">
+            <div className="flex items-center gap-2">
+              <Cpu className="w-4 h-4 text-[#0284C7]" />
+              <h3 className="font-display font-bold text-[#0F172A] text-sm">
+                2. Tác vụ theo trạng thái
+              </h3>
+            </div>
+            <span className="text-xs font-mono text-[#64748B] tabular-nums">
+              {tasks.reduce((count, task) => count + task.pending_count + task.processing_count, 0)}{" "}
+              đang chờ / xử lý
+            </span>
+          </div>
+
+          <div className="mt-4 space-y-3">
+            {tasks.length === 0 ? (
+              <div className="rounded-[12px] border border-dashed border-[rgba(15,23,42,0.14)] bg-white/60 p-6 text-center text-xs text-[#64748B]">
+                Hiện không có tác vụ Outbox nào đang chờ hoặc lỗi.
+              </div>
+            ) : (
+              tasks.map((task) => (
+                <div
+                  key={task.event_type}
+                  className="p-3.5 bg-white/80 rounded-[12px] border border-[rgba(15,23,42,0.08)] space-y-2"
+                >
+                  <div className="flex justify-between items-center gap-3 text-xs">
+                    <span className="font-mono font-semibold text-[#0F172A] break-all">
+                      {task.event_type}
+                    </span>
+                    <span className="shrink-0 text-[10px] font-mono text-[#64748B] tabular-nums">
+                      {new Date(task.snapshot_at).toLocaleTimeString("vi-VN")}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] font-mono tabular-nums text-[#475569]">
+                    <span>Chờ: <b className="text-[#0F172A]">{task.pending_count}</b></span>
+                    <span>Đang chạy: <b className="text-[#0284C7]">{task.processing_count}</b></span>
+                    <span className={task.failed_count ? "text-[#C83246]" : ""}>
+                      Lỗi: <b>{task.failed_count}</b>
+                    </span>
+                    <span>Thử lại: <b className="text-[#0F172A]">{task.retry_count}</b></span>
+                  </div>
+                  {task.oldest_pending_at && (
+                    <p className="text-[11px] font-mono text-[#64748B]">
+                      Chờ lâu nhất từ: {new Date(task.oldest_pending_at).toLocaleString("vi-VN")}
+                    </p>
+                  )}
+                </div>
+              ))
+            )}
+          </div>
+        </GlassSurfaceCard>
+      </div>
+
+      {/* Stage 3: Dead-Letter Queue (DLQ) */}
+      <GlassSurfaceCard variant="glass" padding="lg">
+        <div className="flex items-center justify-between pb-3 border-b border-[rgba(15,23,42,0.08)]">
           <div className="flex items-center gap-2">
-            <AlertTriangle className="w-5 h-5 text-rose-600" />
-            <h3 className="font-bold text-slate-900 text-sm">Hàng đợi Sự kiện Lỗi (DLQ)</h3>
+            <AlertTriangle className="w-4 h-4 text-[#C83246]" />
+            <h3 className="font-display font-bold text-[#0F172A] text-sm">
+              3. Hàng đợi Sự kiện Lỗi (DLQ)
+            </h3>
           </div>
           <Badge variant={dlqItems.length > 0 ? "danger" : "success"}>
-            {dlqItems.length > 0 ? `${dlqItems.length} SỰ KIỆN LỖI` : "HÀNG ĐỢI SẠCH"}
+            {dlqItems.length > 0 ? `${dlqItems.length} sự kiện lỗi` : "Hàng đợi sạch"}
           </Badge>
         </div>
 
         <div className="mt-4">
           {dlqItems.length === 0 ? (
-            <div className="p-6 text-center bg-slate-50 rounded-xl border border-dashed border-slate-200">
-              <CheckCircle2 className="w-8 h-8 text-emerald-500 mx-auto mb-2" />
-              <p className="text-xs font-semibold text-slate-700">Hiện không có sự kiện lỗi nào trong DLQ</p>
-              <p className="text-[11px] text-slate-400 mt-0.5">
-                Các thông điệp lỗi vượt quá 3 lần thử lại (Quy tắc BR-SYS-09) sẽ được cách ly tại đây để xử lý.
+            <div className="p-6 text-center bg-white/60 rounded-[12px] border border-dashed border-[rgba(15,23,42,0.14)]">
+              <CheckCircle2 className="w-7 h-7 text-[#2E7D5B] mx-auto mb-2" />
+              <p className="text-xs font-semibold text-[#0F172A]">
+                Hiện không có sự kiện lỗi nào trong DLQ
+              </p>
+              <p className="text-[11px] text-[#64748B] mt-0.5">
+                Các thông điệp lỗi vượt quá 3 lần thử lại (BR-SYS-09) sẽ được cách ly tại đây.
               </p>
             </div>
           ) : (
@@ -176,129 +297,64 @@ export const TaskQueueMonitor: React.FC = () => {
               {dlqItems.map((item) => (
                 <div
                   key={item.id}
-                  className="p-4 bg-rose-50/50 border border-rose-200 rounded-xl flex flex-col md:flex-row md:items-center justify-between gap-4"
+                  className="p-4 bg-[#FFF1F2]/85 border border-[#FECDD3] rounded-[14px] flex flex-col md:flex-row md:items-center justify-between gap-4"
                 >
                   <div className="space-y-1">
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono text-xs font-bold text-rose-900">{item.event_type}</span>
-                      <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-rose-100 text-rose-800">
-                        Số lần thử: {item.retry_attempts}/3
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="font-mono text-xs font-bold text-[#9F1239]">
+                        {item.event_type}
                       </span>
+                      <Badge variant="danger" className="font-mono text-[10px]">
+                        Thử: {item.retry_attempts}/3
+                      </Badge>
                     </div>
-                    <p className="text-xs text-rose-700 font-mono">{item.error_message}</p>
-                    <div className="text-[11px] text-slate-500">
-                      ID: <span className="font-mono text-slate-700">{item.id}</span> | Cách ly lúc:{" "}
-                      {new Date(item.created_at).toLocaleTimeString()}
+                    <p className="text-xs text-[#881337] font-mono">{item.error_message}</p>
+                    <div className="text-[11px] text-[#64748B] tabular-nums">
+                      ID: <span className="font-mono text-[#0F172A]">{item.id}</span> · Cách ly lúc:{" "}
+                      {new Date(item.created_at).toLocaleTimeString("vi-VN")}
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 flex-shrink-0">
-                    <button
-                      type="button"
-                      disabled={retryingId === item.id}
-                      onClick={() => handleRetryDlq(item)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-pill shadow-sm transition-all disabled:opacity-50"
+                  <div className="flex items-center gap-2 shrink-0">
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      loading={retryingId === item.id}
+                      onClick={() => void handleRetryDlq(item)}
+                      leftIcon={<RotateCw className="w-3.5 h-3.5" />}
                     >
-                      <RotateCw className={`w-3.5 h-3.5 ${retryingId === item.id ? "animate-spin" : ""}`} />
-                      {retryingId === item.id ? "Đang gửi lại..." : "Thử lại sự kiện"}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDiscardDlq(item)}
-                      className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-100 transition-colors"
-                      title="Loại bỏ sự kiện"
+                      Thử lại
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setPendingDiscardItem(item)}
+                      leftIcon={<Trash2 className="w-3.5 h-3.5 text-[#C83246]" />}
                     >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+                      Hủy bỏ...
+                    </Button>
                   </div>
                 </div>
               ))}
             </div>
           )}
         </div>
-      </div>
+      </GlassSurfaceCard>
 
-      {/* Two Column Layout: Persisted outbox work & recent events */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Left Column: Active Background Tasks */}
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-card p-6">
-          <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-            <div className="flex items-center gap-2">
-              <Cpu className="w-5 h-5 text-blue-600" />
-              <h3 className="font-bold text-slate-900 text-sm">Outbox work theo trạng thái</h3>
-            </div>
-            <span className="text-xs font-mono text-slate-500">
-              {tasks.reduce((count, task) => count + task.pending_count + task.processing_count, 0)} đang chờ/xử lý
-            </span>
-          </div>
-
-          <div className="mt-4 space-y-4">
-            {tasks.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-6 text-center text-xs text-slate-500">
-                Hiện không có outbox event ở trạng thái chờ, đang xử lý hoặc lỗi.
-              </div>
-            ) : tasks.map((task) => (
-              <div key={task.event_type} className="p-3.5 bg-slate-50 rounded-xl border border-slate-100 space-y-2">
-                <div className="flex justify-between items-center gap-3 text-xs">
-                  <span className="font-semibold text-slate-800 break-all">{task.event_type}</span>
-                  <span className="shrink-0 text-[10px] text-slate-400">{new Date(task.snapshot_at).toLocaleTimeString()}</span>
-                </div>
-                <div className="grid grid-cols-2 gap-2 text-[11px] font-mono">
-                  <span>Pending: <b>{task.pending_count}</b></span>
-                  <span>Processing: <b>{task.processing_count}</b></span>
-                  <span className={task.failed_count ? "text-rose-700" : ""}>Failed: <b>{task.failed_count}</b></span>
-                  <span>Retries: <b>{task.retry_count}</b></span>
-                </div>
-                {task.oldest_pending_at && <p className="text-[10px] text-slate-500">Pending lâu nhất: {new Date(task.oldest_pending_at).toLocaleString()}</p>}
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Right Column: Transactional Outbox Live Stream (BR-SYS-08) */}
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-card p-6 flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <div className="flex items-center gap-2">
-                <Zap className="w-5 h-5 text-blue-600" />
-              <h3 className="font-bold text-slate-900 text-sm">Sự kiện Outbox gần đây</h3>
-              </div>
-              <Badge variant="neutral">Ảnh chụp DB</Badge>
-            </div>
-
-            <div className="mt-4 divide-y divide-slate-100 max-h-80 overflow-y-auto pr-1">
-              {events.map((ev) => (
-                <div key={ev.id} className="py-2.5 flex items-start justify-between gap-3 text-xs">
-                  <div className="space-y-0.5">
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono font-bold text-slate-900">{ev.event_type}</span>
-                      <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-slate-100 text-slate-600">
-                        {ev.aggregate_type}
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-slate-400 font-mono truncate max-w-xs">
-                      Nội dung payload được ẩn trong màn hình quản trị.
-                    </p>
-                  </div>
-                  <div className="text-right flex-shrink-0">
-                    <span className="font-mono text-[10px] text-slate-400">
-                      {new Date(ev.created_at).toLocaleTimeString()}
-                    </span>
-                    <div className="mt-0.5">
-                      <Badge variant={ev.status === "FAILED" ? "danger" : ev.status === "COMPLETED" ? "success" : "warning"}>{ev.status}</Badge>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="pt-3 mt-3 border-t border-slate-100 text-[11px] text-slate-400 flex items-center gap-1.5">
-            <Activity className="w-3.5 h-3.5 text-emerald-500" />
-            <span>Trạng thái phản ánh bản ghi outbox đã lưu; không bao gồm queue AI chưa có persistence.</span>
-          </div>
-        </div>
-      </div>
+      <ConfirmDialog
+        isOpen={Boolean(pendingDiscardItem)}
+        onClose={() => !discarding && setPendingDiscardItem(null)}
+        onConfirm={confirmDiscardDlq}
+        title="Hủy bỏ sự kiện lỗi khỏi DLQ?"
+        description={
+          pendingDiscardItem
+            ? `Hủy bỏ vĩnh viễn sự kiện '${pendingDiscardItem.event_type}' (${pendingDiscardItem.id})?`
+            : ""
+        }
+        confirmLabel="Hủy bỏ sự kiện"
+        variant="danger"
+        loading={discarding}
+      />
     </div>
   );
 };

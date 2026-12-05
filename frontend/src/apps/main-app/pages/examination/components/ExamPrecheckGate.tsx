@@ -1,4 +1,4 @@
-﻿// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -90,14 +90,14 @@ export const ExamPrecheckGate: React.FC<{ courseId: string; session: ExamSession
 
                 <div className="rounded-mm-panel border border-mm-border bg-mm-divider/30 p-4 font-mm-ui text-xs leading-relaxed text-mm-text-secondary">
                   <p className="mb-1.5 font-medium text-mm-heading">
-                    Quy chế phòng thi trực tuyến ADLAS:
+                    Quy chế phòng thi trực tuyến A!HOC:
                   </p>
                   <ul className="list-disc space-y-1 pl-4">
                     <li>
-                      Trình duyệt sẽ tự động kích hoạt chế độ toàn màn hình (Fullscreen) khi bắt đầu.
+                      Trình duyệt sẽ tự động bật chế độ toàn màn hình khi bắt đầu làm bài.
                     </li>
                     <li>
-                      Mọi thao tác chuyển tab, rời cửa sổ hoặc thoát Fullscreen đều được ghi nhận về máy chủ.
+                      Mọi thao tác chuyển tab, rời cửa sổ hoặc thoát toàn màn hình đều được ghi nhận về máy chủ.
                     </li>
                     <li>
                       Đáp án được tự động lưu tức thì trên thiết bị và đồng bộ liên tục lên máy chủ.
@@ -107,10 +107,10 @@ export const ExamPrecheckGate: React.FC<{ courseId: string; session: ExamSession
 
                 {quizInfo.has_passcode && !activeSession?.has_active_session && (
                   <FormField
-                    label="Mật khẩu phòng thi (Passcode)"
+                    label="Mã phòng thi (mã PIN)"
                     htmlFor="exam-passcode"
                     required
-                    helper="Nhập đúng mật khẩu do Giảng viên cung cấp tại phòng thi"
+                    helper="Nhập đúng mã phòng thi do giảng viên cung cấp"
                   >
                     <div className="relative">
                       <KeyRound className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-mm-text-muted" />

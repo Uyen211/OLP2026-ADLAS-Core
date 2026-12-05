@@ -1,4 +1,4 @@
-// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -25,7 +25,7 @@ import type {
 } from "../../../../types/examination";
 import { FormField, mmInputClass } from "../../components/FormField";
 import { MmButton } from "../../components/MmButton";
-import { MmModal } from "../../components/MmModal";
+import { SlideOverDrawer } from "../../../../components/ui/Drawer";
 import { showToast } from "../../components/Toast";
 import { QuizPasscodeSection } from "./components/QuizPasscodeSection";
 import {
@@ -189,11 +189,11 @@ export const QuizSecuritySettingsModal: React.FC<QuizSecuritySettingsModalProps>
   };
 
   return (
-    <MmModal
-      open={open}
+    <SlideOverDrawer
+      isOpen={open}
       title="Cấu hình phòng thi & An ninh"
       subtitle={quiz ? quiz.title : undefined}
-      maxWidthClass="max-w-2xl"
+      width="lg"
       onClose={onClose}
       footer={
         <>
@@ -376,6 +376,6 @@ export const QuizSecuritySettingsModal: React.FC<QuizSecuritySettingsModalProps>
           </label>
         </div>
       </form>
-    </MmModal>
+    </SlideOverDrawer>
   );
 };

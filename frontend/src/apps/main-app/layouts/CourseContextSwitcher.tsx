@@ -1,4 +1,4 @@
-// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -20,7 +20,7 @@ import { RoleBadge } from "../components/RoleBadge";
 export const CourseContextSwitcher: React.FC = () => {
   const navigate = useNavigate();
   const me = useAuthStore((s) => s.me);
-  const { activeCourseId, activeCourseName, activeRole, setActiveCourse } =
+  const { activeCourseId, activeCourseName, setActiveCourse } =
     useCourseContextStore();
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -51,18 +51,24 @@ export const CourseContextSwitcher: React.FC = () => {
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
-        className="inline-flex max-w-[260px] items-center gap-2 rounded-full border border-mm-border bg-mm-bg px-3.5 py-1.5 font-mm-ui text-sm text-mm-heading transition-colors hover:bg-mm-divider/60"
+        title="Chuyển nhanh sang môn học khác"
+        aria-expanded={open}
+        aria-haspopup="menu"
+        className="inline-flex max-w-[230px] items-center gap-2 rounded-full border border-[rgba(2,132,199,0.16)] bg-white/75 px-3 py-1.5 text-xs font-semibold text-[#0F172A] shadow-xs transition-colors hover:bg-white hover:border-[#7DD3FC]"
       >
-        <BookOpen className="h-4 w-4 shrink-0 text-mm-blue-primary" />
-        <span className="truncate font-medium">{displayLabel}</span>
-        {activeRole && <RoleBadge role={activeRole} className="hidden sm:inline-flex" />}
-        <ChevronDown className="h-4 w-4 shrink-0 text-mm-text-muted" />
+        <BookOpen className="h-3.5 w-3.5 shrink-0 text-[#0284C7]" aria-hidden="true" />
+        <span className="truncate">{displayLabel}</span>
+        <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[#64748B]" aria-hidden="true" />
       </button>
 
       {open && (
-        <div className="absolute left-0 top-full z-30 mt-2 w-80 overflow-hidden rounded-mm-card border border-mm-border bg-mm-bg p-2 shadow-mm-elevated">
-          <div className="px-3 py-2 font-mm-ui text-xs font-medium text-mm-text-muted">
-            Ngữ cảnh môn học (BR-01)
+        <div
+          role="menu"
+          aria-label="Chuyển ngữ cảnh môn học"
+          className="animate-popover-in absolute right-0 top-full z-40 mt-2 w-80 overflow-hidden rounded-[18px] bg-white/95 backdrop-blur-xl border border-[rgba(15,23,42,0.1)] shadow-[0_20px_50px_-12px_rgba(15,23,42,0.2)] p-2"
+        >
+          <div className="px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-[#64748B] border-b border-[rgba(2,132,199,0.1)] mb-1">
+            Chọn môn học để chuyển ngữ cảnh
           </div>
           <div className="max-h-72 space-y-1 overflow-y-auto">
             {courseRoles.map((entry) => {

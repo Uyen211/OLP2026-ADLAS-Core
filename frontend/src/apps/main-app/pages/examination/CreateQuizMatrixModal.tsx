@@ -1,4 +1,4 @@
-// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -27,7 +27,7 @@ import type {
 } from "../../../../types/examination";
 import { FormField, mmInputClass } from "../../components/FormField";
 import { MmButton } from "../../components/MmButton";
-import { MmModal } from "../../components/MmModal";
+import { SlideOverDrawer } from "../../../../components/ui/Drawer";
 import { showToast } from "../../components/Toast";
 import {
   fromLocalDateTimeInput,
@@ -229,7 +229,7 @@ export const CreateQuizMatrixModal: React.FC<CreateQuizMatrixModalProps> = ({
 
       showToast(
         "success",
-        `Đã tạo đề thi Snapshot "${created.title}" với ${created.question_count} câu hỏi.`
+        `Đã tạo đề thi "${created.title}" với ${created.question_count} câu hỏi.`
       );
       onCreated(created);
       onClose();
@@ -245,11 +245,11 @@ export const CreateQuizMatrixModal: React.FC<CreateQuizMatrixModalProps> = ({
   };
 
   return (
-    <MmModal
-      open={open}
-      title="Tạo đề thi theo Ma trận bốc đề Snapshot"
-      subtitle="Hệ thống sẽ đóng băng bản chụp câu hỏi bất biến ngay khi tạo đề (BR-EXAM-01)"
-      maxWidthClass="max-w-3xl"
+    <SlideOverDrawer
+      isOpen={open}
+      title="Tạo đề thi theo ma trận câu hỏi"
+      subtitle="Đề thi được cố định nội dung ngay khi tạo để đảm bảo công bằng trong suốt kỳ thi"
+      width="xl"
       onClose={onClose}
       footer={
         <>
@@ -327,6 +327,6 @@ export const CreateQuizMatrixModal: React.FC<CreateQuizMatrixModalProps> = ({
           onRemoveRow={handleRemoveRow}
         />
       </form>
-    </MmModal>
+    </SlideOverDrawer>
   );
 };

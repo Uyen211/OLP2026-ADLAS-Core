@@ -1,4 +1,4 @@
-// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -8,6 +8,7 @@
 // @license   MIT License (see LICENSE file in root directory)
 // @see       https://github.com/Uyen211/OLP2026-ADLAS-Core
 // This software is open-source under the MIT License for unrestricted educational reuse.
+
 import React from "react";
 import { MessageSquare, Paperclip, Pencil, Pin, Send, Trash2 } from "lucide-react";
 import type { CourseAnnouncement } from "../../../../../services/courseAnnouncementService";

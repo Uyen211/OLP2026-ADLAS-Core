@@ -1,4 +1,4 @@
-// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -98,7 +98,7 @@ export const CourseSubNav: React.FC<CourseSubNavProps> = ({
     },
     {
       id: "heatmap" as const,
-      label: "Chẩn đoán Sư phạm",
+      label: "Mức độ nắm bài",
       path: `/courses/${courseId}/heatmap`,
       icon: Activity,
       show: resolvedRole === "INSTRUCTOR",

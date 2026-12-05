@@ -1,4 +1,4 @@
-// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -22,7 +22,7 @@ export const STATUS_LABEL: Record<CellStatus, string> = {
   NO_DATA: "Chưa có dữ liệu",
   MASTERED: "Nắm vững",
   CAUTION: "Cần lưu ý",
-  BLIND_SPOT: "Điểm mù",
+  BLIND_SPOT: "Chưa nắm vững (cần ôn lại)",
 };
 
 export const SOURCE_OPTIONS: { value: SourceFilter; label: string }[] = [

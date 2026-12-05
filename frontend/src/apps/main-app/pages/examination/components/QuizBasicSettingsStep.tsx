@@ -1,4 +1,4 @@
-// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -90,7 +90,7 @@ export const QuizBasicSettingsStep: React.FC<{
 
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
       <FormField
-        label="Mật khẩu phòng thi (Passcode)"
+        label="Mật khẩu phòng thi (Mã PIN)"
         htmlFor="quiz-passcode"
         helper="Để trống nếu không đặt. Nếu đặt: bắt buộc đúng 6 ký tự chữ không dấu hoặc số (A-Z, 0-9, vd: LAB026)."
       >

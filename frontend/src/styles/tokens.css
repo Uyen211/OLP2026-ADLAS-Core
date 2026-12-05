@@ -1,5 +1,5 @@
 /*
- * ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+ * A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
  * Core Architecture: DX-OS Open-Core | Framework: EBAF
  *
  * SPDX-License-Identifier: MIT
@@ -12,81 +12,126 @@
  */
 
 :root {
-  /* Brand & Accent Palette - Crisp Sky & Solar Academy */
-  --color-primary: #0F2236;
-  --color-primary-hover: #173452;
-  --color-on-primary: #FFFFFF;
+  /* White-Leaning Frosted Glassmorphism Surfaces (Translucent for visible blur refraction) */
+  --surface-canvas: #EDF6FD;
+  --surface-glass-1: rgba(255, 255, 255, 0.56);
+  --surface-glass-2: rgba(255, 255, 255, 0.68);
+  --surface-glass-3: rgba(255, 255, 255, 0.84);
+  --surface-solid-data: rgba(255, 255, 255, 0.94);
+  --surface-subtle: rgba(241, 247, 253, 0.72);
 
-  --color-sky-ice: #C4E9F2;
-  --color-sky-cerulean: #7FBBDD;
-  --color-sky-deep: #2A6E94;
-
-  --color-amber-vivid: #F58B05;
-  --color-amber-hover: #D97706;
-  --color-gold-sun: #FFC22F;
-  --color-accent-ink: #7A4100;
-  --color-gold-ink: #1A1400;
-
-  /* Adaptive Surfaces (Light Mode Default) */
+  /* Backward-compatible Surface Aliases */
   --surface-base: #FFFFFF;
-  --surface-tint: #F5FBFD;
-  --surface-subtle: #EAF6FA;
-  --surface-container: #FFFFFF;
+  --surface-tint: #EDF6FD;
+  --surface-container: rgba(255, 255, 255, 0.76);
   --surface-muted: #F1F5F9;
 
-  /* Text Hierarchy (WCAG AA+) */
-  --text-primary: #0F2236;
-  --text-secondary: #2B4257;
-  --text-muted: #4A5F75;
-  --text-placeholder: #64748B;
+  /* Makoto Shinkai × Studio Ghibli Luminous Semantic Palette */
+  --color-primary: #0284C7;
+  --color-primary-hover: #0369A1;
+  --color-primary-soft: #E0F2FE;
+  --color-primary-border: #BAE6FD;
+  --color-on-primary: #FFFFFF;
 
-  /* Borders */
-  --border-default: rgba(15, 34, 54, 0.12);
-  --border-strong: rgba(15, 34, 54, 0.22);
-  --border-sky: rgba(127, 187, 221, 0.55);
+  --color-success: #2E7D5B;
+  --color-success-soft: #ECFDF5;
+  --color-success-border: #A7F3D0;
 
-  /* Pedagogical Semantic States */
-  --color-correct: #15803D;
+  --color-warning: #C98A2C;
+  --color-warning-soft: #FFFBEB;
+  --color-warning-border: #FDE68A;
+
+  --color-danger: #C83246;
+  --color-danger-soft: #FFF1F2;
+  --color-danger-border: #FECDD3;
+
+  --color-ai: #4F6BD8;
+  --color-ai-soft: #EEF2FF;
+  --color-ai-border: #C7D2FE;
+
+  /* Ghibli & Shinkai Atmospheric Accents */
+  --ghibli-ochre: #D9A94C;
+  --ghibli-apricot: #F1A656;
+  --ghibli-meadow: #3C9D2A;
+  --ghibli-sky: #77BFFF;
+  --shinkai-horizon: #38BDF8;
+  --shinkai-flare: rgba(255, 255, 255, 0.68);
+
+  /* Legacy Palette Aliases */
+  --color-sky-ice: #E0F2FE;
+  --color-sky-cerulean: #38BDF8;
+  --color-sky-deep: #0284C7;
+  --color-amber-vivid: #C98A2C;
+  --color-amber-hover: #A66E1B;
+  --color-gold-sun: #FDE68A;
+  --color-accent-ink: #78500F;
+  --color-gold-ink: #0F172A;
+  --color-correct: #2E7D5B;
   --color-correct-bg: #ECFDF5;
-  --color-correct-border: rgba(21, 128, 61, 0.28);
-
-  --color-incorrect: #B91C1C;
-  --color-incorrect-bg: #FEF2F2;
-  --color-incorrect-border: rgba(185, 28, 28, 0.28);
-
-  --color-warning: #B45309;
+  --color-correct-border: #A7F3D0;
+  --color-incorrect: #C83246;
+  --color-incorrect-bg: #FFF1F2;
+  --color-incorrect-border: #FECDD3;
   --color-warning-bg: #FFFBEB;
-  --color-warning-border: rgba(245, 139, 5, 0.45);
-
-  --color-info: #0369A1;
+  --color-info: #0284C7;
   --color-info-bg: #F0F9FF;
-  --color-info-border: rgba(3, 105, 161, 0.28);
+  --color-info-border: #BAE6FD;
 
-  /* Typography */
-  --font-display: "Space Grotesk", "Outfit", sans-serif;
+  /* Ink & Typography Hierarchy (WCAG AA >= 4.5:1) */
+  --ink-primary: #0F172A;
+  --ink-secondary: #334155;
+  --ink-muted: #64748B;
+  --text-primary: #0F172A;
+  --text-secondary: #334155;
+  --text-muted: #64748B;
+  --text-placeholder: #94A3B8;
+
+  /* Glass Borders & Specular Rim */
+  --border-hairline: rgba(2, 132, 199, 0.14);
+  --border-default: rgba(2, 132, 199, 0.14);
+  --border-strong: rgba(2, 132, 199, 0.28);
+  --border-sky: rgba(2, 132, 199, 0.32);
+  --border-glass-highlight: rgba(255, 255, 255, 0.88);
+
+  /* Local @fontsource Typography */
+  --font-display: "Outfit", "Be Vietnam Pro", system-ui, sans-serif;
+  --font-numeric: "Space Grotesk", "Be Vietnam Pro", system-ui, sans-serif;
   --font-body: "Be Vietnam Pro", "DM Sans", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", monospace;
+  --font-hand: "Patrick Hand", cursive;
 
-  /* Radius Scale */
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
-  --radius-xl: 18px;
+  /* Radius Scale (Generously Rounded Glassmorphism) */
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-xl: 24px;
   --radius-full: 9999px;
 
-  /* Layered Shadows */
-  --shadow-card: 0 1px 3px rgba(15, 34, 54, 0.05), 0 1px 2px rgba(15, 34, 54, 0.04);
-  --shadow-popover: 0 10px 28px -4px rgba(15, 34, 54, 0.12), 0 4px 10px -2px rgba(15, 34, 54, 0.06);
-  --shadow-modal: 0 20px 44px -8px rgba(15, 34, 54, 0.18), 0 8px 16px -4px rgba(15, 34, 54, 0.08);
+  /* Luminous Glass Shadows */
+  --shadow-glass:
+    0 10px 30px -10px rgba(2, 132, 199, 0.14),
+    0 2px 8px -2px rgba(15, 23, 42, 0.05),
+    inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  --shadow-glass-hover:
+    0 22px 44px -12px rgba(2, 132, 199, 0.24),
+    0 6px 16px -4px rgba(15, 23, 42, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.98);
+  --shadow-card: 0 8px 24px -8px rgba(2, 132, 199, 0.12), 0 1px 3px rgba(15, 23, 42, 0.04);
+  --shadow-popover: 0 18px 42px -10px rgba(15, 23, 42, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  --shadow-modal: 0 28px 56px -12px rgba(15, 23, 42, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.95);
 
   /* Motion Tokens */
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring: cubic-bezier(0.34, 1.48, 0.64, 1);
+  --ease-morph: cubic-bezier(0.76, 0, 0.18, 1);
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
   --ease-out: cubic-bezier(0.2, 0, 0, 1);
   --ease-in: cubic-bezier(0.3, 0, 1, 1);
-  --duration-fast: 120ms;
-  --duration-panel: 200ms;
-  --duration-exit: 150ms;
+  --duration-fast: 150ms;
+  --duration-panel: 280ms;
+  --duration-exit: 180ms;
 
   /* Layout Dimensions */
   --topbar-height: 60px;
-  --sidebar-width: 272px;
+  --sidebar-width: 268px;
 }

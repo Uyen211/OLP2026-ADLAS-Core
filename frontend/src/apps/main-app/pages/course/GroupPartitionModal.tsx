@@ -1,4 +1,4 @@
-// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -219,7 +219,7 @@ export const GroupPartitionModal: React.FC<GroupPartitionModalProps> = ({
           </div>
 
           <div className="md:col-span-2">
-            <FormField label="SV / nhóm" htmlFor="group-size" required>
+            <FormField label="Số sinh viên / nhóm" htmlFor="group-size" required>
               <input
                 id="group-size"
                 type="number"

@@ -1,4 +1,4 @@
-// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -11,7 +11,7 @@
 
 import React from "react";
 
-export type CardVariant = "default" | "tint" | "subtle" | "accent";
+export type CardVariant = "default" | "tint" | "subtle" | "accent" | "glass" | "elevated" | "solid";
 
 export interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
   variant?: CardVariant;
@@ -28,10 +28,13 @@ export const Card: React.FC<CardProps> = ({
   ...rest
 }) => {
   const variants: Record<CardVariant, string> = {
-    default: "bg-white border-[rgba(15,34,54,0.12)]",
-    tint: "bg-[#F5FBFD] border-[rgba(127,187,221,0.55)]",
-    subtle: "bg-[#EAF6FA] border-[rgba(127,187,221,0.55)]",
-    accent: "bg-[#FFFBEB] border-[rgba(245,139,5,0.45)]",
+    default: "glass-surface-2",
+    glass: "glass-surface-2",
+    elevated: "glass-surface-3",
+    solid: "glass-solid-data",
+    tint: "bg-white/62 backdrop-blur-xl border-white/85 shadow-[var(--shadow-glass)]",
+    subtle: "bg-white/52 backdrop-blur-lg border-white/75",
+    accent: "bg-white/74 backdrop-blur-xl border-[rgba(217,169,76,0.38)] shadow-[var(--shadow-glass)]",
   };
 
   const paddings: Record<NonNullable<CardProps["padding"]>, string> = {
@@ -42,15 +45,17 @@ export const Card: React.FC<CardProps> = ({
   };
 
   const interactiveCls = interactive
-    ? "transition-[transform,border-color,box-shadow] duration-150 hover:border-[#7FBBDD] hover:shadow-md cursor-pointer"
+    ? "transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-[rgba(2,132,199,0.38)] hover:shadow-[var(--shadow-glass-hover)] cursor-pointer"
     : "";
 
   return (
     <div
-      className={`rounded-[14px] border shadow-[0_1px_3px_rgba(15,34,54,0.05)] ${variants[variant]} ${paddings[padding]} ${interactiveCls} ${className}`}
+      className={`rounded-[20px] border ${variants[variant]} ${paddings[padding]} ${interactiveCls} ${className}`}
       {...rest}
     >
       {children}
     </div>
   );
 };
+
+export const GlassSurfaceCard = Card;

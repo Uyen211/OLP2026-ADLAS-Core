@@ -1,4 +1,4 @@
-// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -59,7 +59,7 @@ describe("CourseSubNav", () => {
     expect(screen.getByRole("link", { name: "Điểm của tôi" }).getAttribute("href")).toBe(
       "/courses/course-ux/my-grades"
     );
-    expect(screen.queryByRole("link", { name: "Chẩn đoán Sư phạm" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Mức độ nắm bài" })).toBeNull();
   });
 
   it("shows instructor gradebook and heatmap entries without duplicating tabs", () => {
@@ -82,7 +82,7 @@ describe("CourseSubNav", () => {
     expect(screen.getByRole("link", { name: "Bảng điểm & Báo cáo" }).getAttribute("href")).toBe(
       "/courses/course-ux/reports"
     );
-    expect(screen.getByRole("link", { name: "Chẩn đoán Sư phạm" }).getAttribute("href")).toBe(
+    expect(screen.getByRole("link", { name: "Mức độ nắm bài" }).getAttribute("href")).toBe(
       "/courses/course-ux/heatmap"
     );
   });
