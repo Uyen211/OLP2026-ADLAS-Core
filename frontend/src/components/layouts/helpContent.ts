@@ -248,7 +248,7 @@ export function resolveHelpTopic(pathname: string, search = ""): HelpTopic {
   if (pathname.includes("/exams")) {
     return {
       title: "Trợ giúp — Phòng thi & Khảo thí Trực tuyến",
-      summary: "Tạo đề thi Snapshot theo ma trận Bloom/Chuẩn đầu ra, cấu hình phòng thi an ninh hoặc vào làm bài thi trực tuyến.",
+      summary: "Tạo đề thi cố định theo ma trận mức độ và chuẩn đầu ra, cấu hình phòng thi an ninh hoặc vào làm bài thi trực tuyến.",
       steps: [
         {
           title: "Chuẩn bị Ngân hàng Câu hỏi theo Chương & Chuẩn đầu ra",
@@ -257,7 +257,7 @@ export function resolveHelpTopic(pathname: string, search = ""): HelpTopic {
           selector: "[role='tablist']",
         },
         {
-          title: "Tạo Đề thi Snapshot theo Ma trận",
+          title: "Tạo đề thi cố định theo ma trận câu hỏi",
           action: "Chuyển sang tab 'Kỳ thi', bấm 'Tạo đề thi' để thiết lập số lượng câu theo từng chương/mức độ rồi xác nhận tạo.",
           purpose: "Đóng băng cấu trúc đề thi độc lập, tránh thay đổi đề khi sinh viên đang làm bài.",
           selector: "main button",

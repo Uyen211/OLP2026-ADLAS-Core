@@ -30,7 +30,7 @@ export const QuizListTab: React.FC<{ em: ExamManagementState }> = ({ em }) => {
                         Chưa có kỳ thi nào trong môn học này
                       </p>
                       <p className="mt-1 font-mm-ui text-sm text-mm-text-secondary">
-                        Tạo đề thi theo ma trận bốc đề Snapshot để bắt đầu tổ chức kiểm tra.
+                        Tạo đề thi từ ngân hàng câu hỏi (bốc ngẫu nhiên và cố định nội dung) để bắt đầu tổ chức kiểm tra.
                       </p>
                       <div className="mt-4">
                         <MmButton

@@ -229,7 +229,7 @@ export const CreateQuizMatrixModal: React.FC<CreateQuizMatrixModalProps> = ({
 
       showToast(
         "success",
-        `Đã tạo đề thi Snapshot "${created.title}" với ${created.question_count} câu hỏi.`
+        `Đã tạo đề thi "${created.title}" với ${created.question_count} câu hỏi.`
       );
       onCreated(created);
       onClose();
@@ -247,8 +247,8 @@ export const CreateQuizMatrixModal: React.FC<CreateQuizMatrixModalProps> = ({
   return (
     <SlideOverDrawer
       isOpen={open}
-      title="Tạo đề thi theo Ma trận câu hỏi (Đề cố định)"
-      subtitle="Hệ thống sẽ đóng băng bản chụp câu hỏi bất biến ngay khi tạo đề"
+      title="Tạo đề thi theo ma trận câu hỏi"
+      subtitle="Đề thi được cố định nội dung ngay khi tạo để đảm bảo công bằng trong suốt kỳ thi"
       width="xl"
       onClose={onClose}
       footer={
