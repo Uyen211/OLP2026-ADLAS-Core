@@ -18,6 +18,7 @@ interface UsersTableProps {
   usersData: PaginatedUsersResponse;
   isLoadingUsers: boolean;
   currentPage: number;
+  currentUserId?: string;
   onPageChange: (page: number) => void;
   onToggleUserStatus: (user: User) => void;
 }
@@ -26,9 +27,13 @@ export const UsersTable: React.FC<UsersTableProps> = ({
   usersData,
   isLoadingUsers,
   currentPage,
+  currentUserId,
   onPageChange,
   onToggleUserStatus,
 }) => {
+  const activeAdminCount = usersData.items.filter(
+    (u) => u.is_active && (u.system_role === "ADMIN" || u.system_role === "SUPER_ADMIN")
+  ).length;
   return (
     <>
       <div className="overflow-x-auto">
@@ -56,7 +61,21 @@ export const UsersTable: React.FC<UsersTableProps> = ({
                 </td>
               </tr>
             ) : (
-              usersData.items.map((user) => (
+              usersData.items.map((user) => {
+                const isSelf = Boolean(currentUserId && user.id === currentUserId);
+                const isLastActiveAdmin =
+                  user.is_active &&
+                  (user.system_role === "ADMIN" || user.system_role === "SUPER_ADMIN") &&
+                  activeAdminCount <= 1;
+                const lockDisabled = user.is_active && (isSelf || isLastActiveAdmin);
+                const lockTitle = !user.is_active
+                  ? "Mở khóa tài khoản"
+                  : isSelf
+                  ? "Không thể tự khóa tài khoản đang đăng nhập"
+                  : isLastActiveAdmin
+                  ? "Không thể khóa quản trị viên hoạt động duy nhất"
+                  : "Khóa tài khoản";
+                return (
                 <tr key={user.id} className="hover:bg-slate-50/70 transition-colors">
                   <td className="px-6 py-4">
                     <div className="flex flex-col">
@@ -81,9 +100,10 @@ export const UsersTable: React.FC<UsersTableProps> = ({
                   <td className="px-6 py-4 text-right">
                     <button
                       type="button"
+                      disabled={lockDisabled}
                       onClick={() => onToggleUserStatus(user)}
-                      title={user.is_active ? "Khóa tài khoản" : "Mở khóa tài khoản"}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-pill text-xs font-medium border transition-colors ${
+                      title={lockTitle}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-pill text-xs font-medium border transition-colors disabled:opacity-45 disabled:cursor-not-allowed ${
                         user.is_active
                           ? "text-rose-700 bg-rose-50 border-rose-200 hover:bg-rose-100"
                           : "text-emerald-700 bg-emerald-50 border-emerald-200 hover:bg-emerald-100"
@@ -103,7 +123,8 @@ export const UsersTable: React.FC<UsersTableProps> = ({
                     </button>
                   </td>
                 </tr>
-              ))
+                );
+              })
             )}
           </tbody>
         </table>

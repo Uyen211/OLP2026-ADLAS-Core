@@ -1,4 +1,4 @@
-﻿// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -27,6 +27,7 @@ import {
   GlassSurfaceCard,
 } from "../../../components/ui";
 import { SystemAuthService } from "../../../services/systemAuthService";
+import { useAuthStore } from "../../../stores/authStore";
 import { PaginatedUsersResponse, User, UserSession } from "../../../types/system";
 import { ActiveSessionsTable } from "../components/ActiveSessionsTable";
 import { CreateUserModal } from "../components/CreateUserModal";
@@ -34,6 +35,7 @@ import { RevokeSessionModal } from "../components/RevokeSessionModal";
 import { UsersTable } from "../components/UsersTable";
 
 export const UserManagement: React.FC = () => {
+  const me = useAuthStore((s) => s.me);
   const [activeTab, setActiveTab] = useState<"users" | "sessions">("users");
 
   const [usersData, setUsersData] = useState<PaginatedUsersResponse>({
@@ -240,6 +242,7 @@ export const UserManagement: React.FC = () => {
             usersData={usersData}
             isLoadingUsers={isLoadingUsers}
             currentPage={currentPage}
+            currentUserId={me?.id}
             onPageChange={setCurrentPage}
             onToggleUserStatus={(user) => setPendingToggleUser(user)}
           />
