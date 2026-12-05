@@ -17,7 +17,7 @@ export interface DrawerProps {
   onClose: () => void;
   title: string;
   subtitle?: string;
-  width?: "sm" | "md" | "lg";
+  width?: "sm" | "md" | "lg" | "xl";
   children: React.ReactNode;
   footer?: React.ReactNode;
 }
@@ -51,6 +51,7 @@ export const Drawer: React.FC<DrawerProps> = ({
     sm: "max-w-[440px]",
     md: "max-w-[520px]",
     lg: "max-w-[640px]",
+    xl: "max-w-[800px]",
   };
 
   return (
