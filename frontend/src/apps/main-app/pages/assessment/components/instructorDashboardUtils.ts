@@ -17,17 +17,16 @@ export function computeWeightedMilestoneScore(
 ): number | null {
   if (!milestones.length) return null;
   let sum = 0;
-  let weight = 0;
+  let count = 0;
   for (const ms of milestones) {
     if (ms.is_graded === false) continue;
-    const w = Number(ms.weight_percent ?? 0);
     const msSub = items.find((s) => s.milestone_id === ms.id && s.teacher_score != null);
-    if (msSub && msSub.teacher_score != null && w > 0) {
-      sum += msSub.teacher_score * (w / 100);
-      weight += w;
+    if (msSub && msSub.teacher_score != null) {
+      sum += msSub.teacher_score;
+      count += 1;
     }
   }
-  return weight > 0 ? Math.round(sum * 100) / 100 : null;
+  return count > 0 ? Math.round((sum / count) * 100) / 100 : null;
 }
 
 export function computeAverageScore(items: SubmissionReviewSummaryItem[]): number | null {
