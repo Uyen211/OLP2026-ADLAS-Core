@@ -310,7 +310,7 @@ export const CourseAnnouncementsTab: React.FC<Props> = ({ courseId, isInstructor
         onClose={() => setDeleteTargetId(null)}
         onConfirm={() => { if (deleteTargetId) void handleDelete(deleteTargetId); }}
         title="Xóa bài thông báo"
-        message="Bạn có chắc chắn muốn xóa bài thông báo này? Thao tác không thể hoàn tác."
+        description="Bạn có chắc chắn muốn xóa bài thông báo này? Thao tác không thể hoàn tác."
         confirmLabel="Xóa thông báo"
         variant="danger"
       />

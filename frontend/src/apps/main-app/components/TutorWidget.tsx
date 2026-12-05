@@ -258,7 +258,7 @@ function Chat({ course, title, actor }: { course: string; title: string; actor: 
         onClose={() => setConfirmClearOpen(false)}
         onConfirm={() => void clear()}
         title="Xóa hội thoại tự học"
-        message="Xóa toàn bộ lịch sử hội thoại tự học với Gia sư Socratic của môn này?"
+        description="Xóa toàn bộ lịch sử hội thoại tự học với Gia sư Socratic của môn này?"
         confirmLabel="Xóa hội thoại"
         variant="danger"
       />

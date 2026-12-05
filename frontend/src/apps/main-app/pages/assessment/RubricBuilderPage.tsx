@@ -10,6 +10,7 @@
 // This software is open-source under the MIT License for unrestricted educational reuse.
 
 import React from "react";
+import { clsx } from "clsx";
 import { Link, useParams } from "react-router-dom";
 import { AlertCircle, ArrowLeft, CheckCircle2, ClipboardList, Lock, Plus, Save } from "lucide-react";
 import { FrostedPageHeader } from "../../../../components/layouts";
@@ -186,14 +187,14 @@ export const RubricBuilderPage: React.FC = () => {
                   Chưa có tiêu chí đánh giá nào. Hãy thêm tiêu chí để xây dựng bảng Rubric tổng 10.0 điểm.
                 </p>
                 {!isFrozen && (
-                  <MmButton
-                    variant="secondary"
+                  <Button
+                    variant="outline"
                     className="mt-4"
                     onClick={handleAddCriterion}
                   >
                     <Plus className="h-4 w-4" />
                     <span>Thêm tiêu chí đầu tiên</span>
-                  </MmButton>
+                  </Button>
                 )}
               </MmCard>
             ) : (

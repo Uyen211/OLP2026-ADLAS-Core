@@ -27,7 +27,7 @@ import {
 } from "../../../components/ui";
 import { WorkflowService } from "../../../services/workflowService";
 import {
-  AuditLogEntry,
+  AuditLogItem,
   CoreInfrastructureHealth,
   PaginatedAuditLogsResponse,
 } from "../../../types/workflow";
@@ -46,7 +46,7 @@ export const HealthDashboard: React.FC = () => {
   const [actionQuery, setActionQuery] = useState("");
   const [severityFilter, setSeverityFilter] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
-  const [selectedLog, setSelectedLog] = useState<AuditLogEntry | null>(null);
+  const [selectedLog, setSelectedLog] = useState<AuditLogItem | null>(null);
 
   const [isLoading, setIsLoading] = useState(false);
   const [partialError, setPartialError] = useState<string | null>(null);

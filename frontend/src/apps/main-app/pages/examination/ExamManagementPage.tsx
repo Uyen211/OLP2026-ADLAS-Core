@@ -1,4 +1,4 @@
-﻿// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -10,7 +10,7 @@
 // This software is open-source under the MIT License for unrestricted educational reuse.
 
 import React from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import {
   Award,
   BookMarked,
@@ -202,8 +202,8 @@ export const ExamManagementPage: React.FC = () => {
                         </div>
 
                         <div className="flex flex-wrap items-center gap-2.5">
-                          <MmButton
-                            variant="secondary"
+                          <Button
+                            variant="outline"
                             onClick={() =>
                               navigate(
                                 resolvedSubId
@@ -214,9 +214,9 @@ export const ExamManagementPage: React.FC = () => {
                           >
                             <Award className="h-4 w-4" />
                             <span>Xem kết quả</span>
-                          </MmButton>
-                          <MmButton
-                            variant="brand"
+                          </Button>
+                          <Button
+                            variant="primary"
                             disabled={outOfAttempts}
                             onClick={() =>
                               navigate(`/courses/${course.id}/exams/${quiz.id}/take`)
@@ -224,7 +224,7 @@ export const ExamManagementPage: React.FC = () => {
                           >
                             <Play className="h-4 w-4" />
                             <span>{outOfAttempts ? "Đã hết lượt" : "Vào phòng thi"}</span>
-                          </MmButton>
+                          </Button>
                         </div>
                       </div>
                     </MmCard>

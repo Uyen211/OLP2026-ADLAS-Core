@@ -44,8 +44,8 @@ export interface AppShellProps {
 export const AppShell: React.FC<AppShellProps> = ({
   children,
   breadcrumbs = [],
-  courseTitle,
-  courseCode,
+  courseTitle: _courseTitle,
+  courseCode: _courseCode,
   isInstructorOverride,
   fullWidth = false,
   hideSidebar = false,
@@ -61,7 +61,6 @@ export const AppShell: React.FC<AppShellProps> = ({
   const clearSession = useAuthStore((s) => s.clearSession);
 
   const activeCourseId = useCourseContextStore((s) => s.activeCourseId);
-  const activeCourseName = useCourseContextStore((s) => s.activeCourseName);
   const activeRole = useCourseContextStore((s) => s.activeRole);
   const clearActiveCourse = useCourseContextStore((s) => s.clearActiveCourse);
 

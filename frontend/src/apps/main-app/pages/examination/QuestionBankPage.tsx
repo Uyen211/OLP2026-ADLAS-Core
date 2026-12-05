@@ -14,7 +14,6 @@ import { Link, useParams } from "react-router-dom";
 import { Sparkles, Layers, Search, Calendar } from "lucide-react";
 import {
   EduBadge,
-  EduButton,
   EduCard,
   EduEmptyState,
   SplitPaneWorkspace,
