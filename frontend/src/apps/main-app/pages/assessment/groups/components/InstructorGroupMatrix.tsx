@@ -14,6 +14,7 @@ import { Archive, Check, Pencil, Shuffle, UserMinus, Users, X } from "lucide-rea
 import { EduButton, EduCard, EduConfirmDialog } from "../../../../../../design-system";
 import type { StudentGroupResponse } from "../../../../../../types/assessment";
 import { assessmentService } from "../../../../../../services/assessmentService";
+import { showToast } from "../../../../components/Toast";
 
 export interface InstructorGroupMatrixProps {
   assignmentId: string;
@@ -28,6 +29,7 @@ export const InstructorGroupMatrix: React.FC<InstructorGroupMatrixProps> = ({
 }) => {
   const [isAutoAssigning, setIsAutoAssigning] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [archiveTarget, setArchiveTarget] = useState<StudentGroupResponse | null>(null);
   const [roster, setRoster] = useState<Awaited<ReturnType<typeof assessmentService.listAssignmentGroupRoster>>>([]);
   const [progress, setProgress] = useState<Awaited<ReturnType<typeof assessmentService.getGroupSubmissionProgress>> | null>(null);
   const [selectedStudents, setSelectedStudents] = useState<string[]>([]);
@@ -56,8 +58,8 @@ export const InstructorGroupMatrix: React.FC<InstructorGroupMatrixProps> = ({
   };
 
   const archive = async (group: StudentGroupResponse) => {
-    if (!window.confirm(`Lưu trữ ${group.group_name}? Lịch sử nộp bài và điểm sẽ được giữ nguyên.`)) return;
-    try { await assessmentService.archiveGroup(group.id); await onRefresh?.(); }
+    setArchiveTarget(null);
+    try { await assessmentService.archiveGroup(group.id); showToast("success", `Đã lưu trữ ${group.group_name}.`); await onRefresh?.(); }
     catch (e: any) { setError(e?.message || "Không thể lưu trữ nhóm."); }
   };
 
@@ -79,7 +81,7 @@ export const InstructorGroupMatrix: React.FC<InstructorGroupMatrixProps> = ({
       setConfirmOpen(false);
       if (onRefresh) onRefresh();
     } catch (err: any) {
-      alert("Ghép nhóm tự động không thành công: " + (err?.message || "Lỗi server"));
+      showToast("error", "Ghép nhóm tự động không thành công: " + (err?.message || "Lỗi server"));
     } finally {
       setIsAutoAssigning(false);
     }
@@ -165,7 +167,7 @@ export const InstructorGroupMatrix: React.FC<InstructorGroupMatrixProps> = ({
                   {g.members?.map((member) => <option key={member.student_id} value={member.student_id}>{member.student_name || member.student_email || member.student_id}</option>)}
                 </select>
               </label>
-              <button type="button" onClick={() => void archive(g)} className="inline-flex items-center gap-1 text-xs text-rose-700"><Archive className="h-3.5 w-3.5" /> Lưu trữ nhóm</button>
+              <button type="button" onClick={() => setArchiveTarget(g)} className="inline-flex items-center gap-1 text-xs text-rose-700"><Archive className="h-3.5 w-3.5" /> Lưu trữ nhóm</button>
             </div>
           </EduCard>
         ))}
@@ -180,6 +182,16 @@ export const InstructorGroupMatrix: React.FC<InstructorGroupMatrixProps> = ({
         confirmLabel="Tiến hành ghép nhóm"
         variant="amber"
         isLoading={isAutoAssigning}
+      />
+
+      <EduConfirmDialog
+        isOpen={Boolean(archiveTarget)}
+        onClose={() => setArchiveTarget(null)}
+        onConfirm={() => { if (archiveTarget) void archive(archiveTarget); }}
+        title="Xác nhận lưu trữ nhóm"
+        message={`Lưu trữ ${archiveTarget?.group_name ?? "nhóm này"}? Lịch sử nộp bài và điểm sẽ được giữ nguyên.`}
+        confirmLabel="Lưu trữ nhóm"
+        variant="amber"
       />
     </div>
   );

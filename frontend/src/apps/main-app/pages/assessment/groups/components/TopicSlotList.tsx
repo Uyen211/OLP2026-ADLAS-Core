@@ -14,6 +14,7 @@ import { CheckCircle2, AlertCircle, Plus } from "lucide-react";
 import { EduBadge, EduButton, EduCard, EduInput, EduModal } from "../../../../../../design-system";
 import type { TopicResponse } from "../../../../../../types/assessment";
 import { assessmentService } from "../../../../../../services/assessmentService";
+import { showToast } from "../../../../components/Toast";
 
 export interface TopicSlotListProps {
   assignmentId: string;
@@ -90,7 +91,7 @@ export const TopicSlotList: React.FC<TopicSlotListProps> = ({
       setNewDesc("");
       if (onTopicCreated) onTopicCreated(topic);
     } catch (err: any) {
-      alert("Không thể tạo đề tài: " + (err?.message || "Lỗi server"));
+      showToast("error", "Không thể tạo đề tài: " + (err?.message || "Lỗi server"));
     } finally {
       setIsCreating(false);
     }

@@ -11,6 +11,7 @@
 
 import React, { useEffect, useState } from "react";
 import { Settings, Save, CheckCircle2 } from "lucide-react";
+import { showToast } from "../../../../components/Toast";
 
 interface RegistrationConfigProps {
   canEdit: boolean;
@@ -69,7 +70,7 @@ export const RegistrationConfig: React.FC<RegistrationConfigProps> = ({
       setIsEditing(false);
       setTimeout(() => setSavedSuccess(false), 3000);
     } catch (err: any) {
-      alert("Lỗi lưu cấu hình: " + (err?.message || "Lỗi server"));
+      showToast("error", "Lỗi lưu cấu hình: " + (err?.message || "Lỗi server"));
     } finally {
       setSaving(false);
     }

@@ -11,7 +11,7 @@
 
 import React, { useState } from "react";
 import { Folder, FolderPlus, Trash2, ChevronRight, ChevronDown, Layers } from "lucide-react";
-import { EduButton, EduCard, EduInput, EduModal } from "../../../../../design-system";
+import { EduButton, EduCard, EduConfirmDialog, EduInput, EduModal } from "../../../../../design-system";
 import type { QuestionFolderResponse, QuestionFolderStatsResponse } from "../../../../../types/examination";
 
 export interface QuestionFolderTreeProps {
@@ -32,6 +32,7 @@ export const QuestionFolderTree: React.FC<QuestionFolderTreeProps> = ({
   onDeleteFolder,
 }) => {
   const [modalOpen, setModalOpen] = useState(false);
+  const [deleteFolderTarget, setDeleteFolderTarget] = useState<{ id: string; name: string } | null>(null);
   const [newFolderName, setNewFolderName] = useState("");
   const [parentFolderId, setParentFolderId] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -158,9 +159,7 @@ export const QuestionFolderTree: React.FC<QuestionFolderTreeProps> = ({
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation();
-                      if (window.confirm(`Xóa thư mục "${rf.folder_name}"?`)) {
-                        onDeleteFolder(rf.id);
-                      }
+                      setDeleteFolderTarget({ id: rf.id, name: rf.folder_name });
                     }}
                     className="opacity-0 group-hover:opacity-100 p-1 hover:text-[#b91c1c] transition-opacity"
                     title="Xóa thư mục"
@@ -199,9 +198,7 @@ export const QuestionFolderTree: React.FC<QuestionFolderTreeProps> = ({
                             type="button"
                             onClick={(e) => {
                               e.stopPropagation();
-                              if (window.confirm(`Xóa thư mục "${sub.folder_name}"?`)) {
-                                onDeleteFolder(sub.id);
-                              }
+                              setDeleteFolderTarget({ id: sub.id, name: sub.folder_name });
                             }}
                             className="opacity-0 group-hover:opacity-100 p-1 hover:text-[#b91c1c] transition-opacity"
                             title="Xóa thư mục con"
@@ -252,6 +249,21 @@ export const QuestionFolderTree: React.FC<QuestionFolderTreeProps> = ({
           </div>
         </form>
       </EduModal>
+
+      <EduConfirmDialog
+        isOpen={Boolean(deleteFolderTarget)}
+        onClose={() => setDeleteFolderTarget(null)}
+        onConfirm={() => {
+          if (deleteFolderTarget) {
+            void onDeleteFolder(deleteFolderTarget.id);
+            setDeleteFolderTarget(null);
+          }
+        }}
+        title="Xóa thư mục câu hỏi"
+        message={`Bạn có chắc chắn muốn xóa thư mục "${deleteFolderTarget?.name ?? ""}"?`}
+        confirmLabel="Xóa thư mục"
+        variant="danger"
+      />
     </EduCard>
   );
 };
