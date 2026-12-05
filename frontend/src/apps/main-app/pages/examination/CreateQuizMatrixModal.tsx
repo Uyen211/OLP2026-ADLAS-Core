@@ -27,7 +27,7 @@ import type {
 } from "../../../../types/examination";
 import { FormField, mmInputClass } from "../../components/FormField";
 import { MmButton } from "../../components/MmButton";
-import { MmModal } from "../../components/MmModal";
+import { SlideOverDrawer } from "../../../../components/ui/Drawer";
 import { showToast } from "../../components/Toast";
 import {
   fromLocalDateTimeInput,
@@ -245,11 +245,11 @@ export const CreateQuizMatrixModal: React.FC<CreateQuizMatrixModalProps> = ({
   };
 
   return (
-    <MmModal
-      open={open}
+    <SlideOverDrawer
+      isOpen={open}
       title="Tạo đề thi theo Ma trận bốc đề Snapshot"
       subtitle="Hệ thống sẽ đóng băng bản chụp câu hỏi bất biến ngay khi tạo đề (BR-EXAM-01)"
-      maxWidthClass="max-w-3xl"
+      width="xl"
       onClose={onClose}
       footer={
         <>
@@ -327,6 +327,6 @@ export const CreateQuizMatrixModal: React.FC<CreateQuizMatrixModalProps> = ({
           onRemoveRow={handleRemoveRow}
         />
       </form>
-    </MmModal>
+    </SlideOverDrawer>
   );
 };
