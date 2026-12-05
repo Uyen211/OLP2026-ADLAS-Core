@@ -1,4 +1,4 @@
-﻿// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -215,24 +215,32 @@ export const AttendanceSessionListView: React.FC<AttendanceSessionListViewProps>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-[#475569] mb-1.5">
+            <span className="block text-xs font-semibold text-[#475569] mb-1.5">
               Thời điểm điểm danh
-            </label>
-            <div className="grid grid-cols-2 gap-2">
-              {(["LIVE", "PAST"] as const).map((mode) => (
-                <button
-                  key={mode}
-                  type="button"
-                  onClick={() => onChangeCreationMode(mode)}
-                  className={`p-2.5 rounded-[12px] text-xs font-semibold border transition-all ${
-                    creationMode === mode
-                      ? "border-[#0284C7] bg-[#E0F2FE]/70 text-[#0369A1]"
-                      : "border-[rgba(15,23,42,0.12)] bg-white/80 text-[#475569] hover:text-[#0F172A]"
-                  }`}
-                >
-                  {mode === "LIVE" ? "Trực tiếp (Hiện tại)" : "Ngày đã trôi qua"}
-                </button>
-              ))}
+            </span>
+            <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Thời điểm điểm danh">
+              {(["LIVE", "PAST"] as const).map((mode) => {
+                const checked = creationMode === mode;
+                return (
+                  <label
+                    key={mode}
+                    className={`flex items-center gap-2 p-2.5 rounded-[12px] text-xs font-semibold border cursor-pointer transition-all ${
+                      checked
+                        ? "border-[#0284C7] bg-[#E0F2FE]/70 text-[#0369A1]"
+                        : "border-[rgba(15,23,42,0.12)] bg-white/80 text-[#475569] hover:text-[#0F172A]"
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="attendance-creation-mode"
+                      checked={checked}
+                      onChange={() => onChangeCreationMode(mode)}
+                      className="h-3.5 w-3.5 text-[#0284C7]"
+                    />
+                    <span>{mode === "LIVE" ? "Trực tiếp" : "Ngày đã qua"}</span>
+                  </label>
+                );
+              })}
             </div>
           </div>
 
@@ -268,19 +276,33 @@ export const AttendanceSessionListView: React.FC<AttendanceSessionListViewProps>
 
             {creationMode === "LIVE" && (
               <div>
-                <label className="block text-xs font-semibold text-[#475569] mb-1">
+                <span className="block text-xs font-semibold text-[#475569] mb-1.5">
                   Thời gian hiệu lực (phút)
-                </label>
-                <select
-                  value={validMinutes}
-                  onChange={(e) => onChangeValidMinutes(Number(e.target.value))}
-                  className={inputCls}
-                >
-                  <option value={5}>5 phút</option>
-                  <option value={10}>10 phút</option>
-                  <option value={15}>15 phút</option>
-                  <option value={30}>30 phút</option>
-                </select>
+                </span>
+                <div className="grid grid-cols-4 gap-1.5" role="radiogroup" aria-label="Thời gian hiệu lực">
+                  {[5, 10, 15, 30].map((mins) => {
+                    const checked = validMinutes === mins;
+                    return (
+                      <label
+                        key={mins}
+                        className={`flex items-center justify-center gap-1 py-2 px-1.5 rounded-[10px] text-xs font-semibold border cursor-pointer tabular-nums transition-all ${
+                          checked
+                            ? "border-[#0284C7] bg-[#E0F2FE]/75 text-[#0369A1]"
+                            : "border-[rgba(15,23,42,0.12)] bg-white/80 text-[#475569] hover:text-[#0F172A]"
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name="attendance-valid-minutes"
+                          checked={checked}
+                          onChange={() => onChangeValidMinutes(mins)}
+                          className="sr-only"
+                        />
+                        <span>{mins}p</span>
+                      </label>
+                    );
+                  })}
+                </div>
               </div>
             )}
 
@@ -406,7 +428,7 @@ export const AttendanceSessionListView: React.FC<AttendanceSessionListViewProps>
                               onClick={() => setDetailLeave(lr)}
                               leftIcon={<Eye className="h-3.5 w-3.5" />}
                             >
-                              Chi tiết
+                              Chi tiết...
                             </Button>
                             <Button
                               variant="primary"
