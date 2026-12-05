@@ -10,7 +10,7 @@
 // This software is open-source under the MIT License for unrestricted educational reuse.
 
 import React, { useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { FileSpreadsheet, History, LockKeyhole, ShieldCheck, Table2, TriangleAlert } from "lucide-react";
 import { Button, GlassSegmentedTabs } from "../../../../components/ui";
 import { useAuthStore } from "../../../../stores/authStore";

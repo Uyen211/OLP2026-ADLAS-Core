@@ -1,4 +1,4 @@
-﻿// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -74,7 +74,7 @@ export const CourseLoSection: React.FC<CourseLoSectionProps> = ({
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
             {BLOOM_SPECTRUM.map((level) => {
               const matched = learningObjectives.filter((lo) => lo.bloom_level === level.key);
-              const weightSum = matched.reduce((acc, lo) => acc + (Number(lo.weight) || 0), 0);
+              const weightSum = matched.reduce((acc, lo) => acc + (Number(lo.weight_percent) || 0), 0);
               return (
                 <div
                   key={level.key}

@@ -86,7 +86,7 @@ export const SpeedGraderPage: React.FC = () => {
           }
         />
 
-        <GlassSurfaceCard variant="level2" padding="sm">
+        <GlassSurfaceCard variant="glass" padding="sm">
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex flex-wrap items-center gap-2">
               <label className="relative">
@@ -157,7 +157,7 @@ export const SpeedGraderPage: React.FC = () => {
           </div>
         </GlassSurfaceCard>
 
-        <GlassSurfaceCard variant="level1" padding="sm">
+        <GlassSurfaceCard variant="glass" padding="sm">
           <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
             <div className="flex min-w-0 items-center gap-2 text-[#0F172A]">
               <UserRound className="h-4 w-4 text-[#0284C7]" />
