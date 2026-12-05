@@ -33,8 +33,8 @@ const CourseAnnouncementsTab = React.lazy(() =>
 const StudentRosterPage = React.lazy(() =>
   import("./StudentRosterPage").then((m) => ({ default: m.StudentRosterPage }))
 );
-const CloneTemplateModal = React.lazy(() =>
-  import("./CloneTemplateModal").then((m) => ({ default: m.CloneTemplateModal }))
+const ImportSyllabusModal = React.lazy(() =>
+  import("./components/ImportSyllabusModal").then((m) => ({ default: m.ImportSyllabusModal }))
 );
 const LoFormModal = React.lazy(() =>
   import("./LoFormModal").then((m) => ({ default: m.LoFormModal }))
@@ -181,12 +181,11 @@ export const CourseDetailPage: React.FC = () => {
         <>
           <React.Suspense fallback={null}>
             {importTplOpen && (
-              <CloneTemplateModal
+              <ImportSyllabusModal
                 open={importTplOpen}
-                mode="import-into-course"
-                targetCourseId={course.id}
+                course={course}
                 onClose={() => setImportTplOpen(false)}
-                onImportedSyllabus={() => void loadCourse()}
+                onImported={() => void loadCourse()}
               />
             )}
             {loModalOpen && (
