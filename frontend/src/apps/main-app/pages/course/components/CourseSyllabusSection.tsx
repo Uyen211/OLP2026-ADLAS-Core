@@ -1,4 +1,4 @@
-// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+﻿// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -9,16 +9,12 @@
 // @see       https://github.com/Uyen211/OLP2026-ADLAS-Core
 // This software is open-source under the MIT License for unrestricted educational reuse.
 
-import React, { useMemo, useState } from "react";
-import { FileUp, Pencil, Save, X } from "lucide-react";
-import { RichTextEditor } from "../../../../../components/editors/RichTextEditor";
-import { parseSyllabusFromHtml, serializeSyllabusToHtml } from "../../../../../core/utils/syllabusParser";
-import { createEmptySyllabus, type UniversitySyllabus } from "../../../../../core/utils/syllabusTypes";
+import React from "react";
+import { Copy, Save } from "lucide-react";
 import { FormField, mmInputClass } from "../../../components/FormField";
 import { MmButton } from "../../../components/MmButton";
 import { MmCard } from "../../../components/MmCard";
-import { StructuredSyllabusEditor } from "./StructuredSyllabusEditor";
-import { StructuredSyllabusView } from "./StructuredSyllabusView";
+import { RichTextEditor } from "../../../../../components/editors/RichTextEditor";
 
 interface CourseSyllabusSectionProps {
   courseCode: string;
@@ -47,108 +43,87 @@ export const CourseSyllabusSection: React.FC<CourseSyllabusSectionProps> = ({
   onOpenImportTemplate,
   onSubmit,
 }) => {
-  const [editing, setEditing] = useState(false);
-  const parsedSyllabus = useMemo(() => parseSyllabusFromHtml(syllabusHtml), [syllabusHtml]);
-
-  const handleStructuredChange = (next: UniversitySyllabus) => {
-    if (next.courseNameVi.trim() && next.courseNameVi !== name) onNameChange(next.courseNameVi);
-    if (next.totalCredits > 0 && next.totalCredits !== credits) onCreditsChange(next.totalCredits);
-    onSyllabusChange(serializeSyllabusToHtml(next));
-  };
-
-  const handleUpgradeToStructured = () => {
-    const empty = createEmptySyllabus(name, courseCode, credits);
-    empty.description = syllabusHtml.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
-    onSyllabusChange(serializeSyllabusToHtml(empty));
-    setEditing(true);
-  };
-
   return (
     <MmCard variant="standard" radius="card" padding="lg">
-      <div className="mb-5 flex flex-col justify-between gap-3 border-b border-mm-divider pb-4 sm:flex-row sm:items-center">
+      <div className="mb-6 flex flex-col justify-between gap-3 border-b border-mm-divider pb-4 sm:flex-row sm:items-center">
         <div>
-          <h2 className="font-mm-mid text-[22px] font-medium text-mm-heading">
-            Đề cương chi tiết học phần
+          <h2 className="font-mm-mid text-[24px] font-medium text-mm-heading">
+            Đề cương chi tiết môn học
           </h2>
           <p className="mt-1 font-mm-ui text-sm text-mm-text-secondary">
-            Thông tin học phần, phân bổ thời gian, tài liệu học tập và cơ cấu đánh giá
+            Thông tin học phần, số tín chỉ và nội dung đề cương giảng dạy
           </p>
         </div>
 
         {canEdit && (
-          <div className="flex flex-wrap items-center gap-2">
-            <MmButton type="button" variant="secondary" onClick={onOpenImportTemplate}>
-              <FileUp className="h-4 w-4" />
-              <span>Nhập đề cương</span>
-            </MmButton>
-            <MmButton type="button" variant={editing ? "secondary" : "brand"} onClick={() => setEditing((v) => !v)}>
-              {editing ? <X className="h-4 w-4" /> : <Pencil className="h-4 w-4" />}
-              <span>{editing ? "Đóng chỉnh sửa" : "Chỉnh sửa"}</span>
-            </MmButton>
-          </div>
+          <MmButton variant="secondary" onClick={onOpenImportTemplate}>
+            <Copy className="h-4 w-4" />
+            <span>Nạp từ Môn mẫu</span>
+          </MmButton>
         )}
       </div>
 
-      {!editing ? (
-        parsedSyllabus ? (
-          <StructuredSyllabusView syllabus={parsedSyllabus} />
-        ) : (
-          <div className="space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#64748B]">
-              <span>Mã học phần: <strong className="text-[#0F172A]">{courseCode}</strong> · Số tín chỉ: <strong className="text-[#0F172A]">{credits}</strong></span>
-              {canEdit && (
-                <button type="button" onClick={handleUpgradeToStructured} className="font-semibold text-[#0284C7] hover:underline">
-                  Chuyển sang mẫu 16 mục chuẩn
-                </button>
-              )}
-            </div>
-            <RichTextEditor value={syllabusHtml} onChange={onSyllabusChange} readOnly editorClassName="min-h-[240px]" />
-          </div>
-        )
-      ) : (
-        <form onSubmit={(e) => { onSubmit(e); setEditing(false); }} className="space-y-4">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-6">
-            <div className="sm:col-span-3">
-              <FormField label="Tên môn học" htmlFor="syllabus-name" required>
-                <input id="syllabus-name" type="text" value={name} onChange={(e) => onNameChange(e.target.value)} className={mmInputClass(false)} />
-              </FormField>
-            </div>
-            <div className="sm:col-span-2">
-              <FormField label="Mã học phần" htmlFor="syllabus-course-code" required>
-                <input id="syllabus-course-code" type="text" disabled value={courseCode} className={`${mmInputClass(false)} bg-mm-divider/60 font-mm-mono text-mm-text-secondary`} />
-              </FormField>
-            </div>
-            <div className="sm:col-span-1">
-              <FormField label="Số tín chỉ" htmlFor="syllabus-credits" required>
-                <input id="syllabus-credits" type="number" min={1} max={10} value={credits} onChange={(e) => onCreditsChange(Number(e.target.value))} className={mmInputClass(false)} />
-              </FormField>
-            </div>
+      <form onSubmit={onSubmit} className="space-y-5">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-6">
+          <div className="sm:col-span-3">
+            <FormField label="Tên môn học" htmlFor="syllabus-name" required>
+              <input
+                id="syllabus-name"
+                type="text"
+                disabled={!canEdit}
+                value={name}
+                onChange={(e) => onNameChange(e.target.value)}
+                className={mmInputClass(false)}
+              />
+            </FormField>
           </div>
 
-          {parsedSyllabus ? (
-            <StructuredSyllabusEditor
-              syllabus={parsedSyllabus}
-              syllabusHtml={syllabusHtml}
-              onChangeStructured={handleStructuredChange}
-              onChangeRawHtml={onSyllabusChange}
-            />
-          ) : (
-            <RichTextEditor
-              value={syllabusHtml}
-              onChange={onSyllabusChange}
-              editorClassName="min-h-[400px] max-h-[600px] overflow-y-auto scroll-contain"
-            />
-          )}
+          <div className="sm:col-span-2">
+            <FormField label="Mã học phần" htmlFor="syllabus-course-code" required>
+              <input
+                id="syllabus-course-code"
+                type="text"
+                disabled
+                value={courseCode}
+                className={`${mmInputClass(false)} bg-mm-divider/60 font-mm-mono text-mm-text-secondary`}
+              />
+            </FormField>
+          </div>
 
-          <div className="flex justify-end gap-2 pt-2">
-            <MmButton type="button" variant="secondary" onClick={() => setEditing(false)}>Hủy</MmButton>
+          <div className="sm:col-span-1">
+            <FormField label="Số tín chỉ" htmlFor="syllabus-credits" required>
+              <input
+                id="syllabus-credits"
+                type="number"
+                min={1}
+                max={6}
+                disabled={!canEdit}
+                value={credits}
+                onChange={(e) => onCreditsChange(Number(e.target.value))}
+                className={mmInputClass(false)}
+              />
+            </FormField>
+          </div>
+        </div>
+
+        <FormField label="Nội dung đề cương và mục tiêu môn học">
+          <RichTextEditor
+            value={syllabusHtml}
+            onChange={onSyllabusChange}
+            readOnly={!canEdit}
+            editorClassName="min-h-[320px] max-h-[420px] overflow-y-auto scroll-contain"
+          />
+        </FormField>
+
+        {canEdit && (
+          <div className="flex justify-end pt-2">
             <MmButton type="submit" variant="brand" loading={savingSyllabus}>
               <Save className="h-4 w-4" />
               <span>Lưu đề cương</span>
             </MmButton>
           </div>
-        </form>
-      )}
+        )}
+      </form>
     </MmCard>
   );
 };
