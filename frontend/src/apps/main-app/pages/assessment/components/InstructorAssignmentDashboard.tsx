@@ -22,7 +22,7 @@ import type {
   SubmissionReviewSummaryItem,
 } from "../../../../../types/assessment";
 import type { RosterItemResponse } from "../../../../../types/course";
-import { MmModal } from "../../../components/MmModal";
+import { SlideOverDrawer } from "../../../../../components/ui/Drawer";
 import { computeAverageScore, computeWeightedMilestoneScore, matchesGroupMember } from "./instructorDashboardUtils";
 
 interface Props {
@@ -309,11 +309,11 @@ export const InstructorAssignmentDashboard: React.FC<Props> = ({ courseId, assig
         )}
       </section>
 
-      <MmModal
-        open={Boolean(historyTarget)}
+      <SlideOverDrawer
+        isOpen={Boolean(historyTarget)}
         onClose={() => setHistoryTarget(null)}
         title={historyTarget ? `Lịch sử nộp bài: ${historyTarget.label}` : "Lịch sử nộp bài"}
-        maxWidthClass="max-w-2xl"
+        width="lg"
       >
         {historyTarget && (
           historyTarget.items.length === 0 ? (
@@ -321,7 +321,7 @@ export const InstructorAssignmentDashboard: React.FC<Props> = ({ courseId, assig
               Chưa có lịch sử nộp bài nào cho {isGroup ? "nhóm" : "sinh viên"} này.
             </div>
           ) : (
-            <ul className="max-h-[60vh] space-y-3 overflow-y-auto pr-1 text-xs">
+            <ul className="space-y-3 text-xs">
               {historyTarget.items.map((sub) => (
                 <li key={sub.id} className="rounded-xl border border-slate-200 p-3.5">
                   <div className="flex items-center justify-between gap-2">
@@ -347,7 +347,7 @@ export const InstructorAssignmentDashboard: React.FC<Props> = ({ courseId, assig
             </ul>
           )
         )}
-      </MmModal>
+      </SlideOverDrawer>
     </div>
   );
 };

@@ -16,7 +16,7 @@ import { RichTextEditor } from "../../../../components/editors/RichTextEditor";
 import type { AssignmentAuthoringResponse, AssignmentDetail } from "../../../../types/assessment";
 import { FormField, mmInputClass } from "../../components/FormField";
 import { MmButton } from "../../components/MmButton";
-import { MmModal } from "../../components/MmModal";
+import { SlideOverDrawer } from "../../../../components/ui/Drawer";
 import { AssignmentFormPart2 } from "./components/AssignmentFormPart2";
 import { AssignmentFormPart3And4 } from "./components/AssignmentFormPart3And4";
 import { useAssignmentForm } from "./hooks/useAssignmentForm";
@@ -41,11 +41,11 @@ export const AssignmentFormModal: React.FC<AssignmentFormModalProps> = ({
   } = form;
 
   return (
-    <MmModal
-      open={open}
+    <SlideOverDrawer
+      isOpen={open}
       title={editingAssignment ? "Chỉnh sửa cấu hình bài tập" : "Tạo bài tập mới"}
       subtitle="Thiết lập đề bài, lịch hạn nộp (Due Date / Until Date) và phân loại nhóm điểm"
-      maxWidthClass="max-w-3xl"
+      width="xl"
       onClose={onClose}
       footer={
         <>
@@ -163,6 +163,6 @@ export const AssignmentFormModal: React.FC<AssignmentFormModalProps> = ({
         <AssignmentFormPart2 form={form} />
         <AssignmentFormPart3And4 form={form} />
       </div>
-    </MmModal>
+    </SlideOverDrawer>
   );
 };
