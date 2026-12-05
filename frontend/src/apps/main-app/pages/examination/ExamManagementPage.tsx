@@ -201,9 +201,12 @@ export const ExamManagementPage: React.FC = () => {
                           </p>
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-2.5">
+                        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
                           <Button
                             variant="outline"
+                            size="sm"
+                            leftIcon={<Award className="h-4 w-4" />}
+                            className="whitespace-nowrap"
                             onClick={() =>
                               navigate(
                                 resolvedSubId
@@ -212,18 +215,19 @@ export const ExamManagementPage: React.FC = () => {
                               )
                             }
                           >
-                            <Award className="h-4 w-4" />
-                            <span>Xem kết quả</span>
+                            Xem kết quả
                           </Button>
                           <Button
                             variant="primary"
+                            size="sm"
                             disabled={outOfAttempts}
+                            leftIcon={<Play className="h-4 w-4" />}
+                            className="whitespace-nowrap"
                             onClick={() =>
                               navigate(`/courses/${course.id}/exams/${quiz.id}/take`)
                             }
                           >
-                            <Play className="h-4 w-4" />
-                            <span>{outOfAttempts ? "Đã hết lượt" : "Vào phòng thi"}</span>
+                            {outOfAttempts ? "Đã hết lượt" : "Vào phòng thi"}
                           </Button>
                         </div>
                       </div>
