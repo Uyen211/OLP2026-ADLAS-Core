@@ -12,7 +12,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Sparkles, Layers, Search, Calendar } from "lucide-react";
-import { SplitPaneWorkspace } from "../../../../design-system";
 import { QuestionFolderTree } from "./components/QuestionFolderTree";
 import { OneClickExtractorWizard } from "./components/OneClickExtractorWizard";
 import { Badge, Button, EmptyState, GlassSurfaceCard, LoadingState } from "../../../../components/ui";
@@ -139,8 +138,8 @@ export const QuestionBankPage: React.FC = () => {
                 onCancel={() => setShowExtractorWizard(false)}
               />
             ) : (
-              <SplitPaneWorkspace
-                leftPane={
+              <div className="grid grid-cols-1 lg:grid-cols-[280px_minmax(0,1fr)] gap-5 items-start">
+                <aside className="lg:sticky lg:top-20">
                   <QuestionFolderTree
                     folders={folders}
                     selectedFolderId={selectedFolderId}
@@ -149,9 +148,8 @@ export const QuestionBankPage: React.FC = () => {
                     onCreateFolder={handleCreateFolder}
                     onDeleteFolder={handleDeleteFolder}
                   />
-                }
-                rightPane={
-                  <div className="space-y-4">
+                </aside>
+                <div className="min-w-0 space-y-4">
                     {/* Filter Bar */}
                     <GlassSurfaceCard variant="glass" padding="sm" className="flex flex-col md:flex-row md:items-center justify-between gap-3">
                       <div className="flex items-center gap-2 text-sm font-bold text-[#0F172A]">
@@ -285,8 +283,7 @@ export const QuestionBankPage: React.FC = () => {
                       </div>
                     )}
                   </div>
-                }
-              />
+                </div>
             )}
       </div>
     </CourseWorkspaceLayout>

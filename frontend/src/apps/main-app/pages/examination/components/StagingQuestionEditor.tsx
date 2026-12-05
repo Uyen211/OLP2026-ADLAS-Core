@@ -11,7 +11,7 @@
 
 import React from "react";
 import { Trash2, Plus, CheckCircle2 } from "lucide-react";
-import { EduBadge, EduCard } from "../../../../../design-system";
+import { Badge, GlassSurfaceCard } from "../../../../../components/ui";
 import type { ExtractedQuestionDraft, QuestionOption } from "../../../../../types/examination";
 
 export interface StagingQuestionEditorProps {
@@ -86,40 +86,35 @@ export const StagingQuestionEditor: React.FC<StagingQuestionEditorProps> = ({
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between text-xs font-semibold text-[#4a5f75] px-1">
+      <div className="flex items-center justify-between text-xs font-semibold text-[#475569] px-1">
         <span>Tổng cộng {questions.length} câu hỏi được trích xuất thành công</span>
         <span>Bạn có thể chỉnh sửa nội dung, đáp án trước khi lưu</span>
       </div>
 
       {questions.map((q, qIdx) => (
-        <EduCard
+        <GlassSurfaceCard
           key={qIdx}
-          variant="surface"
+          variant="glass"
           padding="md"
-          className="border border-[rgba(15,34,54,0.12)] space-y-3"
+          className="space-y-3"
         >
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-2">
-              <span className="w-6 h-6 rounded-full bg-[#006699] text-white text-xs font-bold flex items-center justify-center shrink-0">
+              <span className="w-6 h-6 rounded-full bg-sky-100 border border-sky-200 text-[#0284C7] text-xs font-bold flex items-center justify-center shrink-0 tabular-nums">
                 {qIdx + 1}
               </span>
-              <EduBadge
+              <Badge
                 variant={
                   q.difficulty === "easy"
-                    ? "correct"
+                    ? "success"
                     : q.difficulty === "hard"
-                    ? "incorrect"
-                    : "hint"
+                    ? "danger"
+                    : "warning"
                 }
-                label={
-                  q.difficulty === "easy"
-                    ? "Dễ"
-                    : q.difficulty === "hard"
-                    ? "Khó"
-                    : "Trung bình"
-                }
-              />
-              <span className="text-xs text-[#4a5f75] font-mono">
+              >
+                {q.difficulty === "easy" ? "Dễ" : q.difficulty === "hard" ? "Khó" : "Trung bình"}
+              </Badge>
+              <span className="text-xs text-[#64748B] font-mono tabular-nums">
                 Độ tin cậy AI: {Math.round((q.confidence_score || 1) * 100)}%
               </span>
             </div>
@@ -128,7 +123,7 @@ export const StagingQuestionEditor: React.FC<StagingQuestionEditorProps> = ({
               <select
                 value={q.question_type || "SINGLE_CHOICE"}
                 onChange={(e) => handleUpdateField(qIdx, "question_type", e.target.value)}
-                className="text-xs rounded-lg border border-[rgba(15,34,54,0.15)] px-2 py-1 bg-[#EAF6FA] font-semibold text-[#0f2236]"
+                className="text-xs rounded-[10px] border border-slate-200 px-2.5 py-1 bg-white/90 font-semibold text-[#0F172A]"
               >
                 <option value="SINGLE_CHOICE">1 đáp án</option>
                 <option value="MULTI_CHOICE">Nhiều đáp án</option>
@@ -138,17 +133,17 @@ export const StagingQuestionEditor: React.FC<StagingQuestionEditorProps> = ({
               <select
                 value={q.difficulty}
                 onChange={(e) => handleUpdateField(qIdx, "difficulty", e.target.value)}
-                className="text-xs rounded-lg border border-[rgba(15,34,54,0.15)] px-2 py-1 bg-white text-[#0f2236]"
+                className="text-xs rounded-[10px] border border-slate-200 px-2.5 py-1 bg-white/90 text-[#0F172A]"
               >
-                <option value="easy">Dễ (Easy)</option>
-                <option value="medium">Trung bình (Medium)</option>
-                <option value="hard">Khó (Hard)</option>
+                <option value="easy">Dễ</option>
+                <option value="medium">Trung bình</option>
+                <option value="hard">Khó</option>
               </select>
 
               <button
                 type="button"
                 onClick={() => handleDeleteQuestion(qIdx)}
-                className="p-1 text-[#b91c1c] hover:bg-rose-50 rounded"
+                className="p-1 text-rose-600 hover:bg-rose-50 rounded"
                 title="Xóa câu hỏi này"
               >
                 <Trash2 className="w-4 h-4" />
@@ -163,7 +158,7 @@ export const StagingQuestionEditor: React.FC<StagingQuestionEditorProps> = ({
               value={q.prompt}
               onChange={(e) => handleUpdateField(qIdx, "prompt", e.target.value)}
               placeholder="Nội dung câu hỏi..."
-              className="w-full rounded-xl border border-[rgba(15,34,54,0.16)] px-3 py-2 text-sm text-[#0f2236] bg-[#f5fbfd] font-medium"
+              className="w-full rounded-[12px] border border-slate-200 px-3 py-2 text-sm text-[#0F172A] bg-white/90 font-medium focus:border-[#0284C7] focus:outline-none"
             />
           </div>
 
@@ -237,7 +232,7 @@ export const StagingQuestionEditor: React.FC<StagingQuestionEditorProps> = ({
               <button
                 type="button"
                 onClick={() => handleAddOption(qIdx)}
-                className="inline-flex items-center gap-1 text-xs text-[#006699] font-semibold hover:underline"
+                className="inline-flex items-center gap-1 text-xs text-[#0284C7] font-semibold hover:underline"
               >
                 <Plus className="w-3 h-3" />
                 <span>Thêm phương án</span>
@@ -253,10 +248,10 @@ export const StagingQuestionEditor: React.FC<StagingQuestionEditorProps> = ({
               value={q.explanation || ""}
               onChange={(e) => handleUpdateField(qIdx, "explanation", e.target.value)}
               placeholder="Giải thích đáp án (tùy chọn)..."
-              className="w-full text-xs text-[#4a5f75] bg-transparent border-b border-[rgba(15,34,54,0.1)] py-1 focus:outline-none focus:border-[#006699]"
+              className="w-full text-xs text-[#475569] bg-transparent border-b border-slate-200 py-1 focus:outline-none focus:border-[#0284C7]"
             />
           </div>
-        </EduCard>
+        </GlassSurfaceCard>
       ))}
     </div>
   );
