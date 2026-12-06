@@ -14,6 +14,7 @@ import { Link, useParams } from "react-router-dom";
 import { Sparkles, Layers, Search, Calendar } from "lucide-react";
 import { QuestionFolderTree } from "./components/QuestionFolderTree";
 import { OneClickExtractorWizard } from "./components/OneClickExtractorWizard";
+import { QuestionPaginationBar, QUESTIONS_PER_PAGE } from "./components/QuestionPaginationBar";
 import { Badge, Button, EmptyState, GlassSurfaceCard, LoadingState } from "../../../../components/ui";
 import { FrostedPageHeader } from "../../../../components/layouts";
 import { CourseWorkspaceLayout } from "../../layouts/CourseWorkspaceLayout";
@@ -37,6 +38,7 @@ export const QuestionBankPage: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const [filterDifficulty, setFilterDifficulty] = useState<string>("");
   const [filterType, setFilterType] = useState<string>("");
+  const [page, setPage] = useState<number>(1);
 
   const [showExtractorWizard, setShowExtractorWizard] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
@@ -100,6 +102,89 @@ export const QuestionBankPage: React.FC = () => {
       return true;
     });
   }, [questions, selectedFolderId, filterDifficulty, filterType, searchQuery]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [selectedFolderId, filterDifficulty, filterType, searchQuery]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredQuestions.length / QUESTIONS_PER_PAGE));
+  const safePage = Math.min(page, totalPages);
+  const pageStart = (safePage - 1) * QUESTIONS_PER_PAGE;
+  const pagedQuestions = filteredQuestions.slice(pageStart, pageStart + QUESTIONS_PER_PAGE);
+  const leftQuestions = pagedQuestions.slice(0, 5);
+  const rightQuestions = pagedQuestions.slice(5, 10);
+
+  const renderQuestionCard = (q: QuestionResponse, idx: number) => (
+    <GlassSurfaceCard
+      key={q.id}
+      variant="glass"
+      padding="md"
+      className="space-y-2.5 hover:border-[#7DD3FC] transition-colors"
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex items-center gap-2 flex-wrap">
+          <span className="w-6 h-6 rounded-full bg-sky-100 border border-sky-200 text-[#0284C7] text-xs font-bold flex items-center justify-center tabular-nums">
+            {idx + 1}
+          </span>
+          <Badge
+            variant={
+              (q.difficulty || "").toUpperCase() === "EASY"
+                ? "success"
+                : (q.difficulty || "").toUpperCase() === "HARD"
+                ? "danger"
+                : "warning"
+            }
+          >
+            {(q.difficulty || "").toUpperCase() === "EASY"
+              ? "Dễ"
+              : (q.difficulty || "").toUpperCase() === "HARD"
+              ? "Khó"
+              : "Trung bình"}
+          </Badge>
+          <Badge variant="info">
+            {q.question_type === "ESSAY"
+              ? "Tự luận"
+              : q.question_type === "MULTI_SELECT"
+              ? "Nhiều đáp án"
+              : "1 đáp án"}
+          </Badge>
+          <Badge variant="neutral">{q.bloom_level}</Badge>
+          <span className="text-xs font-mono font-semibold text-[#64748B] tabular-nums">
+            {q.default_points} điểm
+          </span>
+        </div>
+      </div>
+
+      <p className="text-sm font-semibold text-[#0F172A] pl-8">
+        {q.question_text}
+      </p>
+
+      {q.question_type === "ESSAY" ? (
+        <div className="pl-8">
+          <div className="rounded-xl bg-amber-50/90 border border-amber-200 p-3 text-xs text-amber-900">
+            <strong>Gợi ý đáp án / Thang chấm:</strong>{" "}
+            {q.explanation || "Chấm tự luận theo nội dung sinh viên trình bày."}
+          </div>
+        </div>
+      ) : (
+        <div className="pl-8 grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 text-xs">
+          {q.options.map((opt) => (
+            <div
+              key={opt.key}
+              className={`p-2.5 rounded-xl border ${
+                opt.is_correct
+                  ? "bg-emerald-50 border-emerald-300 font-semibold text-emerald-800"
+                  : "bg-white/75 border-slate-200 text-[#475569]"
+              }`}
+            >
+              <span className="font-bold mr-1.5">{opt.key}.</span>
+              {opt.text}
+            </div>
+          ))}
+        </div>
+      )}
+    </GlassSurfaceCard>
+  );
 
   return (
     <CourseWorkspaceLayout activeSegment="question-bank">
@@ -212,78 +297,27 @@ export const QuestionBankPage: React.FC = () => {
                         onAction={() => setShowExtractorWizard(true)}
                       />
                     ) : (
-                      <div className="space-y-3">
-                        {filteredQuestions.map((q, idx) => (
-                          <GlassSurfaceCard
-                            key={q.id}
-                            variant="glass"
-                            padding="md"
-                            className="space-y-2.5 hover:border-[#7DD3FC] transition-colors"
-                          >
-                            <div className="flex items-start justify-between gap-3">
-                              <div className="flex items-center gap-2 flex-wrap">
-                                <span className="w-6 h-6 rounded-full bg-sky-100 border border-sky-200 text-[#0284C7] text-xs font-bold flex items-center justify-center tabular-nums">
-                                  {idx + 1}
-                                </span>
-                                <Badge
-                                  variant={
-                                    (q.difficulty || "").toUpperCase() === "EASY"
-                                      ? "success"
-                                      : (q.difficulty || "").toUpperCase() === "HARD"
-                                      ? "danger"
-                                      : "warning"
-                                  }
-                                >
-                                  {(q.difficulty || "").toUpperCase() === "EASY"
-                                    ? "Dễ"
-                                    : (q.difficulty || "").toUpperCase() === "HARD"
-                                    ? "Khó"
-                                    : "Trung bình"}
-                                </Badge>
-                                <Badge variant="info">
-                                  {q.question_type === "ESSAY"
-                                    ? "Tự luận"
-                                    : q.question_type === "MULTI_SELECT"
-                                    ? "Nhiều đáp án"
-                                    : "1 đáp án"}
-                                </Badge>
-                                <Badge variant="neutral">{q.bloom_level}</Badge>
-                                <span className="text-xs font-mono font-semibold text-[#64748B] tabular-nums">
-                                  {q.default_points} điểm
-                                </span>
-                              </div>
+                      <div className="space-y-4">
+                        <QuestionPaginationBar
+                          page={safePage}
+                          totalItems={filteredQuestions.length}
+                          onPageChange={setPage}
+                        />
+                        <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 items-start">
+                          <div className="space-y-3">
+                            {leftQuestions.map((q, i) => renderQuestionCard(q, pageStart + i))}
+                          </div>
+                          {rightQuestions.length > 0 && (
+                            <div className="space-y-3">
+                              {rightQuestions.map((q, i) => renderQuestionCard(q, pageStart + 5 + i))}
                             </div>
-
-                            <p className="text-sm font-semibold text-[#0F172A] pl-8">
-                              {q.question_text}
-                            </p>
-
-                            {q.question_type === "ESSAY" ? (
-                              <div className="pl-8">
-                                <div className="rounded-xl bg-amber-50/90 border border-amber-200 p-3 text-xs text-amber-900">
-                                  <strong>Gợi ý đáp án / Thang chấm:</strong>{" "}
-                                  {q.explanation || "Chấm tự luận theo nội dung sinh viên trình bày."}
-                                </div>
-                              </div>
-                            ) : (
-                              <div className="pl-8 grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 text-xs">
-                                {q.options.map((opt) => (
-                                  <div
-                                    key={opt.key}
-                                    className={`p-2.5 rounded-xl border ${
-                                      opt.is_correct
-                                        ? "bg-emerald-50 border-emerald-300 font-semibold text-emerald-800"
-                                        : "bg-white/75 border-slate-200 text-[#475569]"
-                                    }`}
-                                  >
-                                    <span className="font-bold mr-1.5">{opt.key}.</span>
-                                    {opt.text}
-                                  </div>
-                                ))}
-                              </div>
-                            )}
-                          </GlassSurfaceCard>
-                        ))}
+                          )}
+                        </div>
+                        <QuestionPaginationBar
+                          page={safePage}
+                          totalItems={filteredQuestions.length}
+                          onPageChange={setPage}
+                        />
                       </div>
                     )}
                   </div>
