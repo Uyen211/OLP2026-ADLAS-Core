@@ -15,6 +15,7 @@ import { Download, FileText, GitBranch, History } from "lucide-react";
 import { assessmentService } from "../../../../../services/assessmentService";
 import { httpDownloadBlob } from "../../../../../services/httpClient";
 import type { MilestoneResponse, Submission } from "../../../../../types/assessment";
+import { RepoAuditSummaryCard } from "./RepoAuditSummaryCard";
 import { MarkdownRenderer } from "../../../components/MarkdownRenderer";
 import { SlideOverDrawer } from "../../../../../components/ui/Drawer";
 
@@ -167,15 +168,23 @@ export const SubmissionHistorySection: React.FC<{
                 <div><dt className="text-slate-500">Hạn nộp</dt><dd className="font-medium">{selected.is_late ? `Nộp trễ${selected.late_duration_text ? ` (${selected.late_duration_text})` : ""}` : "Đúng hạn"}</dd></div>
                 <div><dt className="text-slate-500">Đóng góp tự thực hiện</dt><dd className="font-medium">{selected.self_contribution_pct}%</dd></div>
               </dl>
-              {selected.ai_proposed_score != null && (
-                <p className="mt-3 border-t border-slate-200 pt-3 text-xs font-medium text-blue-800">
-                  AI đề xuất: {selected.ai_proposed_score}{selected.ai_feedback ? ` · Nhận xét AI: ${selected.ai_feedback}` : ""}
-                </p>
-              )}
               {selected.teacher_score != null && (
-                <p className="mt-2 border-t border-slate-200 pt-2 text-xs font-semibold text-emerald-800">
-                  Điểm giảng viên chốt: {selected.teacher_score}{selected.teacher_feedback ? ` · Nhận xét: ${selected.teacher_feedback}` : ""}
-                </p>
+                <div className="mt-3 border-t border-slate-200 pt-3 space-y-1.5 text-xs">
+                  <p className="font-semibold text-emerald-800">
+                    Điểm giảng viên chốt: {selected.teacher_score}
+                  </p>
+                  {selected.teacher_feedback && (
+                    <div className="rounded-lg bg-white border border-slate-200 p-2.5 text-slate-700 whitespace-pre-wrap leading-relaxed">
+                      <strong>Nhận xét của giảng viên:</strong>{"\n"}
+                      {selected.teacher_feedback}
+                    </div>
+                  )}
+                </div>
+              )}
+              {(selected as any).repo_audit_data && (
+                <div className="mt-3">
+                  <RepoAuditSummaryCard audit={(selected as any).repo_audit_data} />
+                </div>
               )}
               {selected.comments && (
                 <p className="mt-3 whitespace-pre-wrap border-t border-slate-200 pt-3 text-xs leading-5">Ghi chú: {selected.comments}</p>

@@ -107,6 +107,13 @@ export interface ResultQuestionAnalysis {
   essay_answer?: string | null;
   options_snapshot: QuestionOption[];
   explanation_snapshot?: string | null;
+  ai_essay_proposal?: {
+    suggested_score: number | null;
+    strengths: string;
+    gaps: string;
+    rationale: string;
+  } | null;
+  instructor_feedback?: string | null;
 }
 
 export interface RegradeSummaryResponse {

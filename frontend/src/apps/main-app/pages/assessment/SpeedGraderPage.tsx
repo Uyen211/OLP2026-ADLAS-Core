@@ -23,6 +23,7 @@ import { MmModal } from "../../components/MmModal";
 import { MarkdownRenderer } from "../../components/MarkdownRenderer";
 import { CourseWorkspaceLayout } from "../../layouts/CourseWorkspaceLayout";
 import { ArtifactPreviewPane } from "./components/ArtifactPreviewPane";
+import { RepoAuditSummaryCard } from "./components/RepoAuditSummaryCard";
 import { SubmissionArtifactList } from "./components/SubmissionArtifactList";
 import { UnifiedGradingPanel } from "./components/UnifiedGradingPanel";
 import { draftKey, type Filter, useSpeedGrader } from "./hooks/useSpeedGrader";
@@ -212,7 +213,7 @@ export const SpeedGraderPage: React.FC = () => {
         {!sg.detail ? (
           <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-14 text-center text-sm text-slate-600">{sg.submissions.length ? "Chọn một bài nộp để bắt đầu chấm." : "Chưa có bài nộp nào."}</div>
         ) : (
-          <div className={clsx("grid grid-cols-1 items-start gap-4", !leftCollapsed && !rightCollapsed && "xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]", leftCollapsed && !rightCollapsed && "xl:grid-cols-[52px_minmax(0,1fr)]", !leftCollapsed && rightCollapsed && "xl:grid-cols-[minmax(0,1fr)_52px]", leftCollapsed && rightCollapsed && "xl:grid-cols-[52px_52px]")}>
+          <div className={clsx("grid grid-cols-1 items-start gap-4", !leftCollapsed && !rightCollapsed && "xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]", leftCollapsed && !rightCollapsed && "xl:grid-cols-[52px_minmax(0,1fr)]", !leftCollapsed && rightCollapsed && "xl:grid-cols-[minmax(0,1fr)_52px]", leftCollapsed && rightCollapsed && "xl:grid-cols-[52px_52px]")}>
             <section className={clsx("min-w-0 rounded-[20px] glass-solid-data p-4 xl:sticky xl:top-24 xl:max-h-[calc(100vh-7.5rem)] xl:overflow-y-auto scroll-contain", mobilePanel !== 1 && "hidden xl:block", leftCollapsed && "xl:p-2")}>
               {leftCollapsed ? (
                 <button type="button" onClick={() => setLeftCollapsed(false)} aria-label="Mở rộng cột bài nộp" title="Mở rộng cột bài nộp" className="hidden w-full justify-center rounded-lg p-2 text-slate-700 hover:bg-slate-100 xl:flex"><ChevronRight className="h-5 w-5" /></button>
@@ -303,6 +304,7 @@ export const SpeedGraderPage: React.FC = () => {
                     <button type="button" onClick={() => setRightCollapsed(true)} aria-label="Thu gọn cột Viva và chấm điểm" title="Thu gọn cột Viva và chấm điểm" className="hidden rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 xl:inline-flex"><PanelRightClose className="h-4 w-4" />Thu cột</button>
                   </div>
                   <div role="tabpanel" hidden={rightTab !== "VIVA"} className="space-y-3">
+                    {sg.detail.repo_audit_data && <RepoAuditSummaryCard audit={sg.detail.repo_audit_data} />}
                     <div className="rounded-2xl border border-slate-200 bg-white p-4">
                       <h2 className="font-mm-display text-sm font-bold text-slate-900">2 · Minh chứng &amp; Viva</h2>
                       <p className="mt-0.5 text-[11px] text-slate-500">Transcript đã niêm phong nếu có</p>

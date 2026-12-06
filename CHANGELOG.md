@@ -4,6 +4,24 @@ All notable changes to the A!HOC project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v1.0.1] - 2026-12-06
+
+### Added
+- **Automated Repository Audit (`assessment`):** Added `repo_auditor.py` (`run_submission_repo_audit`), `repo_rules_router.py`, and `github_snapshot.py` enhancements to validate student `.zip` and GitHub submissions against configurable repository rules.
+- **Repository Rules & Audit UI (`frontend/assessment`):** Added `RepoRulesConfigCard.tsx`, `StudentRepoRulesNotice.tsx`, `RepoAuditSummaryCard.tsx`, and integrated them into `AssignmentDetailPage.tsx`, `MilestoneManager.tsx`, `SubmissionHistorySection.tsx`, and `SpeedGraderPage.tsx`.
+- **AI-Assisted Essay Grading (`examination` & `ai_gateway`):** Added `essay_grading_prompt.py`, `essay_ai_service.py`, `POST /examinations/attempts/{attempt_id}/ai-propose-essays` (`grading_router.py`), and `ExamEssayColumn.tsx` for per-question AI score/feedback proposals.
+- **Database Migrations:** Added `0030_repo_rules_audit_and_essay_ai.sql` (repository rules, audit summary, and AI essay proposal columns) and `0031_relax_manual_adjustment_reason.sql` (optional manual score adjustment reason).
+- **Unit Tests:** Added `tests/unit/test_essay_ai_service.py` and `tests/unit/test_repo_auditor.py`.
+
+### Changed
+- **Exam Grading & Live Total Score (`ExamGradingReviewPage.tsx`):** Redesigned into a two-column layout (`ExamEssayColumn` + auto-graded objective questions) with live total score recalculation (direct sum of objective + essay points) whenever the instructor accepts an AI proposal or edits an essay score.
+- **AI Evidence & Rubric Proposals (`gradebook` & `ai_gateway`):** Added `ai_evidence_formatter.py`, updated `rubric_prompt.py`, `ai_proposal_service.py`, `AIRubricProposalPanel.tsx`, and `UnifiedGradingPanel.tsx` to surface repository audit evidence alongside Viva transcripts.
+- **Runtime & Timeout Tuning:** Updated `docker-compose.yml`, `backend/docker-entrypoint.sh`, and `ai_gateway/service.py` for improved worker concurrency and request timeouts.
+
+### Fixed
+- **Student Exam Result Details (`ResultQuestionCard.tsx`):** Ensured per-question `earned_points / default_points` and `instructor_feedback` render clearly for students.
+- **Backend Unit Tests:** Updated `test_assessment_authoring_rubric.py` and `test_assessment_submission.py` to align with `E-8` cutoff enforcement and no-automatic-late-penalty rules (393/393 unit tests passing).
+
 ## [v1.0.0] - 2026-12-02
 
 First official OLP 2026 open-source release of **A!HOC** (`DX-OS Open-Core` 2-tier architecture + `EBAF` framework).

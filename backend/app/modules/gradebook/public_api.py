@@ -280,6 +280,7 @@ class GradebookPublicService:
         self, *, course_id: uuid.UUID, assignment_id: uuid.UUID, user_id: uuid.UUID,
         score: Decimal, rubric_scores: dict[str, float], actor_id: uuid.UUID,
         submission_id: uuid.UUID | None = None, late_penalty_applied: Decimal = Decimal("0"),
+        feedback: str | None = None,
     ) -> bool:
         """Synchronize Assessment's manual grade to its registered canonical Gradebook column."""
         # Keep the same lock order as grade edits and finalization: advisory lock, then rows.

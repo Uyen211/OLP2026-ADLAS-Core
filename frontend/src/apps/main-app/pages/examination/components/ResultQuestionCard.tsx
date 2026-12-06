@@ -78,11 +78,21 @@ export const ResultQuestionCard: React.FC<{
     </div>
 
     {q.question_type === "ESSAY" ? (
-      <div className="mt-4 rounded-mm-panel border border-mm-divider bg-mm-bg p-3.5 text-sm text-mm-heading">
-        <div className="mb-1 font-mm-ui text-xs font-medium text-mm-text-secondary">Bài làm tự luận của bạn:</div>
-        <div className="whitespace-pre-wrap font-mm-ui text-sm text-mm-heading">
-          {q.essay_answer || "Bạn chưa nhập câu trả lời."}
+      <div className="mt-4 space-y-2.5">
+        <div className="rounded-mm-panel border border-mm-divider bg-mm-bg p-3.5 text-sm text-mm-heading">
+          <div className="mb-1 font-mm-ui text-xs font-medium text-mm-text-secondary">Bài làm tự luận của bạn:</div>
+          <div className="whitespace-pre-wrap font-mm-ui text-sm text-mm-heading">
+            {q.essay_answer || "Bạn chưa nhập câu trả lời."}
+          </div>
         </div>
+        {q.instructor_feedback && (
+          <div className="rounded-mm-panel border border-sky-200 bg-sky-50/70 p-3.5 text-sm text-slate-800">
+            <div className="mb-1 font-mm-ui text-xs font-semibold text-sky-900">Nhận xét của giảng viên:</div>
+            <div className="whitespace-pre-wrap font-mm-ui text-xs leading-relaxed text-slate-800">
+              {q.instructor_feedback}
+            </div>
+          </div>
+        )}
       </div>
     ) : (
       <div className="mt-4 space-y-2">

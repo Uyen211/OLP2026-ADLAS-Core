@@ -15,8 +15,10 @@ from fastapi import APIRouter
 from app.modules.assessment.routers.authoring_core_router import router as authoring_core_router
 from app.modules.assessment.routers.group_member_router import router as group_member_router
 from app.modules.assessment.routers.group_router import router as group_router
+from app.modules.assessment.routers.repo_rules_router import router as repo_rules_router
 
 router = APIRouter(prefix="/api/v1/assessments", tags=["Assessment Authoring & Rubric"])
 router.include_router(authoring_core_router)
 router.include_router(group_router)
 router.include_router(group_member_router)
+router.include_router(repo_rules_router)

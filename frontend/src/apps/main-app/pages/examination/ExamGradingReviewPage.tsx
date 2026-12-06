@@ -11,7 +11,7 @@
 
 import React, { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, CheckCircle2, Eye, ShieldAlert, XCircle } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Eye, XCircle } from "lucide-react";
 import { examinationService } from "../../../../services/examinationService";
 import { ApiError } from "../../../../services/httpClient";
 import type { AttemptResultResponse, AttemptReviewSummaryResponse, QuizDetailResponse } from "../../../../types/examination";
@@ -20,6 +20,7 @@ import { MmCard } from "../../components/MmCard";
 import { showToast } from "../../components/Toast";
 import { TeacherLayout } from "../../layouts/TeacherLayout";
 import { AlertTimelineDrawer } from "./components/AlertTimelineDrawer";
+import { ExamEssayColumn, type EssayProposalItem } from "./components/ExamEssayColumn";
 import { ForceStopAttemptModal } from "./components/QuizAttemptModals";
 import { useQuizAttemptReview } from "./hooks/useQuizAttemptReview";
 
@@ -30,6 +31,9 @@ export const ExamGradingReviewPage: React.FC = () => {
   const [attemptDetail, setAttemptDetail] = useState<AttemptResultResponse | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [essayScores, setEssayScores] = useState<Record<string, number>>({});
+  const [essayFeedbacks, setEssayFeedbacks] = useState<Record<string, string>>({});
+  const [essayProposals, setEssayProposals] = useState<Record<string, EssayProposalItem>>({});
+  const [proposingAi, setProposingAi] = useState(false);
   const [adjScore, setAdjScore] = useState("");
   const [adjReason, setAdjReason] = useState("");
   const [adjFeedback, setAdjFeedback] = useState("");
@@ -80,11 +84,44 @@ export const ExamGradingReviewPage: React.FC = () => {
       .then((res) => {
         setAttemptDetail(res);
         const essays = res.questions.filter((q) => q.question_type === "ESSAY");
-        setEssayScores(Object.fromEntries(essays.map((q) => [q.attempt_question_id, Number(q.earned_points ?? 0)])));
+        const initialEssayScores = Object.fromEntries(essays.map((q) => [q.attempt_question_id, Number(q.earned_points ?? 0)]));
+        setEssayScores(initialEssayScores);
+        setEssayFeedbacks(Object.fromEntries(essays.map((q) => [q.attempt_question_id, q.instructor_feedback || ""])));
+        setEssayProposals(
+          Object.fromEntries(
+            essays
+              .filter((q) => q.ai_essay_proposal)
+              .map((q) => [q.attempt_question_id, q.ai_essay_proposal!])
+          )
+        );
+        if (selectedAttempt.final_score == null && res.questions.length > 0) {
+          const totalEarned = res.questions.reduce((sum, q) => {
+            const pts = q.question_type === "ESSAY"
+              ? (initialEssayScores[q.attempt_question_id] ?? Number(q.earned_points ?? 0))
+              : Number(q.earned_points ?? 0);
+            return sum + pts;
+          }, 0);
+          const score10 = Math.min(10, Math.round(totalEarned * 100) / 100);
+          setAdjScore(score10.toFixed(2));
+        }
       })
       .catch(() => setAttemptDetail(null))
       .finally(() => setLoadingDetail(false));
   }, [selectedAttempt]);
+
+  useEffect(() => {
+    if (!attemptDetail || !selectedAttempt || attemptDetail.questions.length === 0) {
+      return;
+    }
+    const totalEarned = attemptDetail.questions.reduce((sum, q) => {
+      const pts = q.question_type === "ESSAY"
+        ? (essayScores[q.attempt_question_id] ?? Number(q.earned_points ?? 0))
+        : Number(q.earned_points ?? 0);
+      return sum + pts;
+    }, 0);
+    const score10 = Math.min(10, Math.round(totalEarned * 100) / 100);
+    setAdjScore(score10.toFixed(2));
+  }, [essayScores, attemptDetail, selectedAttempt]);
 
   const handleSaveManualScore = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -114,6 +151,23 @@ export const ExamGradingReviewPage: React.FC = () => {
     }
   };
 
+  const handleRunEssayAi = async () => {
+    if (!selectedAttempt) return;
+    setProposingAi(true);
+    try {
+      const res = await examinationService.aiProposeEssays(selectedAttempt.id);
+      setEssayProposals(res.proposals || {});
+      showToast("success", "Đã tạo đề xuất điểm & nhận xét AI cho các câu tự luận.");
+    } catch (err) {
+      showToast("error", err instanceof ApiError ? err.message : "Không thể chạy AI chấm tự luận.");
+    } finally {
+      setProposingAi(false);
+    }
+  };
+
+  const essayQuestions = (attemptDetail?.questions ?? []).filter((q) => q.question_type === "ESSAY");
+  const objectiveQuestions = (attemptDetail?.questions ?? []).filter((q) => q.question_type !== "ESSAY");
+
   return (
     <TeacherLayout>
       <div className="space-y-5">
@@ -127,7 +181,7 @@ export const ExamGradingReviewPage: React.FC = () => {
               Giám sát, Chấm tự luận &amp; Điều chỉnh điểm: {quiz?.title ?? ""}
             </h1>
             <p className="text-xs text-mm-text-secondary">
-              Mặc định mọi bài thi đều hợp lệ — chấm câu tự luận, xem nhật ký vi phạm và điều chỉnh điểm trực tiếp trên cùng một trang.
+              Chọn sinh viên phía trên, chấm tự luận với trợ lý AI ở cột trái và đối chiếu trắc nghiệm tự động ở cột phải.
             </p>
           </div>
           <Link to={`/courses/${courseId}/exams/${quizId}/dashboard`}>
@@ -135,157 +189,162 @@ export const ExamGradingReviewPage: React.FC = () => {
           </Link>
         </div>
 
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-          <div className="space-y-3 lg:col-span-4">
-            <MmCard variant="standard" padding="md">
-              <div className="mb-3 flex items-center justify-between gap-2">
-                <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-mm-heading">
-                  <input type="checkbox" checked={flaggedOnly} onChange={(e) => setFlaggedOnly(e.target.checked)} className="h-4 w-4 rounded border-mm-border" />
-                  <span>Chỉ bài có cảnh báo</span>
-                </label>
-                <span className="font-mm-data text-xs text-mm-text-muted">{attempts.length} bài</span>
-              </div>
+        <MmCard variant="standard" padding="md">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-3">
+              <label className="text-xs font-bold text-mm-heading">Chọn sinh viên / lượt thi:</label>
+              <select
+                aria-label="Chọn sinh viên để chấm"
+                value={selectedAttempt?.id ?? ""}
+                onChange={(e) => {
+                  const found = attempts.find((a) => a.id === e.target.value) || null;
+                  setSelectedAttempt(found);
+                }}
+                disabled={loading || attempts.length === 0}
+                className="min-w-[260px] rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-900"
+              >
+                {attempts.length === 0 ? (
+                  <option value="">Chưa có bài làm nào</option>
+                ) : (
+                  attempts.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.student_name} — Lần {a.attempt_number} · Điểm: {a.final_score ?? a.auto_score ?? "—"}
+                      {a.is_flagged ? ` (${a.strike_count} cảnh báo)` : ""}
+                    </option>
+                  ))
+                )}
+              </select>
+            </div>
+            <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-mm-heading">
+              <input type="checkbox" checked={flaggedOnly} onChange={(e) => setFlaggedOnly(e.target.checked)} className="h-4 w-4 rounded border-mm-border" />
+              <span>Chỉ bài có cảnh báo ({attempts.length} bài)</span>
+            </label>
+          </div>
+        </MmCard>
 
-              {loading ? (
-                <p className="py-8 text-center text-xs text-mm-text-secondary">Đang tải danh sách bài thi...</p>
-              ) : attempts.length === 0 ? (
-                <p className="py-8 text-center text-xs text-mm-text-secondary">Chưa có bài làm nào.</p>
-              ) : (
-                <div className="max-h-[65vh] divide-y divide-mm-divider overflow-y-auto">
-                  {attempts.map((a) => {
-                    const active = selectedAttempt?.id === a.id;
-                    return (
-                      <button
-                        key={a.id}
-                        type="button"
-                        onClick={() => setSelectedAttempt(a)}
-                        className={`w-full p-3 text-left transition-colors ${active ? "bg-mm-blue-light/25" : "hover:bg-slate-50"}`}
+        {!selectedAttempt ? (
+          <MmCard variant="standard" className="py-14 text-center text-sm text-mm-text-secondary">
+            Chọn một sinh viên từ danh sách phía trên để chấm tự luận và đối chiếu trắc nghiệm.
+          </MmCard>
+        ) : (
+          <div className="space-y-4">
+            <MmCard variant="standard" padding="md">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="font-mm-display text-lg font-bold text-mm-heading">{selectedAttempt.student_name}</h2>
+                  <p className="font-mm-data text-xs text-mm-text-secondary">
+                    Lần thi #{selectedAttempt.attempt_number} · Trạng thái: {selectedAttempt.status} · Điểm tự động: {selectedAttempt.auto_score ?? "—"} · Điểm hiện tại: {selectedAttempt.final_score ?? selectedAttempt.auto_score ?? "—"}
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <MmButton variant="secondary" size="sm" onClick={() => setTimelineAttempt(selectedAttempt)}>
+                    <Eye className="h-3.5 w-3.5" />
+                    <span>Nhật ký vi phạm ({(selectedAttempt.violation_logs ?? []).length})</span>
+                  </MmButton>
+                  {selectedAttempt.status === "IN_PROGRESS" && (
+                    <MmButton variant="danger" size="sm" onClick={() => { setStopAttempt(selectedAttempt); setStopReason(""); }}>
+                      Dừng phiên thi
+                    </MmButton>
+                  )}
+                  {selectedAttempt.status !== "IN_PROGRESS" && (
+                    <>
+                      <MmButton
+                        variant="primary"
+                        size="sm"
+                        loading={submittingId === selectedAttempt.id}
+                        onClick={() => void handleDecision(selectedAttempt, "ACCEPTED", essayScores, essayFeedbacks)}
                       >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-mm-ui text-sm font-semibold text-mm-heading">{a.student_name}</span>
-                          <span className="font-mm-data text-sm font-bold text-mm-blue-deep">
-                            {a.final_score ?? a.auto_score ?? "—"}
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        <span>{quiz?.has_essay ? "Lưu điểm & Gửi nhận xét cho SV" : "Xác nhận hợp lệ"}</span>
+                      </MmButton>
+                      <MmButton variant="danger" size="sm" loading={submittingId === selectedAttempt.id} onClick={() => void handleDecision(selectedAttempt, "INVALIDATED")}>
+                        <XCircle className="h-3.5 w-3.5" />
+                        <span>Hủy bài</span>
+                      </MmButton>
+                    </>
+                  )}
+                </div>
+              </div>
+            </MmCard>
+
+            {loadingDetail ? (
+              <MmCard variant="standard" className="py-10 text-center text-xs text-mm-text-secondary">
+                Đang tải chi tiết câu trả lời...
+              </MmCard>
+            ) : attemptDetail ? (
+              <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                <ExamEssayColumn
+                  essays={essayQuestions}
+                  essayScores={essayScores}
+                  setEssayScores={setEssayScores}
+                  essayFeedbacks={essayFeedbacks}
+                  setEssayFeedbacks={setEssayFeedbacks}
+                  proposals={essayProposals}
+                  proposingAi={proposingAi}
+                  onRunAi={() => void handleRunEssayAi()}
+                />
+
+                <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
+                  <div className="border-b border-slate-100 pb-3">
+                    <h3 className="font-mm-display text-sm font-bold text-slate-900">
+                      Phần Trắc nghiệm tự động chấm ({objectiveQuestions.length} câu)
+                    </h3>
+                    <p className="text-[11px] text-slate-500">Điểm được hệ thống chấm tự động theo đáp án đề thi</p>
+                  </div>
+                  {objectiveQuestions.length === 0 ? (
+                    <p className="py-8 text-center text-xs text-slate-500">Đề thi này không có câu trắc nghiệm.</p>
+                  ) : (
+                    objectiveQuestions.map((q) => (
+                      <div key={q.attempt_question_id} className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-1.5">
+                        <div className="flex items-start justify-between gap-2">
+                          <p className="text-sm font-semibold text-slate-900">Câu {q.question_order}: {q.question_text}</p>
+                          <span className={`shrink-0 rounded-full px-2.5 py-0.5 font-mm-mono text-[11px] font-bold ${q.is_correct ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-800"}`}>
+                            {q.earned_points ?? 0} / {q.default_points} điểm
                           </span>
                         </div>
-                        <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-mm-text-secondary">
-                          <span>Lần {a.attempt_number}</span>
-                          {a.is_flagged && (
-                            <span className="inline-flex items-center gap-0.5 rounded-full bg-mm-danger-bg px-1.5 py-0.5 font-semibold text-mm-danger">
-                              <ShieldAlert className="h-3 w-3" /> {a.strike_count} cảnh báo
-                            </span>
-                          )}
-                          {a.review_decision && (
-                            <span className={a.review_decision === "INVALIDATED" ? "text-mm-danger font-semibold" : "text-mm-success font-semibold"}>
-                              {a.review_decision === "INVALIDATED" ? "Đã hủy bài" : "Hợp lệ"}
-                            </span>
-                          )}
+                        <div className="space-y-1 pt-1">
+                          {(q.options_snapshot ?? []).map((opt) => (
+                            <div key={opt.key} className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700">
+                              <strong className="mr-1.5">{opt.key}.</strong>
+                              {opt.text}
+                            </div>
+                          ))}
                         </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </MmCard>
-          </div>
-
-          <div className="space-y-4 lg:col-span-8">
-            {!selectedAttempt ? (
-              <MmCard variant="standard" className="py-14 text-center text-sm text-mm-text-secondary">
-                Chọn một bài làm bên trái để xem chi tiết, chấm tự luận hoặc điều chỉnh điểm.
-              </MmCard>
-            ) : (
-              <MmCard variant="standard" padding="lg" className="space-y-5">
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-mm-divider pb-4">
-                  <div>
-                    <h2 className="font-mm-display text-lg font-bold text-mm-heading">{selectedAttempt.student_name}</h2>
-                    <p className="font-mm-data text-xs text-mm-text-secondary">
-                      Lần thi #{selectedAttempt.attempt_number} · Trạng thái: {selectedAttempt.status} · Điểm tự động: {selectedAttempt.auto_score ?? "—"} · Điểm hiện tại: {selectedAttempt.final_score ?? selectedAttempt.auto_score ?? "—"}
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <MmButton variant="secondary" size="sm" onClick={() => setTimelineAttempt(selectedAttempt)}>
-                      <Eye className="h-3.5 w-3.5" />
-                      <span>Nhật ký vi phạm ({(selectedAttempt.violation_logs ?? []).length})</span>
-                    </MmButton>
-                    {selectedAttempt.status === "IN_PROGRESS" && (
-                      <MmButton variant="danger" size="sm" onClick={() => { setStopAttempt(selectedAttempt); setStopReason(""); }}>
-                        Dừng phiên thi
-                      </MmButton>
-                    )}
-                    {selectedAttempt.status !== "IN_PROGRESS" && (
-                      <>
-                        <MmButton variant="primary" size="sm" loading={submittingId === selectedAttempt.id} onClick={() => void handleDecision(selectedAttempt, "ACCEPTED", essayScores)}>
-                          <CheckCircle2 className="h-3.5 w-3.5" />
-                          <span>{quiz?.has_essay ? "Lưu điểm tự luận & Hợp lệ" : "Xác nhận hợp lệ"}</span>
-                        </MmButton>
-                        <MmButton variant="danger" size="sm" loading={submittingId === selectedAttempt.id} onClick={() => void handleDecision(selectedAttempt, "INVALIDATED")}>
-                          <XCircle className="h-3.5 w-3.5" />
-                          <span>Hủy bài</span>
-                        </MmButton>
-                      </>
-                    )}
-                  </div>
-                </div>
-
-                {loadingDetail ? (
-                  <p className="py-8 text-center text-xs text-mm-text-secondary">Đang tải chi tiết câu trả lời...</p>
-                ) : attemptDetail ? (
-                  <div className="space-y-3">
-                    <h3 className="font-mm-display text-sm font-bold text-mm-heading">Chi tiết bài làm ({attemptDetail.questions.length} câu)</h3>
-                    {attemptDetail.questions.map((q) => (
-                      <div key={q.attempt_question_id} className="rounded-xl border border-slate-200 bg-slate-50/60 p-4 space-y-2">
-                        <div className="flex items-start justify-between gap-3">
-                          <p className="text-sm font-semibold text-slate-900">Câu {q.question_order}: {q.question_text}</p>
-                          <span className="shrink-0 font-mm-mono text-xs font-bold text-blue-800">{q.earned_points ?? 0} / {q.default_points} điểm</span>
-                        </div>
-                        <p className="rounded-lg bg-white border border-slate-200 p-2.5 text-xs text-slate-700 whitespace-pre-wrap">
-                          <strong>Bài làm:</strong> {q.essay_answer || (q.selected_keys?.length ? q.selected_keys.join(", ") : "Chưa trả lời")}
+                        <p className="pt-1 text-xs text-slate-700">
+                          <strong>SV chọn:</strong> {q.selected_keys?.length ? q.selected_keys.join(", ") : "Chưa trả lời"}
+                          {q.correct_keys?.length ? ` · Đáp án đúng: ${q.correct_keys.join(", ")}` : ""}
                         </p>
-                        {q.question_type === "ESSAY" && (
-                          <div className="flex items-center gap-3 pt-1">
-                            <label className="text-xs font-semibold text-mm-heading">Điểm tự luận (tối đa {q.default_points}):</label>
-                            <input
-                              type="number"
-                              min={0}
-                              max={Number(q.default_points)}
-                              step="0.25"
-                              value={essayScores[q.attempt_question_id] ?? 0}
-                              onChange={(e) => setEssayScores((prev) => ({ ...prev, [q.attempt_question_id]: Number(e.target.value) }))}
-                              className="w-28 rounded-lg border border-mm-border bg-white px-2.5 py-1.5 font-mm-data text-sm"
-                            />
-                          </div>
-                        )}
                       </div>
-                    ))}
-                  </div>
-                ) : null}
+                    ))
+                  )}
+                </div>
+              </div>
+            ) : null}
 
-                {selectedAttempt.status !== "IN_PROGRESS" && (
-                  <form onSubmit={handleSaveManualScore} className="rounded-xl border border-blue-200 bg-blue-50/40 p-4 space-y-3">
-                    <h3 className="font-mm-display text-sm font-bold text-mm-heading">Điều chỉnh điểm thủ công</h3>
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                      <label className="block text-xs font-semibold text-mm-heading">
-                        Điểm mới / 10
-                        <input type="number" min="0" max="10" step="0.01" value={adjScore} onChange={(e) => setAdjScore(e.target.value)} className="mt-1 w-full rounded-lg border border-mm-border bg-white px-3 py-2 font-mm-data text-sm" />
-                      </label>
-                      <label className="block text-xs font-semibold text-mm-heading sm:col-span-2">
-                        Lý do điều chỉnh (không bắt buộc)
-                        <input type="text" maxLength={4000} value={adjReason} onChange={(e) => setAdjReason(e.target.value)} placeholder="Nhập ghi chú nếu cần lưu vết..." className="mt-1 w-full rounded-lg border border-mm-border bg-white px-3 py-2 text-xs font-normal" />
-                      </label>
-                    </div>
-                    <label className="block text-xs font-semibold text-mm-heading">
-                      Phản hồi gửi sinh viên (không bắt buộc)
-                      <textarea rows={2} maxLength={1000} value={adjFeedback} onChange={(e) => setAdjFeedback(e.target.value)} className="mt-1 w-full rounded-lg border border-mm-border bg-white p-2.5 text-xs font-normal" />
-                    </label>
-                    <div className="flex justify-end">
-                      <MmButton type="submit" variant="brand" size="sm" loading={savingAdj}>Lưu điều chỉnh điểm</MmButton>
-                    </div>
-                  </form>
-                )}
-              </MmCard>
+            {selectedAttempt.status !== "IN_PROGRESS" && (
+              <form onSubmit={handleSaveManualScore} className="rounded-xl border border-blue-200 bg-blue-50/40 p-4 space-y-3">
+                <h3 className="font-mm-display text-sm font-bold text-mm-heading">Điều chỉnh điểm tổng thủ công (nếu cần)</h3>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <label className="block text-xs font-semibold text-mm-heading">
+                    Điểm mới / 10
+                    <input type="number" min="0" max="10" step="0.01" value={adjScore} onChange={(e) => setAdjScore(e.target.value)} className="mt-1 w-full rounded-lg border border-mm-border bg-white px-3 py-2 font-mm-data text-sm" />
+                  </label>
+                  <label className="block text-xs font-semibold text-mm-heading sm:col-span-2">
+                    Lý do điều chỉnh (không bắt buộc)
+                    <input type="text" maxLength={4000} value={adjReason} onChange={(e) => setAdjReason(e.target.value)} placeholder="Nhập ghi chú nếu cần lưu vết..." className="mt-1 w-full rounded-lg border border-mm-border bg-white px-3 py-2 text-xs font-normal" />
+                  </label>
+                </div>
+                <label className="block text-xs font-semibold text-mm-heading">
+                  Phản hồi chung gửi sinh viên (không bắt buộc)
+                  <textarea rows={2} maxLength={1000} value={adjFeedback} onChange={(e) => setAdjFeedback(e.target.value)} className="mt-1 w-full rounded-lg border border-mm-border bg-white p-2.5 text-xs font-normal" />
+                </label>
+                <div className="flex justify-end">
+                  <MmButton type="submit" variant="brand" size="sm" loading={savingAdj}>Lưu điều chỉnh điểm</MmButton>
+                </div>
+              </form>
             )}
           </div>
-        </div>
+        )}
       </div>
 
       <AlertTimelineDrawer

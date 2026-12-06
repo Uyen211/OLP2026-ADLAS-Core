@@ -62,8 +62,8 @@ class AIGatewayService(TutorGatewayMixin):
         prompt = build_rubric_proposal_prompt(rubric, evidence)
         try:
             raw = await asyncio.wait_for(
-                self._call_gemini_raw(prompt, response_mime_type="application/json", temperature=0.1),
-                timeout=50.0,
+                self._call_gemini_raw(prompt, response_mime_type="application/json", temperature=0.0),
+                timeout=25.0,
             )
         except asyncio.TimeoutError:
             logger.warning("Timed out while evaluating rubric evidence")

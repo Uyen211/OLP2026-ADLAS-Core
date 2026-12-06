@@ -189,6 +189,7 @@ export const ProjectGroupWorkspacePage: React.FC = () => {
                       assignmentId={assignmentId || ""}
                       milestones={milestones}
                       submissions={assignment?.submissions ?? []}
+                      submissionScheduleMode={assignment?.submission_schedule_mode}
                       maxPoints={assignment?.max_points ?? 10}
                       canEdit={isInstructor}
                       onRefresh={() => void loadData()}
@@ -257,6 +258,7 @@ export const ProjectGroupWorkspacePage: React.FC = () => {
                       assignmentId={assignmentId || ""}
                       milestones={milestones}
                       submissions={assignment?.submissions ?? []}
+                      submissionScheduleMode={assignment?.submission_schedule_mode}
                       maxPoints={assignment?.max_points ?? 10}
                       canEdit={false}
                       onRefresh={() => void loadData()}
