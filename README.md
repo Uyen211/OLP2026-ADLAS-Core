@@ -5,9 +5,9 @@
 [![React 18](https://img.shields.io/badge/React-18.3-61DAFB.svg)](https://react.dev/)
 [![PostgreSQL 16](https://img.shields.io/badge/PostgreSQL-16%20%2B%20pgvector-336791.svg)](https://www.postgresql.org/)
 
-An interactive learning and multi-dimensional competency assessment platform that collects, processes, and evaluates continuous learning evidence across higher-education courses.
+A learning management and student competency assessment support platform for higher-education courses.
 
-A!HOC is an open-source educational platform designed to address academic integrity and authentic competency evaluation in higher education. Built on a decoupled two-tier modular architecture (`DX-OS Open-Core`) and the Evidence-Based Adaptive Assessment Framework (`EBAF`), the system combines structured course delivery, Socratic tutoring, code and document ingestion, adaptive Viva oral defense, online examinations, and a human-in-the-loop SpeedGrader with Bayesian competency analytics.
+A!HOC is an open-source educational platform designed to address academic integrity and authentic competency evaluation in higher education. Built on a decoupled two-tier modular architecture (`DX-OS Open-Core`), the system combines structured course delivery, Socratic tutoring, code and document ingestion, adaptive Viva oral defense, online examinations, and a human-in-the-loop SpeedGrader with Bayesian competency analytics.
 
 ---
 

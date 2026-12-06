@@ -9,6 +9,7 @@
 # @see       https://github.com/Uyen211/OLP2026-ADLAS-Core
 # This software is open-source under the MIT License for unrestricted educational reuse.
 
+import os
 from app.core.config import settings
 from typing import AsyncGenerator
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
@@ -22,7 +23,7 @@ if db_url.startswith("postgresql://"):
 # Configure Async Engine
 engine = create_async_engine(
     db_url,
-    echo=settings.DEBUG and settings.ENVIRONMENT == "development",
+    echo=os.getenv("SQLALCHEMY_ECHO", "false").lower() == "true",
     hide_parameters=True,
     future=True,
     pool_size=10,
