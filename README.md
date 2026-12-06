@@ -67,7 +67,12 @@ A!HOC is an open-source educational platform designed to address academic integr
 ## Project Structure
 
 ```text
-OLP2026-ADLAS-Core/
+TLU_TNU/
+│
+├── 📁 .github/                                   # CI/CD workflows & community templates
+│   ├── 📁 ISSUE_TEMPLATE/                        # Bug report & feature request templates
+│   ├── 📁 workflows/                             # PoF CI (pof-ci.yml) & Release CD (release.yml)
+│   └── PULL_REQUEST_TEMPLATE.md                  # Pull request checklist
 │
 ├── 📁 backend/                                   # FastAPI core application engine
 │   ├── 📁 app/
@@ -116,6 +121,8 @@ OLP2026-ADLAS-Core/
 │       ├── pnpm-lock.yaml
 │       └── server.mjs
 │
+├── 📁 data/                                      # Local backup storage directory
+├── 📁 demo-assets/                               # Seeded demo courses, PDF/PPTX assets & attributions
 ├── 📁 docs/                                      # Architecture diagrams, guides, and third-party notices
 │   ├── 📁 architecture/                          # Visual system architecture & layered flow PNGs
 │   └── THIRD_PARTY_NOTICES.md                    # Complete 5-column dependency & license inventory
@@ -129,6 +136,7 @@ OLP2026-ADLAS-Core/
 ├── COPYRIGHT.txt                                 # Third-party library & data copyright notice
 ├── docker-compose.yml                            # Multi-container platform orchestration
 ├── LICENSE                                       # MIT License full text
+├── Makefile                                      # Developer task shortcuts
 └── README.md                                     # Main project documentation
 ```
 
@@ -158,7 +166,7 @@ OLP2026-ADLAS-Core/
 git clone https://github.com/Uyen211/TLU_TNU.git
 
 # Move into project directory
-cd OLP2026-ADLAS-Core
+cd TLU_TNU
 ```
 
 ---
@@ -252,7 +260,7 @@ cp .env.example .env   # Edit values if customizing ports, credentials, or GEMIN
 Navigate to the project root and start all services:
 
 ```bash
-cd OLP2026-ADLAS-Core
+cd TLU_TNU
 docker compose up --build -d
 ```
 

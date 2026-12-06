@@ -29,10 +29,10 @@ jobs:
         run: python scripts/verify_copyright_headers.py
       - name: Install Backend Dependencies
         run: pip install -r backend/requirements.txt
-      - name: Run Backend Unit Tests (Reporting & Extractor)
+      - name: Run Backend Unit Tests (All 393 Tests)
         env:
           PYTHONPATH: ${{ github.workspace }}/backend
-        run: pytest tests/unit/test_academic_reporting.py tests/unit/test_section_extractor.py -k "not reporting_service"
+        run: pytest tests/unit/ -q
 
   frontend-build:
     runs-on: ubuntu-latest

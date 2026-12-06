@@ -25,7 +25,7 @@ This project strictly adheres to **OSI-approved open-source licensing** (zero pr
 | 7 | `pydantic` | `2.7.4` | `MIT` | Data validation using Python type hints — [GitHub](https://github.com/pydantic/pydantic) |
 | 8 | `pydantic-settings` | `2.3.4` | `MIT` | Settings management using Pydantic — [GitHub](https://github.com/pydantic/pydantic-settings) |
 | 9 | `pypdf` | `7.2.0` | `BSD-3-Clause` | Pure-Python PDF library for text extraction and splitting/merging PDFs — [GitHub](https://github.com/py-pdf/pypdf) |
-| 10 | `pypdfium2` | `5.15.2` | `Apache-2.0 OR BSD-3-Clause` | Python bindings to PDFium for rendering PDF pages to images — [GitHub](https://github.com/pypdfium2-team/pypdfium2) |
+| 10 | `pypdfium2` | `5.15.2` | `Apache-2.0` | Python bindings to PDFium for rendering PDF pages to images (chosen under Apache-2.0; upstream dual-licensed Apache-2.0/BSD-3-Clause) — [GitHub](https://github.com/pypdfium2-team/pypdfium2) |
 | 11 | `pytest` | `8.2.2` | `MIT` | Simple, powerful testing framework with Python — [GitHub](https://github.com/pytest-dev/pytest) |
 | 12 | `pytest-asyncio` | `0.23.7` | `Apache-2.0` | Pytest support for asyncio — [GitHub](https://github.com/pytest-dev/pytest-asyncio) |
 | 13 | `python-docx` | `1.2.0` | `MIT` | Create, read, and update Microsoft Word `.docx` files — [GitHub](https://github.com/python-openxml/python-docx) |
