@@ -17,8 +17,8 @@ const REPO_URL = "https://github.com/Uyen211/OLP2026-ADLAS-Core";
 
 export const AppFooter: React.FC = () => {
   return (
-    <footer className="mt-10 border-t border-[rgba(2,132,199,0.14)] bg-white/70 backdrop-blur-md">
-      <div className="mx-auto max-w-[1680px] 2xl:max-w-[1840px] px-4 py-6 sm:px-6 lg:px-8">
+    <footer className="px-4 sm:px-6 lg:px-8 pb-4 pt-1">
+      <div className="mx-auto max-w-[1680px] 2xl:max-w-[1840px] rounded-[18px] glass-surface-2 px-5 py-5 sm:px-6">
         <div className="grid grid-cols-1 gap-6 md:grid-cols-3 items-start text-xs text-[#475569]">
           {/* Cột 1: Giới thiệu nền tảng */}
           <div className="space-y-2">
