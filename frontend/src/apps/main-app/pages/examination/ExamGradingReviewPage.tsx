@@ -95,14 +95,13 @@ export const ExamGradingReviewPage: React.FC = () => {
           )
         );
         if (selectedAttempt.final_score == null && res.questions.length > 0) {
-          const totalMax = res.questions.reduce((sum, q) => sum + Number(q.default_points ?? 0), 0);
           const totalEarned = res.questions.reduce((sum, q) => {
             const pts = q.question_type === "ESSAY"
               ? (initialEssayScores[q.attempt_question_id] ?? Number(q.earned_points ?? 0))
               : Number(q.earned_points ?? 0);
             return sum + pts;
           }, 0);
-          const score10 = totalMax > 0 ? Math.round(((totalEarned / totalMax) * 10) * 100) / 100 : 0;
+          const score10 = Math.min(10, Math.round(totalEarned * 100) / 100);
           setAdjScore(score10.toFixed(2));
         }
       })
@@ -111,17 +110,16 @@ export const ExamGradingReviewPage: React.FC = () => {
   }, [selectedAttempt]);
 
   useEffect(() => {
-    if (!attemptDetail || !selectedAttempt || selectedAttempt.final_score != null || attemptDetail.questions.length === 0) {
+    if (!attemptDetail || !selectedAttempt || attemptDetail.questions.length === 0) {
       return;
     }
-    const totalMax = attemptDetail.questions.reduce((sum, q) => sum + Number(q.default_points ?? 0), 0);
     const totalEarned = attemptDetail.questions.reduce((sum, q) => {
       const pts = q.question_type === "ESSAY"
         ? (essayScores[q.attempt_question_id] ?? Number(q.earned_points ?? 0))
         : Number(q.earned_points ?? 0);
       return sum + pts;
     }, 0);
-    const score10 = totalMax > 0 ? Math.round(((totalEarned / totalMax) * 10) * 100) / 100 : 0;
+    const score10 = Math.min(10, Math.round(totalEarned * 100) / 100);
     setAdjScore(score10.toFixed(2));
   }, [essayScores, attemptDetail, selectedAttempt]);
 

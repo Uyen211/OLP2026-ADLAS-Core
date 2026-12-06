@@ -38,8 +38,8 @@ from app.modules.assessment.exceptions import (
     InvalidAssignmentScheduleException,
     InvalidRubricLearningObjectiveException,
     InvalidRubricTotalPointsException,
-    MaxAttemptsExceededException,
     RubricFrozenException,
+    SubmissionCutoffExceededException,
 )
 from app.modules.assessment.models import Assignment, IntegrityPledge, Rubric, RubricCriteria
 from app.modules.assessment.pledge_service import PLEDGE_TERMS, PledgeService, validate_pledge_payload
@@ -286,20 +286,23 @@ async def test_student_hidden_draft_and_submission_window_and_max_attempts():
         )
     assert exc_open.value.detail["code"] == "E-ASN-02"
 
-    # 3. E-ASN-03: max_attempts exceeded
-    limited = _make_assignment(is_published=True, max_attempts=2)
-    db_att = AsyncMock()
-    ra1, ra2, ra3, ra4 = MagicMock(), MagicMock(), MagicMock(), MagicMock()
-    ra1.scalar_one_or_none.return_value = limited
-    ra2.scalar_one_or_none.return_value = "STUDENT"
-    ra3.scalar_one_or_none.return_value = uuid.uuid4()  # has_pledge
-    ra4.scalar_one_or_none.return_value = 2  # already submitted v2
-    db_att.execute.side_effect = [ra1, ra2, ra3, ra4]
-    with pytest.raises(MaxAttemptsExceededException) as exc_att:
+    # 3. E-8: cutoff until_date exceeded
+    expired = _make_assignment(
+        is_published=True,
+        available_from=now - timedelta(days=5),
+        due_date=now - timedelta(days=2),
+        until_date=now - timedelta(hours=1),
+    )
+    db_exp = AsyncMock()
+    re1, re2 = MagicMock(), MagicMock()
+    re1.scalar_one_or_none.return_value = expired
+    re2.scalar_one_or_none.return_value = "STUDENT"
+    db_exp.execute.side_effect = [re1, re2]
+    with pytest.raises(SubmissionCutoffExceededException) as exc_exp:
         await service.create_submission(
-            db=db_att, assignment_id=limited.id, user_id=uuid.uuid4(), payload=payload
+            db=db_exp, assignment_id=expired.id, user_id=uuid.uuid4(), payload=payload
         )
-    assert exc_att.value.detail["code"] == "E-ASN-03"
+    assert exc_exp.value.detail["code"] == "E-8"
 
 
 # ----------------------------------------------------------------------

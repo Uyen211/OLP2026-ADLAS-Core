@@ -237,8 +237,8 @@ async def test_submission_late_penalty_br11_calculation():
 
     assert res.version == 1
     assert res.is_late is True
-    # 2 days * 5.0% * 10.0 max points = 1.0 point deduction.
-    assert res.late_penalty_applied == 1.0
+    # Late submissions are recorded without automatic score deduction.
+    assert res.late_penalty_applied == 0.0
 
 
 @pytest.mark.asyncio
