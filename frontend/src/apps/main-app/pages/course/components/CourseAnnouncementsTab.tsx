@@ -153,6 +153,7 @@ export const CourseAnnouncementsTab: React.FC<Props> = ({ courseId, isInstructor
         {isInstructor && (
           <button
             type="button"
+            data-tour="announcements-create"
             onClick={() => { resetForm(); setComposerOpen(true); }}
             className="inline-flex items-center gap-1.5 rounded-xl bg-[#0F2236] px-4 py-2 text-xs font-semibold text-white hover:bg-[#173452]"
           >
@@ -205,11 +206,11 @@ export const CourseAnnouncementsTab: React.FC<Props> = ({ courseId, isInstructor
       {loading ? (
         <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">Đang tải bảng tin...</div>
       ) : items.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-10 text-center text-sm text-slate-500">
+        <div data-tour="announcements-list" className="rounded-2xl border border-dashed border-slate-200 bg-white p-10 text-center text-sm text-slate-500">
           Chưa có thông báo nào trong môn học này.
         </div>
       ) : (
-        <div className="space-y-3">
+        <div data-tour="announcements-list" className="space-y-3">
           {items.map((ann) => (
             <article
               key={ann.id}

@@ -9,7 +9,7 @@
 // @see       https://github.com/Uyen211/TLU_TNU
 // This software is open-source under the MIT License for unrestricted educational reuse.
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { BookMarked, Edit3, FolderPlus, Plus, Search, Sparkles, Trash2 } from "lucide-react";
 import type { BloomLevel } from "../../../../../types/course";
@@ -20,6 +20,7 @@ import { MmButton } from "../../../components/MmButton";
 import { MmCard } from "../../../components/MmCard";
 import { BLOOM_OPTIONS, QUESTION_TYPE_LABELS, toNumeric } from "../examHelpers";
 import type { ExamManagementState } from "../hooks/useExamManagement";
+import { QuestionPaginationBar, QUESTIONS_PER_PAGE } from "./QuestionPaginationBar";
 
 export const QuestionBankTab: React.FC<{ courseId: string; em: ExamManagementState }> = ({ courseId, em }) => {
   const {
@@ -28,6 +29,97 @@ export const QuestionBankTab: React.FC<{ courseId: string; em: ExamManagementSta
     setQuestionModalOpen, setEditingQuestion, setDeletingQuestion, setDeletingBank,
     filteredQuestions, bankNameMap, loCodeMap, handleCreateBank,
   } = em;
+  const [page, setPage] = useState(1);
+
+  useEffect(() => {
+    setPage(1);
+  }, [filterBankId, filterLoId, filterBloom, searchQuery]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredQuestions.length / QUESTIONS_PER_PAGE));
+  const safePage = Math.min(page, totalPages);
+  const pageStart = (safePage - 1) * QUESTIONS_PER_PAGE;
+  const pagedQuestions = filteredQuestions.slice(pageStart, pageStart + QUESTIONS_PER_PAGE);
+  const leftQuestions = pagedQuestions.slice(0, 5);
+  const rightQuestions = pagedQuestions.slice(5, 10);
+
+  const renderQuestionRow = (q: (typeof filteredQuestions)[number], idx: number) => (
+    <div
+      key={q.id}
+      className="flex flex-col justify-between gap-3 rounded-xl border border-mm-divider bg-white p-4 hover:bg-mm-divider/15 sm:flex-row sm:items-start"
+    >
+      <div className="min-w-0 flex-1 space-y-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-mm-mono text-xs text-mm-text-muted">
+            #{idx + 1}
+          </span>
+          <span className="rounded-mm-tag bg-mm-divider px-2 py-0.5 font-mm-ui text-xs text-mm-text-secondary">
+            {bankNameMap.get(q.bank_id) ?? "Danh mục"}
+          </span>
+          {q.lo_id && loCodeMap.get(q.lo_id) && (
+            <span className="rounded-mm-tag bg-mm-blue-light/30 px-2 py-0.5 font-mm-mono text-xs font-medium text-mm-blue-hover">
+              {loCodeMap.get(q.lo_id)}
+            </span>
+          )}
+          <BloomBadge level={q.bloom_level} />
+          <span className="rounded-mm-tag border border-mm-border px-2 py-0.5 font-mm-ui text-xs text-mm-text-secondary">
+            {QUESTION_TYPE_LABELS[q.question_type]}
+          </span>
+          <span className="font-mm-data text-xs text-mm-text-muted">
+            {toNumeric(q.default_points)} điểm
+          </span>
+        </div>
+
+        <MathCodeContent
+          content={q.question_text}
+          className="text-sm text-mm-heading"
+        />
+
+        <div className="grid grid-cols-1 gap-1.5 pt-1 sm:grid-cols-2">
+          {q.options.map((opt) => (
+            <div
+              key={opt.key}
+              className={`flex items-start gap-2 rounded-mm-tag border px-2.5 py-1.5 text-xs ${
+                opt.is_correct
+                  ? "border-mm-success/40 bg-mm-success-bg/60 text-mm-success"
+                  : "border-mm-divider bg-mm-bg text-mm-text-secondary"
+              }`}
+            >
+              <span className="font-mm-mono font-medium">
+                {opt.key}.
+              </span>
+              <MathCodeContent
+                content={opt.text}
+                inline
+                className="text-xs text-inherit"
+              />
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="flex shrink-0 items-center gap-1">
+        <button
+          type="button"
+          title="Chỉnh sửa câu hỏi"
+          onClick={() => {
+            setEditingQuestion(q);
+            setQuestionModalOpen(true);
+          }}
+          className="rounded-mm-tag p-2 text-mm-blue-hover hover:bg-mm-blue-light/30"
+        >
+          <Edit3 className="h-4 w-4" />
+        </button>
+        <button
+          type="button"
+          title="Xóa câu hỏi"
+          onClick={() => setDeletingQuestion(q)}
+          className="rounded-mm-tag p-2 text-mm-danger hover:bg-mm-danger-bg"
+        >
+          <Trash2 className="h-4 w-4" />
+        </button>
+      </div>
+    </div>
+  );
   return (                <div className="space-y-5">
                   <MmCard variant="standard" radius="card" padding="md">
                     <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
@@ -191,85 +283,27 @@ export const QuestionBankTab: React.FC<{ courseId: string; em: ExamManagementSta
                         </p>
                       </div>
                     ) : (
-                      <div className="divide-y divide-mm-divider">
-                        {filteredQuestions.map((q, idx) => (
-                          <div
-                            key={q.id}
-                            className="flex flex-col justify-between gap-4 px-6 py-4 hover:bg-mm-divider/15 sm:flex-row sm:items-start"
-                          >
-                            <div className="min-w-0 flex-1 space-y-2">
-                              <div className="flex flex-wrap items-center gap-2">
-                                <span className="font-mm-mono text-xs text-mm-text-muted">
-                                  #{idx + 1}
-                                </span>
-                                <span className="rounded-mm-tag bg-mm-divider px-2 py-0.5 font-mm-ui text-xs text-mm-text-secondary">
-                                  {bankNameMap.get(q.bank_id) ?? "Danh mục"}
-                                </span>
-                                {q.lo_id && loCodeMap.get(q.lo_id) && (
-                                  <span className="rounded-mm-tag bg-mm-blue-light/30 px-2 py-0.5 font-mm-mono text-xs font-medium text-mm-blue-hover">
-                                    {loCodeMap.get(q.lo_id)}
-                                  </span>
-                                )}
-                                <BloomBadge level={q.bloom_level} />
-                                <span className="rounded-mm-tag border border-mm-border px-2 py-0.5 font-mm-ui text-xs text-mm-text-secondary">
-                                  {QUESTION_TYPE_LABELS[q.question_type]}
-                                </span>
-                                <span className="font-mm-data text-xs text-mm-text-muted">
-                                  {toNumeric(q.default_points)} điểm
-                                </span>
-                              </div>
-
-                              <MathCodeContent
-                                content={q.question_text}
-                                className="text-sm text-mm-heading"
-                              />
-
-                              <div className="grid grid-cols-1 gap-1.5 pt-1 sm:grid-cols-2">
-                                {q.options.map((opt) => (
-                                  <div
-                                    key={opt.key}
-                                    className={`flex items-start gap-2 rounded-mm-tag border px-2.5 py-1.5 text-xs ${
-                                      opt.is_correct
-                                        ? "border-mm-success/40 bg-mm-success-bg/60 text-mm-success"
-                                        : "border-mm-divider bg-mm-bg text-mm-text-secondary"
-                                    }`}
-                                  >
-                                    <span className="font-mm-mono font-medium">
-                                      {opt.key}.
-                                    </span>
-                                    <MathCodeContent
-                                      content={opt.text}
-                                      inline
-                                      className="text-xs text-inherit"
-                                    />
-                                  </div>
-                                ))}
-                              </div>
-                            </div>
-
-                            <div className="flex shrink-0 items-center gap-1">
-                              <button
-                                type="button"
-                                title="Chỉnh sửa câu hỏi"
-                                onClick={() => {
-                                  setEditingQuestion(q);
-                                  setQuestionModalOpen(true);
-                                }}
-                                className="rounded-mm-tag p-2 text-mm-blue-hover hover:bg-mm-blue-light/30"
-                              >
-                                <Edit3 className="h-4 w-4" />
-                              </button>
-                              <button
-                                type="button"
-                                title="Xóa câu hỏi"
-                                onClick={() => setDeletingQuestion(q)}
-                                className="rounded-mm-tag p-2 text-mm-danger hover:bg-mm-danger-bg"
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </button>
-                            </div>
+                      <div className="space-y-4 p-4 sm:p-5">
+                        <QuestionPaginationBar
+                          page={safePage}
+                          totalItems={filteredQuestions.length}
+                          onPageChange={setPage}
+                        />
+                        <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 items-start">
+                          <div className="space-y-3">
+                            {leftQuestions.map((q, i) => renderQuestionRow(q, pageStart + i))}
                           </div>
-                        ))}
+                          {rightQuestions.length > 0 && (
+                            <div className="space-y-3">
+                              {rightQuestions.map((q, i) => renderQuestionRow(q, pageStart + 5 + i))}
+                            </div>
+                          )}
+                        </div>
+                        <QuestionPaginationBar
+                          page={safePage}
+                          totalItems={filteredQuestions.length}
+                          onPageChange={setPage}
+                        />
                       </div>
                     )}
                   </MmCard>

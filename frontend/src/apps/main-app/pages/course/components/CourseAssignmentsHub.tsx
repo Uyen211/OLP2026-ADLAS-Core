@@ -1,4 +1,4 @@
-﻿// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core
 //
 // SPDX-License-Identifier: MIT
@@ -98,7 +98,7 @@ export const CourseAssignmentsHub: React.FC<CourseAssignmentsHubProps> = ({
             </p>
           </div>
           {canEdit && (
-            <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2.5" data-tour="assignments-create">
               <button
                 type="button"
                 onClick={onOpenCreateAssignment}
@@ -111,7 +111,7 @@ export const CourseAssignmentsHub: React.FC<CourseAssignmentsHubProps> = ({
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2" data-tour="assignments-tabs">
           {(
             [
               { id: "ALL", label: `Tất cả (${assignments.length + quizzes.length})` },
@@ -135,14 +135,14 @@ export const CourseAssignmentsHub: React.FC<CourseAssignmentsHubProps> = ({
         </div>
 
         {assignments.length === 0 && quizzes.length === 0 ? (
-          <div className="py-14 text-center">
+          <div data-tour="assignments-list" className="py-14 text-center">
             <FolderGit2 className="mx-auto h-12 w-12 text-[#7FBBDD] mb-3" />
             <p className="text-base text-[#4A5F75] font-medium">
               Chưa có bài tập hoặc bài kiểm tra nào trong môn học này.
             </p>
           </div>
         ) : (
-          <div className="grid gap-4">
+          <div data-tour="assignments-list" className="grid gap-4">
             {(hubFilter === "ALL" || hubFilter === "ASSIGNMENT") &&
               assignments.map((item) => {
                 const isDraft = item.is_published === false;
@@ -195,7 +195,38 @@ export const CourseAssignmentsHub: React.FC<CourseAssignmentsHubProps> = ({
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2.5">
+                    <div className="flex shrink-0 flex-col items-start lg:items-end gap-2">
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        {canEdit && isDraft && (
+                          <button
+                            type="button"
+                            disabled={publishingAssignmentId === item.id}
+                            onClick={() => onPublishAssignment(item.id)}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[10px] font-semibold text-xs bg-[#0F2236] text-white hover:bg-[#173452] transition-colors shadow-xs"
+                          >
+                            <Send className="h-4 w-4 text-[#F58B05]" />
+                            <span>Xuất bản</span>
+                          </button>
+                        )}
+                        {canEdit && onEditAssignment && (
+                          <button
+                            type="button"
+                            onClick={() => onEditAssignment(item.id)}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[10px] font-semibold text-xs border border-[rgba(15,34,54,0.15)] bg-white text-[#0F2236] hover:bg-[#F1F5F9] transition-colors shadow-xs"
+                          >
+                            <Settings className="h-3.5 w-3.5 text-[#4A5F75]" />
+                            <span>Chỉnh sửa</span>
+                          </button>
+                        )}
+                        <Link to={`/courses/${courseId}/assignments/${item.id}`}>
+                          <button
+                            type="button"
+                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[10px] font-semibold text-xs border border-[rgba(15,34,54,0.15)] bg-[#F5FBFD] text-[#0F2236] hover:bg-[#EAF6FA] hover:border-[#7FBBDD] transition-colors shadow-xs"
+                          >
+                            <span>{isInstructor ? "Xem & Chấm bài" : "Mở bài tập"}</span>
+                          </button>
+                        </Link>
+                      </div>
                       {(item.is_group_assignment || item.submission_schedule_mode === "MILESTONES") && (
                         <Link to={`/courses/${courseId}/assignments/${item.id}/groups`}>
                           <button
@@ -211,35 +242,6 @@ export const CourseAssignmentsHub: React.FC<CourseAssignmentsHubProps> = ({
                           </button>
                         </Link>
                       )}
-                      {canEdit && isDraft && (
-                        <button
-                          type="button"
-                          disabled={publishingAssignmentId === item.id}
-                          onClick={() => onPublishAssignment(item.id)}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[10px] font-semibold text-xs bg-[#0F2236] text-white hover:bg-[#173452] transition-colors shadow-xs"
-                        >
-                          <Send className="h-4 w-4 text-[#F58B05]" />
-                          <span>Xuất bản</span>
-                        </button>
-                      )}
-                      {canEdit && onEditAssignment && (
-                        <button
-                          type="button"
-                          onClick={() => onEditAssignment(item.id)}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[10px] font-semibold text-xs border border-[rgba(15,34,54,0.15)] bg-white text-[#0F2236] hover:bg-[#F1F5F9] transition-colors shadow-xs"
-                        >
-                          <Settings className="h-3.5 w-3.5 text-[#4A5F75]" />
-                          <span>Chỉnh sửa</span>
-                        </button>
-                      )}
-                      <Link to={`/courses/${courseId}/assignments/${item.id}`}>
-                        <button
-                          type="button"
-                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[10px] font-semibold text-xs border border-[rgba(15,34,54,0.15)] bg-[#F5FBFD] text-[#0F2236] hover:bg-[#EAF6FA] hover:border-[#7FBBDD] transition-colors shadow-xs"
-                        >
-                          <span>{isInstructor ? "Xem & Chấm bài" : "Mở bài tập"}</span>
-                        </button>
-                      </Link>
                     </div>
                   </div>
                 );
@@ -265,7 +267,7 @@ export const CourseAssignmentsHub: React.FC<CourseAssignmentsHubProps> = ({
                       <span className="font-mono font-medium text-[#0F2236]">{quiz.question_count}</span>
                     </p>
                   </div>
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2" data-tour="assignments-tabs">
                     <Link to={`/courses/${courseId}/exams`}>
                       <button
                         type="button"
