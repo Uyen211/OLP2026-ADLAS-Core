@@ -192,6 +192,7 @@ class QuestionExtractorService:
             "   - `ESSAY`: Open-ended, essay, or short-answer question without predefined options. Set `options` to an empty array `[]`, and provide key grading points or reference answer in `sample_answer`.\n"
             "3. Boundary Handling: If a question is severely truncated or incomplete at the very beginning or end of this chunk due to document splitting, omit it; it will be fully captured in the neighboring overlapping chunk.\n"
             "4. Question Prompt Cleaning: Strip out leading prefixes like 'Câu 1:', 'Question 1.', 'Bài 1:' from the `prompt` string.\n"
+            "5. Score Weight: If the question specifies points (e.g., '(2 điểm)', '[1.5đ]', '(2.0 pts)'), extract it into `default_points` (float, > 0); otherwise default to 1.0.\n"
             "5. Output Format: Return STRICTLY a valid JSON object matching this schema without any conversational text:\n"
             '{\n'
             '  "questions": [\n'

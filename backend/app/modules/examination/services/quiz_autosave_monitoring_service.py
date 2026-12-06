@@ -329,6 +329,12 @@ class QuizAutosaveMonitoringServiceMixin:
                     raise ExaminationValidationException("Diem tu luan phai nam trong khoang 0 den diem toi da cua cau.")
                 normalized_scores[str(aq.id)] = str(score)
             submission.manual_scores = normalized_scores
+            if payload.essay_feedbacks:
+                submission.essay_feedbacks = {
+                    str(k): str(v).strip()[:2000]
+                    for k, v in payload.essay_feedbacks.items()
+                    if str(k) in essay_ids and str(v or "").strip()
+                }
             if essay_questions:
                 final_score, _, _ = self._evaluate_submission(
                     attempt_questions, dict(submission.student_answers or {}), normalized_scores

@@ -41,6 +41,21 @@ export interface Submission {
   project_title?: string | null;
   file_url?: string | null;
   git_repo_url?: string | null;
+  repo_audit_data?: {
+    repo_url?: string | null;
+    repo_name_check?: { enabled: boolean; passed: boolean; repo_name: string; pattern?: string | null };
+    required_structure?: { present: string[]; missing: string[] };
+    file_naming?: { convention: string; checked_count: number; violations: string[] };
+    junk_found?: string[];
+    commit_stats?: {
+      total_commits: number;
+      authors: Array<{
+        author: string;
+        commit_count: number;
+        samples: Array<{ sha: string; date: string; message: string }>;
+      }>;
+    };
+  } | null;
   comments?: string | null;
   ai_disclosure_data: {
     self_contribution_pct: number;
@@ -229,6 +244,21 @@ export interface SubmissionReviewSummaryItem {
   project_title?: string | null;
   file_url?: string | null;
   git_repo_url?: string | null;
+  repo_audit_data?: {
+    repo_url?: string | null;
+    repo_name_check?: { enabled: boolean; passed: boolean; repo_name: string; pattern?: string | null };
+    required_structure?: { present: string[]; missing: string[] };
+    file_naming?: { convention: string; checked_count: number; violations: string[] };
+    junk_found?: string[];
+    commit_stats?: {
+      total_commits: number;
+      authors: Array<{
+        author: string;
+        commit_count: number;
+        samples: Array<{ sha: string; date: string; message: string }>;
+      }>;
+    };
+  } | null;
   self_contribution_pct: number;
   submitted_at: string;
   is_late: boolean;
@@ -273,6 +303,21 @@ export interface SubmissionReviewDetailResponse {
   project_title?: string | null;
   file_url?: string | null;
   git_repo_url?: string | null;
+  repo_audit_data?: {
+    repo_url?: string | null;
+    repo_name_check?: { enabled: boolean; passed: boolean; repo_name: string; pattern?: string | null };
+    required_structure?: { present: string[]; missing: string[] };
+    file_naming?: { convention: string; checked_count: number; violations: string[] };
+    junk_found?: string[];
+    commit_stats?: {
+      total_commits: number;
+      authors: Array<{
+        author: string;
+        commit_count: number;
+        samples: Array<{ sha: string; date: string; message: string }>;
+      }>;
+    };
+  } | null;
   comments?: string | null;
   ai_disclosure_data: {
     self_contribution_pct?: number;

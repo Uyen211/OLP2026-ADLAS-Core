@@ -102,3 +102,40 @@ async def create_github_snapshot(repo_url: str, destination: str) -> GitHubSnaps
     except (httpx.HTTPError, OSError, ValueError) as exc:
         temp_path.unlink(missing_ok=True)
         raise GitHubSnapshotError("Không thể tạo snapshot GitHub an toàn.") from exc
+
+
+async def fetch_repo_commits(repo_url: str, max_pages: int = 10) -> list[dict]:
+    """Fetch commit metadata across pages from public GitHub API so total counts are accurate."""
+    try:
+        owner, repo = parse_public_github_repo(repo_url)
+    except GitHubSnapshotError:
+        return []
+    headers = {"Accept": "application/vnd.github+json", "User-Agent": "ADLAS-Submission-Snapshot"}
+    base_url = f"https://api.github.com/repos/{owner}/{repo}/commits"
+    commits: list[dict] = []
+    try:
+        async with httpx.AsyncClient(timeout=10.0, follow_redirects=True) as client:
+            for page in range(1, max_pages + 1):
+                resp = await client.get(f"{base_url}?per_page=100&page={page}", headers=headers)
+                if resp.status_code != 200:
+                    break
+                items = resp.json()
+                if not isinstance(items, list) or not items:
+                    break
+                for item in items:
+                    if not isinstance(item, dict):
+                        continue
+                    commit_obj = item.get("commit") or {}
+                    author_obj = commit_obj.get("author") or {}
+                    msg = str(commit_obj.get("message") or "").splitlines()[0][:120]
+                    commits.append({
+                        "sha": str(item.get("sha") or "")[:7],
+                        "author": str(author_obj.get("name") or (item.get("author") or {}).get("login") or "Unknown"),
+                        "date": str(author_obj.get("date") or ""),
+                        "message": msg,
+                    })
+                if len(items) < 100:
+                    break
+        return commits
+    except (httpx.HTTPError, ValueError):
+        return commits

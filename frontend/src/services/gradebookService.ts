@@ -106,6 +106,13 @@ export interface AIRubricProposal {
     max_points: number;
     suggested_score: number | null;
     confidence: "LOW" | "MEDIUM" | "HIGH";
+    viva_alignment?: string;
+    lo_fulfillment?: string | null;
+    structure_and_convention?: string | null;
+    viva_understanding?: string | null;
+    project_limitations?: string | null;
+    improvement_suggestions?: string | null;
+    citations?: Array<{ source_id: string; location: string; quote: string }>;
     rationale: string;
     evidence_basis: string[];
     action: string;
@@ -115,6 +122,8 @@ export interface AIRubricProposal {
     student_id: string;
     student_name: string;
     suggested_score: number | string | null;
+    commit_contribution?: string | null;
+    viva_performance?: string | null;
     rationale: string;
   }>;
 }

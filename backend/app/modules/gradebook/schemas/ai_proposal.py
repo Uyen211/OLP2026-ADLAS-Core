@@ -1,4 +1,4 @@
-# A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+# A!HOC - Interactive Learning and Multi-Dimensional Competency Assessment Platform
 # Core Architecture: DX-OS Open-Core | Framework: EBAF
 #
 # SPDX-License-Identifier: MIT
@@ -9,7 +9,7 @@
 # @see       https://github.com/Uyen211/OLP2026-ADLAS-Core
 # This software is open-source under the MIT License for unrestricted educational reuse.
 
-"""Pydantic schemas for AI Rubric grading proposals and batch acceptance."""
+"""Pydantic schemas for AI Rubric/LO grading proposals and batch acceptance."""
 
 from datetime import datetime
 from decimal import Decimal
@@ -19,12 +19,25 @@ from typing import List, Optional
 from pydantic import BaseModel, ConfigDict, Field
 
 
+class CitationItem(BaseModel):
+    source_id: str = ""
+    location: str = ""
+    quote: str = ""
+
+
 class CriterionProposal(BaseModel):
     criterion_id: uuid.UUID
     title: str
     max_points: Decimal
     suggested_score: Optional[Decimal] = None
     confidence: str = "LOW"
+    viva_alignment: str = "NOT_APPLICABLE"
+    lo_fulfillment: Optional[str] = None
+    structure_and_convention: Optional[str] = None
+    viva_understanding: Optional[str] = None
+    project_limitations: Optional[str] = None
+    improvement_suggestions: Optional[str] = None
+    citations: List[CitationItem] = Field(default_factory=list)
     rationale: str = ""
     evidence_basis: List[str] = Field(default_factory=list)
     action: str = "PROPOSED"
@@ -35,6 +48,8 @@ class MemberScoreProposal(BaseModel):
     student_id: uuid.UUID
     student_name: str
     suggested_score: Optional[Decimal] = None
+    commit_contribution: Optional[str] = None
+    viva_performance: Optional[str] = None
     rationale: str = ""
 
 

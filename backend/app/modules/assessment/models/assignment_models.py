@@ -75,6 +75,7 @@ class Assignment(Base):
     available_from = Column(DateTime(timezone=True), nullable=True)
     max_points = Column(Numeric(4, 1), nullable=False, default=10.0)
     max_attempts = Column(Integer, nullable=True)
+    repo_rules = Column(JSONB, nullable=True)
     created_by = Column(UUID(as_uuid=True), ForeignKey("identity.users.id", ondelete="SET NULL"), nullable=True)
     created_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
     updated_at = Column(
@@ -151,6 +152,7 @@ class AssignmentMilestone(Base):
     guide_artifact_key = Column(String(500), nullable=True)
     grade_category = Column(String(20), nullable=True)
     is_graded = Column(Boolean, nullable=False, default=True)
+    repo_rules = Column(JSONB, nullable=True)
     created_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
 
     assignment = relationship("Assignment", back_populates="milestones")

@@ -176,6 +176,7 @@ class SubmissionReviewMixin:
             project_title=sub.project_title,
             file_url=sub.file_url,
             git_repo_url=sub.git_repo_url,
+            repo_audit_data=sub.repo_audit_data,
             comments=sub.comments,
             ai_disclosure_data=sub.ai_disclosure_data or {},
             self_contribution_pct=sub.self_contribution_pct,
@@ -307,6 +308,7 @@ class SubmissionReviewMixin:
                     actor_id=current_user.id,
                     submission_id=sub.id,
                     late_penalty_applied=Decimal(str(sub.late_penalty_applied or 0)),
+                    feedback=payload.feedback,
                 )
             if not synced:
                 await gb.sync_assignment_grade(
@@ -318,6 +320,7 @@ class SubmissionReviewMixin:
                     actor_id=current_user.id,
                     submission_id=sub.id,
                     late_penalty_applied=Decimal(str(sub.late_penalty_applied or 0)),
+                    feedback=payload.feedback,
                 )
         await db.commit()
         await db.refresh(sub)

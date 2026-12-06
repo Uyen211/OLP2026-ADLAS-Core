@@ -157,4 +157,5 @@ class ExamMonitorStudentResponse(BaseModel):
 class FinalizeReviewRequest(BaseModel):
     review_decision: str = Field(..., description="ACCEPTED or INVALIDATED")
     essay_scores: Dict[str, float] = Field(default_factory=dict)
+    essay_feedbacks: Dict[str, str] = Field(default_factory=dict)
     instructor_note: Optional[str] = None

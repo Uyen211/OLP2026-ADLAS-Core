@@ -280,6 +280,8 @@ class QuizSubmission(Base):
     instructor_note = Column(Text, nullable=True)
     status = Column(String(30), nullable=False, default="IN_PROGRESS")
     tutor_security_mode = Column(Text, nullable=True)
+    ai_essay_proposals = Column(JSONB, nullable=True)
+    essay_feedbacks = Column(JSONB, nullable=True)
 
 
 class QuizAttemptQuestion(Base):

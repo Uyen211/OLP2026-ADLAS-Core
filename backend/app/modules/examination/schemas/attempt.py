@@ -165,6 +165,8 @@ class ResultQuestionAnalysis(BaseModel):
     essay_answer: Optional[str] = None
     options_snapshot: List[Dict[str, Any]] = Field(default_factory=list)
     explanation_snapshot: Optional[str] = None
+    ai_essay_proposal: Optional[Dict[str, Any]] = None
+    instructor_feedback: Optional[str] = None
 
 
 class RegradeSummaryResponse(BaseModel):

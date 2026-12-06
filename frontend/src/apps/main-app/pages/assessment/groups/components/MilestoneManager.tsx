@@ -24,6 +24,7 @@ interface MilestoneManagerProps {
   submissions?: Submission[];
   maxPoints?: number;
   canEdit: boolean;
+  submissionScheduleMode?: string;
   onRefresh: () => void;
   onAddMilestone: (data: MilestoneCreateRequest) => Promise<void>;
   onDeleteMilestone: (milestoneId: string) => Promise<void>;
@@ -36,6 +37,7 @@ export const MilestoneManager: React.FC<MilestoneManagerProps> = ({
   submissions = [],
   maxPoints = 10,
   canEdit,
+  submissionScheduleMode,
   onRefresh,
   onAddMilestone,
   onDeleteMilestone,
@@ -119,7 +121,7 @@ export const MilestoneManager: React.FC<MilestoneManagerProps> = ({
           </p>
         </div>
 
-        {canEdit && (
+        {canEdit && submissionScheduleMode !== "SINGLE" && (
           <button
             type="button"
             onClick={() => setIsAdding(!isAdding)}

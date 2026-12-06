@@ -761,6 +761,12 @@ async def seed_p0(assets_dir: Path, anchor: datetime) -> dict:
                 ai_policy_level="YELLOW",
                 is_published=True,
                 max_points=Decimal("10.0"),
+                repo_rules={
+                    "enabled": True,
+                    "repo_name_pattern": "^OLP2026-.*$",
+                    "required_structure": ["README.md", "src/"],
+                    "file_naming_convention": "snake_case",
+                },
                 created_by=teacher.id,
                 created_at=anchor - timedelta(days=14),
             )

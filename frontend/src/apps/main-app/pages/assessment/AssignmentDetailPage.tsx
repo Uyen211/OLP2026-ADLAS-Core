@@ -32,6 +32,8 @@ import { RubricPreviewCard } from "./RubricPreviewCard";
 import { SubmissionFormCard } from "./components/SubmissionFormCard";
 import { AssignmentSidebarCards } from "./components/AssignmentSidebarCards";
 import { InstructorAssignmentDashboard } from "./components/InstructorAssignmentDashboard";
+import { RepoRulesConfigCard } from "./components/RepoRulesConfigCard";
+import { StudentRepoRulesNotice } from "./components/StudentRepoRulesNotice";
 import { StudentMilestoneGradeSummary } from "./components/StudentMilestoneGradeSummary";
 import { SubmissionHistorySection } from "./components/SubmissionHistorySection";
 import { useAssignmentDetail } from "./hooks/useAssignmentDetail";
@@ -239,6 +241,9 @@ export const AssignmentDetailPage: React.FC = () => {
               )}
             </GlassSurfaceCard>
             {resolvedCourseId && (
+              <RepoRulesConfigCard assignmentId={assignment.id} milestones={milestones} />
+            )}
+            {resolvedCourseId && (
               <InstructorAssignmentDashboard
                 courseId={resolvedCourseId}
                 assignment={assignment}
@@ -250,6 +255,7 @@ export const AssignmentDetailPage: React.FC = () => {
           <>
             <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
               <div className="lg:col-span-8 space-y-8">
+                <StudentRepoRulesNotice assignmentId={assignment.id} milestoneId={selectedMilestoneId} />
                 <div className="rounded-2xl border border-[rgba(15,34,54,0.12)] bg-white p-6 sm:p-7 shadow-xs">
                   <div className="mb-4 border-b border-[rgba(15,34,54,0.08)] pb-3">
                     <h2 className="font-display text-lg font-bold text-[#0F2236]">

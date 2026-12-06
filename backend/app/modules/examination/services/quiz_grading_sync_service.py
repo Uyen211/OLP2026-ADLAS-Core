@@ -357,6 +357,14 @@ class QuizGradingSyncServiceMixin:
                 attempt_qs, dict(submission.student_answers or {}),
                 dict(getattr(submission, "manual_scores", None) or {}),
             )
+            ai_props = dict(getattr(submission, "ai_essay_proposals", None) or {})
+            fb_map = dict(getattr(submission, "essay_feedbacks", None) or {})
+            for q_item in questions_analysis:
+                qid_str = str(q_item.attempt_question_id)
+                if is_instructor and qid_str in ai_props:
+                    q_item.ai_essay_proposal = ai_props[qid_str]
+                if qid_str in fb_map:
+                    q_item.instructor_feedback = fb_map[qid_str]
 
         regrades = await self.repo.list_regrades_by_submission(submission.id)
         return AttemptResultResponse(

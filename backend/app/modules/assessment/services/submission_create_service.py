@@ -46,6 +46,7 @@ from app.modules.assessment.exceptions import (
     SubmissionCutoffExceededException,
 )
 from app.modules.assessment.ingestion.digest_builder import UniversalDigestBuilder, UniversalSubmissionDigest
+from app.modules.assessment.ingestion.repo_auditor import run_submission_repo_audit
 from app.modules.assessment.github_snapshot import GitHubSnapshotError, create_github_snapshot
 from app.modules.assessment.models import (
     Assignment, AssignmentMilestone, AssignmentSubmission, GroupMember, Rubric,
@@ -325,6 +326,8 @@ class SubmissionCreateMixin(SubmissionVivaHelperMixin):
             rubric.is_frozen = True
 
         # 9. Create submission entity
+        active_repo_rules = getattr(milestone, "repo_rules", None) or getattr(assignment, "repo_rules", None)
+        repo_audit_data = await run_submission_repo_audit(first_file_path, git_repo_url, active_repo_rules)
         submission = AssignmentSubmission(
             id=uuid.uuid4(),
             assignment_id=assignment_id,
@@ -346,7 +349,8 @@ class SubmissionCreateMixin(SubmissionVivaHelperMixin):
             submitted_at=now,
             is_late=is_late,
             late_penalty_applied=late_penalty_applied,
-            status="PENDING_VIVA" if is_viva_required else "SUBMITTED"
+            status="PENDING_VIVA" if is_viva_required else "SUBMITTED",
+            repo_audit_data=repo_audit_data,
         )
         for artifact in artifact_records:
             artifact.submission_id = submission.id
