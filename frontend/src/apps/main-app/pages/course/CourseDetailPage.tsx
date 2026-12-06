@@ -21,10 +21,7 @@ import { CourseDetailHeader } from "./components/CourseDetailHeader";
 import { STATUS_CONFIRM_COPY, useCourseDetailData } from "./hooks/useCourseDetailData";
 import { CourseMaterialsView } from "./views/CourseMaterialsView";
 import { CourseOverviewView } from "./views/CourseOverviewView";
-
-const CourseAssessmentsView = React.lazy(() =>
-  import("./views/CourseAssessmentsView").then((m) => ({ default: m.CourseAssessmentsView }))
-);
+import { CourseAssessmentsView } from "./views/CourseAssessmentsView";
 const CourseAnnouncementsTab = React.lazy(() =>
   import("./components/CourseAnnouncementsTab").then((m) => ({ default: m.CourseAnnouncementsTab }))
 );
