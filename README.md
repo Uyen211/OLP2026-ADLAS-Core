@@ -7,6 +7,8 @@
 
 A learning management and student competency assessment support platform for higher-education courses.
 
+**Live Demo:** [https://ahoc.leducnguyen.id.vn/](https://ahoc.leducnguyen.id.vn/)
+
 A!HOC is an open-source educational platform designed to address academic integrity and authentic competency evaluation in higher education. Built on a decoupled two-tier modular architecture (`DX-OS Open-Core`), the system combines structured course delivery, Socratic tutoring, code and document ingestion, adaptive Viva oral defense, online examinations, and a human-in-the-loop SpeedGrader with Bayesian competency analytics.
 
 ---
