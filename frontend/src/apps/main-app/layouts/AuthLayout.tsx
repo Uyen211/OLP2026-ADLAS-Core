@@ -1,4 +1,4 @@
-// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -37,7 +37,7 @@ export const AuthLayout: React.FC<AuthLayoutProps> = ({ title, subtitle, childre
             </span>
             <div>
               <span className="font-mm-display text-2xl font-black tracking-tight text-white flex items-center gap-1.5">
-                ADLAS
+                A!HOC
                 <span className="inline-block h-2 w-2 rounded-full bg-[#FFC22F]" />
               </span>
               <span className="block text-[11px] font-medium text-[#C4E9F2]">
@@ -115,7 +115,7 @@ export const AuthLayout: React.FC<AuthLayoutProps> = ({ title, subtitle, childre
             <CheckCircle2 className="h-4 w-4 text-[#FFC22F]" />
             <span>Hạ tầng PostgreSQL 16 ACID</span>
           </span>
-          <span>&copy; 2026 ADLAS Education</span>
+          <span>&copy; 2026 A!HOC Education</span>
         </div>
       </div>
 
@@ -128,7 +128,7 @@ export const AuthLayout: React.FC<AuthLayoutProps> = ({ title, subtitle, childre
               A
             </span>
             <span className="flex items-center gap-1 font-mm-display text-2xl font-black tracking-tight text-[#0F2236]">
-              ADLAS
+              A!HOC
               <span className="inline-block h-2 w-2 rounded-full bg-[#F58B05]" />
             </span>
           </Link>
@@ -148,7 +148,7 @@ export const AuthLayout: React.FC<AuthLayoutProps> = ({ title, subtitle, childre
         </div>
 
         <p className="mt-8 text-center font-mm-ui text-xs text-[#4A5F75]">
-          Nền tảng Học tập và Đánh giá Số ADLAS Education
+          Nền tảng Học tập và Đánh giá Số A!HOC Education
         </p>
       </div>
     </div>

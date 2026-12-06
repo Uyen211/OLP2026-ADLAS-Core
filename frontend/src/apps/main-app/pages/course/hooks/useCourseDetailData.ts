@@ -1,4 +1,4 @@
-﻿// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -11,6 +11,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
+import { createSwrCache } from "../../../../../core/utils/swrCache";
 import { assessmentService } from "../../../../../services/assessmentService";
 import { courseService } from "../../../../../services/courseService";
 import { examinationService } from "../../../../../services/examinationService";
@@ -23,6 +24,10 @@ import type { QuestionBankResponse, QuestionResponse, QuizSummaryResponse } from
 import { showToast } from "../../../components/Toast";
 
 export type DetailTab = "overview" | "announcements" | "materials" | "assignments" | "roster";
+
+const courseDetailCache = createSwrCache<CourseDetail>();
+const assignmentsCache = createSwrCache<AssignmentSummaryItem[]>();
+const quizzesCache = createSwrCache<QuizSummaryResponse[]>();
 
 export const STATUS_CONFIRM_COPY: Record<CourseStatus, { title: string; desc: string }> = {
   PUBLISHED: {
@@ -49,16 +54,22 @@ export function useCourseDetailData(courseId: string) {
   const me = useAuthStore((s) => s.me);
   const setActiveCourse = useCourseContextStore((s) => s.setActiveCourse);
 
-  const [course, setCourse] = useState<CourseDetail | null>(null);
-  const [assignments, setAssignments] = useState<AssignmentSummaryItem[]>([]);
-  const [quizzes, setQuizzes] = useState<QuizSummaryResponse[]>([]);
+  const cacheKey = `${me?.id || "anon"}:${courseId}`;
+  const cachedCourse = courseDetailCache.get(cacheKey) ?? null;
+  const [course, setCourse] = useState<CourseDetail | null>(cachedCourse);
+  const [assignments, setAssignments] = useState<AssignmentSummaryItem[]>(
+    () => assignmentsCache.get(cacheKey) ?? []
+  );
+  const [quizzes, setQuizzes] = useState<QuizSummaryResponse[]>(
+    () => quizzesCache.get(courseId) ?? []
+  );
   const [banks, setBanks] = useState<QuestionBankResponse[]>([]);
   const [questions, setQuestions] = useState<QuestionResponse[]>([]);
   const [hubFilter, setHubFilter] = useState<"ALL" | "ASSIGNMENT" | "QUIZ">("ALL");
   const [quizModalOpen, setQuizModalOpen] = useState(false);
   const [reviewingQuiz, setReviewingQuiz] = useState<QuizSummaryResponse | null>(null);
   const [securityQuiz, setSecurityQuiz] = useState<QuizSummaryResponse | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!cachedCourse);
 
   const resolveTabFromUrl = useCallback((): DetailTab => {
     if (location.pathname.endsWith("/materials")) return "materials";
@@ -75,9 +86,9 @@ export function useCourseDetailData(courseId: string) {
     setActiveTabState(resolveTabFromUrl());
   }, [resolveTabFromUrl]);
 
-  const [name, setName] = useState("");
-  const [credits, setCredits] = useState(3);
-  const [syllabusHtml, setSyllabusHtml] = useState("");
+  const [name, setName] = useState(cachedCourse?.name ?? "");
+  const [credits, setCredits] = useState(cachedCourse?.credits ?? 3);
+  const [syllabusHtml, setSyllabusHtml] = useState(cachedCourse?.syllabus_text ?? "");
   const [savingSyllabus, setSavingSyllabus] = useState(false);
 
   const [importTplOpen, setImportTplOpen] = useState(false);
@@ -93,35 +104,60 @@ export function useCourseDetailData(courseId: string) {
 
   const loadCourse = useCallback(async () => {
     if (!courseId) return;
-    setLoading(true);
+    if (!courseDetailCache.has(cacheKey)) setLoading(true);
     try {
+      const assignmentsPromise = assessmentService
+        .listCourseAssignments(courseId)
+        .then((list) => {
+          assignmentsCache.set(cacheKey, list);
+          setAssignments(list);
+        })
+        .catch(() => setAssignments([]));
+      const quizzesPromise = examinationService
+        .listQuizzes(courseId)
+        .then((list) => {
+          quizzesCache.set(cacheKey, list);
+          setQuizzes(list);
+        })
+        .catch(() => setQuizzes([]));
+
       const detail = await courseService.getCourseDetail(courseId);
+      courseDetailCache.set(cacheKey, detail);
       setCourse(detail);
       setName(detail.name);
       setCredits(detail.credits);
       setSyllabusHtml(detail.syllabus_text ?? "");
       setActiveCourse({ courseId: detail.id, role: detail.my_role ?? null, courseName: detail.name });
-      assessmentService.listCourseAssignments(courseId).then(setAssignments).catch(() => setAssignments([]));
-      examinationService.listQuizzes(courseId).then(setQuizzes).catch(() => setQuizzes([]));
-      const isTeacher =
-        detail.my_role === "INSTRUCTOR" || detail.my_role === "TA" || me?.system_role === "ADMIN";
-      if (isTeacher) {
-        examinationService.listQuestionBanks(courseId).then(setBanks).catch(() => setBanks([]));
-        examinationService.listQuestions(courseId).then(setQuestions).catch(() => setQuestions([]));
-      } else {
-        setBanks([]);
-        setQuestions([]);
-      }
+      void Promise.allSettled([assignmentsPromise, quizzesPromise]);
     } catch (err) {
       showToast("error", err instanceof ApiError ? err.message : "Không thể tải chi tiết môn học.");
     } finally {
       setLoading(false);
     }
-  }, [courseId, setActiveCourse, me?.system_role]);
+  }, [courseId, cacheKey, setActiveCourse]);
 
   useEffect(() => {
     void loadCourse();
   }, [loadCourse]);
+
+  useEffect(() => {
+    if (!quizModalOpen || !courseId) return;
+    const isTeacher =
+      course?.my_role === "INSTRUCTOR" || course?.my_role === "TA" || me?.system_role === "ADMIN";
+    if (!isTeacher) return;
+    let active = true;
+    void Promise.all([
+      examinationService.listQuestionBanks(courseId).catch(() => []),
+      examinationService.listQuestions(courseId).catch(() => []),
+    ]).then(([bankList, questionList]) => {
+      if (!active) return;
+      setBanks(bankList);
+      setQuestions(questionList);
+    });
+    return () => {
+      active = false;
+    };
+  }, [quizModalOpen, courseId, course?.my_role, me?.system_role]);
 
   const isInstructor = course?.my_role === "INSTRUCTOR" || me?.system_role === "ADMIN";
   const isArchived = course?.status === "ARCHIVED";

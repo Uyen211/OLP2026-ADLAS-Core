@@ -1,4 +1,4 @@
-// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -15,7 +15,9 @@ export interface PageHeaderProps {
   title: string;
   description?: string;
   badge?: React.ReactNode;
+  meta?: React.ReactNode;
   actions?: React.ReactNode;
+  backgroundLayer?: React.ReactNode;
   className?: string;
 }
 
@@ -23,29 +25,39 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
   title,
   description,
   badge,
+  meta,
   actions,
+  backgroundLayer,
   className = "",
 }) => {
   return (
     <header
-      className={`flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-[rgba(15,34,54,0.1)] ${className}`}
+      className={`relative overflow-hidden glass-surface-2 rounded-[22px] px-5 py-4 sm:px-7 sm:py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${className}`}
     >
-      <div className="space-y-1 min-w-0">
+      {backgroundLayer && (
+        <div className="pointer-events-none absolute inset-0 opacity-85" aria-hidden="true">
+          {backgroundLayer}
+        </div>
+      )}
+      <div className="relative z-10 space-y-1.5 min-w-0">
+        {meta && <div className="flex flex-wrap items-center gap-2">{meta}</div>}
         <div className="flex flex-wrap items-center gap-2.5">
-          <h1 className="font-display text-xl sm:text-2xl font-bold text-[#0F2236] truncate">
+          <h1 className="font-display text-xl sm:text-2xl font-bold text-[#0F172A] truncate">
             {title}
           </h1>
           {badge}
         </div>
         {description && (
-          <p className="text-sm text-[#4A5F75] leading-relaxed max-w-3xl">
+          <p className="text-sm text-[#334155] leading-relaxed max-w-3xl">
             {description}
           </p>
         )}
       </div>
       {actions && (
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0">{actions}</div>
+        <div className="relative z-10 flex flex-wrap items-center gap-2.5 shrink-0">{actions}</div>
       )}
     </header>
   );
 };
+
+export const FrostedPageHeader = PageHeader;

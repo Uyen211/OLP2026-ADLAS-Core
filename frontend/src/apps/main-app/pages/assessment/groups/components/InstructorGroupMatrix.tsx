@@ -1,4 +1,4 @@
-// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -14,6 +14,7 @@ import { Archive, Check, Pencil, Shuffle, UserMinus, Users, X } from "lucide-rea
 import { EduButton, EduCard, EduConfirmDialog } from "../../../../../../design-system";
 import type { StudentGroupResponse } from "../../../../../../types/assessment";
 import { assessmentService } from "../../../../../../services/assessmentService";
+import { showToast } from "../../../../components/Toast";
 
 export interface InstructorGroupMatrixProps {
   assignmentId: string;
@@ -28,6 +29,7 @@ export const InstructorGroupMatrix: React.FC<InstructorGroupMatrixProps> = ({
 }) => {
   const [isAutoAssigning, setIsAutoAssigning] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [archiveTarget, setArchiveTarget] = useState<StudentGroupResponse | null>(null);
   const [roster, setRoster] = useState<Awaited<ReturnType<typeof assessmentService.listAssignmentGroupRoster>>>([]);
   const [progress, setProgress] = useState<Awaited<ReturnType<typeof assessmentService.getGroupSubmissionProgress>> | null>(null);
   const [selectedStudents, setSelectedStudents] = useState<string[]>([]);
@@ -56,8 +58,8 @@ export const InstructorGroupMatrix: React.FC<InstructorGroupMatrixProps> = ({
   };
 
   const archive = async (group: StudentGroupResponse) => {
-    if (!window.confirm(`Lưu trữ ${group.group_name}? Lịch sử nộp bài và điểm sẽ được giữ nguyên.`)) return;
-    try { await assessmentService.archiveGroup(group.id); await onRefresh?.(); }
+    setArchiveTarget(null);
+    try { await assessmentService.archiveGroup(group.id); showToast("success", `Đã lưu trữ ${group.group_name}.`); await onRefresh?.(); }
     catch (e: any) { setError(e?.message || "Không thể lưu trữ nhóm."); }
   };
 
@@ -79,7 +81,7 @@ export const InstructorGroupMatrix: React.FC<InstructorGroupMatrixProps> = ({
       setConfirmOpen(false);
       if (onRefresh) onRefresh();
     } catch (err: any) {
-      alert("Ghép nhóm tự động không thành công: " + (err?.message || "Lỗi server"));
+      showToast("error", "Ghép nhóm tự động không thành công: " + (err?.message || "vui lòng thử lại sau."));
     } finally {
       setIsAutoAssigning(false);
     }
@@ -112,7 +114,7 @@ export const InstructorGroupMatrix: React.FC<InstructorGroupMatrixProps> = ({
       <section aria-label="Tiến độ nộp bài nhóm" className="rounded-xl border border-sky-200 bg-white p-4">
         <h4 className="text-sm font-bold text-slate-900">Tiến độ nộp theo nhóm và từng mốc</h4>
         <p className="mt-1 text-xs text-slate-500">Trạng thái được đọc từ phiên nộp đã lưu và danh sách người thụ hưởng đã chụp cùng phiên bản.</p>
-        {!progress ? <p className="mt-3 text-xs text-slate-500">Đang tải tiến độ…</p> : progress.groups.length === 0 ? <p className="mt-3 text-xs text-slate-500">Chưa có nhóm để theo dõi.</p> : <div className="mt-3 space-y-3">{progress.groups.map((group) => <article key={group.group_id} className="rounded-lg border border-slate-200 p-3"><h5 className="text-xs font-bold text-slate-800">{group.group_name}</h5><div className="mt-2 grid gap-2 sm:grid-cols-2">{group.checkpoints.map((checkpoint) => <div key={`${group.group_id}-${checkpoint.milestone_id || "single"}`} className="rounded-md bg-slate-50 p-2.5"><div className="flex items-center justify-between gap-2 text-xs"><strong className="truncate">{checkpoint.milestone_title}</strong><span className={checkpoint.status === "SUBMITTED" ? "font-semibold text-emerald-700" : checkpoint.status === "LATE" ? "font-semibold text-amber-700" : "font-semibold text-rose-700"}>{checkpoint.status === "SUBMITTED" ? "Đã nộp" : checkpoint.status === "LATE" ? `Trễ${checkpoint.late_duration_text ? ` (${checkpoint.late_duration_text})` : ""}` : checkpoint.status === "OVERDUE" ? "Quá hạn, thiếu" : "Chưa nộp"}</span></div>{checkpoint.version !== null && <p className="mt-1 text-[10px] text-slate-500">Phiên bản v{checkpoint.version} · {checkpoint.submitted_at ? new Date(checkpoint.submitted_at).toLocaleString("vi-VN") : ""}</p>}<div className="mt-2 flex flex-wrap gap-1">{checkpoint.members.map((member) => <span key={member.student_id} className={`rounded-full px-2 py-1 text-[10px] ${member.is_beneficiary ? "bg-emerald-100 text-emerald-900" : "bg-slate-200 text-slate-600"}`}>{member.student_name}: {member.score != null ? `${member.score}đ` : member.status === "SUBMITTED" ? "được ghi nhận" : member.status === "NOT_INCLUDED" ? "không thuộc snapshot" : checkpoint.status === "OVERDUE" ? "thiếu" : "chờ nộp"}</span>)}</div></div>)}</div></article>)}</div>}
+        {!progress ? <p className="mt-3 text-xs text-slate-500">Đang tải tiến độ…</p> : progress.groups.length === 0 ? <p className="mt-3 text-xs text-slate-500">Chưa có nhóm để theo dõi.</p> : <div className="mt-3 space-y-3">{progress.groups.map((group) => <article key={group.group_id} className="rounded-lg border border-slate-200 p-3"><h5 className="text-xs font-bold text-slate-800">{group.group_name}</h5><div className="mt-2 grid gap-2 sm:grid-cols-2">{group.checkpoints.map((checkpoint) => <div key={`${group.group_id}-${checkpoint.milestone_id || "single"}`} className="rounded-md bg-slate-50 p-2.5"><div className="flex items-center justify-between gap-2 text-xs"><strong className="truncate">{checkpoint.milestone_title}</strong><span className={checkpoint.status === "SUBMITTED" ? "font-semibold text-emerald-700" : checkpoint.status === "LATE" ? "font-semibold text-amber-700" : "font-semibold text-rose-700"}>{checkpoint.status === "SUBMITTED" ? "Đã nộp" : checkpoint.status === "LATE" ? `Trễ${checkpoint.late_duration_text ? ` (${checkpoint.late_duration_text})` : ""}` : checkpoint.status === "OVERDUE" ? "Quá hạn, thiếu" : "Chưa nộp"}</span></div>{checkpoint.version !== null && <p className="mt-1 text-[10px] text-slate-500">Phiên bản v{checkpoint.version} · {checkpoint.submitted_at ? new Date(checkpoint.submitted_at).toLocaleString("vi-VN") : ""}</p>}<div className="mt-2 flex flex-wrap gap-1">{checkpoint.members.map((member) => <span key={member.student_id} className={`rounded-full px-2 py-1 text-[10px] ${member.is_beneficiary ? "bg-emerald-100 text-emerald-900" : "bg-slate-200 text-slate-600"}`}>{member.student_name}: {member.score != null ? `${member.score}đ` : member.status === "SUBMITTED" ? "được ghi nhận" : member.status === "NOT_INCLUDED" ? "không thuộc nhóm lúc nộp" : checkpoint.status === "OVERDUE" ? "thiếu" : "chờ nộp"}</span>)}</div></div>)}</div></article>)}</div>}
       </section>
 
       <form onSubmit={createInstructorGroup} className="rounded-2xl border border-sky-200 bg-white p-4 space-y-3">
@@ -165,7 +167,7 @@ export const InstructorGroupMatrix: React.FC<InstructorGroupMatrixProps> = ({
                   {g.members?.map((member) => <option key={member.student_id} value={member.student_id}>{member.student_name || member.student_email || member.student_id}</option>)}
                 </select>
               </label>
-              <button type="button" onClick={() => void archive(g)} className="inline-flex items-center gap-1 text-xs text-rose-700"><Archive className="h-3.5 w-3.5" /> Lưu trữ nhóm</button>
+              <button type="button" onClick={() => setArchiveTarget(g)} className="inline-flex items-center gap-1 text-xs text-rose-700"><Archive className="h-3.5 w-3.5" /> Lưu trữ nhóm</button>
             </div>
           </EduCard>
         ))}
@@ -180,6 +182,16 @@ export const InstructorGroupMatrix: React.FC<InstructorGroupMatrixProps> = ({
         confirmLabel="Tiến hành ghép nhóm"
         variant="amber"
         isLoading={isAutoAssigning}
+      />
+
+      <EduConfirmDialog
+        isOpen={Boolean(archiveTarget)}
+        onClose={() => setArchiveTarget(null)}
+        onConfirm={() => { if (archiveTarget) void archive(archiveTarget); }}
+        title="Xác nhận lưu trữ nhóm"
+        message={`Lưu trữ ${archiveTarget?.group_name ?? "nhóm này"}? Lịch sử nộp bài và điểm sẽ được giữ nguyên.`}
+        confirmLabel="Lưu trữ nhóm"
+        variant="amber"
       />
     </div>
   );

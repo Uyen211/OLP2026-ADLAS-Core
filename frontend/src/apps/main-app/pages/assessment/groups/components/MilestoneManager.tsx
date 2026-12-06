@@ -1,4 +1,4 @@
-// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -14,6 +14,7 @@ import { Link } from "react-router-dom";
 import { Plus, Trash2, Calendar, Award, ChevronDown, ChevronRight, Edit3 } from "lucide-react";
 import type { MilestoneResponse, MilestoneCreateRequest, Submission } from "../../../../../../types/assessment";
 import { assessmentService } from "../../../../../../services/assessmentService";
+import { showToast } from "../../../../components/Toast";
 import { MilestoneSubmissionDetails } from "./MilestoneSubmissionDetails";
 
 interface MilestoneManagerProps {
@@ -97,7 +98,7 @@ export const MilestoneManager: React.FC<MilestoneManagerProps> = ({
       resetForm();
       onRefresh();
     } catch (err: any) {
-      alert("Không thể lưu mốc tiến độ: " + (err?.message || "Lỗi server"));
+      showToast("error", "Không thể lưu mốc tiến độ: " + (err?.message || "vui lòng thử lại sau."));
     } finally {
       setLoading(false);
     }

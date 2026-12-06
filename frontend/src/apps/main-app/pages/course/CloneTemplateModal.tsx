@@ -1,4 +1,4 @@
-// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -97,7 +97,7 @@ export const CloneTemplateModal: React.FC<CloneTemplateModalProps> = ({
         );
         const skippedNote =
           result.skipped_duplicate_codes.length > 0
-            ? ` (bỏ qua ${result.skipped_duplicate_codes.length} mã LO trùng)`
+            ? ` (bỏ qua ${result.skipped_duplicate_codes.length} mã chuẩn đầu ra trùng)`
             : "";
         showToast(
           "success",
@@ -181,7 +181,7 @@ export const CloneTemplateModal: React.FC<CloneTemplateModalProps> = ({
             >
               {templates.map((tpl) => (
                 <option key={tpl.id} value={tpl.id}>
-                  {tpl.course_code} - {tpl.name} ({tpl.lo_count} LO, {tpl.credits} TC)
+                  {tpl.course_code} - {tpl.name} ({tpl.lo_count} chuẩn đầu ra, {tpl.credits} tín chỉ)
                 </option>
               ))}
             </select>

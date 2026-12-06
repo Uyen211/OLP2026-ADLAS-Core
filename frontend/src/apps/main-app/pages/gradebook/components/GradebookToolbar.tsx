@@ -1,4 +1,4 @@
-// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -11,9 +11,10 @@
 
 import React from "react";
 import { Link } from "react-router-dom";
-import { LockKeyhole, RefreshCw, Upload } from "lucide-react";
+import { LockKeyhole, RefreshCw, Settings2, ShieldCheck, Upload } from "lucide-react";
+import { FrostedPageHeader } from "../../../../../components/layouts";
+import { Badge, Button } from "../../../../../components/ui";
 import type { GradebookPageData } from "../../../../../types/gradebook";
-import { MmButton } from "../../../components/MmButton";
 
 interface GradebookToolbarProps {
   courseName?: string;
@@ -21,6 +22,7 @@ interface GradebookToolbarProps {
   isLocked: boolean;
   busy: boolean;
   data: GradebookPageData | null;
+  onOpenConfig: () => void;
   onOpenImport: () => void;
   onRecalculate: () => void;
   onOpenLock: () => void;
@@ -33,66 +35,94 @@ export const GradebookToolbar: React.FC<GradebookToolbarProps> = ({
   isLocked,
   busy,
   data,
+  onOpenConfig,
   onOpenImport,
   onRecalculate,
   onOpenLock,
   onOpenUnlock,
 }) => (
-  <header className="flex flex-col justify-between gap-4 border-b border-mm-border pb-5 md:flex-row md:items-end">
-    <div>
-      <p className="mb-1 text-sm font-semibold text-[#7A4100]">
-        SỔ ĐIỂM &amp; BÁO CÁO · {courseName ?? "Đang tải môn học…"}
-      </p>
-      <h1 className="font-mm-display text-3xl font-semibold tracking-tight text-[#0F2236]">
-        Sổ điểm &amp; Đánh giá
-      </h1>
-      <p className="mt-2 max-w-[68ch] text-sm leading-6 text-mm-text-secondary">
-        Cấu hình trọng số 4 nhóm điểm, theo dõi tỷ lệ thành phần và quản lý điểm tổng kết của từng sinh viên.
-        Điểm được hiển thị trực tiếp cho sinh viên ngay khi lưu.
-      </p>
-    </div>
-    <div className="flex flex-wrap gap-2">
-      {isAdmin && (
-        <Link to="/admin/gradebook-unlocks">
-          <MmButton variant="secondary">Hàng chờ mở khóa</MmButton>
-        </Link>
-      )}
-      {!isLocked && (
-        <MmButton
-          variant="secondary"
-          title="Tải file mẫu và nhập điểm từ Excel hoặc CSV theo Mã sinh viên"
-          onClick={onOpenImport}
-        >
-          <Upload size={16} /> Nhập điểm (Excel/CSV)
-        </MmButton>
-      )}
-      <MmButton
-        variant="secondary"
-        onClick={onRecalculate}
-        disabled={busy || isLocked}
-        title="Tính lại điểm tổng kết"
-        aria-label="Tính lại điểm tổng kết"
+  <FrostedPageHeader
+    title="Sổ điểm tổng hợp môn học"
+    description={
+      courseName
+        ? `Học phần: ${courseName} · Chấm điểm trực tiếp trên ma trận, đối soát minh chứng và khóa sổ cuối kỳ.`
+        : "Chấm điểm trực tiếp trên ma trận, đối soát minh chứng và khóa sổ cuối kỳ."
+    }
+    badge={
+      <Badge
+        variant={isLocked ? "warning" : "success"}
+        icon={isLocked ? <LockKeyhole className="w-3.5 h-3.5" /> : <ShieldCheck className="w-3.5 h-3.5" />}
       >
-        <RefreshCw size={16} className={busy ? "animate-spin" : ""} />
-      </MmButton>
-      {isLocked ? (
-        <MmButton variant="secondary" onClick={onOpenUnlock}>
-          <LockKeyhole size={16} /> Sổ đã khóa · yêu cầu mở
-        </MmButton>
-      ) : (
-        <MmButton
-          variant="brand"
-          disabled={
-            busy ||
-            !data?.is_ready ||
-            !data?.students.length ||
-            data.students.some((student) => student.is_provisional)
-          }
-          onClick={onOpenLock}
+        {isLocked ? "Đã niêm phong" : "Đang mở nhập điểm"}
+      </Badge>
+    }
+    actions={
+      <div className="flex flex-wrap items-center gap-2">
+        {isAdmin && (
+          <Link to="/admin/gradebook-unlocks">
+            <Button variant="outline" size="sm">
+              Hàng chờ mở khóa
+            </Button>
+          </Link>
+        )}
+        {!isLocked && (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={onOpenConfig}
+            leftIcon={<Settings2 className="w-4 h-4" />}
+          >
+            Cấu hình trọng số
+          </Button>
+        )}
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={onRecalculate}
+          disabled={busy || isLocked}
+          title="Tính lại điểm tổng kết"
+          aria-label="Tính lại điểm tổng kết"
+          leftIcon={<RefreshCw className={`w-4 h-4 ${busy ? "animate-spin" : ""}`} />}
         >
-          <LockKeyhole size={16} /> Khóa niêm phong
-        </MmButton>
-      )}
-    </div>
-  </header>
+          Tính lại
+        </Button>
+        {!isLocked && (
+          <Button
+            variant="outline"
+            size="sm"
+            title="Tải file mẫu và nhập điểm từ Excel hoặc CSV theo Mã sinh viên"
+            onClick={onOpenImport}
+            leftIcon={<Upload className="w-4 h-4" />}
+          >
+            Nhập Excel…
+          </Button>
+        )}
+        {isLocked ? (
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={onOpenUnlock}
+            leftIcon={<LockKeyhole className="w-4 h-4" />}
+          >
+            Sổ đã khóa · Yêu cầu mở
+          </Button>
+        ) : (
+          <Button
+            variant="primary"
+            size="sm"
+            disabled={
+              busy ||
+              !data?.is_ready ||
+              !data?.students.length ||
+              data.students.some((student) => student.is_provisional)
+            }
+            onClick={onOpenLock}
+            leftIcon={<LockKeyhole className="w-4 h-4" />}
+          >
+            Khóa niêm phong
+          </Button>
+        )}
+      </div>
+    }
+  />
 );

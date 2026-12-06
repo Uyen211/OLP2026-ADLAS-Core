@@ -1,4 +1,4 @@
-﻿// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -30,7 +30,7 @@ export const QuizListTab: React.FC<{ em: ExamManagementState }> = ({ em }) => {
                         Chưa có kỳ thi nào trong môn học này
                       </p>
                       <p className="mt-1 font-mm-ui text-sm text-mm-text-secondary">
-                        Tạo đề thi theo ma trận bốc đề Snapshot để bắt đầu tổ chức kiểm tra.
+                        Tạo đề thi từ ngân hàng câu hỏi (bốc ngẫu nhiên và cố định nội dung) để bắt đầu tổ chức kiểm tra.
                       </p>
                       <div className="mt-4">
                         <MmButton
@@ -85,7 +85,7 @@ export const QuizListTab: React.FC<{ em: ExamManagementState }> = ({ em }) => {
                                 {quiz.has_passcode && (
                                   <span className="inline-flex items-center gap-1 rounded-mm-tag bg-mm-warning-bg px-2.5 py-0.5 font-mm-mono text-xs text-mm-warning">
                                     <KeyRound className="h-3.5 w-3.5" />
-                                    Passcode: {quiz.passcode ?? "Đã đặt"}
+                                    Mã phòng thi: {quiz.passcode ?? "Đã đặt"}
                                   </span>
                                 )}
                               </div>

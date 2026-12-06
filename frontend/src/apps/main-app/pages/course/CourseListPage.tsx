@@ -1,4 +1,4 @@
-﻿// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -9,31 +9,28 @@
 // @see       https://github.com/Uyen211/OLP2026-ADLAS-Core
 // This software is open-source under the MIT License for unrestricted educational reuse.
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import {
-  BookOpen,
-  Copy,
-  KeyRound,
-  Plus,
-  Search,
-} from "lucide-react";
+import { BookOpen, Copy, KeyRound, Plus, Search, Target, Users } from "lucide-react";
 import { courseService } from "../../../../services/courseService";
 import { ApiError } from "../../../../services/httpClient";
 import { useAuthStore } from "../../../../stores/authStore";
 import { useCourseContextStore } from "../../../../stores/courseContextStore";
 import type { CourseStatus, CourseSummary } from "../../../../types/course";
-import { AppShell, PageHeader } from "../../../../components/layouts";
+import { AppShell, FrostedPageHeader } from "../../../../components/layouts";
 import {
+  AmbientGlassStrip,
   Button,
   EmptyState,
   ErrorState,
+  GlassSegmentedTabs,
   LoadingState,
   type BadgeVariant,
 } from "../../../../components/ui";
 import { showToast } from "../../components/Toast";
 import { CloneTemplateModal } from "./CloneTemplateModal";
 import { CourseCard } from "./components/CourseCard";
+import { CourseMorphOverlay, type CourseMorphState } from "./components/CourseMorphOverlay";
 import { CreateCourseModal } from "./CreateCourseModal";
 import { JoinCourseModal } from "./JoinCourseModal";
 import { DashboardTasksPanel } from "./DashboardTasksPanel";
@@ -50,6 +47,7 @@ const STATUS_LABELS: Record<CourseStatus, { label: string; variant: BadgeVariant
 export const CourseListPage: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
   const me = useAuthStore((s) => s.me);
   const setActiveCourse = useCourseContextStore((s) => s.setActiveCourse);
 
@@ -63,6 +61,7 @@ export const CourseListPage: React.FC = () => {
   const [courses, setCourses] = useState<CourseSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [morphing, setMorphing] = useState<CourseMorphState | null>(null);
 
   const [createOpen, setCreateOpen] = useState(false);
   const [cloneOpen, setCloneOpen] = useState(false);
@@ -74,6 +73,19 @@ export const CourseListPage: React.FC = () => {
     return me.course_roles.some((r) => r.role === "INSTRUCTOR");
   }, [me]);
 
+  // Global "/" shortcut to focus course search (HCI spec)
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "/") return;
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      e.preventDefault();
+      searchInputRef.current?.focus();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
+
   const loadCourses = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -81,11 +93,7 @@ export const CourseListPage: React.FC = () => {
       const data = await courseService.listCourses();
       setCourses(data);
     } catch (err) {
-      if (err instanceof ApiError) {
-        setError(err.message);
-      } else {
-        setError("Không thể tải danh sách môn học.");
-      }
+      setError(err instanceof ApiError ? err.message : "Không thể tải danh sách môn học.");
     } finally {
       setLoading(false);
     }
@@ -115,38 +123,78 @@ export const CourseListPage: React.FC = () => {
     });
   }, [courses, filter, searchQuery]);
 
-  const filterOptions: { value: FilterValue; label: string; count: number }[] = useMemo(() => {
+  const filterTabs = useMemo(() => {
     const teachingCount = courses.filter(
       (c) => c.my_role === "INSTRUCTOR" && !c.is_template
     ).length;
     const learningCount = courses.filter((c) => c.my_role === "STUDENT").length;
     const templateCount = courses.filter((c) => c.is_template).length;
     return [
-      { value: "all", label: "Tất cả", count: courses.length },
-      { value: "teaching", label: "Đang giảng dạy", count: teachingCount },
-      { value: "learning", label: "Đang học", count: learningCount },
-      { value: "template", label: "Môn mẫu", count: templateCount },
+      { id: "all" as FilterValue, label: "Tất cả", badge: courses.length },
+      { id: "teaching" as FilterValue, label: "Đang giảng dạy", badge: teachingCount },
+      { id: "learning" as FilterValue, label: "Đang học", badge: learningCount },
+      { id: "template" as FilterValue, label: "Môn mẫu", badge: templateCount },
     ];
   }, [courses]);
 
-  const handleOpenCourse = (course: CourseSummary) => {
-    setActiveCourse({
-      courseId: course.id,
-      role: course.my_role ?? null,
-      courseName: course.name,
-    });
-    navigate(`/courses/${course.id}`);
+  const quickStats = useMemo(() => {
+    const activeCourses = courses.filter((c) => c.status === "PUBLISHED").length;
+    const totalStudents = courses.reduce((sum, c) => sum + (c.student_count || 0), 0);
+    const totalLos = courses.reduce((sum, c) => sum + (c.lo_count || 0), 0);
+    return { activeCourses, totalStudents, totalLos };
+  }, [courses]);
+
+  const commitOpenCourse = useCallback(
+    (course: CourseSummary) => {
+      setActiveCourse({
+        courseId: course.id,
+        role: course.my_role ?? null,
+        courseName: course.name,
+      });
+      setMorphing(null);
+      navigate(`/courses/${course.id}`);
+    },
+    [navigate, setActiveCourse]
+  );
+
+  const handleOpenCourse = (course: CourseSummary, rect?: DOMRect) => {
+    if (rect) {
+      setMorphing({ course, rect });
+    } else {
+      commitOpenCourse(course);
+    }
   };
 
   return (
-    <AppShell breadcrumbs={[{ label: "Khóa học của tôi" }]}>
+    <AppShell hideSidebar breadcrumbs={[{ label: "Khóa học của tôi" }]}>
       <div className="space-y-6">
-        <PageHeader
+        <FrostedPageHeader
           title="Khóa học của tôi"
           description={
             canCreateCourse
               ? "Quản lý lớp học phần, đề cương chuẩn đầu ra, khảo thí và sổ điểm."
               : "Theo dõi tiến độ môn học, điểm danh, bài tập sắp hạn và bảng điểm cá nhân."
+          }
+          backgroundLayer={<AmbientGlassStrip className="w-full h-full" />}
+          meta={
+            !loading && courses.length > 0 ? (
+              <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/80 border border-[rgba(2,132,199,0.16)] text-xs font-semibold text-[#0F172A] tabular-nums">
+                  <BookOpen className="w-3.5 h-3.5 text-[#0284C7]" aria-hidden="true" />
+                  {courses.length} lớp ({quickStats.activeCourses} đang mở)
+                </span>
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/80 border border-[rgba(46,125,91,0.18)] text-xs font-semibold text-[#0F172A] tabular-nums">
+                  <Target className="w-3.5 h-3.5 text-[#2E7D5B]" aria-hidden="true" />
+                  {quickStats.totalLos} chuẩn đầu ra
+                </span>
+                {canCreateCourse && (
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/80 border border-[rgba(201,138,44,0.22)] text-xs font-semibold text-[#0F172A] tabular-nums">
+                    <Users className="w-3.5 h-3.5 text-[#C98A2C]" aria-hidden="true" />
+                    {quickStats.totalStudents} lượt sinh viên
+                  </span>
+                )}
+              </div>
+            ) : undefined
           }
           actions={
             canCreateCourse ? (
@@ -156,23 +204,23 @@ export const CourseListPage: React.FC = () => {
                   leftIcon={<Copy className="w-4 h-4" />}
                   onClick={() => setCloneOpen(true)}
                 >
-                  Nhân bản môn mẫu
+                  Nhân bản môn mẫu...
                 </Button>
                 <Button
-                  variant="accent"
+                  variant="primary"
                   leftIcon={<Plus className="w-4 h-4" />}
                   onClick={() => setCreateOpen(true)}
                 >
-                  Tạo môn học mới
+                  Tạo môn học mới...
                 </Button>
               </>
             ) : (
               <Button
-                variant="accent"
+                variant="primary"
                 leftIcon={<KeyRound className="w-4 h-4" />}
                 onClick={() => setJoinOpen(true)}
               >
-                Tham gia lớp bằng mã
+                Tham gia lớp bằng mã...
               </Button>
             )
           }
@@ -180,64 +228,46 @@ export const CourseListPage: React.FC = () => {
 
         {/* Filter & Search Bar */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Lọc môn học">
-            {filterOptions.map((opt) => {
-              const active = filter === opt.value;
-              return (
-                <button
-                  key={opt.value}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => {
-                    setFilter(opt.value);
-                    setSearchParams(opt.value === "all" ? {} : { filter: opt.value });
-                  }}
-                  className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-full text-xs font-semibold border transition-colors ${
-                    active
-                      ? "bg-[#0F2236] text-white border-[#0F2236]"
-                      : "bg-white text-[#2B4257] border-[rgba(15,34,54,0.16)] hover:bg-[#EAF6FA]"
-                  }`}
-                >
-                  <span>{opt.label}</span>
-                  <span
-                    className={`px-1.5 py-0.5 rounded-full text-[11px] tabular-nums ${
-                      active ? "bg-white/20 text-white" : "bg-[#EAF6FA] text-[#0F2236]"
-                    }`}
-                  >
-                    {opt.count}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+          <GlassSegmentedTabs
+            items={filterTabs}
+            activeId={filter}
+            ariaLabel="Lọc môn học"
+            onChange={(next) => {
+              setFilter(next);
+              setSearchParams(next === "all" ? {} : { filter: next });
+            }}
+          />
 
-          <div className="relative w-full md:w-72">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#4A5F75]" aria-hidden="true" />
+          <div className="relative w-full md:w-80">
+            <Search
+              className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#64748B]"
+              aria-hidden="true"
+            />
             <input
+              ref={searchInputRef}
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Tìm tên môn, mã học phần…"
-              className="w-full min-h-[40px] pl-10 pr-4 py-2 rounded-[10px] border border-[rgba(15,34,54,0.2)] bg-white text-sm text-[#0F2236] placeholder:text-[#64748B] focus:outline-none focus:ring-2 focus:ring-[#7FBBDD]/40 focus:border-[#2A6E94]"
+              className="w-full min-h-[44px] pl-10 pr-10 py-2 rounded-[14px] glass-surface-2 text-sm text-[#0F172A] placeholder:text-[#64748B] focus:outline-none focus:ring-2 focus:ring-[#0284C7]/25 focus:border-[#0284C7]"
             />
+            <kbd className="pointer-events-none hidden sm:inline-flex items-center justify-center absolute right-3 top-1/2 -translate-y-1/2 px-1.5 py-0.5 rounded-[6px] border border-[rgba(2,132,199,0.2)] bg-white/80 font-mono text-[11px] font-semibold text-[#64748B]">
+              /
+            </kbd>
           </div>
         </div>
 
-        {/* Main Grid: Courses + Tasks Feed */}
+        {/* Asymmetric 75/25 Grid: Courses + Sticky Tasks Feed */}
         <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_21rem] items-start">
           <section aria-label="Danh sách môn học" className="min-w-0">
             {loading ? (
               <LoadingState label="Đang tải danh sách môn học…" rows={4} />
             ) : error ? (
-              <ErrorState
-                message={error}
-                onRetry={loadCourses}
-              />
+              <ErrorState message={error} onRetry={loadCourses} />
             ) : filteredCourses.length === 0 ? (
               <EmptyState
                 variant={searchQuery || filter !== "all" ? "no-results" : "first-use"}
-                icon={<BookOpen className="w-6 h-6 text-[#2A6E94]" />}
+                icon={<BookOpen className="w-6 h-6 text-[#0284C7]" />}
                 title={
                   searchQuery || filter !== "all"
                     ? "Không tìm thấy môn học phù hợp"
@@ -262,7 +292,7 @@ export const CourseListPage: React.FC = () => {
                 }
               />
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-3 gap-5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-3 gap-6">
                 {filteredCourses.map((course) => (
                   <CourseCard
                     key={course.id}
@@ -279,6 +309,8 @@ export const CourseListPage: React.FC = () => {
         </div>
       </div>
 
+      <CourseMorphOverlay morph={morphing} onComplete={commitOpenCourse} />
+
       <CreateCourseModal
         open={createOpen}
         onClose={() => setCreateOpen(false)}
@@ -289,7 +321,7 @@ export const CourseListPage: React.FC = () => {
             role: created.my_role ?? "INSTRUCTOR",
             courseName: created.name,
           });
-          showToast("success", "Khởi tạo lớp học thành công!");
+          showToast("success", "Khởi tạo lớp học thành công.");
           navigate(`/courses/${created.id}`);
         }}
       />
@@ -305,7 +337,7 @@ export const CourseListPage: React.FC = () => {
             role: created.my_role ?? "INSTRUCTOR",
             courseName: created.name,
           });
-          showToast("success", "Nhân bản môn học mẫu thành công!");
+          showToast("success", "Nhân bản môn học mẫu thành công.");
           navigate(`/courses/${created.id}`);
         }}
       />

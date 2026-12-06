@@ -11,7 +11,10 @@
 
 import { expect, test } from "@playwright/test";
 
-test.use({ channel: "chrome" });
+test.use({
+  channel: "chrome",
+  ...(process.env.ADLAS_UI_BASE_URL && { baseURL: process.env.ADLAS_UI_BASE_URL }),
+});
 
 const PASS = "OlpDemo2026!";
 const IT301_ID = "d9e2336d-1a5a-5d4f-8086-abc59e41b575";
@@ -19,9 +22,27 @@ const IT201_ID = "10b36ff8-9c28-5cae-a25a-2c0218ef9927";
 const IT401_ID = "98be22aa-4685-58a1-93d6-a029345bbeb8";
 
 test.describe("OLP Seeded P0+P1 UI E2E (TV1, TV2, TV3)", () => {
+  test("Lecturer opens grade evidence in all three demo courses", async ({ page }) => {
+    await page.goto("/login");
+    await page.getByRole("textbox", { name: /Email hoặc mã sinh viên/ }).fill("olp.gv01@example.com");
+    await page.getByLabel(/^Mật khẩu/).fill(PASS);
+    await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
+    await expect(page).toHaveURL(/\/courses/);
+
+    for (const courseId of [IT301_ID, IT201_ID, IT401_ID]) {
+      await page.goto(`/courses/${courseId}/gradebook`);
+      const breakdown = page.waitForResponse((response) =>
+        response.url().endsWith("/breakdown") && response.request().method() === "GET",
+      );
+      await page.getByRole("button", { name: "Bằng chứng", exact: true }).first().click();
+      expect((await breakdown).ok()).toBeTruthy();
+      await expect(page.getByText(/Chuỗi Bằng Chứng Từng Đầu Điểm/i)).toBeVisible();
+    }
+  });
+
   test("TV1 + TV2 + TV3: Lecturer logs in and verifies 3 courses, materials, gradebook, heatmap, exams, and IT401 groups", async ({ page }) => {
     await page.goto("/login");
-    await page.getByLabel(/Email hoặc MSSV/).fill("olp.gv01@example.com");
+    await page.getByRole("textbox", { name: /Email hoặc mã sinh viên/ }).fill("olp.gv01@example.com");
     await page.getByLabel(/^Mật khẩu/).fill(PASS);
     await page.getByRole("button", { name: "Đăng nhập" }).click();
 
@@ -62,7 +83,7 @@ test.describe("OLP Seeded P0+P1 UI E2E (TV1, TV2, TV3)", () => {
 
   test("TV3 + TV1: Collaborative Student (Persona G - SV028) logs in and sees IT401 & notifications", async ({ page }) => {
     await page.goto("/login");
-    await page.getByLabel(/Email hoặc MSSV/).fill("olp.sv28@example.com");
+    await page.getByRole("textbox", { name: /Email hoặc mã sinh viên/ }).fill("olp.sv28@example.com");
     await page.getByLabel(/^Mật khẩu/).fill(PASS);
     await page.getByRole("button", { name: "Đăng nhập" }).click();
 

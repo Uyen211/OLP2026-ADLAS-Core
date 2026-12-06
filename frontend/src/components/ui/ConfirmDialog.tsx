@@ -1,4 +1,4 @@
-// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -10,7 +10,7 @@
 // This software is open-source under the MIT License for unrestricted educational reuse.
 
 import React, { useEffect, useState } from "react";
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle, HelpCircle, XCircle } from "lucide-react";
 import { Modal } from "./Modal";
 import { Button } from "./Button";
 import { Input } from "./FormField";
@@ -61,7 +61,12 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
       strict={strict}
       footer={
         <>
-          <Button variant="outline" onClick={onClose} disabled={loading}>
+          <Button
+            variant="outline"
+            onClick={onClose}
+            disabled={loading}
+            autoFocus={variant === "danger" && !confirmKeyword}
+          >
             {cancelLabel}
           </Button>
           <Button
@@ -77,19 +82,27 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
     >
       <div className="space-y-4">
         <div className="flex items-start gap-3">
-          {variant === "danger" && (
-            <div className="w-10 h-10 rounded-[10px] bg-[#FEF2F2] border border-[rgba(185,28,28,0.28)] flex items-center justify-center shrink-0">
-              <AlertTriangle className="w-5 h-5 text-[#B91C1C]" aria-hidden="true" />
+          {variant === "danger" ? (
+            <div className="w-10 h-10 rounded-[12px] bg-[#FFF1F2] border border-[#FECDD3] flex items-center justify-center shrink-0">
+              <XCircle className="w-5 h-5 text-[#C83246]" aria-hidden="true" />
+            </div>
+          ) : variant === "accent" ? (
+            <div className="w-10 h-10 rounded-[12px] bg-[#FFFBEB] border border-[#FDE68A] flex items-center justify-center shrink-0">
+              <AlertTriangle className="w-5 h-5 text-[#B47B1E]" aria-hidden="true" />
+            </div>
+          ) : (
+            <div className="w-10 h-10 rounded-[12px] bg-[#F0F9FF] border border-[#BAE6FD] flex items-center justify-center shrink-0">
+              <HelpCircle className="w-5 h-5 text-[#0284C7]" aria-hidden="true" />
             </div>
           )}
-          <div className="text-sm text-[#2B4257] leading-relaxed flex-1">{description}</div>
+          <div className="text-sm text-[#334155] leading-relaxed flex-1">{description}</div>
         </div>
 
         {confirmKeyword && (
-          <div className="rounded-[12px] border border-[rgba(185,28,28,0.28)] bg-[#FEF2F2] p-4 space-y-2.5">
-            <p className="text-xs font-semibold text-[#991B1B]">
+          <div className="rounded-[14px] border border-[#FECDD3] bg-[#FFF1F2]/90 p-4 space-y-2.5">
+            <p className="text-xs font-semibold text-[#9F1239]">
               Để xác nhận thao tác không thể hoàn tác này, vui lòng nhập chính xác chuỗi{" "}
-              <code className="px-1.5 py-0.5 rounded bg-white border border-[#B91C1C]/30 font-mono text-[#B91C1C]">
+              <code className="px-1.5 py-0.5 rounded bg-white border border-[#FECDD3] font-mono text-[#C83246]">
                 {confirmKeyword}
               </code>{" "}
               vào ô bên dưới:

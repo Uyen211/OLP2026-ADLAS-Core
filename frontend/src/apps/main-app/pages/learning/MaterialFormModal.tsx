@@ -1,4 +1,4 @@
-// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -203,9 +203,9 @@ export const MaterialFormModal: React.FC<MaterialFormModalProps> = ({
           </FormField>
 
           <FormField
-            label="Chuẩn đầu ra gắn kết (LO)"
+            label="Chuẩn đầu ra gắn kết"
             htmlFor="mat-lo"
-            helper="Gắn với Chuẩn đầu ra để theo dõi tiến độ (BR-LO-01)."
+            helper="Gắn với Chuẩn đầu ra để theo dõi tiến độ học tập."
           >
             <select
               id="mat-lo"
@@ -225,7 +225,7 @@ export const MaterialFormModal: React.FC<MaterialFormModalProps> = ({
 
         <FormField
           label="Tệp đính kèm học liệu (Upload file)"
-          helper="Slide/PDF tối đa 50MB; Video tối đa 500MB (Quy tắc BR-STORAGE-02)."
+          helper="Slide/PDF tối đa 50 MB; Video tối đa 500 MB."
         >
           <FileDropzone
             accept=".pdf,.pptx,.ppt,.mp4,.webm,.docx,.doc,.txt,.md"

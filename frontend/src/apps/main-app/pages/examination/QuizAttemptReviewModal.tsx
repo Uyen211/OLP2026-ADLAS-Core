@@ -1,4 +1,4 @@
-// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -14,7 +14,7 @@ import { CheckCircle2, Eye, ShieldAlert, XCircle } from "lucide-react";
 import type { QuizSummaryResponse } from "../../../../types/examination";
 import { AlertTimelineDrawer } from "./components/AlertTimelineDrawer";
 import { MmButton } from "../../components/MmButton";
-import { MmModal } from "../../components/MmModal";
+import { SlideOverDrawer } from "../../../../components/ui/Drawer";
 import { ForceStopAttemptModal, ManualScoreModal } from "./components/QuizAttemptModals";
 import { useQuizAttemptReview } from "./hooks/useQuizAttemptReview";
 
@@ -38,11 +38,11 @@ export const QuizAttemptReviewModal: React.FC<QuizAttemptReviewModalProps> = ({
 
   return (
     <>
-      <MmModal
-        open={open}
+      <SlideOverDrawer
+        isOpen={open}
         title={`Giám sát & Phán quyết Bài thi: ${quiz?.title ?? ""}`}
         subtitle="Mặc định mọi bài thi đều hợp lệ — chỉ bấm Hủy bài đối với trường hợp vi phạm quy chế"
-        maxWidthClass="max-w-4xl"
+        width="xl"
         onClose={onClose}
         footer={
           <MmButton variant="secondary" onClick={onClose}>
@@ -218,7 +218,7 @@ export const QuizAttemptReviewModal: React.FC<QuizAttemptReviewModalProps> = ({
             </div>
           )}
         </div>
-      </MmModal>
+      </SlideOverDrawer>
 
       <ManualScoreModal
         attempt={manualAttempt}

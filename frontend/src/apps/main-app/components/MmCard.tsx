@@ -1,4 +1,4 @@
-// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -19,10 +19,10 @@ export interface MmCardProps extends React.HTMLAttributes<HTMLDivElement> {
   padding?: "none" | "sm" | "md" | "lg";
 }
 
-const SHADOW_CLASSES = {
-  standard: "shadow-mm-standard",
-  featured: "shadow-mm-brand",
-  ambient: "shadow-mm-ambient",
+const SURFACE_CLASSES = {
+  standard: "glass-surface-2",
+  featured: "glass-surface-3 border-[#BAE6FD]",
+  ambient: "glass-surface-1",
 };
 
 const PADDING_CLASSES = {
@@ -44,11 +44,12 @@ export const MmCard: React.FC<MmCardProps> = ({
   return (
     <div
       className={clsx(
-        "bg-mm-bg border border-mm-border transition-shadow duration-200",
-        radius === "card-lg" ? "rounded-mm-card-lg" : "rounded-mm-card",
-        SHADOW_CLASSES[variant],
+        "transition-[transform,border-color,box-shadow] duration-200",
+        SURFACE_CLASSES[variant],
+        radius === "card-lg" ? "rounded-[24px]" : "rounded-[20px]",
         PADDING_CLASSES[padding],
-        interactive && "hover:shadow-mm-elevated cursor-pointer",
+        interactive &&
+          "hover:-translate-y-0.5 hover:border-[#7DD3FC] hover:shadow-[var(--shadow-glass-hover)] cursor-pointer",
         className
       )}
       {...rest}

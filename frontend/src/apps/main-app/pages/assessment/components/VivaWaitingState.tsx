@@ -1,4 +1,4 @@
-// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -20,7 +20,7 @@ export const VivaLoadingState: React.FC<{ preparingSession: boolean }> = ({ prep
       <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-[#d9f1ff] to-[#fff0c5] text-[#d87900] shadow-inner">
         <Sparkles className="h-8 w-8" aria-hidden="true" />
       </div>
-      <p className="mt-5 text-xs font-bold uppercase tracking-[0.18em] text-[#9b5b00]">Phòng vấn đáp Viva</p>
+      <p className="mt-5 text-xs font-bold uppercase tracking-[0.18em] text-[#9b5b00]">Phòng vấn đáp trực tuyến</p>
       <h1 className="mt-2 font-mm-display text-2xl font-bold text-[#0F2236]">Chuẩn bị cho phần thể hiện của bạn</h1>
       <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-[#4A5F75]">
         {preparingSession
@@ -45,7 +45,7 @@ export const VivaErrorState: React.FC<{
     <section role="alert" className="w-full max-w-lg rounded-2xl border border-amber-300 bg-white p-7 text-center shadow-lg">
       <AlertTriangle className="mx-auto h-9 w-9 text-amber-600" />
       <h1 className="mt-3 font-mm-display text-xl font-bold text-[#0F2236]">
-        {isHumanReview ? "Chuyển sang chấm điểm thủ công" : "Chưa thể mở phiên Viva"}
+        {isHumanReview ? "Chuyển sang chấm điểm thủ công" : "Chưa thể mở phòng vấn đáp"}
       </h1>
       <p className="mt-2 text-sm leading-6 text-slate-600">{message}</p>
       <div className="mt-5 flex justify-center gap-3">
@@ -61,7 +61,7 @@ export const VivaBriefingModal: React.FC<{
   onBack: () => void;
   onAccept: () => void;
 }> = ({ open, onBack, onAccept }) => (
-  <MmModal open={open} onClose={onBack} title="Quy chế phòng thi Vấn đáp Viva Sandbox" maxWidthClass="max-w-2xl">
+  <MmModal open={open} onClose={onBack} title="Quy chế phòng phỏng vấn Viva" maxWidthClass="max-w-2xl">
     <div className="space-y-4 text-xs font-mm-ui text-mm-dark">
       <div className="flex items-start gap-3 rounded-xl border border-[#dbeafe] bg-[#f8fbff] p-4 text-[#1e40af]">
         <ShieldCheck className="mt-0.5 h-5 w-5 flex-shrink-0 text-mm-blue-primary" />
@@ -76,7 +76,7 @@ export const VivaBriefingModal: React.FC<{
         <h4 className="text-[11px] font-semibold uppercase tracking-wider text-mm-dark">Quy tắc bắt buộc trong phòng thi:</h4>
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
           <div className="rounded-xl border border-[#e5e7eb] bg-white p-3">
-            <div className="flex items-center gap-2 font-semibold text-mm-dark"><Lock className="h-4 w-4 text-mm-blue-primary" /><span>Khóa Clipboard (BR-VIVA-01)</span></div>
+            <div className="flex items-center gap-2 font-semibold text-mm-dark"><Lock className="h-4 w-4 text-mm-blue-primary" /><span>Khóa sao chép / dán (Clipboard)</span></div>
             <p className="mt-1 text-[11px] leading-relaxed text-[#6b7280]">Mọi thao tác dán nội dung (Ctrl+V) bị vô hiệu hóa. Câu trả lời phải do thí sinh tự gõ trực tiếp.</p>
           </div>
           <div className="rounded-xl border border-[#e5e7eb] bg-white p-3">

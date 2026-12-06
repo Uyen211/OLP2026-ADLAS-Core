@@ -1,4 +1,4 @@
-# ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+# A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 # Core Architecture: DX-OS Open-Core | Framework: EBAF
 #
 # SPDX-License-Identifier: MIT
@@ -39,7 +39,7 @@ lint:
 	cd frontend && pnpm lint
 
 seed:
-	python scripts/seed_data.py
+	python scripts/seed_demo.py
 
 verify-headers:
 	python scripts/verify_copyright_headers.py

@@ -1,4 +1,4 @@
-// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -19,12 +19,14 @@ interface StorageQuotasBackupPanelProps {
   maxVideoMb: number;
   maxSubmissionMb: number;
   maxCourseStorageGb: number;
+  warningThresholdPct: number;
   isSavingQuotas: boolean;
   backups: BackupHistoryItem[];
   onChangeSlideMb: (v: number) => void;
   onChangeVideoMb: (v: number) => void;
   onChangeSubmissionMb: (v: number) => void;
   onChangeCourseStorageGb: (v: number) => void;
+  onChangeWarningThresholdPct: (v: number) => void;
   onSaveQuotas: (e: React.FormEvent) => void;
   onDownloadBackup: (backupId: string) => void;
 }
@@ -34,12 +36,14 @@ export const StorageQuotasBackupPanel: React.FC<StorageQuotasBackupPanelProps> =
   maxVideoMb,
   maxSubmissionMb,
   maxCourseStorageGb,
+  warningThresholdPct,
   isSavingQuotas,
   backups,
   onChangeSlideMb,
   onChangeVideoMb,
   onChangeSubmissionMb,
   onChangeCourseStorageGb,
+  onChangeWarningThresholdPct,
   onSaveQuotas,
   onDownloadBackup,
 }) => {
@@ -48,11 +52,11 @@ export const StorageQuotasBackupPanel: React.FC<StorageQuotasBackupPanelProps> =
       <div className="bg-white rounded-2xl border border-slate-200 shadow-card p-6">
         <div className="flex items-center gap-2 pb-3 border-b border-slate-100">
           <FileText className="w-5 h-5 text-blue-600" />
-          <h3 className="font-bold text-slate-900 text-sm">Hạn mức lưu trữ toàn hệ thống (BR-STORAGE-02)</h3>
+          <h3 className="font-bold text-slate-900 text-sm">Hạn mức lưu trữ toàn hệ thống</h3>
         </div>
 
         <form onSubmit={onSaveQuotas} className="mt-4 space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
             <div>
               <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
                 Dung lượng Slide/PDF tối đa (MB) <span className="text-rose-500">*</span>
@@ -107,7 +111,7 @@ export const StorageQuotasBackupPanel: React.FC<StorageQuotasBackupPanelProps> =
                 />
                 <Archive className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
               </div>
-              <p className="text-[10px] text-slate-400 mt-1">Cho phép: 5 - 50 MB (Quy tắc AC-01)</p>
+              <p className="text-[10px] text-slate-400 mt-1">Cho phép: 5 - 50 MB</p>
             </div>
 
             <div>
@@ -127,6 +131,22 @@ export const StorageQuotasBackupPanel: React.FC<StorageQuotasBackupPanelProps> =
                 <HardDrive className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
               </div>
               <p className="text-[10px] text-slate-400 mt-1">Giới hạn theo lớp (Mặc định: 10 GB)</p>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
+                Ngưỡng cảnh báo (%) <span className="text-rose-500">*</span>
+              </label>
+              <input
+                type="number"
+                min={50}
+                max={95}
+                required
+                value={warningThresholdPct}
+                onChange={(e) => onChangeWarningThresholdPct(Number(e.target.value))}
+                className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+              <p className="text-[10px] text-slate-400 mt-1">Cảnh báo khi đạt 50 - 95%</p>
             </div>
           </div>
 

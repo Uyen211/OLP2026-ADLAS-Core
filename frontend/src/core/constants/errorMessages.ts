@@ -1,4 +1,4 @@
-// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -56,7 +56,7 @@ export const ERROR_MESSAGES: Record<string, string> = {
   "E-ASN-04": "Không thể xóa bài tập vì đã có bài nộp của sinh viên trong hệ thống.",
   "E-RUB-01": "Tổng điểm tối đa của các tiêu chí trong bảng Rubric phải đạt đúng 10.0 điểm.",
   "E-RUB-02": "Bảng Rubric đã tự động đóng băng do đã có bài nộp của sinh viên, không thể chỉnh sửa.",
-  "E-RUB-03": "Chuẩn đầu ra (LO) được chọn không thuộc môn học hiện tại.",
+  "E-RUB-03": "Chuẩn đầu ra được chọn không thuộc môn học hiện tại.",
   "E-PLG-01": "Bạn phải tích chọn xác nhận cam kết liêm chính học thuật và khai báo AI hợp lệ trước khi tiếp tục.",
   "E-EXP-01": "Vẫn còn sinh viên chưa đủ điểm thành phần. Vui lòng tích xác nhận xuất bản dự kiến trước khi tải tệp.",
   "E-REP-01": "Chỉ Giảng viên phụ trách lớp học phần hoặc Quản trị viên mới có quyền xuất bảng điểm và báo cáo.",

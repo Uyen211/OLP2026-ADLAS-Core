@@ -1,4 +1,4 @@
-// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -33,7 +33,7 @@ export const VivaSandboxPage: React.FC = () => {
         message={s.sessionError}
         isHumanReview={s.sessionData?.status === "HUMAN_REVIEW"}
         onBack={() => navigate(-1)}
-        onRetry={() => void s.initSession()}
+        onRetry={() => void s.initSession(true)}
       />
     );
   }

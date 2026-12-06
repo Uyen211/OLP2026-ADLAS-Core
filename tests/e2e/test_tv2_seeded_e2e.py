@@ -40,14 +40,24 @@ def test_tv2_checkpoints_across_three_courses(tokens, course_ids):
     st3, cps3 = api_call("GET", f"/courses/{course_ids['IT301']}/learning/materials/{vid_id}/checkpoints", token=tokens["sv15"])
     assert st3 == 200 and len(cps3) == 4
 
-    # IT201 & IT401 each have at least 1 seeded checkpoint
+    # Document checkpoints cover several distinct sections, not only one prompt.
+    slide3_id = str(oid("mat:IT301:ch4:pptx"))
+    st, checkpoints = api_call(
+        "GET", f"/courses/{course_ids['IT301']}/learning/materials/{slide3_id}/checkpoints",
+        token=tokens["sv15"],
+    )
+    assert st == 200
+    assert {8, 9, 10} <= {checkpoint["section_index"] for checkpoint in checkpoints}
+
     mat2_id = str(p1id("mat:IT201:py-ch4-lists-loops.pptx"))
     st2, cps2 = api_call("GET", f"/courses/{course_ids['IT201']}/learning/materials/{mat2_id}/checkpoints", token=tokens["sv15"])
-    assert st2 == 200 and len(cps2) >= 1
+    assert st2 == 200
+    assert {5, 9, 10} <= {checkpoint["section_index"] for checkpoint in cps2}
 
     mat4_id = str(p1id("mat:IT401:git-ch5-collab.pptx"))
     st4, cps4 = api_call("GET", f"/courses/{course_ids['IT401']}/learning/materials/{mat4_id}/checkpoints", token=tokens["sv01"])
-    assert st4 == 200 and len(cps4) >= 1
+    assert st4 == 200
+    assert {5, 6, 7} <= {checkpoint["section_index"] for checkpoint in cps4}
 
 
 def test_tv2_socratic_and_tutor_rag(tokens, course_ids):

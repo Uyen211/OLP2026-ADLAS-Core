@@ -1,7 +1,7 @@
 # Copyright (c) 2026 ADLAS Team - OLP 2026 Open Source Software Track
 # SPDX-License-Identifier: MIT
 #
-# ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+# A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 # Core Architecture: DX-OS Open-Core | Framework: EBAF
 #
 # @version   1.0.0

@@ -1,4 +1,4 @@
-// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -57,7 +57,7 @@ export const RevokeSessionModal: React.FC<RevokeSessionModalProps> = ({
       if (err instanceof Error) {
         setErrorMessage(err.message);
       } else {
-        setErrorMessage("Failed to revoke session.");
+        setErrorMessage("Không thể thu hồi phiên đăng nhập.");
       }
     } finally {
       setIsSubmitting(false);
@@ -65,14 +65,14 @@ export const RevokeSessionModal: React.FC<RevokeSessionModalProps> = ({
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Force Session Revocation" maxWidth="md">
+    <Modal isOpen={isOpen} onClose={onClose} title="Thu hồi phiên đăng nhập" maxWidth="md">
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="flex items-start gap-3 p-3.5 bg-amber-50 border border-amber-200 rounded-xl text-amber-800 text-sm">
           <AlertTriangle className="w-5 h-5 flex-shrink-0 mt-0.5 text-amber-600" />
           <div>
-            <p className="font-semibold">Security Action Warning</p>
+            <p className="font-semibold">Cảnh báo thao tác bảo mật</p>
             <p className="text-xs text-amber-700 mt-1">
-              Revoking this session will invalidate the associated JWT token across all Kong Gateway edge proxies within 50ms (Rule BR-SYS-02). The user will be immediately logged out.
+              Thu hồi phiên này sẽ vô hiệu hóa ngay mã JWT tương ứng trên toàn bộ cổng API Gateway. Người dùng sẽ bị đăng xuất khỏi thiết bị ngay lập tức.
             </p>
           </div>
         </div>
@@ -86,33 +86,33 @@ export const RevokeSessionModal: React.FC<RevokeSessionModalProps> = ({
 
         <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-2 text-xs">
           <div className="flex justify-between">
-            <span className="text-slate-500">Session ID:</span>
+            <span className="text-slate-500">Mã phiên (Session ID):</span>
             <span className="font-mono font-medium text-slate-800">{session.session_id}</span>
           </div>
           <div className="flex justify-between">
-            <span className="text-slate-500">Target User:</span>
+            <span className="text-slate-500">Tài khoản:</span>
             <span className="font-medium text-slate-800">{session.full_name} ({session.email})</span>
           </div>
           <div className="flex justify-between">
-            <span className="text-slate-500">Source IP:</span>
+            <span className="text-slate-500">Địa chỉ IP:</span>
             <span className="font-mono text-slate-800">{session.ip_address}</span>
           </div>
           <div className="flex justify-between">
-            <span className="text-slate-500">Client Agent:</span>
+            <span className="text-slate-500">Thiết bị / Trình duyệt:</span>
             <span className="text-slate-800 truncate max-w-xs">{session.user_agent}</span>
           </div>
         </div>
 
         <div>
           <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-            Audit Reason <span className="text-rose-500">*</span>
+            Lý do kiểm toán <span className="text-rose-500">*</span>
           </label>
           <textarea
             required
             rows={3}
             value={reason}
             onChange={(e) => setReason(e.target.value)}
-            placeholder="e.g., Suspicious IP anomaly detected or user security incident..."
+            placeholder="Ví dụ: Phát hiện đăng nhập bất thường từ dải IP lạ hoặc yêu cầu từ người dùng..."
             className="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-rose-500 focus:border-transparent transition-all"
           />
         </div>
@@ -123,7 +123,7 @@ export const RevokeSessionModal: React.FC<RevokeSessionModalProps> = ({
             onClick={onClose}
             className="px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 rounded-pill transition-colors"
           >
-            Cancel
+            Hủy bỏ
           </button>
           <button
             type="submit"

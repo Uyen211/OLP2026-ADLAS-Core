@@ -2,14 +2,14 @@
 # SPDX-License-Identifier: MIT
 
 # TIER 1 PLATFORM CORE INTEGRATION & HANDOVER GUIDE
-## ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+## A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 ### Author: TLU-TNU (Platform Core & Systems Architecture)
 
 ---
 
 ## 1. Overview of Tier-1 Headless PaaS Architecture
 
-Tier 1 provides the foundational open-source backend and administrative infrastructure for the ADLAS platform:
+Tier 1 provides the foundational open-source backend and administrative infrastructure for the A!HOC platform:
 1. **Multi-Schema PostgreSQL 16 (Self-Hosted with `pgvector`):**
    - 8 isolated schemas: `identity`, `system`, `course`, `learning`, `assessment`, `examination`, `gradebook`, `analytics`.
    - Native `pgvector` extension supporting Hierarchical Navigable Small World (HNSW) vector indexing ($m=16, ef\_construction=64$).

@@ -1,4 +1,4 @@
-// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -88,7 +88,7 @@ export const MatrixDrawRulesStep: React.FC<{
                 onChange={(e) => setRows((prev) => prev.map((r) => (r.id === row.id ? { ...r, lo_id: e.target.value } : r)))}
                 className={mmInputClass(false)}
               >
-                <option value="">Mọi LO</option>
+                <option value="">Mọi chuẩn đầu ra</option>
                 {learningObjectives.map((lo) => <option key={lo.id} value={lo.id}>{lo.code}</option>)}
               </select>
             </div>

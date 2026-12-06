@@ -1,4 +1,4 @@
-﻿// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -136,7 +136,7 @@ export const RubricCriterionCard: React.FC<RubricCriterionCardProps> = ({
 
                     <div>
                       <FormField
-                        label="Chuẩn đầu ra (LO) gắn kết"
+                        label="Chuẩn đầu ra gắn kết"
                         htmlFor={`criterion-lo-${criterion._key}`}
                       >
                         <select
@@ -154,7 +154,7 @@ export const RubricCriterionCard: React.FC<RubricCriterionCardProps> = ({
                             isFrozen && "cursor-not-allowed bg-mm-divider/40"
                           )}
                         >
-                          <option value="">-- Chưa gắn LO --</option>
+                          <option value="">-- Chưa gắn chuẩn đầu ra --</option>
                           {learningObjectives.map((lo) => (
                             <option key={lo.id} value={lo.id}>
                               {lo.code} — {lo.description}

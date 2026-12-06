@@ -1,4 +1,4 @@
-// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -104,9 +104,13 @@ function MaterialViewerDialog({
 
   const triggerDownload = onDownload ? () => onDownload(material) : handleDownload;
 
+  const hasSidePanel =
+    (material.material_type !== "VIDEO" && checkpoints.length > 0) ||
+    visibleExercises.length > 0;
+
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/28 p-3 sm:p-5 backdrop-blur-[6px]"
       role="dialog"
       aria-modal="true"
       aria-label={material.title}
@@ -114,7 +118,7 @@ function MaterialViewerDialog({
       <div
         ref={modalRef}
         tabIndex={-1}
-        className="flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl outline-none"
+        className="flex max-h-[94vh] w-full max-w-[1440px] flex-col overflow-hidden rounded-[24px] glass-surface-3 outline-none"
       >
         <MaterialViewerHeader
           material={effectiveMaterial}
@@ -122,70 +126,103 @@ function MaterialViewerDialog({
           onClose={onClose}
         />
 
-        <div className="flex-1 space-y-5 overflow-y-auto p-5">
+        <div className="flex-1 overflow-y-auto scroll-contain p-5">
           {error && (
-            <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800">
+            <div className="mb-4 rounded-[14px] border border-[#FECDD3] bg-[#FFF1F2] px-4 py-3 text-xs text-[#9F1239]">
               {error}
             </div>
           )}
 
           {loading ? (
-            <div className="flex h-64 items-center justify-center text-sm text-slate-500">
+            <div className="flex h-72 items-center justify-center text-sm text-[#475569]">
               Đang tải học liệu...
             </div>
           ) : (
-            <>
-              <MaterialDocumentStage
-                courseId={courseId}
-                material={effectiveMaterial}
-                structuredContent={structuredContent}
-                previewUrl={previewUrl}
-                previewMime={previewMime}
-                textPreview={textPreview}
-                checkpoints={checkpoints}
-                currentPageIndex={currentPageIndex}
-                lockedFromIndex={lockedFromIndex}
-                isCompleted={completedLocal}
-                onChangePageIndex={setCurrentPageIndex}
-                onCheckpointPassed={handleCheckpointPassed}
-                onVideoReadyToComplete={() => setVideoReadyToComplete(true)}
-                onDownload={triggerDownload}
-              />
-
-              {material.material_type !== "VIDEO" && checkpoints.length > 0 && (
-                <DocumentCheckpointsPanel
+            <div
+              className={
+                hasSidePanel
+                  ? "grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)] items-start"
+                  : "space-y-5"
+              }
+            >
+              <div className="min-w-0">
+                <MaterialDocumentStage
                   courseId={courseId}
+                  material={effectiveMaterial}
+                  structuredContent={structuredContent}
+                  previewUrl={previewUrl}
+                  previewMime={previewMime}
+                  textPreview={textPreview}
                   checkpoints={checkpoints}
+                  currentPageIndex={currentPageIndex}
+                  lockedFromIndex={isStudent ? lockedFromIndex : null}
                   isCompleted={completedLocal}
-                  completing={completing}
+                  onChangePageIndex={setCurrentPageIndex}
                   onCheckpointPassed={handleCheckpointPassed}
-                  onCompleteMaterial={handleCompleteMaterial}
-                  onFocusSection={setCurrentPageIndex}
+                  onVideoReadyToComplete={() => setVideoReadyToComplete(true)}
+                  onDownload={triggerDownload}
                 />
-              )}
+              </div>
 
-              {enableSocratic && visibleExercises.length > 0 && (
-                <div className="space-y-3">
-                  <h3 className="text-sm font-bold text-slate-800">
-                    Luyện tập đối thoại Socratic
-                  </h3>
-                  {examLocked ? (
-                    <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800">
-                      Trợ lý đối thoại Socratic đang tạm khóa trong thời gian bạn làm bài kiểm tra.
+              {hasSidePanel && (
+                <div className="min-w-0 space-y-4">
+                  {material.material_type !== "VIDEO" && checkpoints.length > 0 && (
+                    <DocumentCheckpointsPanel
+                      courseId={courseId}
+                      checkpoints={checkpoints}
+                      isCompleted={completedLocal}
+                      completing={completing}
+                      onCheckpointPassed={handleCheckpointPassed}
+                      onCompleteMaterial={handleCompleteMaterial}
+                      onFocusSection={setCurrentPageIndex}
+                    />
+                  )}
+
+                  {visibleExercises.length > 0 && (
+                    <div className="space-y-3 rounded-[18px] border border-[rgba(2,132,199,0.16)] bg-white/80 p-4">
+                      <div className="flex items-center justify-between gap-2">
+                        <h3 className="text-sm font-bold text-[#0F172A]">
+                          Luyện tập đối thoại Socratic AI
+                        </h3>
+                        {!enableSocratic && (
+                          <span className="rounded-full bg-[#E0F2FE] px-2.5 py-0.5 text-[11px] font-semibold text-[#0369A1]">
+                            Chế độ Giảng viên
+                          </span>
+                        )}
+                      </div>
+                      {examLocked ? (
+                        <div className="rounded-[12px] border border-[#FDE68A] bg-[#FFFBEB] px-4 py-3 text-xs text-[#92400E]">
+                          Trợ lý đối thoại Socratic đang tạm khóa trong thời gian bạn làm bài kiểm tra.
+                        </div>
+                      ) : !enableSocratic ? (
+                        <div className="space-y-2">
+                          {visibleExercises.map((exercise) => (
+                            <div
+                              key={exercise.id}
+                              className="rounded-[12px] border border-[rgba(15,23,42,0.08)] bg-white p-3 text-xs text-[#334155]"
+                            >
+                              <p className="font-semibold text-[#0F172A]">{exercise.question_text}</p>
+                              <p className="mt-1 text-[11px] text-[#64748B]">
+                                Sinh viên sẽ trả lời và đối thoại tối đa 3 lượt với Gia sư Socratic AI cho câu hỏi này.
+                              </p>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        visibleExercises.map((exercise) => (
+                          <SocraticExerciseCard
+                            key={exercise.id}
+                            courseId={courseId}
+                            materialId={material.id}
+                            exercise={exercise}
+                          />
+                        ))
+                      )}
                     </div>
-                  ) : (
-                    visibleExercises.map((exercise) => (
-                      <SocraticExerciseCard
-                        key={exercise.id}
-                        courseId={courseId}
-                        materialId={material.id}
-                        exercise={exercise}
-                      />
-                    ))
                   )}
                 </div>
               )}
-            </>
+            </div>
           )}
         </div>
 

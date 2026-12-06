@@ -1,4 +1,4 @@
-// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -11,6 +11,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { assessmentService } from "../../../../../services/assessmentService";
+import { useAuthStore } from "../../../../../stores/authStore";
 import type { VivaQuestion, VivaStartResponse, VivaViolationLog } from "../../../../../types/assessment";
 import { toast } from "../../../components/Toast";
 import { resolveErrorMessage } from "../../../constants/errorMessages";
@@ -135,9 +136,9 @@ export function useVivaSession(submissionId?: string) {
   }, [preparingSession, initSession, briefingAccepted]);
 
   useEffect(() => {
-    if (!submissionId || !briefingAccepted || isCompleted) return;
+    if (!submissionId || !briefingAccepted || isCompleted || !currentQuestion) return;
     const onPageHide = () => {
-      const token = localStorage.getItem("adlas_access_token") || localStorage.getItem("access_token");
+      const token = useAuthStore.getState().accessToken;
       if (token) {
         void fetch(`/api/v1/assessments/submissions/${submissionId}/viva/abandon`, {
           method: "POST",
@@ -149,11 +150,8 @@ export function useVivaSession(submissionId?: string) {
     window.addEventListener("pagehide", onPageHide);
     return () => {
       window.removeEventListener("pagehide", onPageHide);
-      if (!isCompleted) {
-        void assessmentService.abandonVivaSession(submissionId).catch(() => {});
-      }
     };
-  }, [submissionId, briefingAccepted, isCompleted]);
+  }, [submissionId, briefingAccepted, isCompleted, currentQuestion]);
 
   const handleTimeExpire = useCallback(async () => {
     if (!submissionId) return;

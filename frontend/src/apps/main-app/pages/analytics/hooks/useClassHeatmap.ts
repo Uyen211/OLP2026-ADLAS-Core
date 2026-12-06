@@ -1,4 +1,4 @@
-// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -10,6 +10,7 @@
 // This software is open-source under the MIT License for unrestricted educational reuse.
 
 import { useEffect, useMemo, useState } from "react";
+import { createSwrCache } from "../../../../../core/utils/swrCache";
 import {
   type AtRiskListResponse,
   type AtRiskStudent,
@@ -24,15 +25,23 @@ export function cellKey(cell: HeatmapCell) {
   return `${cell.week_number}:${cell.lo_id}`;
 }
 
+const heatmapCache = createSwrCache<HeatmapMatrixResponse>();
+const atRiskCache = createSwrCache<AtRiskListResponse>();
+
 export function useClassHeatmap(courseId: string) {
   const [activeTab, setActiveTab] = useState<"heatmap" | "at-risk">("heatmap");
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>("ALL");
-  const [matrix, setMatrix] = useState<HeatmapMatrixResponse | null>(null);
-  const [atRisk, setAtRisk] = useState<AtRiskListResponse | null>(null);
+  const heatmapCacheKey = `${courseId}:${sourceFilter}`;
+  const [matrix, setMatrix] = useState<HeatmapMatrixResponse | null>(() =>
+    courseId ? (heatmapCache.get(heatmapCacheKey) ?? null) : null
+  );
+  const [atRisk, setAtRisk] = useState<AtRiskListResponse | null>(() =>
+    courseId ? (atRiskCache.get(courseId) ?? null) : null
+  );
   const [preferredCellKey, setPreferredCellKey] = useState<string | null>(null);
   const [preferredWeek, setPreferredWeek] = useState<number | null>(null);
   const [cellResult, setCellResult] = useState<{ cell: HeatmapCell; detail: CellDetail | null } | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !heatmapCache.has(heatmapCacheKey));
   const [recomputing, setRecomputing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -44,13 +53,16 @@ export function useClassHeatmap(courseId: string) {
   useEffect(() => {
     if (!courseId) return;
     let current = true;
-    setLoading(true);
+    const cacheKey = `${courseId}:${sourceFilter}`;
+    if (!heatmapCache.has(cacheKey)) setLoading(true);
     setError(null);
     void Promise.all([
       heatmapService.getHeatmap(courseId, sourceFilter),
       heatmapService.getAtRiskStudents(courseId),
     ])
       .then(([heatmapRes, atRiskRes]) => {
+        heatmapCache.set(cacheKey, heatmapRes);
+        atRiskCache.set(courseId, atRiskRes);
         if (!current) return;
         setMatrix(heatmapRes);
         setAtRisk(atRiskRes);
@@ -77,10 +89,15 @@ export function useClassHeatmap(courseId: string) {
     setRecomputing(true);
     try {
       const refreshed = await heatmapService.recomputeHeatmap(courseId);
+      for (const key of heatmapCache.keys()) {
+        if (key.startsWith(`${courseId}:`)) heatmapCache.delete(key);
+      }
+      heatmapCache.set(`${courseId}:ALL`, refreshed);
       setMatrix(refreshed);
       setPreferredWeek(null);
       setSourceFilter("ALL");
       const atRiskRes = await heatmapService.getAtRiskStudents(courseId);
+      atRiskCache.set(courseId, atRiskRes);
       setAtRisk(atRiskRes);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Làm mới chẩn đoán thất bại.");

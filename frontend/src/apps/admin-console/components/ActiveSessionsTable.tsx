@@ -1,4 +1,4 @@
-// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -29,7 +29,7 @@ export const ActiveSessionsTable: React.FC<ActiveSessionsTableProps> = ({
     <div className="bg-white rounded-2xl border border-slate-200 shadow-card overflow-hidden">
       <div className="p-4 border-b border-slate-100 bg-slate-50/50">
         <p className="text-xs text-slate-500">
-          Các phiên đăng nhập đang hoạt động. Thu hồi phiên sẽ vô hiệu hóa token ngay lập tức trên toàn hệ thống (BR-SYS-02).
+          Các phiên đăng nhập đang hoạt động. Thu hồi phiên sẽ vô hiệu hóa token ngay lập tức trên toàn hệ thống.
         </p>
       </div>
 

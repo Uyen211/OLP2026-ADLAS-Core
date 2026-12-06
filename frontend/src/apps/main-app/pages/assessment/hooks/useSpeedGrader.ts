@@ -1,4 +1,4 @@
-// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -124,7 +124,7 @@ export function useSpeedGrader(
       const file = await assessmentService.getSubmissionArtifactFile(submissionId, artifact.id, path);
       if (file.previewable === false) {
         setPreview(null);
-        toast.info(file.message || "File vượt giới hạn preview 512 KB; hãy tải artifact gốc.");
+        toast.info(file.message || "Tệp vượt giới hạn xem trước 512 KB; hãy tải tệp gốc.");
       } else {
         setPreview(file);
       }
@@ -303,7 +303,7 @@ export function useSpeedGrader(
         artifact.original_name || "submission",
       );
     } catch (error: any) {
-      toast.error(resolveErrorMessage(error?.code, error?.message || "Không thể tải artifact bài nộp."));
+      toast.error(resolveErrorMessage(error?.code, error?.message || "Không thể tải tệp bài nộp."));
     }
   };
 

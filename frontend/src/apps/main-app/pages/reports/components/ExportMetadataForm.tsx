@@ -1,4 +1,4 @@
-// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -133,7 +133,7 @@ export const ExportMetadataForm: React.FC<ExportMetadataFormProps> = ({
             type="text"
             value={schoolName}
             onChange={(e) => onSchoolNameChange(e.target.value)}
-            placeholder="TRƯỜNG ĐẠI HỌC ADLAS"
+            placeholder="TRƯỜNG ĐẠI HỌC A!HOC"
             className={mmInputClass(false)}
           />
         </FormField>

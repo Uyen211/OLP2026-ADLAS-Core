@@ -1,4 +1,4 @@
-﻿// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -36,7 +36,7 @@ export const QuestionBankTab: React.FC<{ courseId: string; em: ExamManagementSta
                           Chương / Danh mục ngân hàng câu hỏi
                         </h2>
                         <p className="font-mm-ui text-xs text-mm-text-secondary">
-                          Tổ chức câu hỏi theo chương để bốc đề ngẫu nhiên theo ma trận Snapshot
+                          Tổ chức câu hỏi theo chương để bốc đề ngẫu nhiên và cố định bộ đề cho từng kỳ thi
                         </p>
                       </div>
                       <div className="flex flex-wrap items-center gap-2">
@@ -144,7 +144,7 @@ export const QuestionBankTab: React.FC<{ courseId: string; em: ExamManagementSta
                           onChange={(e) => setFilterLoId(e.target.value)}
                           className="hidden"
                         >
-                          <option value="">Tất cả Chuẩn đầu ra (LO)</option>
+                          <option value="">Tất cả chuẩn đầu ra</option>
                           {(course?.learning_objectives || []).map((lo) => (
                             <option key={lo.id} value={lo.id}>
                               {lo.code} - {lo.description}

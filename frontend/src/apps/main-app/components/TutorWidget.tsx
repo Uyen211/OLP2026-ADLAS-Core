@@ -1,4 +1,4 @@
-// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -17,6 +17,7 @@ import { useAuthStore } from "../../../stores/authStore";
 import { latestExamCourse, useExamGuard, useSyncExamGuard } from "../../../stores/examGuard";
 
 import { showToast } from "./Toast";
+import { ConfirmDialog } from "../../../components/ui/ConfirmDialog";
 
 const drafts = new Map<string, string>();
 
@@ -176,8 +177,10 @@ function Chat({ course, title, actor }: { course: string; title: string; actor: 
     }
   }
 
+  const [confirmClearOpen, setConfirmClearOpen] = useState(false);
+
   async function clear() {
-    if (!window.confirm("Xóa hội thoại tự học của môn này?")) return;
+    setConfirmClearOpen(false);
     try {
       await httpRequest(`${path}/conversation`, { method: "DELETE" });
       setDraft("");
@@ -204,19 +207,20 @@ function Chat({ course, title, actor }: { course: string; title: string; actor: 
   if (!open) return (
     <button ref={launcher} type="button" onClick={() => void launch()}
       aria-label="Gia sư Socratic 24/7"
-      className="fixed bottom-5 right-5 z-[80] flex h-14 w-14 items-center justify-center rounded-full bg-slate-900 text-white shadow-xl">
+      title="Mở Gia sư Socratic 24/7"
+      className="fixed bottom-5 right-5 z-[80] flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-[#0284C7] to-[#0369A1] text-white shadow-[0_10px_28px_-6px_rgba(2,132,199,0.55)] transition-transform hover:scale-105">
       <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M4 4l4 2h8l4-2v9a8 8 0 0 1-16 0z"/><circle cx="8.5" cy="11" r="2"/><circle cx="15.5" cy="11" r="2"/><path d="m10.5 15 1.5 2 1.5-2"/></svg>
     </button>
   );
 
   return (
     <section aria-label={`Gia sư Tự học Môn ${title}`} onKeyDown={(event) => { if (event.key === "Escape") close(); }}
-      className="fixed bottom-3 right-3 z-[80] flex max-h-[min(38rem,90dvh)] w-[min(25rem,calc(100vw-1.5rem))] flex-col rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-2xl">
+      className="fixed bottom-3 right-3 z-[80] flex max-h-[min(38rem,90dvh)] w-[min(25rem,calc(100vw-1.5rem))] flex-col rounded-[22px] glass-surface-3 text-[#0F172A]">
       <header className="flex items-start justify-between gap-2 border-b p-4">
         <div><h2 className="font-semibold">Gia sư Tự học Môn {title}</h2>
           <p className="mt-1 text-xs text-slate-600">Kiến thức bám sát Giáo trình & Bài giảng của môn</p></div>
-        <button type="button" aria-label="Xóa hội thoại" title="Xóa hội thoại" disabled={busy} onClick={() => void clear()}><Trash2 size={18} /></button>
-        <button type="button" aria-label="Thu nhỏ" onClick={close}><Minus size={18} /></button>
+        <button type="button" aria-label="Xóa hội thoại" title="Xóa hội thoại" disabled={busy} onClick={() => setConfirmClearOpen(true)}><Trash2 size={18} /></button>
+        <button type="button" aria-label="Thu nhỏ" title="Thu nhỏ cửa sổ gia sư" onClick={close}><Minus size={18} /></button>
       </header>
       <div ref={messages} role="log" aria-live="polite" className="min-h-20 flex-1 space-y-3 overflow-y-auto p-4 text-sm">
         {!snapshot?.turns.length && <p>Bạn đang vướng ở phần nào của bài học?</p>}
@@ -250,6 +254,15 @@ function Chat({ course, title, actor }: { course: string; title: string; actor: 
         <button type="submit" title="Gửi câu hỏi" aria-label="Gửi câu hỏi"
           disabled={busy || !draft.trim() || !snapshot?.conversation_id} className="rounded-lg bg-slate-900 p-2 text-white disabled:opacity-40"><Send size={18} /></button>
       </form>
+      <ConfirmDialog
+        isOpen={confirmClearOpen}
+        onClose={() => setConfirmClearOpen(false)}
+        onConfirm={() => void clear()}
+        title="Xóa hội thoại tự học"
+        description="Xóa toàn bộ lịch sử hội thoại tự học với Gia sư Socratic của môn này?"
+        confirmLabel="Xóa hội thoại"
+        variant="danger"
+      />
     </section>
   );
 }

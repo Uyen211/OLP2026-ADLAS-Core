@@ -1,4 +1,4 @@
-// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -17,17 +17,8 @@ import { useAuthStore } from "../../stores/authStore";
 import { ToastContainer } from "./components/Toast";
 import { TutorWidget } from "./components/TutorWidget";
 
-const ForgotPasswordPage = React.lazy(() =>
-  import("./pages/auth/ForgotPasswordPage").then((m) => ({ default: m.ForgotPasswordPage }))
-);
-const LoginPage = React.lazy(() =>
-  import("./pages/auth/LoginPage").then((m) => ({ default: m.LoginPage }))
-);
-const RegisterPage = React.lazy(() =>
-  import("./pages/auth/RegisterPage").then((m) => ({ default: m.RegisterPage }))
-);
-const ResetPasswordPage = React.lazy(() =>
-  import("./pages/auth/ResetPasswordPage").then((m) => ({ default: m.ResetPasswordPage }))
+const LandingPage = React.lazy(() =>
+  import("./pages/landing/LandingPage").then((m) => ({ default: m.LandingPage }))
 );
 const ProfileSettingsPage = React.lazy(() =>
   import("./pages/auth/ProfileSettingsPage").then((m) => ({ default: m.ProfileSettingsPage }))
@@ -128,21 +119,24 @@ export const MainApp: React.FC = () => {
   }, [accessToken, me, setMe, clearSession]);
 
   return (
-    <div className="min-h-screen bg-[#F5FBFD] text-[#0F2236]">
+    <div className="min-h-screen adlas-canvas-bg text-[#0F172A]">
       <ToastContainer />
       <TutorWidget />
       <React.Suspense
         fallback={
-          <div role="status" className="min-h-screen grid place-items-center text-sm text-[#4A5F75]">
-            Đang tải trang…
-          </div>
+          <div
+            role="status"
+            aria-label="Đang tải trang"
+            className="fixed top-0 left-0 right-0 z-[80] h-[3px] bg-gradient-to-r from-[#0284C7] via-[#38BDF8] to-[#0284C7] animate-pulse"
+          />
         }
       >
         <Routes>
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/register" element={<RegisterPage />} />
-          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-          <Route path="/reset-password" element={<ResetPasswordPage />} />
+          <Route path="/" element={<LandingPage />} />
+          <Route path="/login" element={<LandingPage />} />
+          <Route path="/register" element={<LandingPage />} />
+          <Route path="/forgot-password" element={<LandingPage />} />
+          <Route path="/reset-password" element={<LandingPage />} />
 
           <Route path="/profile" element={<ProtectedRoute><ProfileSettingsPage /></ProtectedRoute>} />
           <Route path="/courses" element={<ProtectedRoute><CourseListPage /></ProtectedRoute>} />
@@ -179,7 +173,7 @@ export const MainApp: React.FC = () => {
 
           <Route
             path="*"
-            element={accessToken ? <Navigate to="/courses" replace /> : <Navigate to="/login" replace />}
+            element={accessToken ? <Navigate to="/courses" replace /> : <Navigate to="/" replace />}
           />
         </Routes>
       </React.Suspense>

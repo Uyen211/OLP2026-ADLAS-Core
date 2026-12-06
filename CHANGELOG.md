@@ -1,16 +1,12 @@
 # Changelog
 
-All notable changes to the ADLAS project will be documented in this file.
+All notable changes to the A!HOC project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
-
-- Ongoing post-release improvements and community contributions.
-
 ## [v1.0.0] - 2026-12-02
 
-First official OLP 2026 open-source release of **ADLAS** (`DX-OS Open-Core` 2-tier architecture + `EBAF` framework).
+First official OLP 2026 open-source release of **A!HOC** (`DX-OS Open-Core` 2-tier architecture + `EBAF` framework).
 
 ### Added
 - Full **MIT License** (`LICENSE`), `.mailmap` contributor attribution, and standardized 10-line `SPDX-License-Identifier: MIT` headers across all source, SQL, and infrastructure files.
@@ -47,7 +43,7 @@ First official OLP 2026 open-source release of **ADLAS** (`DX-OS Open-Core` 2-ti
 
 ## [0.1.0-alpha] - 2026-11-21
 
-Initial alpha release of ADLAS (`DX-OS Open-Core` 2-tier architecture + `EBAF` framework).
+Initial alpha release of A!HOC (`DX-OS Open-Core` 2-tier architecture + `EBAF` framework).
 
 ### Added
 - Initial project structure aligned with DX-OS Open-Core architecture.
@@ -64,6 +60,5 @@ Initial alpha release of ADLAS (`DX-OS Open-Core` 2-tier architecture + `EBAF` f
 - PostgreSQL 16 with `pgvector` extension must be running and initialized before starting the FastAPI backend.
 - Viva oral defense sandbox enforces server-side timers and requires synchronized system clocks in distributed deployments.
 
-[Unreleased]: https://github.com/Uyen211/OLP2026-ADLAS-Core/compare/v1.0.0...HEAD
 [v1.0.0]: https://github.com/Uyen211/OLP2026-ADLAS-Core/releases/tag/v1.0.0
 [0.1.0-alpha]: https://github.com/Uyen211/OLP2026-ADLAS-Core/releases/tag/v0.1.0-alpha

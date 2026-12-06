@@ -1,14 +1,14 @@
 <!--
-ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 SPDX-License-Identifier: MIT
 @copyright (c) 2026 TLU-TNU - OLP 2026 Open Source Software Track
 -->
 
 # Third-Party Open-Source Software, Data & Font Notices
 
-All ADLAS source code is copyright by the original authors and released under the **MIT License** (see [LICENSE](../LICENSE)).
+All A!HOC source code is copyright by the original authors and released under the **MIT License** (see [LICENSE](../LICENSE)).
 
-This project strictly adheres to **OSI-approved open-source licensing** (zero proprietary, zero ethical-source, and zero AGPL/GPL copyleft conflicts). Below is the complete inventory of third-party software libraries, infrastructure Docker images, and open data/font assets used across ADLAS.
+This project strictly adheres to **OSI-approved open-source licensing** (zero proprietary, zero ethical-source, and zero AGPL/GPL copyleft conflicts). Below is the complete inventory of third-party software libraries, infrastructure Docker images, and open data/font assets used across A!HOC.
 
 ---
 
@@ -65,7 +65,8 @@ This project strictly adheres to **OSI-approved open-source licensing** (zero pr
 | 17 | `react` | `18.3.1` | `MIT` | JavaScript library for building user interfaces — [Homepage](https://react.dev/) |
 | 18 | `react-dom` | `18.3.1` | `MIT` | React package for working with the DOM — [Homepage](https://react.dev/) |
 | 19 | `react-router-dom` | `6.30.6` | `MIT` | Declarative routing for React web applications — [GitHub](https://github.com/remix-run/react-router) |
-| 20 | `zustand` | `5.1.0` | `MIT` | State management in React — [GitHub](https://github.com/pmndrs/zustand) |
+| 20 | `three` | `0.154.0` | `MIT` | JavaScript 3D library for WebGL rendering — [Homepage](https://threejs.org) |
+| 21 | `zustand` | `5.1.0` | `MIT` | State management in React — [GitHub](https://github.com/pmndrs/zustand) |
 
 ### 2.2. DevDependencies (Build, Typecheck, Test)
 
@@ -79,14 +80,15 @@ This project strictly adheres to **OSI-approved open-source licensing** (zero pr
 | 6 | `@types/node` | `20.19.43` | `MIT` | TypeScript definitions for Node.js — [GitHub](https://github.com/DefinitelyTyped/DefinitelyTyped) |
 | 7 | `@types/react` | `18.3.31` | `MIT` | TypeScript definitions for React — [GitHub](https://github.com/DefinitelyTyped/DefinitelyTyped) |
 | 8 | `@types/react-dom` | `18.3.7` | `MIT` | TypeScript definitions for ReactDOM — [GitHub](https://github.com/DefinitelyTyped/DefinitelyTyped) |
-| 9 | `@vitejs/plugin-react` | `4.7.0` | `MIT` | Official Vite plugin for React — [GitHub](https://github.com/vitejs/vite-plugin-react) |
-| 10 | `autoprefixer` | `10.7.0` | `MIT` | PostCSS plugin to parse CSS and add vendor prefixes — [GitHub](https://github.com/postcss/autoprefixer) |
-| 11 | `jsdom` | `24.1.3` | `MIT` | JavaScript implementation of web standards for testing — [GitHub](https://github.com/jsdom/jsdom) |
-| 12 | `postcss` | `8.5.33` | `MIT` | Tool for transforming styles with JS plugins — [Homepage](https://postcss.org/) |
-| 13 | `tailwindcss` | `3.4.19` | `MIT` | Utility-first CSS framework — [Homepage](https://tailwindcss.com) |
-| 14 | `typescript` | `5.9.3` | `Apache-2.0` | Typed superset of JavaScript — [Homepage](https://www.typescriptlang.org/) |
-| 15 | `vite` | `5.4.21` | `MIT` | Native-ESM powered web dev build tool — [Homepage](https://vite.dev) |
-| 16 | `vitest` | `1.6.1` | `MIT` | Unit testing framework powered by Vite — [GitHub](https://github.com/vitest-dev/vitest) |
+| 9 | `@types/three` | `0.154.0` | `MIT` | TypeScript definitions for Three.js — [GitHub](https://github.com/DefinitelyTyped/DefinitelyTyped) |
+| 10 | `@vitejs/plugin-react` | `4.7.0` | `MIT` | Official Vite plugin for React — [GitHub](https://github.com/vitejs/vite-plugin-react) |
+| 11 | `autoprefixer` | `10.7.0` | `MIT` | PostCSS plugin to parse CSS and add vendor prefixes — [GitHub](https://github.com/postcss/autoprefixer) |
+| 12 | `jsdom` | `24.1.3` | `MIT` | JavaScript implementation of web standards for testing — [GitHub](https://github.com/jsdom/jsdom) |
+| 13 | `postcss` | `8.5.33` | `MIT` | Tool for transforming styles with JS plugins — [Homepage](https://postcss.org/) |
+| 14 | `tailwindcss` | `3.4.19` | `MIT` | Utility-first CSS framework — [Homepage](https://tailwindcss.com) |
+| 15 | `typescript` | `5.9.3` | `Apache-2.0` | Typed superset of JavaScript — [Homepage](https://www.typescriptlang.org/) |
+| 16 | `vite` | `5.4.21` | `MIT` | Native-ESM powered web dev build tool — [Homepage](https://vite.dev) |
+| 17 | `vitest` | `1.6.1` | `MIT` | Unit testing framework powered by Vite — [GitHub](https://github.com/vitest-dev/vitest) |
 
 ---
 
@@ -120,7 +122,7 @@ This project strictly adheres to **OSI-approved open-source licensing** (zero pr
 - **`DejaVuSans.ttf` (`backend/app/assets/fonts/DejaVuSans.ttf`):** Licensed under the **DejaVu Fonts License / Bitstream Vera Fonts License** (permissive open font license — permitted for embedding in PDF grade reports and redistribution with copyright notice intact). Source: [DejaVu Fonts](https://dejavu-fonts.github.io/).
 - **`@fontsource/*` (`be-vietnam-pro`, `dm-sans`, `jetbrains-mono`, `outfit`, `patrick-hand`, `space-grotesk`) & `katex` fonts:** Licensed under the **SIL Open Font License 1.1 (`OFL-1.1`)**, separate from the `MIT`-licensed source code.
 - **`caniuse-lite` (`1.0.30001826`):** Browser compatibility data licensed under **`CC-BY-4.0`** (used at build time only by `autoprefixer`, not bundled at runtime).
-- **Database Init & Seed Data (`infra/database/init-scripts/*.sql`, `migrations/*.sql`):** DDL schema code is licensed under **`MIT`**; sample/demo dataset fixtures are licensed under **`CC-BY-4.0`**.
+- **Database schema and P0/P1 seed:** ADLAS schema and seed code are licensed under **MIT**. The P0/P1 assets follow the per-file licenses and credits in `docx/2-de-tai/6-data-demo/07-manifest/` in the companion Docs repository. The package includes **CC BY 2.5 Canada** Open Data Structures material, **CC BY 4.0** Carpentries lesson material, a **CC BY 3.0** video, and **MIT** sample code.
 
 ### 5.2. Unmodified Weak-Copyleft Dependencies (MIT-Compatible)
 - **`certifi` (`MPL-2.0`)** & **`orjson` (`MPL-2.0 AND (Apache-2.0 OR MIT)`):** Unmodified Python transitive dependencies; file-level weak copyleft compatible with `MIT` under `MPL-2.0` Section 3.3.

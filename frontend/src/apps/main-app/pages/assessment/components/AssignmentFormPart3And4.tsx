@@ -1,4 +1,4 @@
-﻿// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -108,7 +108,7 @@ export const AssignmentFormPart3And4: React.FC<{ form: AssignmentFormState }> = 
             </FormField>
           </div>
           <p className="text-xs text-mm-text-secondary">
-            Hệ thống không trừ điểm tự động khi nộp trễ; nếu nộp sau Due Date, giảng viên sẽ thấy thông tin thời gian nộp trễ ở trang thống kê và SpeedGrader.
+            Hệ thống không trừ điểm tự động khi nộp trễ; nếu nộp sau hạn chính thức, giảng viên sẽ thấy thời gian nộp trễ ở trang thống kê và buồng chấm bài.
           </p>
         </section>
 
@@ -122,12 +122,12 @@ export const AssignmentFormPart3And4: React.FC<{ form: AssignmentFormState }> = 
                 onChange={(e) => setIsVivaRequired(e.target.checked)}
                 className="h-4 w-4 rounded border-slate-300 text-mm-blue-hover"
               />
-              <span>Kích hoạt phỏng vấn vấn đáp Viva Sandbox sau khi nộp bài</span>
+              <span>Bật phỏng vấn vấn đáp trực tuyến sau khi nộp bài</span>
             </label>
 
             {isVivaRequired && (
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <FormField label="Số câu hỏi Viva" htmlFor="assignment-viva-count">
+                <FormField label="Số câu hỏi vấn đáp" htmlFor="assignment-viva-count">
                   <input
                     id="assignment-viva-count"
                     type="number"
@@ -138,7 +138,7 @@ export const AssignmentFormPart3And4: React.FC<{ form: AssignmentFormState }> = 
                     className={mmInputClass(false)}
                   />
                 </FormField>
-                <FormField label="Độ khó câu hỏi Viva" htmlFor="assignment-viva-difficulty">
+                <FormField label="Độ khó câu hỏi vấn đáp" htmlFor="assignment-viva-difficulty">
                   <select
                     id="assignment-viva-difficulty"
                     value={vivaDifficulty}

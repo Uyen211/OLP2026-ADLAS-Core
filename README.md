@@ -1,4 +1,4 @@
-# ADLAS
+# A!HOC
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB.svg)](https://www.python.org/)
@@ -7,7 +7,7 @@
 
 An interactive learning and multi-dimensional competency assessment platform that collects, processes, and evaluates continuous learning evidence across higher-education courses.
 
-ADLAS is an open-source educational platform designed to address academic integrity and authentic competency evaluation in higher education. Built on a decoupled two-tier modular architecture (`DX-OS Open-Core`) and the Evidence-Based Adaptive Assessment Framework (`EBAF`), the system combines structured course delivery, Socratic tutoring, code and document ingestion, adaptive Viva oral defense, online examinations, and a human-in-the-loop SpeedGrader with Bayesian competency analytics.
+A!HOC is an open-source educational platform designed to address academic integrity and authentic competency evaluation in higher education. Built on a decoupled two-tier modular architecture (`DX-OS Open-Core`) and the Evidence-Based Adaptive Assessment Framework (`EBAF`), the system combines structured course delivery, Socratic tutoring, code and document ingestion, adaptive Viva oral defense, online examinations, and a human-in-the-loop SpeedGrader with Bayesian competency analytics.
 
 ---
 
@@ -39,7 +39,7 @@ ADLAS is an open-source educational platform designed to address academic integr
 
 - React 18.3.1 & TypeScript 5.9
 - Vite 5.4, Tailwind CSS 3.4, Zustand 5.1, React Router 6
-- Tiptap 2.27 (rich text), KaTeX 0.19 (math typesetting), Lucide React, `qrcode.react`
+- Tiptap 2.27 (rich text), KaTeX 0.19 (math typesetting), Three.js 0.154 (3D WebGL), Lucide React, `qrcode.react`
 
 ### Infrastructure & Services
 
@@ -54,11 +54,11 @@ ADLAS is an open-source educational platform designed to address academic integr
 
 ### Module Architecture & Interactions
 
-![ADLAS 2-Tier Module Architecture](./docs/architecture/system-architecture.png)
+![A!HOC 2-Tier Module Architecture](./docs/architecture/system-architecture.png)
 
 ### Layered Data Processing Flow
 
-![ADLAS 5-Layer Data Processing Flow](./docs/architecture/layered-data-flow.png)
+![A!HOC 5-Layer Data Processing Flow](./docs/architecture/layered-data-flow.png)
 
 ---
 
@@ -231,7 +231,7 @@ pnpm run lint
 pnpm run dev
 ```
 
-Application available at: **http://localhost:5173** (or **http://localhost:5174** in Docker)
+Application available at: **http://localhost:3000** (or **http://localhost:5174** in Docker)
 
 ---
 
@@ -283,31 +283,41 @@ You should see:
 
 ### 4. Database Migrations, Seed Data & Testing
 
-Apply database migrations and load demo data (for Docker deployment, run inside the `backend` container):
+Run the commands below from the Core repository root. Demo assets are included in this checkout.
+
+#### Database migrations
+
+After starting the stack as described in section 3.2, wait for the backend to finish starting. The backend entrypoint applies pending migrations on startup. To run the migration runner explicitly:
 
 ```bash
-# Using Docker (recommended):
-# 1. Run database migrations using the container's DATABASE_URL
 docker compose exec backend sh -c 'python infra/database/migrations/runner.py --database-url "$DATABASE_URL" auto-upgrade'
-# 2. Copy the seeder script and OER demo assets into the backend container
-docker compose exec backend mkdir -p /app/scripts
-docker cp scripts/seed_demo.py adlas-backend:/app/scripts/seed_demo.py
-docker cp ../OLP2026-ADLAS-Docs/docx/2-de-tai/6-data-demo/06-resources adlas-backend:/tmp/olp_assets
-# 3. Seed the full P0+P1 demo dataset (courses, users, materials, grades)
-docker compose exec backend python scripts/seed_demo.py
-
-# Or using local Python environment:
-python infra/database/migrations/runner.py --database-url "$DATABASE_URL" auto-upgrade
-python scripts/seed_demo.py
 ```
 
-> Append `--profile p0` to seed only the lightweight `IT301` vertical slice.
+#### Seed the demo database
 
-Run automated verification suites:
+Use a development or demo database. Copy the seeder and its assets into the running backend, then check the assets before writing demo data:
+
+```bash
+docker compose exec backend mkdir -p /app/scripts /tmp/olp_assets
+docker compose cp scripts/seed_demo.py backend:/app/scripts/seed_demo.py
+docker compose cp demo-assets/. backend:/tmp/olp_assets/
+docker compose exec backend python scripts/seed_demo.py --assets-dir /tmp/olp_assets --profile p1 --dry-run
+docker compose exec backend python scripts/seed_demo.py --assets-dir /tmp/olp_assets --profile p1
+```
+
+The dry run reports `dry_run_ok`. A successful full seed reports `SEEDED_P0_OK` and `SEEDED_P1_OK`. Open the application at [http://localhost:5174](http://localhost:5174), sign in as the lecturer listed below, and look for IT201, IT301, and IT401. Use `--profile p0` in both commands for the lightweight IT301 demo.
+
+For a manual setup, activate the backend virtual environment and configure `DATABASE_URL` and `UPLOAD_DIR` as in section 3.1. From the Core root, run the migration runner with your configured database URL, then run `python scripts/seed_demo.py --assets-dir demo-assets --profile p1`.
+
+The [asset credits and license notices](demo-assets/07-manifest/ATTRIBUTIONS.md) apply to redistributed demo assets.
+
+#### Run tests
+
+From the Core root, with the backend virtual environment active and frontend dependencies installed as in section 3.1:
 
 ```bash
 python scripts/verify_copyright_headers.py
-pytest tests/unit/
+python -m pytest tests/unit/
 pnpm --dir frontend test
 ```
 
@@ -389,5 +399,5 @@ This project is licensed under the **MIT License** — see the [LICENSE](./LICEN
 
 ## Authors
 
-- **TLU-TNU** (Thuy Loi University) –  `Nguyễn Hà Phương Uyên`, `Lê Đức Nguyên`,`Nguyễn Thị Phương Thảo`
-  Repository: [https://github.com/Uyen211/OLP2026-ADLAS-Core](https://github.com/Uyen211/OLP2026-ADLAS-Core)
+- **TLU-TNU** (Thuy Loi University) – `Nguyễn Hà Phương Uyên`, `Lê Đức Nguyên`, `Nguyễn Thị Phương Thảo`
+- **Repository:** [https://github.com/Uyen211/OLP2026-ADLAS-Core](https://github.com/Uyen211/OLP2026-ADLAS-Core)

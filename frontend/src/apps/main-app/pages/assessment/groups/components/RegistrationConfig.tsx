@@ -1,4 +1,4 @@
-// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -11,6 +11,7 @@
 
 import React, { useEffect, useState } from "react";
 import { Settings, Save, CheckCircle2 } from "lucide-react";
+import { showToast } from "../../../../components/Toast";
 
 interface RegistrationConfigProps {
   canEdit: boolean;
@@ -69,7 +70,7 @@ export const RegistrationConfig: React.FC<RegistrationConfigProps> = ({
       setIsEditing(false);
       setTimeout(() => setSavedSuccess(false), 3000);
     } catch (err: any) {
-      alert("Lỗi lưu cấu hình: " + (err?.message || "Lỗi server"));
+      showToast("error", "Không thể lưu cấu hình: " + (err?.message || "vui lòng thử lại sau."));
     } finally {
       setSaving(false);
     }

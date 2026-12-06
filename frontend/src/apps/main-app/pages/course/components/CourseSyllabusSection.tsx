@@ -1,4 +1,4 @@
-﻿// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+﻿// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -107,7 +107,12 @@ export const CourseSyllabusSection: React.FC<CourseSyllabusSectionProps> = ({
         </div>
 
         <FormField label="Nội dung đề cương và mục tiêu môn học">
-          <RichTextEditor value={syllabusHtml} onChange={onSyllabusChange} readOnly={!canEdit} />
+          <RichTextEditor
+            value={syllabusHtml}
+            onChange={onSyllabusChange}
+            readOnly={!canEdit}
+            editorClassName="min-h-[320px] max-h-[420px] overflow-y-auto scroll-contain"
+          />
         </FormField>
 
         {canEdit && (

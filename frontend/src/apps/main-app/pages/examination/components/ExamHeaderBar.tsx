@@ -1,4 +1,4 @@
-﻿// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -109,7 +109,7 @@ export const ExamHeaderBar: React.FC<{ session: ExamSessionState }> = ({ session
           >
             <WifiOff className="h-4 w-4 shrink-0" />
             <span className="font-mm-ui text-sm font-medium">
-              [E-10] Mất kết nối mạng! Đáp án của bạn vẫn đang được lưu an toàn trên thiết bị và sẽ tự động đồng bộ ngay khi có mạng trở lại.
+              Mất kết nối mạng! Đáp án của bạn vẫn đang được lưu an toàn trên thiết bị và sẽ tự động đồng bộ ngay khi có mạng trở lại.
             </span>
           </div>
         )}

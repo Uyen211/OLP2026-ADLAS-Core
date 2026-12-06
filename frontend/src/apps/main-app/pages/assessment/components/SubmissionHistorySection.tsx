@@ -1,4 +1,4 @@
-// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -16,7 +16,7 @@ import { assessmentService } from "../../../../../services/assessmentService";
 import { httpDownloadBlob } from "../../../../../services/httpClient";
 import type { MilestoneResponse, Submission } from "../../../../../types/assessment";
 import { MarkdownRenderer } from "../../../components/MarkdownRenderer";
-import { MmModal } from "../../../components/MmModal";
+import { SlideOverDrawer } from "../../../../../components/ui/Drawer";
 
 export const SubmissionHistorySection: React.FC<{
   submissions: Submission[];
@@ -151,14 +151,14 @@ export const SubmissionHistorySection: React.FC<{
         )}
       </div>
 
-      <MmModal
-        open={Boolean(selected)}
+      <SlideOverDrawer
+        isOpen={Boolean(selected)}
         onClose={() => setSelected(null)}
         title={selected ? `Hồ sơ bài nộp phiên bản v${selected.version}` : "Hồ sơ bài nộp"}
-        maxWidthClass="max-w-3xl"
+        width="lg"
       >
         {selected && (
-          <div className="max-h-[70vh] space-y-5 overflow-y-auto pr-1 text-sm">
+          <div className="space-y-5 text-sm">
             <section className="rounded-xl border border-slate-200 bg-slate-50 p-4">
               <h3 className="font-semibold text-mm-dark">Thông tin phiên bản</h3>
               <dl className="mt-2 grid gap-2 text-xs sm:grid-cols-2">
@@ -257,7 +257,7 @@ export const SubmissionHistorySection: React.FC<{
             </section>
           </div>
         )}
-      </MmModal>
+      </SlideOverDrawer>
     </>
   );
 };

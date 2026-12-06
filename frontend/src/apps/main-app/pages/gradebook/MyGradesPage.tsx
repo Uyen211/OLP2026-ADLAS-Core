@@ -1,4 +1,4 @@
-// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -92,22 +92,22 @@ export const MyGradesPage: React.FC = () => {
                 </div>
               )}
 
-              <Card variant="tint" className="flex flex-wrap items-center justify-between gap-4">
+              <Card variant="elevated" className="flex flex-wrap items-center justify-between gap-4 border-[#BAE6FD]">
                 <div>
-                  <h2 className="font-display text-lg font-bold text-[#0F2236]">
+                  <h2 className="font-display text-lg font-bold text-[#0F172A]">
                     Điểm tổng kết học phần
                   </h2>
-                  <p className="text-xs text-[#4A5F75] mt-1">
+                  <p className="text-xs text-[#475569] mt-1">
                     Chỉ hiển thị khi tất cả cột điểm thành phần đã có điểm và hoàn tất.
                   </p>
                 </div>
                 <div className="text-right">
-                  <strong className="block font-display text-3xl font-bold tabular-nums text-[#0F2236]">
+                  <strong className="block font-numeric text-3xl font-bold tabular-nums text-[#0284C7]">
                     {data.final_grade_visible && data.total_score_10 !== null
                       ? formatFixedScore(data.total_score_10, 1)
                       : "—"}
                   </strong>
-                  <span className="text-xs font-semibold text-[#4A5F75]">
+                  <span className="text-xs font-semibold text-[#475569]">
                     {data.final_grade_visible
                       ? data.is_provisional
                         ? "Tạm tính"

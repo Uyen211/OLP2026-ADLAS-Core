@@ -1,4 +1,4 @@
-// ADLAS – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core | Framework: EBAF
 //
 // SPDX-License-Identifier: MIT
@@ -21,19 +21,23 @@ import type {
   StudentGrade,
 } from "../../../../../types/gradebook";
 
-export const CATEGORY_LABELS: Record<GradeCategoryKey, string> = {
-  attendance: "Chuyên cần",
-  assignments: "Bài tập",
-  midterm: "Giữa kỳ",
-  final: "Cuối kỳ",
-};
+import {
+  CATEGORY_LABELS,
+  CATEGORY_ORDER,
+  CATEGORY_ORDER_INDEX,
+  type PublicationStatus,
+  applyScoreUpdateToStudent,
+  gradebookCache,
+  publicationCache,
+  scoreText,
+} from "./gradebookHelpers";
 
-export const CATEGORY_ORDER: GradeCategoryKey[] = ["attendance", "assignments", "midterm", "final"];
-
-export const scoreText = (value: number | string | null | undefined) => formatFixedScore(value, 1);
+export { CATEGORY_LABELS, CATEGORY_ORDER, scoreText };
 
 export function useGradebook(courseId: string) {
-  const [data, setData] = useState<GradebookPageData | null>(null);
+  const cachedData = courseId ? (gradebookCache.get(courseId) ?? null) : null;
+  const cachedPub = courseId ? (publicationCache.get(courseId) ?? null) : null;
+  const [data, setData] = useState<GradebookPageData | null>(cachedData);
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -63,28 +67,35 @@ export function useGradebook(courseId: string) {
     final: "0",
     midterm: "0",
   });
-  const [publication, setPublication] = useState<Awaited<ReturnType<typeof gradebookService.getPublicationStatus>> | null>(null);
+  const [publication, setPublication] = useState<PublicationStatus | null>(cachedPub);
   const [lockDialog, setLockDialog] = useState(false);
   const [lockPhrase, setLockPhrase] = useState("");
   const [unlockDialog, setUnlockDialog] = useState(false);
   const [unlockReference, setUnlockReference] = useState("");
   const [unlockReason, setUnlockReason] = useState("");
+  const [hurdleMinScore, setHurdleMinScore] = useState("4.0");
 
   const load = useCallback(async () => {
     if (!courseId) return;
-    setBusy(true);
+    if (!gradebookCache.has(courseId)) setBusy(true);
     setError("");
     try {
       const [next, pub] = await Promise.all([
         gradebookService.get(courseId),
         gradebookService.getPublicationStatus(courseId),
       ]);
+      gradebookCache.set(courseId, next);
+      publicationCache.set(courseId, pub);
       setData(next);
       setPublication(pub);
       setCategoryWeights(
         Object.fromEntries(next.categories.map((c) => [c.category_key, String(c.weight_percent)])) as Record<GradeCategoryKey, string>
       );
       setGroupWeights(Object.fromEntries(next.groups.map((g) => [g.id, String(g.weight_percent)])));
+      const finalGroup = next.groups.find((g) => g.category_scope === "final" && g.is_active);
+      if (finalGroup?.hurdle_min_score != null) {
+        setHurdleMinScore(String(finalGroup.hurdle_min_score));
+      }
       setGroupSettings(
         Object.fromEntries(
           next.groups.map((g) => [
@@ -121,23 +132,29 @@ export function useGradebook(courseId: string) {
     [data]
   );
 
+  const columnById = useMemo(
+    () => new Map(columns.map((column) => [column.id, column])),
+    [columns]
+  );
+
   const orderedCategories = useMemo(() => {
     if (!data?.categories) return [];
     return [...data.categories].sort(
-      (a, b) => CATEGORY_ORDER.indexOf(a.category_key) - CATEGORY_ORDER.indexOf(b.category_key)
+      (a, b) => CATEGORY_ORDER_INDEX[a.category_key] - CATEGORY_ORDER_INDEX[b.category_key]
     );
   }, [data]);
 
-  const students = useMemo(
-    () =>
-      (data?.students ?? []).filter((s) =>
-        `${s.full_name} ${s.user_code ?? ""} ${s.email}`.toLocaleLowerCase().includes(query.toLocaleLowerCase())
-      ),
-    [data, query]
-  );
+  const students = useMemo(() => {
+    const list = data?.students ?? [];
+    const normalizedQuery = query.trim().toLocaleLowerCase();
+    if (!normalizedQuery) return list;
+    return list.filter((s) =>
+      `${s.full_name} ${s.user_code ?? ""} ${s.email}`.toLocaleLowerCase().includes(normalizedQuery)
+    );
+  }, [data, query]);
 
   const saveScore = async (student: StudentGrade, columnId: string, raw: string): Promise<boolean> => {
-    const column = columns.find((item) => item.id === columnId);
+    const column = columnById.get(columnId);
     if (!column) return false;
     const value = raw.trim() === "" ? null : Number(raw);
     if (value !== null && (!Number.isFinite(value) || value < 0 || value > column.max_points)) {
@@ -153,26 +170,13 @@ export function useGradebook(courseId: string) {
         expected_version: cell?.version ?? 0,
       });
       const updateRow = (row: StudentGrade): StudentGrade =>
-        row.user_id !== student.user_id
-          ? row
-          : {
-              ...row,
-              cells: {
-                ...row.cells,
-                [columnId]: {
-                  grade_id: saved.grade_id,
-                  official_score: value,
-                  proposed_ai_score: cell?.proposed_ai_score ?? null,
-                  is_overridden: true,
-                  version: saved.version,
-                },
-              },
-              category_scores: saved.category_scores ?? row.category_scores,
-              total_score_10: saved.total_score_10 ?? row.total_score_10,
-              letter_grade: saved.letter_grade !== undefined ? saved.letter_grade : row.letter_grade,
-              gpa_4: saved.gpa_4 !== undefined ? saved.gpa_4 : row.gpa_4,
-            };
-      setData((current) => (current ? { ...current, students: current.students.map(updateRow) } : current));
+        row.user_id !== student.user_id ? row : applyScoreUpdateToStudent(row, columnId, value, saved);
+      setData((current) => {
+        if (!current) return current;
+        const nextData = { ...current, students: current.students.map(updateRow) };
+        gradebookCache.set(courseId, nextData);
+        return nextData;
+      });
       setEditStudent((current) => (current ? updateRow(current) : null));
       setNotice(`Đã lưu điểm của ${student.full_name}.`);
       return true;
@@ -261,11 +265,15 @@ export function useGradebook(courseId: string) {
     setBusy(true);
     setError("");
     try {
-      const groups = data.groups.map(({ id, version, group_name }) => ({
+      const parsedHurdle = Number(hurdleMinScore);
+      const groups = data.groups.map(({ id, version, group_name, category_scope }) => ({
         id,
         version,
         group_name,
         ...groupSettings[id],
+        ...(category_scope === "final" && Number.isFinite(parsedHurdle)
+          ? { is_hurdle: true, hurdle_min_score: Math.min(5, Math.max(1, parsedHurdle)) }
+          : {}),
         weight_percent: Number(groupWeights[id] ?? 0),
       }));
       const categories = data.categories.map((c) => ({ ...c, weight_percent: Number(categoryWeights[c.category_key] ?? 0) }));
@@ -296,7 +304,12 @@ export function useGradebook(courseId: string) {
     try {
       const result = await gradebookService.lock(courseId, lockPhrase, data.structure_version);
       setLockDialog(false);
-      setPublication((c) => (c ? { ...c, is_locked: true, locked_at: result.locked_at, lock_version: result.lock_version } : c));
+      setPublication((c) => {
+        if (!c) return c;
+        const nextPub = { ...c, is_locked: true, locked_at: result.locked_at, lock_version: result.lock_version };
+        publicationCache.set(courseId, nextPub);
+        return nextPub;
+      });
       setLockPhrase("");
       await load();
       setNotice(`Đã khóa sổ điểm. ${result.pass_count} đạt · ${result.fail_count} chưa đạt · trung bình ${formatFixedScore(result.average_score_10, 1)}/10.`);
@@ -328,7 +341,7 @@ export function useGradebook(courseId: string) {
     editStudent, setEditStudent, importModal, setImportModal, importPreview, setImportPreview,
     categoryWeights, setCategoryWeights, publication, lockDialog, setLockDialog,
     lockPhrase, setLockPhrase, unlockDialog, setUnlockDialog, unlockReference, setUnlockReference,
-    unlockReason, setUnlockReason, orderedCategories, students,
+    unlockReason, setUnlockReason, orderedCategories, students, hurdleMinScore, setHurdleMinScore,
     saveScore, saveManualCategory, reload: load, handleImportFile, handleConfirmImport,
     recalculate, saveWeights, showBreakdown, lockBook, requestEmergencyUnlock,
   };
