@@ -283,35 +283,41 @@ You should see:
 
 ### 4. Database Migrations, Seed Data & Testing
 
-Apply database migrations and load demo data (for Docker deployment, run inside the `backend` container):
+Run the commands below from the Core repository root. Demo assets are included in this checkout.
+
+#### Database migrations
+
+After starting the stack as described in section 3.2, wait for the backend to finish starting. The backend entrypoint applies pending migrations on startup. To run the migration runner explicitly:
 
 ```bash
-# Using Docker (recommended):
-# 1. Run database migrations using the container's DATABASE_URL
 docker compose exec backend sh -c 'python infra/database/migrations/runner.py --database-url "$DATABASE_URL" auto-upgrade'
-# 2. Copy the seeder script and OER demo assets into the backend container
-docker compose exec backend mkdir -p /app/scripts /tmp/olp_assets
-docker cp scripts/seed_demo.py adlas-backend:/app/scripts/seed_demo.py
-docker cp ../OLP2026-ADLAS-Docs/docx/2-de-tai/6-data-demo/06-resources/transformed adlas-backend:/tmp/olp_assets/
-docker cp ../OLP2026-ADLAS-Docs/docx/2-de-tai/6-data-demo/06-resources/repositories adlas-backend:/tmp/olp_assets/
-docker cp ../OLP2026-ADLAS-Docs/docx/2-de-tai/6-data-demo/07-manifest adlas-backend:/tmp/olp_assets/
-# 3. Seed the full P0+P1 demo dataset (courses, users, materials, grades)
-docker compose exec backend python scripts/seed_demo.py
-
-# Or using local Python environment:
-python infra/database/migrations/runner.py --database-url "$DATABASE_URL" auto-upgrade
-python scripts/seed_demo.py
 ```
 
-> Append `--profile p0` to seed only the lightweight `IT301` vertical slice.
+#### Seed the demo database
 
-P0/P1 includes 34 learning materials across IT201, IT301, and IT401. Redistribute the P0/P1 assets with their `07-manifest/` credits and license notices from the companion Docs repository.
+Use a development or demo database. Copy the seeder and its assets into the running backend, then check the assets before writing demo data:
 
-Run automated verification suites:
+```bash
+docker compose exec backend mkdir -p /app/scripts /tmp/olp_assets
+docker compose cp scripts/seed_demo.py backend:/app/scripts/seed_demo.py
+docker compose cp demo-assets/. backend:/tmp/olp_assets/
+docker compose exec backend python scripts/seed_demo.py --assets-dir /tmp/olp_assets --profile p1 --dry-run
+docker compose exec backend python scripts/seed_demo.py --assets-dir /tmp/olp_assets --profile p1
+```
+
+The dry run reports `dry_run_ok`. A successful full seed reports `SEEDED_P0_OK` and `SEEDED_P1_OK`. Open the application at [http://localhost:5174](http://localhost:5174), sign in as the lecturer listed below, and look for IT201, IT301, and IT401. Use `--profile p0` in both commands for the lightweight IT301 demo.
+
+For a manual setup, activate the backend virtual environment and configure `DATABASE_URL` and `UPLOAD_DIR` as in section 3.1. From the Core root, run the migration runner with your configured database URL, then run `python scripts/seed_demo.py --assets-dir demo-assets --profile p1`.
+
+The [asset credits and license notices](demo-assets/07-manifest/ATTRIBUTIONS.md) apply to redistributed demo assets.
+
+#### Run tests
+
+From the Core root, with the backend virtual environment active and frontend dependencies installed as in section 3.1:
 
 ```bash
 python scripts/verify_copyright_headers.py
-pytest tests/unit/
+python -m pytest tests/unit/
 pnpm --dir frontend test
 ```
 
