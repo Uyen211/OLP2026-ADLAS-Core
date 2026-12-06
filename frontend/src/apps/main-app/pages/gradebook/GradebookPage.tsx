@@ -20,6 +20,7 @@ import { GradebookToolbar } from "./components/GradebookToolbar";
 import { GradeMatrixTable } from "./components/GradeMatrixTable";
 import { LockGradebookModal } from "./components/LockGradebookModal";
 import { StructureStatusBar } from "./components/StructureStatusBar";
+import { CategoryBreakdownTable } from "./components/CategoryBreakdownTable";
 import { StructureWeightsModal } from "./components/StructureWeightsModal";
 import { GradeAuditLogTab } from "./GradeAuditLogTab";
 import { GradeEditMatrixModal } from "./GradeEditMatrixModal";
@@ -106,6 +107,10 @@ export const GradebookPage: React.FC = () => {
               hurdleMinScore={hurdleNum}
               isLocked={Boolean(gb.publication?.is_locked)}
               onOpenConfig={() => setConfigOpen(true)}
+            />
+            <CategoryBreakdownTable
+              orderedCategories={gb.orderedCategories}
+              groups={gb.data?.groups ?? []}
             />
             <GradeMatrixTable
               courseId={courseId}

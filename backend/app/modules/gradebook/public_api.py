@@ -42,8 +42,13 @@ class GradebookPublicService:
         """Find or create the configured attendance source within Gradebook."""
         await self._assert_unlocked(course_id)
         groups = (await self.db.execute(text("""SELECT id, distribution_mode FROM gradebook.gradebook_groups
-            WHERE course_id=:c AND category_key='attendance' AND is_active=true
+            WHERE course_id=:c AND (category_key='attendance' OR category_scope='attendance') AND is_active=true
             ORDER BY id"""), {"c": course_id})).all()
+        if not groups:
+            await self.ensure_default_categories(course_id)
+            groups = (await self.db.execute(text("""SELECT id, distribution_mode FROM gradebook.gradebook_groups
+                WHERE course_id=:c AND (category_key='attendance' OR category_scope='attendance') AND is_active=true
+                ORDER BY id"""), {"c": course_id})).all()
         if not groups:
             return None
         group_id, mode = groups[0]

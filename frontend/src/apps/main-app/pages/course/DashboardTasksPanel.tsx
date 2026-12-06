@@ -111,7 +111,7 @@ export const DashboardTasksPanel: React.FC = () => {
             </p>
           </div>
         ) : (
-          <ul className="space-y-2.5">
+          <ul className="space-y-2.5 max-h-[420px] overflow-y-auto pr-1">
             {items.map((item) => (
               <li key={item.id}>
                 <Link

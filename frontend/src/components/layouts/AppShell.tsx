@@ -30,6 +30,7 @@ import { buildAppShellNavGroups, type NavGroup, type NavItem } from "./appShellN
 import { HelpDrawer, HelpTriggerButton } from "./HelpDrawer";
 import { GuideSpotlightOverlay } from "./GuideSpotlightOverlay";
 import { ProfileMenuButton } from "./ProfileMenuButton";
+import { AppFooter } from "./AppFooter";
 
 export interface BreadcrumbItem {
   label: string;
@@ -383,6 +384,7 @@ export const AppShell: React.FC<AppShellProps> = ({
             {children}
           </SidebarCollapseContext.Provider>
         </main>
+        <AppFooter />
       </div>
 
       <HelpDrawer isOpen={helpOpen} onClose={() => setHelpOpen(false)} />
