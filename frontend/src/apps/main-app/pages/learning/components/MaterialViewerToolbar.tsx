@@ -92,7 +92,7 @@ export function MaterialViewerFooter({
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[rgba(2,132,199,0.12)] bg-white/75 px-6 py-3.5 backdrop-blur-md">
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-3">
         {showDownload && (
           <Button
             variant="outline"
@@ -104,6 +104,16 @@ export function MaterialViewerFooter({
             {downloading ? "Đang tải..." : "Tải tệp gốc"}
           </Button>
         )}
+        <span className="hidden md:inline-flex items-center gap-1.5 text-[11px] text-[#64748B]">
+          <kbd className="rounded border border-slate-200 bg-white px-1.5 py-0.5 font-mono text-[10px] text-[#334155]">←/→</kbd>
+          <span>hoặc</span>
+          <kbd className="rounded border border-slate-200 bg-white px-1.5 py-0.5 font-mono text-[10px] text-[#334155]">PgUp/PgDn</kbd>
+          <span>chuyển trang ·</span>
+          <kbd className="rounded border border-slate-200 bg-white px-1.5 py-0.5 font-mono text-[10px] text-[#334155]">Home/End</kbd>
+          <span>đầu/cuối ·</span>
+          <kbd className="rounded border border-slate-200 bg-white px-1.5 py-0.5 font-mono text-[10px] text-[#334155]">Esc</kbd>
+          <span>đóng</span>
+        </span>
       </div>
       <div className="flex items-center gap-2.5">
         {isStudent && !isCompleted && (

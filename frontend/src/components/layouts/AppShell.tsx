@@ -305,7 +305,7 @@ export const AppShell: React.FC<AppShellProps> = ({
       )}
 
       {/* Main Content Area */}
-      <div className="relative z-10 flex-1 min-w-0 flex flex-col">
+      <div className="relative flex-1 min-w-0 flex flex-col">
         {/* Floating Rounded Frosted White Sticky TopBar */}
         <div className="sticky top-0 z-30 px-4 sm:px-6 lg:px-8 pt-3">
           <header
@@ -384,9 +384,7 @@ export const AppShell: React.FC<AppShellProps> = ({
             {children}
           </SidebarCollapseContext.Provider>
         </main>
-        <div className="mt-auto">
-          <AppFooter />
-        </div>
+        <AppFooter />
       </div>
 
       <HelpDrawer isOpen={helpOpen} onClose={() => setHelpOpen(false)} />
