@@ -1,0 +1,5 @@
+*.pdf -text
+*.pptx -text
+*.docx -text
+*.webm -text
+*.md text eol=lf

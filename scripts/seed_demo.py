@@ -12,7 +12,7 @@
 """Idempotent P0 Demo Data Seeder for ADLAS (IT301 Ch.4 Sorting Vertical Slice).
 
 Run inside adlas-backend container or local backend environment:
-    python scripts/seed_olp_demo.py --profile p0 --assets-dir /tmp/olp_assets
+    python scripts/seed_demo.py --profile p0 --assets-dir /tmp/olp_assets
 """
 
 from __future__ import annotations
@@ -128,7 +128,116 @@ def copy_to_upload_submissions(src: Path, sub_id: uuid.UUID) -> tuple[str, int, 
     return f"submissions/{sub_id}/{src.name}", len(raw), hashlib.sha256(raw).hexdigest()
 
 
-async def seed_p0(assets_dir: Path, anchor: datetime, dry_run: bool = False) -> dict:
+async def seed_submission_artifact(db, submission, source, media_type):
+    artifact_id = p1id(f"sample-artifact:{submission.id}")
+    if await db.get(SubmissionArtifact, artifact_id) is None:
+        storage_key, size, checksum = copy_to_upload_submissions(source, submission.id)
+        submission.file_url = storage_key
+        db.add(SubmissionArtifact(
+            id=artifact_id, submission_id=submission.id, artifact_type="FILE",
+            storage_key=storage_key, original_name=source.name, media_type=media_type,
+            byte_size=size, sha256_checksum=checksum, scan_status="CLEAN",
+            created_at=submission.submitted_at,
+        ))
+
+
+async def seed_sorting_revision(db, original, source, revision_path, submitted_at):
+    revision_id = oid(f"sub-v2:{original.id}")
+    if await db.get(AssignmentSubmission, revision_id) is not None:
+        return
+    with zipfile.ZipFile(source) as first, zipfile.ZipFile(revision_path, "w", zipfile.ZIP_DEFLATED) as second:
+        for entry in first.infolist():
+            contents = first.read(entry)
+            if Path(entry.filename).name == "test_sorting.py":
+                contents += (
+                    b"\n\ndef test_nearly_sorted_input():\n"
+                    b"    values = [1, 2, 3, 5, 4, 6, 7, 8]\n"
+                    b"    for sort in (merge_sort, quick_sort):\n"
+                    b"        assert sort(values) == list(range(1, 9))\n"
+                    b"        assert values == [1, 2, 3, 5, 4, 6, 7, 8]\n"
+                )
+            second.writestr(entry, contents)
+    revision = AssignmentSubmission(
+        id=revision_id, assignment_id=original.assignment_id, user_id=original.user_id,
+        version=2, rubric_version=original.rubric_version, project_title=original.project_title,
+        comments="Bản nộp mô phỏng v2 bổ sung test mảng gần có thứ tự và kiểm tra đầu vào không bị thay đổi.",
+        ai_disclosure_data=original.ai_disclosure_data, self_contribution_pct=original.self_contribution_pct,
+        is_pledge_signed=True, submitted_at=submitted_at, status="PENDING_VIVA",
+    )
+    db.add(revision)
+    await db.flush()
+    await seed_submission_artifact(db, revision, revision_path, "application/zip")
+
+
+# Section numbers are one-based and follow the material reader's extracted sections.
+DOCUMENT_CHECKPOINTS = (
+    ("IT301", "ch4:pptx", "LO2", (
+        (8, "Khi trộn [1, 4] với [2, 3], sau khi lấy 1 thì lấy phần tử nào và vì sao?", "Lấy 2 vì đó là đầu nhỏ hơn của hai dãy còn lại.", "Lấy 4 vì phải lấy hết dãy trái.", "Lấy 3 vì đó là phần tử cuối dãy phải."),
+        (9, "Với pivot 3 trong [4, 1, 3, 2], vùng nào không cần gọi đệ quy để sắp xếp tiếp?", "Vùng bằng pivot, chứa [3].", "Vùng nhỏ hơn, chứa [1, 2].", "Vùng lớn hơn luôn bỏ qua, dù chứa nhiều khóa."),
+        (10, "Khi trộn ổn định các bản ghi (2,A), (1,B), (2,C), A và C xuất hiện theo thứ tự nào?", "A trước C vì khi hai khóa bằng nhau, ưu tiên phần tử từ nửa trái.", "C trước A vì chọn nửa phải trước khi gặp khóa bằng.", "Thứ tự A và C không ảnh hưởng đến tính ổn định."),
+    )),
+    ("IT301", "ch4:docx", "LO3", (
+        (7, "Vì sao Merge Sort trả về ngay khi danh sách chỉ còn một phần tử?", "Danh sách đó đã có thứ tự, và không tách nữa giúp đệ quy dừng.", "Để dành phần tử duy nhất làm pivot cho lần trộn.", "Để tránh so sánh phần tử đó với các nửa khác khi trộn."),
+        (8, "Với đầu vào gồm toàn khóa bằng pivot, phân hoạch ba vùng giúp Quick Sort dừng ra sao?", "Toàn bộ phần tử vào vùng bằng, hai vùng cần gọi đệ quy đều rỗng.", "Dồn các khóa bằng vào hai vùng để luôn chia chính xác một nửa.", "Giữ nguyên đầu vào rồi chạy lại với chính pivot đó."),
+        (9, "Khi so số phép so sánh của hai thuật toán, cần giữ điều kiện nào giống nhau?", "Dùng cùng các bộ đầu vào và cùng quy ước ghi nhận một phép so sánh khóa.", "Chỉ cần chạy hai thuật toán cùng số lần, có thể đổi bộ dữ liệu.", "Dùng đầu vào đã sắp cho Merge Sort và đầu vào ngẫu nhiên cho Quick Sort."),
+    )),
+    ("IT301", "ch5-hashing-slides.pptx", "LO4", (
+        (5, "Bảng 5 ô dùng h(k) = k mod 5. Vì sao 1 và 11 gây xung đột?", "Cả hai khóa đều có số dư 1 khi chia cho 5.", "Hai khóa có chữ số cuối giống nhau nên luôn xung đột với mọi hàm băm.", "11 lớn hơn kích thước mảng nên được ghi đè lên vị trí 1."),
+        (8, "Sau khi xóa 6, vì sao phải đánh dấu ô 2 là đã xóa thay vì chưa từng dùng?", "Tìm 11 cần tiếp tục dò qua ô 2 để gặp khóa ở ô 3.", "Để ngăn mọi khóa khác sử dụng lại ô 2.", "Vì 11 đã được đưa về ô băm ngay khi xóa 6."),
+        (9, "Khi bảng dò tuyến tính có cụm ô liên tiếp dài hơn, điều gì xảy ra với một lần tìm khóa vắng?", "Có thể phải dò qua nhiều ô hơn trước khi gặp ô chưa từng sử dụng.", "Dừng được ở ngay ô đã có một khóa khác.", "Số bước dò luôn bằng hệ số tải làm tròn xuống."),
+    )),
+    ("IT301", "ch6-bst-notes.md", "LO3", (
+        (2, "Trong BST không có khóa trùng, khóa đang tìm nhỏ hơn gốc thì tiếp tục ở đâu?", "Chỉ cần tìm trong cây con trái.", "Phải tìm trong cây con phải trước.", "Luôn tìm cả hai cây con vì khóa chưa xuất hiện ở gốc."),
+        (3, "Khi xóa nút có hai con bằng khóa kế tiếp theo thứ tự tăng, lấy khóa thay thế ở đâu?", "Nút nhỏ nhất trong cây con phải.", "Nút nhỏ nhất trong toàn bộ cây.", "Nút lớn nhất trong cây con phải."),
+        (4, "Duyệt theo thứ tự nào để xuất khóa của BST từ nhỏ đến lớn?", "Trái, gốc, phải.", "Gốc, trái, phải.", "Trái, phải, gốc."),
+    )),
+    ("IT201", "py-ch4-lists-loops.pptx", "LO2", (
+        (5, "Với scores = [6, 8, 5, 9], scores[-1] trả về giá trị nào?", "9, giá trị ở cuối danh sách.", "6, vì chỉ số âm được đổi thành 0.", "5, vì chỉ số -1 bỏ qua phần tử cuối."),
+        (9, "Bộ lọc giữ điểm từ 5 trở lên trả về gì khi đầu vào là [0, 5, 5, 10]?", "[5, 5, 10], giữ cả hai điểm đúng ngưỡng.", "[10], vì chỉ giữ điểm lớn hơn 5.", "[5, 10], vì lọc điểm đồng thời loại trùng."),
+        (10, "Đầu vào [] phải cho kết quả nào nếu hàm chỉ lọc mà không tính tỷ lệ?", "[] vì không có giá trị nào để duyệt.", "[0] để thể hiện không có điểm đạt.", "Lỗi chia cho 0, kể cả khi hàm không thực hiện phép chia."),
+    )),
+    ("IT201", "py-ch5-conditionals.md", "LO2", (
+        (2, "Hai nhánh if và elif đều có điều kiện đúng. Nhánh nào chạy trong chuỗi này?", "Chỉ nhánh đúng đầu tiên chạy.", "Cả hai chạy rồi mới bỏ qua else.", "Chỉ nhánh elif chạy vì nó đứng sau."),
+        (3, "Điều kiện nào chỉ nhận điểm từ 0 đến 10, kể cả hai đầu mút?", "score >= 0 and score <= 10", "score >= 0 or score <= 10", "score > 0 and score < 10"),
+    )),
+    ("IT401", "git-ch5-collab.pptx", "LO3", (
+        (5, "PR sửa hàm tổng điểm nhưng lỗi với danh sách rỗng. Reviewer cần thông tin nào để tái hiện?", "Đầu vào rỗng, lệnh chạy test và hành vi mong đợi.", "Chỉ tên nhánh và số dòng người viết sửa.", "Danh sách người tham gia dự án và ngày mở PR."),
+        (6, "Nhận xét nào hữu ích nhất khi thấy dữ liệu rỗng làm chương trình lỗi?", "Nêu đầu vào gây lỗi, kết quả cần đạt và yêu cầu một test hồi quy.", "Yêu cầu viết lại toàn bộ chức năng mà không kèm ví dụ.", "Chấp thuận vì bộ test cũ chạy thành công trên dữ liệu có phần tử."),
+        (7, "Sau khi tác giả sửa theo review, nên kiểm tra gì trước khi merge?", "Đọc diff mới, kiểm tra CI và xác nhận nhận xét quan trọng đã được xử lý.", "Chỉ kiểm tra PR đã có thêm commit.", "Đổi tên nhánh và coi mọi nhận xét đã được xử lý."),
+    )),
+    ("IT401", "git-ch5-workflow.md", "LO3", (
+        (2, "Commit bổ sung ca kiểm thử danh sách rỗng, không đổi hành vi. Thông điệp nào mô tả đúng phạm vi?", "test: thêm ca kiểm thử danh sách rỗng", "feat: thay đổi cách tính tổng điểm", "fix: sửa toàn bộ lỗi xử lý dữ liệu"),
+        (3, "PR bổ sung xử lý danh sách rỗng. Kiểm tra nào giúp giới hạn phạm vi thay đổi?", "Đối chiếu mô tả với diff và chạy ca rỗng cùng các ca thông thường.", "Chỉ đọc tên nhánh để biết thay đổi nào được phép.", "Chạy duy nhất ca rỗng rồi bỏ qua các hành vi cũ."),
+    )),
+)
+
+
+async def seed_document_checkpoints(db, course_code, objectives, anchor, *, p0=False):
+    for code, material_key, lo_code, questions in DOCUMENT_CHECKPOINTS:
+        is_p0 = material_key.startswith("ch4:")
+        if code != course_code or p0 != is_p0:
+            continue
+        material_id = (
+            oid(f"mat:{code}:{material_key}")
+            if is_p0 else p1id(f"mat:{code}:{material_key}")
+        )
+        for section, question, correct, distractor_one, distractor_two in questions:
+            checkpoint_id = p1id(f"doc-checkpoint:{code}:{material_key}:{section}")
+            if await db.get(MaterialCheckpoint, checkpoint_id) is None:
+                options = [correct, distractor_one, distractor_two]
+                offset = section % len(options)
+                options = options[offset:] + options[:offset]
+                option_map = dict(zip("ABC", options))
+                db.add(MaterialCheckpoint(
+                    id=checkpoint_id, material_id=material_id, lo_id=objectives[lo_code].id,
+                    section_index=section, question_text=question, question_type="MULTIPLE_CHOICE",
+                    options=option_map, correct_option=next(key for key, label in option_map.items() if label == correct),
+                    bloom_level="APPLY", is_blocking=False, created_at=anchor - timedelta(days=10),
+                ))
+    await db.flush()
+
+
+async def seed_p0(assets_dir: Path, anchor: datetime) -> dict:
     transformed = assets_dir / "transformed" / "it301"
     synthetic = assets_dir / "synthetic"
     synthetic.mkdir(parents=True, exist_ok=True)
@@ -158,9 +267,6 @@ async def seed_p0(assets_dir: Path, anchor: datetime, dry_run: bool = False) -> 
     for rf in required_files:
         if not rf.is_file():
             raise FileNotFoundError(f"Missing required P0 asset: {rf}")
-
-    if dry_run:
-        return {"status": "dry_run_ok", "assets_verified": len(required_files), "anchor_utc": anchor.isoformat()}
 
     async with AsyncSessionLocal() as db:
         # Single-writer advisory lock
@@ -210,7 +316,11 @@ async def seed_p0(assets_dir: Path, anchor: datetime, dry_run: bool = False) -> 
                 grading_scheme="SCALE_10",
                 start_date=(anchor - timedelta(days=45)).date(),
                 end_date=(anchor + timedelta(days=75)).date(),
-                syllabus_text="<p>Học phần trang bị kiến thức cốt lõi về cấu trúc dữ liệu, phân tích độ phức tạp thuật toán và cài đặt tối ưu bằng Python/C++.</p>",
+                syllabus_text=(
+                    "<h2>Nội dung đề cương</h2><p>Học phần dành cho sinh viên đã biết viết hàm, vòng lặp và kiểm thử chương trình nhỏ. Người học chọn cấu trúc dữ liệu dựa trên thao tác cần tối ưu và kiểm chứng lựa chọn bằng phân tích Big-O và kết quả thực nghiệm.</p>"
+                    "<p>Tám chương lần lượt đi từ nhập môn và độ phức tạp, danh sách, ngăn xếp và hàng đợi, sắp xếp, bảng băm, cây tìm kiếm, đồ thị đến đồ án và bảo vệ. Trong chương Sắp xếp, sinh viên so sánh Merge Sort và Quick Sort trên mảng ngẫu nhiên, mảng gần có thứ tự và dữ liệu có khóa trùng.</p>"
+                    "<h2>Phương pháp và đánh giá</h2><p>Chuyên cần và tiến độ học chiếm 10%; bài tập thực hành 20%; giữa kỳ 25%; cuối kỳ 45%. Sản phẩm thực hành gồm mã nguồn, ca kiểm thử và giải thích lựa chọn. Phiên Viva đánh giá khả năng bảo vệ kết quả dựa trên bài nộp.</p>"
+                ),
                 join_code="OLP301",
                 is_enrollment_open=True,
                 is_template=False,
@@ -239,8 +349,8 @@ async def seed_p0(assets_dir: Path, anchor: datetime, dry_run: bool = False) -> 
         # 4. Learning Objectives (LO1-LO6)
         lo_defs = [
             ("LO1", "Giải thích nguyên lý các cấu trúc dữ liệu tuyến tính, cây, bảng băm và đồ thị", BloomLevel.UNDERSTAND.value, 1),
-            ("LO2", "Phân tích độ phức tạp thời gian và không gian của thuật toán (Big-O)", BloomLevel.ANALYZE.value, 2),
-            ("LO3", "Cài đặt chính xác cấu trúc dữ liệu và thuật toán bằng Python/C++", BloomLevel.APPLY.value, 3),
+            ("LO2", "Phân tích độ phức tạp thời gian và bộ nhớ bằng Big-O. Dùng số phép so sánh trên mảng ngẫu nhiên, đã có thứ tự và có khóa trùng để giải thích sự khác nhau giữa kết quả thực nghiệm và trường hợp xấu nhất.", BloomLevel.ANALYZE.value, 2),
+            ("LO3", "Cài đặt và kiểm tra cấu trúc dữ liệu và thuật toán bằng Python/C++. Chứng minh tính đúng trên đầu vào rỗng, ca thông thường và ca có dữ liệu trùng bằng các phép kiểm tra có kết quả dự kiến.", BloomLevel.APPLY.value, 3),
             ("LO4", "Lựa chọn cấu trúc dữ liệu và thuật toán tối ưu cho bài toán thực tế", BloomLevel.EVALUATE.value, 4),
             ("LO5", "Viết kiểm thử đơn vị (unit test) và đo đạc hiệu năng thực nghiệm", BloomLevel.APPLY.value, 5),
             ("LO6", "Giải thích, phản biện và bảo vệ thiết kế thuật toán trong phiên vấn đáp Viva", BloomLevel.CREATE.value, 6),
@@ -311,6 +421,8 @@ async def seed_p0(assets_dir: Path, anchor: datetime, dry_run: bool = False) -> 
                 mat.file_url = file_url
                 mat.sections_cache = None
             mat_objs[key] = mat
+
+        await seed_document_checkpoints(db, "IT301", los, anchor, p0=True)
 
         # 7. Video Checkpoints (4 checkpoints within 349.621s WebM)
         cp_defs = [
@@ -552,7 +664,7 @@ async def seed_p0(assets_dir: Path, anchor: datetime, dry_run: bool = False) -> 
                 for i, q in enumerate(q_objs):
                     corr_key = next(o["key"] for o in q.options if o["is_correct"])
                     wrong_key = next(o["key"] for o in q.options if not o["is_correct"])
-                    ans_map[str(q.id)] = corr_key if i < n_corr else wrong_key
+                    ans_map[str(oid(f'qaq:{qsub_id}:{q.id}'))] = corr_key if i < n_corr else wrong_key
                 db.add(QuizSubmission(
                     id=qsub_id,
                     quiz_id=quiz.id,
@@ -640,7 +752,7 @@ async def seed_p0(assets_dir: Path, anchor: datetime, dry_run: bool = False) -> 
                 is_graded=True,
                 grade_category="ASSIGNMENT",
                 available_from=anchor - timedelta(days=14),
-                due_date=anchor + timedelta(days=7),
+                due_date=anchor - timedelta(hours=12),
                 until_date=anchor + timedelta(days=14),
                 late_penalty_percent=Decimal("5.00"),
                 is_viva_required=True,
@@ -826,6 +938,11 @@ async def seed_p0(assets_dir: Path, anchor: datetime, dry_run: bool = False) -> 
                         current_question_index=0,
                     ))
             sub_objs.append(sub)
+
+        await seed_sorting_revision(
+            db, sub_objs[1], synthetic / "it301-sorting-sv06.zip",
+            synthetic / "it301-sorting-sv06-v2.zip", anchor - timedelta(days=2, hours=12),
+        )
         await db.flush()
 
         # 13. Gradebook Structure (4 categories 20/10/25/45 -> groups -> columns -> sync attendance -> grade SV001 -> recalculate)
@@ -845,7 +962,7 @@ async def seed_p0(assets_dir: Path, anchor: datetime, dry_run: bool = False) -> 
                     course_id=course.id,
                     category_key=ck,
                     group_name=gname,
-                    weight_percent=weights[ck],
+                    weight_percent=Decimal("100.00"),
                     distribution_mode="EQUAL",
                     is_active=True,
                 )
@@ -1060,6 +1177,73 @@ IT401_MATERIALS = [
 ]
 
 
+# Each question has a source-aligned prompt, keyed answer and two plausible misconceptions.
+QUIZ_ITEMS = {
+    "it301-final": (
+        ("LO1", "Với h(k) = k mod 7, chèn 10 rồi 17 bằng dò tuyến tính vào bảng rỗng. Khóa 17 nằm ở đâu?", "Ô 4 sau khi dò qua ô 3.", "Ô 3 cùng với khóa 10.", "Ô 0 vì khóa 17 vượt kích thước bảng.", "Hai khóa cùng băm về ô 3; ô liền sau còn trống."),
+        ("LO4", "Khi xóa khóa giữa một cụm dò tuyến tính, trạng thái nào giữ đường tìm các khóa sau nó?", "Đánh dấu ô đã xóa.", "Đánh dấu ô chưa từng dùng.", "Đánh dấu các ô sau nó là đã xóa.", "Tìm kiếm được tiếp tục qua ô đã xóa và chỉ dừng ở ô chưa từng dùng."),
+        ("LO3", "Chèn 8, 4, 10, 6 vào BST rỗng, rồi tìm 6. Thứ tự nút được thăm là gì?", "8 → 4 → 6.", "8 → 10 → 6.", "4 → 6 → 8.", "Từ 8 đi trái, từ 4 đi phải vì 6 nằm giữa chúng."),
+        ("LO2", "Chèn các khóa tăng dần vào BST không cân bằng. Chi phí tìm khóa lớn nhất trong trường hợp này là gì?", "Tuyến tính theo số nút.", "Logarit theo số nút.", "Hằng số vì khóa lớn nhất nằm ở nút gốc.", "Mỗi khóa mới trở thành con phải, làm cây suy biến thành một đường."),
+        ("LO4", "Cần ít cạnh nhất từ A tới B trên đồ thị không trọng số. Thuật toán nào phù hợp?", "BFS từ A và lưu đỉnh cha khi thăm lần đầu.", "DFS và dừng ngay khi gặp B.", "Duyệt cạnh theo tên đỉnh rồi lấy đường đầu tiên.", "BFS thăm theo lớp khoảng cách, nên lần đầu gặp B đã đạt số cạnh tối thiểu."),
+        ("LO3", "Đồ thị vô hướng có các cạnh A–B, B–C, C–A. Điều gì ngăn BFS đưa A vào hàng đợi lần nữa?", "Đánh dấu đã thăm ngay khi đưa đỉnh vào hàng đợi.", "Đặt hàng đợi rỗng mỗi khi gặp một cạnh ngược.", "Tăng trọng số cạnh quay về A.", "Tập đã thăm chặn việc đưa lại một đỉnh qua các cạnh của chu trình."),
+    ),
+    "it201-midterm": (
+        ("LO1", 'Dòng CSV có điểm là chuỗi "7". Biểu thức nào cộng thêm một điểm và cho kết quả số nguyên 8?', 'int("7") + 1', '"7" + "1"', 'str(7) + str(1)', "Ép sang số nguyên trước khi cộng; phép cộng hai chuỗi chỉ nối văn bản."),
+        ("LO2", "Vòng lặp giữ score >= 5 trong [4, 5, 9] tạo danh sách nào?", "[5, 9]", "[9]", "[4, 5, 9]", "Điểm bằng ngưỡng thỏa điều kiện >=; điểm 4 thì không."),
+        ("LO2", "Hai điều kiện x >= 5 và x >= 8 được đặt lần lượt trong if/elif. Với x = 9, nhánh nào chạy?", "Chỉ nhánh x >= 5.", "Cả hai nhánh chạy.", "Chỉ nhánh x >= 8.", "Python chạy nhánh đúng đầu tiên trong một chuỗi if/elif."),
+        ("LO3", "Một hàm chỉ print(tong) và không có return. Gán ket_qua = ham() thì ket_qua nhận gì?", "None.", "Giá trị của tong.", "Chuỗi ký tự đã in ra.", "In ra màn hình không trả giá trị về chỗ gọi."),
+        ("LO3", "Hàm gán x = 2 trong thân và không khai báo global. Biến x bên ngoài đang là 5. Sau khi gọi hàm, x bên ngoài là bao nhiêu?", "5.", "2.", "None.", "Phép gán trong hàm tạo tên cục bộ và không thay tên ở ngoài."),
+        ("LO2", "Một hàm tính trung bình danh sách điểm. Điều cần làm trước phép chia là gì?", "Xử lý trường hợp danh sách rỗng theo hợp đồng của hàm.", "Thêm 0 vào mọi danh sách trước khi tính.", "Đổi tổng thành chuỗi để tránh chia cho 0.", "Danh sách rỗng có độ dài 0, nên cần quy định phản hồi trước khi chia."),
+    ),
+    "it401-midterm": (
+        ("LO2", "Muốn đưa riêng test_cli.py vào commit kế tiếp, còn README.md đã sửa nhưng chưa muốn commit. Dùng lệnh nào?", "git add test_cli.py rồi kiểm tra git diff --cached.", "git add . rồi commit.", "git commit -am với cả hai tệp đã được theo dõi.", "Chỉ stage tệp kiểm thử và xem lại nội dung đang được stage."),
+        ("LO3", "Đang ở nhánh main đã đồng bộ. Lệnh nào tạo và chuyển sang nhánh sửa bộ lọc?", "git switch -c fix/empty-filter", "git branch fix/empty-filter", "git switch main", "Tùy chọn -c tạo nhánh và chuyển HEAD sang nhánh đó."),
+        ("LO3", "PR sửa hành vi đầu vào rỗng. Reviewer cần bằng chứng nào trước khi chấp thuận?", "Diff tập trung, test đầu vào rỗng và các ca cũ cùng chạy đạt.", "Một commit mới là đủ dù CI lỗi.", "Ảnh terminal không nêu lệnh hoặc đầu vào.", "Test hồi quy chứng minh lỗi đã được sửa và test cũ chứng minh phạm vi ảnh hưởng."),
+        ("LO4", "Git báo xung đột vì hai nhánh cùng sửa một hàm. Cần làm gì sau khi đọc cả hai thay đổi?", "Hợp nhất hành vi mong muốn, bỏ dấu xung đột, chạy test rồi stage tệp.", "Xóa cả tệp và merge để hết dấu xung đột.", "Luôn chọn bản mới hơn, không cần hiểu thay đổi.", "Giải quyết xung đột theo hành vi nghiệp vụ, rồi xác minh trước khi ghi nhận."),
+        ("LO2", "Sau khi đã commit .env, thêm nó vào .gitignore có tác dụng gì với tệp đang được theo dõi?", "Không tự bỏ theo dõi tệp đã commit.", "Tự xóa tệp khỏi mọi commit cũ.", "Tự biến tệp thành untracked ngay.", "Gitignore chỉ ảnh hưởng cách Git xét các tệp chưa được theo dõi."),
+        ("LO3", "Nhánh tính năng cần cập nhật trước review vì main đã thay đổi. Sau khi tích hợp main, cần làm gì?", "Chạy lại test liên quan và kiểm tra diff PR để xác nhận phạm vi.", "Bỏ qua test vì main từng có CI xanh.", "Xóa PR rồi mở lại để tự sửa khác biệt.", "Sự kết hợp thay đổi có thể gây lỗi dù hai nhánh từng đạt test riêng."),
+    ),
+}
+
+
+ASSIGNMENT_INSTRUCTIONS = {
+    "it301-bt1": "Cài ArrayStack và danh sách liên kết đơn có thao tác thêm, lấy và xóa. Nộp mã nguồn, bộ test cho cấu trúc rỗng và chuỗi thao tác hỗn hợp, cùng bảng so sánh chi phí của từng thao tác.",
+    "it301-bt3": "Cài bảng băm và cây tìm kiếm nhị phân trên cùng tập khóa. Thử dữ liệu có va chạm và dãy khóa tăng dần. Nộp mã, kết quả truy vết tìm/xóa và nhận xét về trường hợp xấu nhất.",
+    "it301-final": "Mô hình hóa đường đi giữa các điểm trong khuôn viên bằng đồ thị. Cài bộ tìm đường ít cạnh nhất, cho biết hành vi khi không có đường đi và nộp một bộ dữ liệu nhỏ để giảng viên tái hiện.",
+    "it201-bt1": "Đọc danh sách điểm nhập dưới dạng chuỗi, loại khoảng trắng và phân loại giá trị sai định dạng. Nộp mã, đầu vào mô phỏng và kết quả cho danh sách rỗng, dữ liệu sai kiểu và điểm đúng ngưỡng.",
+    "it201-bt2": "Viết các hàm đọc, lọc và tổng hợp điểm, tách xử lý dữ liệu khỏi hiển thị. Nộp mã và kiểm thử xác nhận hành vi với đầu vào rỗng, giá trị thiếu và danh sách hợp lệ.",
+    "it201-bt3": "Làm sạch một bảng CSV mô phỏng có dòng trùng, giá trị thiếu và cột sai kiểu. Nộp notebook hoặc script, bảng đầu ra và bản đối chiếu số dòng ở mỗi bước.",
+    "it201-final": "Đóng gói công cụ Data Cleaner có hướng dẫn chạy và hợp đồng đầu vào. Nộp một bộ dữ liệu mô phỏng, báo cáo quy tắc làm sạch và bộ pytest kiểm tra ca hợp lệ lẫn ngoại lệ.",
+    "it401-bt1": "Khởi tạo repo Python nhỏ, cấu hình .gitignore phù hợp và tạo các commit có phạm vi rõ. Nộp lịch sử commit cùng giải thích tệp nào không được đưa vào repo và vì sao.",
+    "it401-bt2": "Tạo hai nhánh cùng thay đổi hành vi của một hàm, sau đó giải quyết xung đột bằng cách giữ các yêu cầu tương thích. Nộp diff, lịch sử merge và kết quả chạy kiểm thử sau hợp nhất.",
+    "it401-bt3": "Đối chiếu MIT, GPL và CC BY theo một tình huống nhóm phân phối mã nguồn cùng học liệu. Nộp bảng nghĩa vụ, lựa chọn cho từng loại tài nguyên và dòng ghi nhận nguồn mẫu.",
+    "it401-team": "Phát triển CLI Task Tracker theo ba mốc: thiết lập repo, phát triển và review qua PR, phát hành kèm hướng dẫn chạy. Nộp bằng chứng từng mốc; mỗi thành viên giải thích một thay đổi và test tương ứng trong Viva.",
+}
+
+PRACTICE_SUBMISSIONS = {
+    ("it201-bt1", 1): (
+        "loc_diem.py",
+        'def loc_diem(cac_dong):\n    diem = []\n    for dong in cac_dong:\n        try:\n            so = float(dong.strip())\n        except ValueError:\n            continue\n        if 5 <= so <= 10:\n            diem.append(so)\n    return diem\n\nassert loc_diem([" 5 ", "khuyet", "11", "8"]) == [5, 8]\nassert loc_diem([]) == []\n',
+        "Em bỏ dòng không đọc được thành số và giữ cả điểm đúng ngưỡng 5. Hai assert kiểm tra dữ liệu lẫn lỗi và đầu vào rỗng.",
+    ),
+    ("it201-bt1", 6): (
+        "phan_loai_diem.py",
+        'def phan_loai(cac_dong):\n    hop_le, bi_loai = [], []\n    for vi_tri, dong in enumerate(cac_dong, start=1):\n        try:\n            so = float(dong.strip())\n        except ValueError:\n            bi_loai.append((vi_tri, "sai dinh dang"))\n            continue\n        if 5 <= so <= 10:\n            hop_le.append(so)\n        else:\n            bi_loai.append((vi_tri, "ngoai nguong"))\n    return hop_le, bi_loai\n\nassert phan_loai(["5", "", "4"])[1] == [(2, "sai dinh dang"), (3, "ngoai nguong")]\nassert phan_loai([]) == ([], [])\n',
+        "Em giữ số dòng bị loại để đối chiếu dữ liệu nguồn, đồng thời tách lỗi định dạng khỏi giá trị không đạt ngưỡng.",
+    ),
+    ("it401-bt1", 1): (
+        "nhat_ky_git.md",
+        "# Nhật ký Git mô phỏng\n\n- Khởi tạo repository cho chương trình đọc điểm và thêm README hướng dẫn chạy.\n- Commit 1: docs: hướng dẫn nhập dữ liệu điểm.\n- Commit 2: test: thêm trường hợp danh sách rỗng.\n- Quy tắc bỏ qua: .venv/ và __pycache__/ vì có thể tái tạo; .env vì chứa cấu hình cục bộ. Giữ bảng dữ liệu mô phỏng cần cho kiểm thử.\n",
+        "Em nộp nhật ký thao tác mô phỏng và giải thích vì sao giữ dữ liệu kiểm thử nhưng bỏ thư mục môi trường Python.",
+    ),
+    ("it401-bt1", 28): (
+        "de_xuat_repo.md",
+        "# Phiếu thực hành thiết lập repo mô phỏng\n\n- README: nêu cách khởi chạy CLI và một lệnh mẫu.\n- Commit 1: chore: thiết lập quy tắc bỏ qua tệp cục bộ.\n- Commit 2: feat: thêm lệnh tạo tác vụ với tên bắt buộc.\n- Kiểm tra: dữ liệu tác vụ cục bộ không được stage; tệp test và README vẫn xuất hiện trong diff.\n",
+        "Em tách cấu hình repo và tính năng đầu tiên thành hai thay đổi riêng, đồng thời ghi cách kiểm tra tệp dữ liệu cục bộ trong diff.",
+    ),
+}
+
+
 async def seed_p1(assets_dir: Path, anchor: datetime) -> dict:
     transformed = assets_dir / "transformed"
     synthetic = assets_dir / "synthetic"
@@ -1102,7 +1286,11 @@ async def seed_p1(assets_dir: Path, anchor: datetime) -> dict:
                 grading_scheme="SCALE_10",
                 start_date=(anchor - timedelta(days=45)).date(),
                 end_date=(anchor + timedelta(days=75)).date(),
-                syllabus_text="<p>Khóa học nền tảng Python, cấu trúc dữ liệu cơ bản, xử lý dữ liệu bảng và kiểm thử đơn vị (Adapted from Software Carpentry, CC BY 4.0).</p>",
+                syllabus_text=(
+                    "<h2>Nội dung đề cương</h2><p>Học phần dành cho sinh viên mới học lập trình. Người học đi từ biểu thức Python đến một quy trình làm sạch dữ liệu có thể tái lập, biết kiểm tra đầu vào và diễn giải kết quả thay vì chỉ chạy được chương trình.</p>"
+                    "<p>Tám chương lần lượt giới thiệu môi trường Python và Jupyter, kiểu dữ liệu, hàm tích hợp, danh sách và vòng lặp, điều kiện, hàm và phạm vi biến, dữ liệu bảng với Pandas, rồi gỡ lỗi và kiểm thử. Bài tổng hợp sử dụng CSV mô phỏng có giá trị thiếu và dòng không hợp lệ.</p>"
+                    "<h2>Phương pháp và đánh giá</h2><p>Chuyên cần chiếm 10%; bài tập 30%; giữa kỳ 20%; cuối kỳ 40%. Bài thực hành nộp mã và các ca kiểm thử minh họa cách xử lý dữ liệu sai. Học liệu được chuyển soạn từ Software Carpentry theo CC BY 4.0.</p>"
+                ),
                 join_code="OLP201",
                 is_enrollment_open=True,
                 is_template=False,
@@ -1123,7 +1311,11 @@ async def seed_p1(assets_dir: Path, anchor: datetime) -> dict:
                 grading_scheme="SCALE_10",
                 start_date=(anchor - timedelta(days=45)).date(),
                 end_date=(anchor + timedelta(days=75)).date(),
-                syllabus_text="<p>Quản lý mã nguồn với Git/GitHub, làm việc nhóm qua Branch/PR, xử lý xung đột và giấy phép nguồn mở (Adapted from Software Carpentry, CC BY 4.0).</p>",
+                syllabus_text=(
+                    "<h2>Nội dung đề cương</h2><p>Học phần yêu cầu sinh viên đã biết lập trình cơ bản và làm việc với tệp trên dòng lệnh. Mục tiêu là quản lý thay đổi có thể truy vết và phối hợp nhóm thông qua commit, nhánh, Pull Request và review.</p>"
+                    "<p>Tám chương lần lượt đi qua tổng quan Git, khởi tạo repository, lịch sử thay đổi, tệp bỏ qua và remote, cộng tác qua Pull Request, xử lý xung đột, giấy phép nguồn mở và đồ án nhóm. Đồ án CLI Task Tracker gắn ba mốc thiết lập repo, phát triển qua PR và phát hành kèm Viva.</p>"
+                    "<h2>Phương pháp và đánh giá</h2><p>Chuyên cần chiếm 10%; bài tập 30%; giữa kỳ 20%; cuối kỳ 40%. Điểm đồ án dựa trên sản phẩm, dấu vết review và phần giải thích đóng góp cá nhân. Học liệu được chuyển soạn từ Software Carpentry theo CC BY 4.0.</p>"
+                ),
                 join_code="OLP401",
                 is_enrollment_open=True,
                 is_template=False,
@@ -1170,17 +1362,17 @@ async def seed_p1(assets_dir: Path, anchor: datetime) -> dict:
 
         it201_los = [
             ("LO1", "Sử dụng biến, kiểu dữ liệu cơ bản và biểu thức Python", BloomLevel.UNDERSTAND.value, 1),
-            ("LO2", "Áp dụng cấu trúc điều khiển, vòng lặp và thư viện chuẩn", BloomLevel.APPLY.value, 2),
-            ("LO3", "Thiết kế hàm mô-đun hóa và quản lý phạm vi biến", BloomLevel.APPLY.value, 3),
-            ("LO4", "Phân tích và làm sạch dữ liệu bảng bằng Pandas", BloomLevel.ANALYZE.value, 4),
+            ("LO2", "Áp dụng điều kiện, vòng lặp và thư viện chuẩn để lọc danh sách điểm theo ngưỡng. Kiểm tra đầu vào rỗng, giá trị đúng ngưỡng và dữ liệu ngoài miền cho phép.", BloomLevel.APPLY.value, 2),
+            ("LO3", "Tách chương trình thành các hàm có đầu vào và giá trị trả về rõ ràng. Giải thích phạm vi biến và chứng minh một hàm xử lý dữ liệu có thể kiểm thử độc lập.", BloomLevel.APPLY.value, 3),
+            ("LO4", "Đọc bảng CSV mô phỏng bằng Pandas, phát hiện giá trị thiếu và sai kiểu, rồi tạo bảng đã làm sạch. Giải thích quy tắc xử lý và đối chiếu số dòng trước và sau biến đổi.", BloomLevel.ANALYZE.value, 4),
             ("LO5", "Viết kiểm thử đơn vị pytest và tuân thủ PEP 8", BloomLevel.EVALUATE.value, 5),
         ]
         it401_los = [
             ("LO1", "Giải thích nguyên lý quản lý phiên bản phân tán Git", BloomLevel.UNDERSTAND.value, 1),
             ("LO2", "Thực hiện chu trình commit, diff, .gitignore và đồng bộ remote", BloomLevel.APPLY.value, 2),
-            ("LO3", "Phối hợp nhóm qua nhánh (branch), Pull Request và Code Review", BloomLevel.APPLY.value, 3),
-            ("LO4", "Phân tích xung đột merge và lựa chọn giấy phép nguồn mở", BloomLevel.EVALUATE.value, 4),
-            ("LO5", "Bảo vệ đóng góp cá nhân trong đồ án nhóm (Repomix & Viva)", BloomLevel.CREATE.value, 5),
+            ("LO3", "Tách thay đổi theo nhánh, mở Pull Request mô tả hành vi cần đạt và cách tái hiện. Review bằng một ví dụ đầu vào và xác nhận kết quả kiểm thử sau khi tác giả cập nhật.", BloomLevel.APPLY.value, 3),
+            ("LO4", "Phân tích hai thay đổi xung đột trên cùng đoạn mã, chọn kết quả giữ đúng hành vi và chạy lại kiểm thử. Giải thích giấy phép phù hợp với cách nhóm phân phối sản phẩm và tái sử dụng tài nguyên.", BloomLevel.EVALUATE.value, 4),
+            ("LO5", "Bảo vệ một đóng góp cá nhân bằng liên kết giữa commit, Pull Request, ca kiểm thử và phiên bản phát hành. Trong Viva, giải thích quyết định kỹ thuật và phần việc có thể xác minh từ nộp phẩm.", BloomLevel.CREATE.value, 5),
         ]
         for c_obj, lo_defs in [(it201, it201_los), (it401, it401_los)]:
             for code, desc, bloom, oidx in lo_defs:
@@ -1206,6 +1398,9 @@ async def seed_p1(assets_dir: Path, anchor: datetime) -> dict:
                     m = LearningModule(
                         id=mid, course_id=c_obj.id, title=title,
                         order_index=order_idx, is_published=True,
+                        prerequisite_module_id=(
+                            mods[7].id if c_obj.course_code == "IT301" and order_idx == 8 else None
+                        ),
                         created_at=anchor - timedelta(days=25),
                     )
                     db.add(m)
@@ -1224,7 +1419,7 @@ async def seed_p1(assets_dir: Path, anchor: datetime) -> dict:
                         title=title,
                         material_type=mtype,
                         file_url=f_url,
-                        is_mandatory=True,
+                        is_mandatory=fname not in {"ch6-bst-notes.md", "git-ch7-open-science.pdf"},
                         est_duration_minutes=mins,
                         is_published=True,
                         created_at=anchor - timedelta(days=20),
@@ -1237,6 +1432,9 @@ async def seed_p1(assets_dir: Path, anchor: datetime) -> dict:
         await seed_course_modules_materials(it201, "it201", IT201_MODULES, IT201_MATERIALS)
         await seed_course_modules_materials(it401, "it401", IT401_MODULES, IT401_MATERIALS)
         await db.flush()
+
+        for code, objectives in lo_map.items():
+            await seed_document_checkpoints(db, code, objectives, anchor)
 
         # 6. Gradebook Categories, Groups & Columns for IT201 and IT401 (30/10/20/40)
         gb_cols: dict[str, dict[str, GradebookColumn]] = {}
@@ -1255,7 +1453,7 @@ async def seed_p1(assets_dir: Path, anchor: datetime) -> dict:
                 if grp is None:
                     grp = GradebookGroup(
                         id=gid_grp, course_id=c_obj.id, category_key=ck,
-                        group_name=gname, weight_percent=weights[ck],
+                        group_name=gname, weight_percent=Decimal("100.00"),
                         distribution_mode="EQUAL", is_active=True,
                     )
                     db.add(grp)
@@ -1279,14 +1477,18 @@ async def seed_p1(assets_dir: Path, anchor: datetime) -> dict:
         async def seed_attendance_sessions(c_obj: Course, start_idx: int, end_idx: int, stu_indices: list[int]):
             for s_num in range(start_idx, end_idx + 1):
                 sess_id = p1id(f"att_sess:{c_obj.course_code}:s{s_num}")
-                exists = (await db.execute(text("SELECT 1 FROM attendance.sessions WHERE id=:id"), {"id": sess_id})).first()
-                if not exists:
+                stored_schedule = await db.scalar(
+                    text("SELECT scheduled_at FROM attendance.sessions WHERE id=:id"), {"id": sess_id}
+                )
+                if stored_schedule is None:
                     sched = anchor - timedelta(days=35 - s_num * 5)
                     closed = sched + timedelta(minutes=15)
                     await db.execute(text("""
                         INSERT INTO attendance.sessions (id, course_id, title, session_date, scheduled_at, status, duration_seconds, rotation_seconds, opened_by, opened_at, closed_at, starts_at, valid_until)
                         VALUES (:id, :cid, :title, :sdate, :sched, 'CLOSED', 300, 30, :opened_by, :sched, :closed, :sched, :closed)
                     """), {"id": sess_id, "cid": c_obj.id, "title": f"Buổi {s_num}: Thực hành {c_obj.course_code}", "sdate": sched.date(), "sched": sched, "closed": closed, "opened_by": teacher.id})
+                else:
+                    sched = stored_schedule
                 for idx in stu_indices:
                     persona = STUDENT_SPECS[idx - 1][3]
                     st = "ABSENT_UNEXCUSED" if persona == "F" else ("LATE" if persona == "E" and s_num % 2 == 0 else "PRESENT")
@@ -1295,7 +1497,7 @@ async def seed_p1(assets_dir: Path, anchor: datetime) -> dict:
                         INSERT INTO attendance.records (id, session_id, student_id, course_id, status, check_in_method, checked_in_at, updated_by)
                         VALUES (:id, :sid, :uid, :cid, :st, 'MANUAL', :cat, :actor)
                         ON CONFLICT (session_id, student_id) DO NOTHING
-                    """), {"id": rec_id, "sid": sess_id, "uid": students[idx].id, "cid": c_obj.id, "st": st, "cat": anchor - timedelta(days=12), "actor": teacher.id})
+                    """), {"id": rec_id, "sid": sess_id, "uid": students[idx].id, "cid": c_obj.id, "st": st, "cat": sched + timedelta(minutes=10 if st == "LATE" else 2) if st != "ABSENT_UNEXCUSED" else None, "actor": teacher.id})
 
         await seed_attendance_sessions(it301, 2, 6, list(range(1, 31)))
         await seed_attendance_sessions(it201, 1, 4, list(range(1, 21)))
@@ -1326,8 +1528,8 @@ async def seed_p1(assets_dir: Path, anchor: datetime) -> dict:
         for c_obj in (it301, it201, it401):
             await sync_attendance_grade(db, c_obj.id, teacher)
 
-        # 8. Question Banks & Quizzes (80 new questions + 3 new quizzes -> total 90 questions / 4 quizzes)
-        async def seed_quiz_bundle(c_obj: Course, q_slug: str, title: str, q_count: int, lo_code: str, stu_indices: list[int], gb_col: GradebookColumn | None):
+        # 8. Question banks and compact, authored demo exams
+        async def seed_quiz_bundle(c_obj: Course, q_slug: str, title: str, stu_indices: list[int], gb_col: GradebookColumn | None):
             bank_id = p1id(f"qbank:{q_slug}")
             if await db.get(QuestionBank, bank_id) is None:
                 db.add(QuestionBank(id=bank_id, course_id=c_obj.id, category_name=f"Ngân hàng {c_obj.course_code} - {q_slug}"))
@@ -1341,13 +1543,26 @@ async def seed_p1(assets_dir: Path, anchor: datetime) -> dict:
                     id=quiz_id, course_id=c_obj.id, title=title,
                     time_limit_mins=30, created_by=teacher.id,
                     available_from=anchor - timedelta(days=14), available_until=anchor + timedelta(days=14),
-                    status=QuizStatus.PUBLISHED.value, security_mode=SecurityMode.PRACTICE.value,
-                    grade_release_policy=GradeReleasePolicy.IMMEDIATE.value, max_attempts=1,
+                    status=QuizStatus.PUBLISHED.value,
+                    security_mode=(
+                        SecurityMode.CONTROLLED.value if q_slug == "it301-final" else SecurityMode.PRACTICE.value
+                    ),
+                    grade_release_policy=(
+                        GradeReleasePolicy.MANUAL.value if q_slug == "it301-final" else GradeReleasePolicy.IMMEDIATE.value
+                    ),
+                    late_entry_minutes=10 if q_slug == "it301-final" else 0,
+                    is_ai_locked=q_slug == "it301-final",
+                    max_attempts=1,
                 )
                 db.add(quiz)
                 await db.flush()
+            items = QUIZ_ITEMS[q_slug]
+            q_count = len(items)
             q_objs = []
-            for qi in range(1, q_count + 1):
+            for qi, (lo_code, prompt, correct, wrong_one, wrong_two, explanation) in enumerate(items, 1):
+                choices = [correct, wrong_one, wrong_two]
+                offset = qi % len(choices)
+                choices = choices[offset:] + choices[:offset]
                 qid = p1id(f"q:{q_slug}:{qi}")
                 qobj = await db.get(Question, qid)
                 if qobj is None:
@@ -1355,14 +1570,12 @@ async def seed_p1(assets_dir: Path, anchor: datetime) -> dict:
                         id=qid, bank_id=bank_id, folder_id=folder_id,
                         question_type=QuestionType.MULTIPLE_CHOICE.value,
                         difficulty="medium", bloom_level="ANALYZE" if qi % 2 == 0 else "REMEMBER",
-                        question_text=f"[{c_obj.course_code} - {q_slug} #{qi}] Câu hỏi đánh giá kiến thức {lo_code} về chủ đề trọng tâm.",
+                        question_text=prompt,
                         options=[
-                            {"key": "A", "text": "Phương án chính xác theo lý thuyết chuẩn", "is_correct": True},
-                            {"key": "B", "text": "Phương án nhiễu 1", "is_correct": False},
-                            {"key": "C", "text": "Phương án nhiễu 2", "is_correct": False},
-                            {"key": "D", "text": "Phương án nhiễu 3", "is_correct": False},
+                            {"key": key, "text": choice, "is_correct": choice == correct}
+                            for key, choice in zip("ABC", choices)
                         ],
-                        explanation=f"Đáp án đúng: A (liên kết {lo_code}).",
+                        explanation=explanation,
                     )
                     db.add(qobj)
                     await db.flush()
@@ -1391,7 +1604,13 @@ async def seed_p1(assets_dir: Path, anchor: datetime) -> dict:
                 n_corr = max(1, min(q_count, round(target_score / 10.0 * q_count)))
                 sub_id = p1id(f"qsub:{q_slug}:sv{idx}")
                 if await db.get(QuizSubmission, sub_id) is None:
-                    ans_map = {str(qobj.id): ("A" if qi_i <= n_corr else "B") for qi_i, qobj in enumerate(q_objs, 1)}
+                    ans_map = {
+                        str(p1id(f"qaq:{q_slug}:sv{idx}:{question_order}")): (
+                            next(option["key"] for option in question.options
+                                 if option["is_correct"] == (question_order <= n_corr))
+                        )
+                        for question_order, question in enumerate(q_objs, 1)
+                    }
                     score_10 = Decimal(str(round(n_corr / q_count * 10.0, 2)))
                     db.add(QuizSubmission(
                         id=sub_id, quiz_id=quiz.id, user_id=students[idx].id, attempt_number=1,
@@ -1405,7 +1624,7 @@ async def seed_p1(assets_dir: Path, anchor: datetime) -> dict:
                         if await db.get(QuizAttemptQuestion, qqa_id) is None:
                             db.add(QuizAttemptQuestion(
                                 id=qqa_id, submission_id=sub_id, quiz_question_id=p1id(f"qq:{q_slug}:{qi_idx}"),
-                                question_id=qobj.id, lo_id=lo_map[c_obj.course_code][lo_code].id,
+                                question_id=qobj.id, lo_id=lo_map[c_obj.course_code][items[qi_idx - 1][0]].id,
                                 question_order=qi_idx, question_type=qobj.question_type,
                                 question_text=qobj.question_text, options_snapshot=qobj.options,
                                 explanation_snapshot=qobj.explanation, default_points=Decimal("1.00"),
@@ -1420,9 +1639,9 @@ async def seed_p1(assets_dir: Path, anchor: datetime) -> dict:
                             source_type="SYSTEM", graded_by=teacher.id, graded_at=anchor - timedelta(days=8),
                         ))
 
-        await seed_quiz_bundle(it301, "it301-final", "Kiểm tra Cuối kỳ: Hashing, BST & Đồ thị", 30, "LO4", list(range(1, 31)), None)
-        await seed_quiz_bundle(it201, "it201-midterm", "Kiểm tra Giữa kỳ Python: Kiểu dữ liệu & Hàm", 25, "LO2", list(range(1, 21)), gb_cols["IT201"]["midterm"])
-        await seed_quiz_bundle(it401, "it401-midterm", "Kiểm tra Giữa kỳ Git: Branching & Merge", 25, "LO3", list(range(1, 11)) + list(range(26, 31)), gb_cols["IT401"]["midterm"])
+        await seed_quiz_bundle(it301, "it301-final", "Kiểm tra Cuối kỳ: Hashing, BST & Đồ thị", list(range(1, 31)), None)
+        await seed_quiz_bundle(it201, "it201-midterm", "Kiểm tra Giữa kỳ Python: Kiểu dữ liệu & Hàm", list(range(1, 21)), gb_cols["IT201"]["midterm"])
+        await seed_quiz_bundle(it401, "it401-midterm", "Kiểm tra Giữa kỳ Git: Branching & Merge", list(range(1, 11)) + list(range(26, 31)), gb_cols["IT401"]["midterm"])
 
         # 9. Assignments & Rubrics (11 new assignments + 9 new rubrics -> 12 Assignments, 10 Rubrics)
         EXTRA_ASSIGNMENTS = [
@@ -1445,7 +1664,7 @@ async def seed_p1(assets_dir: Path, anchor: datetime) -> dict:
             if a is None:
                 a = Assignment(
                     id=aid, course_id=c_obj.id, title=title,
-                    instructions=f"Thực hiện {title}, đính kèm unit test và khai báo AI minh bạch.",
+                    instructions=ASSIGNMENT_INSTRUCTIONS[slug],
                     submission_type="HYBRID" if atype == "group_project" or "final" in slug or "bt2" in slug else "FILE_UPLOAD",
                     is_group_assignment=is_grp, assignment_type=atype,
                     is_peer_review_required=is_grp, is_graded=True, grade_category=gcat,
@@ -1513,9 +1732,9 @@ async def seed_p1(assets_dir: Path, anchor: datetime) -> dict:
         await db.flush()
 
         groups_spec = [
-            (p1id("grp:it401:1"), "Nhóm 1 — Alpha", "ALP01", topics[0][0], students[1], [1, 2, 3]),
+            (p1id("grp:it401:1"), "Nhóm 1 — Alpha", "ALP01", topics[2][0], students[1], [1, 2, 3]),
             (p1id("grp:it401:2"), "Nhóm 2 — Beta", "BET02", topics[1][0], students[6], [6, 7, 8]),
-            (p1id("grp:it401:3"), "Nhóm 3 — Persona G (Collaborative)", "PERG3", topics[2][0], students[28], [28, 29, 30]),
+            (p1id("grp:it401:3"), "Nhóm 3 — Persona G (Collaborative)", "PERG3", topics[0][0], students[28], [28, 29, 30]),
         ]
         for gid, gname, jcode, tid, leader, mem_indices in groups_spec:
             if await db.get(StudentGroup, gid) is None:
@@ -1542,20 +1761,54 @@ async def seed_p1(assets_dir: Path, anchor: datetime) -> dict:
             db.add(IntegrityPledge(
                 id=g3_pledge_id, assignment_id=team_assign.id, user_id=students[28].id,
                 ai_policy_level="YELLOW", self_contribution_pct=85,
+                signed_at=anchor - timedelta(days=15, minutes=5),
                 ai_disclosure_snapshot={"self_contribution_pct": 85, "tools_used": ["GitHub Copilot"]},
                 current_hash=hashlib.sha256(b"p1-it401-team-g3").hexdigest(),
             ))
+
+        beneficiaries = [str(students[index].id) for index in (28, 29, 30)]
+        milestone_evidence = (
+            (m1_id, 1, 15, "Thiết lập repo", (
+                "# Biên bản M1 — mô phỏng\n\n"
+                "Nhóm chọn Python và pytest cho CLI Task Tracker. README mô tả cách chạy. "
+                "Quy tắc .gitignore được đề xuất cho .venv/, __pycache__/ và tệp dữ liệu tác vụ cục bộ. "
+                "Tệp kiểm thử và LICENSE được giữ trong phạm vi nộp."
+            )),
+            (m2_id, 2, 6, "Review chức năng CLI", (
+                "# Biên bản M2 — mô phỏng\n\n"
+                "Phạm vi review gồm thao tác thêm và hoàn tất tác vụ trong cli_tracker.py. "
+                "Reviewer yêu cầu kiểm tra danh sách ban đầu rỗng, thứ tự hiển thị và thao tác với ID chưa tồn tại. "
+                "Đối chiếu kết quả với test_cli.py trong nộp phẩm phát hành."
+            )),
+        )
+        for milestone_id, number, days_before, title, content in milestone_evidence:
+            submission_id = p1id(f"sub:it401-team:g3:m{number}")
+            if await db.get(AssignmentSubmission, submission_id) is None:
+                source = synthetic / f"it401-g3-m{number}.md"
+                source.write_text(content, encoding="utf-8")
+                submission = AssignmentSubmission(
+                    id=submission_id, assignment_id=team_assign.id, user_id=students[28].id,
+                    milestone_id=milestone_id, group_id=g3_id, version=1,
+                    group_beneficiary_snapshot=beneficiaries,
+                    project_title=f"CLI Task Tracker — M{number}: {title}",
+                    comments="Biên bản tiến độ mô phỏng của Nhóm 3.",
+                    ai_disclosure_data={"self_contribution_pct": 85, "tools_used": ["GitHub Copilot"]},
+                    self_contribution_pct=85, is_pledge_signed=True,
+                    submitted_at=anchor - timedelta(days=days_before), status="SUBMITTED",
+                )
+                db.add(submission)
+                await db.flush()
+                await seed_submission_artifact(db, submission, source, "text/markdown")
 
         g3_sub_id = p1id("sub:it401-team:g3")
         if await db.get(AssignmentSubmission, g3_sub_id) is None:
             db.add(AssignmentSubmission(
                 id=g3_sub_id, assignment_id=team_assign.id, user_id=students[28].id,
                 milestone_id=m3_id, group_id=g3_id, version=1,
-                group_beneficiary_snapshot=[str(students[28].id), str(students[29].id), str(students[30].id)],
+                group_beneficiary_snapshot=beneficiaries,
                 project_title="CLI Task Tracker — Nhóm 3 (Persona G)",
-                file_url=g3_furl, git_repo_url="https://github.com/adlas-demo/it401-team-project",
-                github_commit_sha="a1b2c3d4e5f60000000000000000000000000001",
-                comments="Nhóm 3 hoàn thành đủ 3 milestone, có PR review và pytest pass 100%.",
+                file_url=g3_furl,
+                comments="Nộp bản phát hành mô phỏng gồm mã CLI, kiểm thử, README và giấy phép MIT.",
                 ai_disclosure_data={"self_contribution_pct": 85, "tools_used": ["GitHub Copilot"]},
                 self_contribution_pct=85, is_pledge_signed=True,
                 submitted_at=anchor - timedelta(days=1), status="VIVA_COMPLETED",
@@ -1570,7 +1823,7 @@ async def seed_p1(assets_dir: Path, anchor: datetime) -> dict:
             db.add(SubmissionSummary(
                 id=p1id("sum:it401-team:g3"), submission_id=g3_sub_id,
                 submission_version=1, input_digest_sha256=g3_sha,
-                summary_text="Repository CLI Task Tracker gồm cli_tracker.py, test_cli.py, LICENSE MIT và lịch sử PR sạch.",
+                summary_text="Bản nộp mô phỏng CLI Task Tracker gồm cli_tracker.py, test_cli.py, README và giấy phép MIT.",
                 digest_type="CODE",
                 summary_metadata={"files": ["cli_tracker.py", "test_cli.py", "LICENSE", "README.md"], "loc": 45},
                 provider_model="repomix-offline-snapshot", prompt_version="v1", status="COMPLETED",
@@ -1681,20 +1934,26 @@ async def seed_p1(assets_dir: Path, anchor: datetime) -> dict:
                 db.add(IntegrityPledge(
                     id=late_pledge_id, assignment_id=bt2_asg.id, user_id=students[19].id,
                     ai_policy_level="YELLOW", self_contribution_pct=80,
+                    signed_at=anchor - timedelta(hours=6, minutes=5),
                     ai_disclosure_snapshot={"self_contribution_pct": 80, "tools_used": ["ChatGPT"]},
                     current_hash=hashlib.sha256(f"{late_pledge_id}:sv19".encode()).hexdigest(),
                 ))
             late_sub_id = p1id(f"sub:{bt2_asg.id}:sv19")
             if await db.get(AssignmentSubmission, late_sub_id) is None:
-                db.add(AssignmentSubmission(
+                late_submission = AssignmentSubmission(
                     id=late_sub_id, assignment_id=bt2_asg.id, user_id=students[19].id, version=1,
                     project_title="Merge Sort & Quick Sort (Nộp muộn - SV019)",
-                    file_url=g3_furl, comments="Em nộp muộn 1 ngày do lỗi mạng, chấp nhận trừ điểm trễ hạn.",
+                    comments="Em nộp sau hạn mềm nhưng trước hạn cuối. Bài gồm hai thuật toán sắp xếp và bộ kiểm thử đi kèm.",
                     ai_disclosure_data={"self_contribution_pct": 80, "tools_used": ["ChatGPT"]},
                     self_contribution_pct=80, is_pledge_signed=True,
-                    submitted_at=anchor + timedelta(days=8), is_late=True, late_penalty_applied=Decimal("1.00"),
+                    submitted_at=anchor - timedelta(hours=6), is_late=True, late_penalty_applied=Decimal("0.00"),
                     status="PENDING_VIVA",
-                ))
+                )
+                db.add(late_submission)
+                await db.flush()
+                await seed_submission_artifact(
+                    db, late_submission, assets_dir / "synthetic" / "it301-sorting-sv06.zip", "application/zip",
+                )
 
         for slug, stu_list in [("it201-bt1", (1, 6)), ("it401-bt1", (1, 28))]:
             asg_sub_target = assign_objs[slug]
@@ -1704,19 +1963,28 @@ async def seed_p1(assets_dir: Path, anchor: datetime) -> dict:
                     db.add(IntegrityPledge(
                         id=pl_id, assignment_id=asg_sub_target.id, user_id=students[s_idx].id,
                         ai_policy_level="YELLOW", self_contribution_pct=90,
+                        signed_at=anchor - timedelta(days=2, minutes=5),
                         ai_disclosure_snapshot={"self_contribution_pct": 90, "tools_used": []},
                         current_hash=hashlib.sha256(f"{pl_id}:{s_idx}".encode()).hexdigest(),
                     ))
                 sb_id = p1id(f"sub:{slug}:sv{s_idx}")
                 if await db.get(AssignmentSubmission, sb_id) is None:
-                    db.add(AssignmentSubmission(
+                    filename, content, comments = PRACTICE_SUBMISSIONS[(slug, s_idx)]
+                    fixture = assets_dir / "synthetic" / f"{slug}-sv{s_idx:02d}-{filename}"
+                    fixture.write_text(content, encoding="utf-8")
+                    submission = AssignmentSubmission(
                         id=sb_id, assignment_id=asg_sub_target.id, user_id=students[s_idx].id, version=1,
                         project_title=f"Bài nộp {slug.upper()} ({students[s_idx].user_code})",
-                        file_url=g3_furl, comments="Hoàn thành bài tập thực hành đúng hạn.",
+                        comments=comments,
                         ai_disclosure_data={"self_contribution_pct": 90, "tools_used": []},
                         self_contribution_pct=90, is_pledge_signed=True,
                         submitted_at=anchor - timedelta(days=2), status="SUBMITTED",
-                    ))
+                    )
+                    db.add(submission)
+                    await db.flush()
+                    await seed_submission_artifact(
+                        db, submission, fixture, "text/x-python" if filename.endswith(".py") else "text/markdown",
+                    )
 
         # [TV2] Cross-course Checkpoints (IT201, IT401) & Socratic (IT201)
         for c_code, fname, lo_c, qtxt, opts, corr in [
@@ -1739,10 +2007,11 @@ async def seed_p1(assets_dir: Path, anchor: datetime) -> dict:
                 elif checkpoint.stop_time_seconds == 60 and checkpoint.section_index is None:
                     checkpoint.stop_time_seconds = None
                     checkpoint.section_index = section_index
-                att_cp_id = p1id(f"cp_att:{c_code}:sv15")
+                learner_index = 15 if c_code == "IT201" else 6
+                att_cp_id = p1id(f"cp_att:{c_code}:sv{learner_index}")
                 if await db.get(StudentCheckpointAttempt, att_cp_id) is None:
                     db.add(StudentCheckpointAttempt(
-                        id=att_cp_id, checkpoint_id=cp_id, user_id=students[15].id,
+                        id=att_cp_id, checkpoint_id=cp_id, user_id=students[learner_index].id,
                         selected_option=corr, is_correct=True, attempt_count=1,
                         passed_at=anchor - timedelta(days=5),
                     ))
@@ -1803,7 +2072,7 @@ async def seed_p1(assets_dir: Path, anchor: datetime) -> dict:
                 await db.flush()
                 db.add(QuizQuestion(
                     id=p1id("qq:it301-final:essay1"), quiz_id=it301_fquiz.id, question_id=essay_qid,
-                    lo_id=lo_map["IT301"]["LO4"].id, question_order=31, question_type=QuestionType.ESSAY.value,
+                    lo_id=lo_map["IT301"]["LO4"].id, question_order=len(QUIZ_ITEMS["it301-final"]) + 1, question_type=QuestionType.ESSAY.value,
                     question_text_snapshot="[IT301 Tự luận] So sánh ưu nhược điểm giữa ChainedHashTable và LinearHashTable khi hệ số tải tăng cao.",
                     options_snapshot=[], explanation_snapshot="Chấm tay theo rubric tự luận.", default_points=Decimal("2.00"), bloom_level="EVALUATE",
                 ))
@@ -1846,7 +2115,7 @@ async def seed_p1(assets_dir: Path, anchor: datetime) -> dict:
         for c_code, cid in [("IT301", it301.id), ("IT201", it201.id), ("IT401", it401.id)]:
             rec = await GradebookService(db).recalculate(cid, t_obj)
             diag = await DiagnosticAggregationService(db).compute_and_persist(cid, persist=True)
-            recalc_summary[c_code] = rec.student_count if hasattr(rec, "student_count") else 0
+            recalc_summary[c_code] = rec.students_calculated
             heatmap_summary[c_code] = len(diag.get("cells", []))
         await db.commit()
 
@@ -1874,18 +2143,47 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Idempotent Demo Data Seeder for ADLAS (P0 + P1)")
     parser.add_argument("--profile", choices=("p0", "p1"), default="p1")
     parser.add_argument("--assets-dir", type=Path, default=None)
-    parser.add_argument("--anchor-utc", type=str, default=DEFAULT_ANCHOR.isoformat())
+    parser.add_argument("--anchor-utc", type=str, default=None, help="Fixed ISO timestamp for reproducible demos")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
     assets_dir = args.assets_dir or resolve_default_assets_dir()
-    anchor = datetime.fromisoformat(args.anchor_utc.replace("Z", "+00:00"))
+    anchor = (datetime.fromisoformat(args.anchor_utc.replace("Z", "+00:00"))
+              if args.anchor_utc else datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0))
+    transformed = assets_dir / "transformed"
+    required = [
+        transformed / "it301" / filename
+        for filename in (
+            "ods-ch11-sorting.pdf", "ch4-sorting-slides.pptx", "ch4-merge-sort-lab.docx",
+            "ch4-sorting-notes.md", "15_Sorting_Algorithms_in_6_Minutes.webm",
+        )
+    ]
+    archives = [("it301-sorting", "it301-sorting-sv06.zip")]
+    if args.profile == "p1":
+        archives.append(("it401-team-project", "it401-team-project.zip"))
+        for course, materials in (
+            ("it301", IT301_EXTRA_MATERIALS), ("it201", IT201_MATERIALS), ("it401", IT401_MATERIALS),
+        ):
+            required.extend(transformed / course / item[1] for item in materials)
+    missing = [str(path) for path in required if not path.is_file()]
+    missing.extend(
+        str(assets_dir / "synthetic" / archive)
+        for repo, archive in archives
+        if not (assets_dir / "synthetic" / archive).is_file()
+        and not (assets_dir / "repositories" / repo / "LICENSE").is_file()
+    )
+    if missing:
+        parser.error("Missing demo assets:\n" + "\n".join(missing))
+    if args.dry_run:
+        print(json.dumps({
+            "status": "dry_run_ok", "profile": args.profile,
+            "assets_verified": len(required) + len(archives), "anchor_utc": anchor.isoformat(),
+        }, indent=2))
+        return
     if args.profile == "p0":
-        res = asyncio.run(seed_p0(assets_dir, anchor, dry_run=args.dry_run))
+        res = asyncio.run(seed_p0(assets_dir, anchor))
     else:
         async def run_all():
-            p0_res = await seed_p0(assets_dir, anchor, dry_run=args.dry_run)
-            if args.dry_run:
-                return p0_res
+            p0_res = await seed_p0(assets_dir, anchor)
             p1_res = await seed_p1(assets_dir, anchor)
             return {"p0": p0_res, "p1": p1_res}
         res = asyncio.run(run_all())
