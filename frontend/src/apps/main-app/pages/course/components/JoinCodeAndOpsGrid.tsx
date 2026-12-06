@@ -43,7 +43,8 @@ export const JoinCodeAndOpsGrid: React.FC<JoinCodeAndOpsGridProps> = ({
 }) => {
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-      <GlassSurfaceCard variant="glass" padding="lg" className="lg:col-span-7 space-y-5">
+      <div className="lg:col-span-7" data-tour="roster-joincode">
+      <GlassSurfaceCard variant="glass" padding="lg" className="h-full space-y-5">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div>
             <div className="flex items-center gap-2">
@@ -108,11 +109,13 @@ export const JoinCodeAndOpsGrid: React.FC<JoinCodeAndOpsGridProps> = ({
           </button>
         </div>
       </GlassSurfaceCard>
+      </div>
 
+      <div className="lg:col-span-5" data-tour="roster-ops">
       <GlassSurfaceCard
         variant="glass"
         padding="lg"
-        className="lg:col-span-5 flex flex-col justify-between"
+        className="h-full flex flex-col justify-between"
       >
         <div className="space-y-2">
           <div className="flex items-center gap-2">
@@ -136,6 +139,7 @@ export const JoinCodeAndOpsGrid: React.FC<JoinCodeAndOpsGridProps> = ({
           <RosterExportButton courseId={courseId} courseCode={courseCode} />
         </div>
       </GlassSurfaceCard>
+      </div>
     </div>
   );
 };

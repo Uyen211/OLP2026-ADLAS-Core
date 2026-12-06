@@ -156,27 +156,27 @@ export function resolveHelpTopic(pathname: string, search = ""): HelpTopic {
       steps: [
         {
           title: "Tạo bài tập & Gắn Thang điểm Rubric (Giảng viên)",
-          action: "Giảng viên bấm 'Tạo bài tập mới' để đặt tên, lịch mở/hạn nộp (Due Date) và đóng cổng (Until Date), chọn nhóm điểm và bật Vấn đáp Viva nếu cần.",
+          action: "Giảng viên bấm 'Tạo bài tập' để đặt tên, lịch mở/hạn nộp (Due Date) và đóng cổng (Until Date), chọn nhóm điểm và bật Vấn đáp Viva nếu cần.",
           purpose: "Thiết lập đề bài chuẩn ngay từ đầu; thang điểm Rubric sẽ tự động đóng băng ngay khi có bài nộp đầu tiên.",
-          selector: "main button, main a[href*='assignments']",
+          selector: "[data-tour='assignments-create'], main a[href*='assignments']",
         },
         {
-          title: "Ký cam kết liêm chính AI & nộp bài (Sinh viên)",
-          action: "Chọn đề tài, tích xác nhận cam kết liêm chính, kéo thanh trượt khai báo mức độ sử dụng AI (0–100%), tải tệp hoặc dán liên kết GitHub rồi bấm Nộp bài.",
-          purpose: "Hệ thống lưu phiên bản nộp bài bất biến (phiên bản 1, 2...) trước hạn chót và mở khóa phòng vấn đáp trực tuyến.",
-          selector: "main form, main input[type='file']",
+          title: "Lọc nhanh Bài tập & Kiểm tra",
+          action: "Chọn các thẻ Tất cả / Bài tập / Kiểm tra / Thi để thu gọn danh sách theo loại đánh giá.",
+          purpose: "Giúp giảng viên và sinh viên tìm đúng bài tập hoặc bài kiểm tra cần thao tác.",
+          selector: "[data-tour='assignments-tabs']",
         },
         {
-          title: "Hoàn thành phỏng vấn vấn đáp trực tuyến (Sinh viên)",
-          action: "Mở phòng vấn đáp ngay sau khi nộp bài, đọc quy chế và trả lời các câu hỏi độc bản (tối thiểu 50 từ/câu, không dán văn bản).",
-          purpose: "Niêm phong biên bản phỏng vấn làm minh chứng thực lực để AI và giảng viên đối soát.",
-          selector: "main a[href*='viva'], main button",
+          title: "Ký cam kết liêm chính AI, nộp bài & Vấn đáp (Sinh viên)",
+          action: "Mở bài tập trong danh sách để xem đề, tích cam kết liêm chính, khai báo AI, nộp tệp/GitHub và hoàn thành phỏng vấn Viva.",
+          purpose: "Lưu phiên bản nộp bài bất biến và niêm phong biên bản phỏng vấn làm minh chứng thực lực.",
+          selector: "[data-tour='assignments-list'], main form",
         },
         {
-          title: "Đối soát AI & chấm điểm tập trung (Giảng viên)",
-          action: "Lọc danh sách bài nộp theo mốc/trạng thái ở bảng theo dõi, sau đó bấm 'Mở buồng chấm' để xem bài làm, biên bản vấn đáp và chấm theo thang điểm.",
+          title: "Đối soát AI & Chấm điểm tập trung (Giảng viên)",
+          action: "Mở bài tập để lọc danh sách bài nộp theo mốc/trạng thái, sau đó bấm 'Mở buồng chấm' để chấm theo Rubric.",
           purpose: "Ghi nhận điểm chính thức kèm lịch sử kiểm toán và đồng bộ thẳng sang Sổ điểm môn học.",
-          selector: "main table, main a[href*='speedgrader']",
+          selector: "main a[href*='speedgrader'], [data-tour='assignments-list']",
         },
       ],
       shortcuts: [
@@ -224,19 +224,19 @@ export function resolveHelpTopic(pathname: string, search = ""): HelpTopic {
           title: "Chọn hoặc tạo Thư mục (Cột trái)",
           action: "Nhấp vào một thư mục để lọc câu hỏi, hoặc bấm biểu tượng + để tạo thư mục chương mới.",
           purpose: "Giúp ma trận đề thi bốc câu hỏi ngẫu nhiên đúng theo từng chương học.",
-          selector: "main aside, main [role='tree'], main ul",
+          selector: "[data-tour='qbank-folders'], main aside",
         },
         {
           title: "Tìm kiếm & Lọc câu hỏi",
           action: "Nhập từ khóa hoặc chọn mức độ khó / loại câu hỏi ở thanh công cụ phía trên danh sách.",
           purpose: "Rà soát nhanh câu hỏi theo Chuẩn đầu ra và mức Bloom.",
-          selector: "main input, main select",
+          selector: "[data-tour='qbank-filters']",
         },
         {
-          title: "Trích xuất AI hoặc Soạn câu hỏi mới",
-          action: "Bấm 'Trích xuất AI' để tải tệp PDF/Word/văn bản và để AI sinh câu hỏi tự động để rà soát trước khi lưu.",
+          title: "Tạo câu hỏi bằng AI hoặc Soạn câu hỏi mới",
+          action: "Bấm 'Tạo câu hỏi bằng AI…' để tải tệp PDF/Word/văn bản và để AI sinh câu hỏi tự động để rà soát trước khi lưu.",
           purpose: "Tiết kiệm thời gian nhập liệu ngân hàng câu hỏi lớn.",
-          selector: "main button",
+          selector: "[data-tour='qbank-ai-btn']",
         },
       ],
       shortcuts: [
@@ -348,27 +348,27 @@ export function resolveHelpTopic(pathname: string, search = ""): HelpTopic {
       steps: [
         {
           title: "Thiết lập Trọng số 4 Nhóm điểm (Tổng = 100%)",
-          action: "Nhập phần trăm cho 4 nhóm: Chuyên cần, Bài tập, Giữa kỳ, Cuối kỳ rồi bấm 'Lưu trọng số'.",
+          action: "Kiểm tra thanh cơ cấu 4 nhóm: Chuyên cần, Bài tập, Giữa kỳ, Cuối kỳ hoặc bấm 'Cấu hình trọng số' để chỉnh rồi lưu.",
           purpose: "Xác định công thức tính điểm tổng kết học phần đúng quy chế đào tạo.",
-          selector: "main input[type='number']",
+          selector: "[data-tour='gradebook-weights']",
         },
         {
           title: "Kiểm tra & Điều chỉnh Điểm thành phần",
-          action: "Tìm sinh viên theo tên hoặc mã số; bấm 'Bằng chứng' để đối chiếu nguồn điểm (QR, Bài tập, Trắc nghiệm) hoặc bấm 'Sửa điểm' để ghi đè có lưu vết.",
+          action: "Tìm sinh viên theo tên hoặc mã số; bấm 'Bằng chứng' để đối chiếu nguồn điểm (QR, Bài tập, Trắc nghiệm) hoặc bấm 'Sửa' để ghi đè có lưu vết.",
           purpose: "Tự động tính lại điểm hệ 10 (làm tròn 0.1), điểm hệ 4, điểm chữ và kiểm tra ngưỡng điểm liệt cuối kỳ.",
-          selector: "main input[placeholder*='Tìm'], main table",
+          selector: "[data-tour='gradebook-search-table']",
         },
         {
           title: "Nhập từ Excel hoặc Tính lại toàn lớp",
-          action: "Dùng nút 'Nhập Excel/CSV' để xem trước và nạp điểm hàng loạt, hoặc bấm 'Tính lại' sau khi cập nhật nhiều cột điểm.",
+          action: "Dùng nút 'Nhập Excel…' để xem trước và nạp điểm hàng loạt, hoặc bấm 'Tính lại' sau khi cập nhật nhiều cột điểm.",
           purpose: "Đồng bộ nhanh bảng điểm và đảm bảo mọi sinh viên được tính công thức mới nhất.",
-          selector: "main button",
+          selector: "[data-tour='gradebook-actions']",
         },
         {
-          title: "Công bố điểm & Khóa niêm phong cuối kỳ",
-          action: "Khi hoàn tất chấm toàn lớp, bấm Công bố điểm để mở cho sinh viên xem, sau đó bấm 'Khóa niêm phong' và gõ chính xác KHOA DIEM.",
+          title: "Khóa niêm phong cuối kỳ",
+          action: "Khi hoàn tất chấm toàn lớp và không còn điểm tạm tính, bấm 'Khóa niêm phong' và gõ chính xác cụm từ xác nhận.",
           purpose: "Chuyển sổ điểm sang trạng thái chỉ đọc vĩnh viễn trước khi xuất báo cáo nộp Phòng Đào tạo.",
-          selector: "main button",
+          selector: "[data-tour='gradebook-lock']",
         },
       ],
       shortcuts: [
@@ -474,21 +474,21 @@ export function resolveHelpTopic(pathname: string, search = ""): HelpTopic {
       steps: [
         {
           title: "Quản lý Mã tham gia lớp (Join Code)",
-          action: "Sao chép mã 6 ký tự gửi cho sinh viên, bật/tắt công tắc tự ghi danh hoặc bấm 'Xoay mã mới'.",
+          action: "Sao chép mã 6 ký tự gửi cho sinh viên, bật/tắt công tắc tự ghi danh hoặc bấm 'Cấp mã mới…'.",
           purpose: "Kiểm soát việc sinh viên tự tham gia lớp học phần.",
-          selector: "main section",
+          selector: "[data-tour='roster-joincode']",
         },
         {
-          title: "Nhập từ Excel / Thêm lẻ / Xuất danh sách",
-          action: "Bấm 'Nhập Excel' để tải mẫu và xem trước danh sách trước khi lưu, hoặc bấm 'Thêm sinh viên' để thêm từng người.",
-          purpose: "Đồng bộ nhanh danh sách lớp chính quy vào hệ thống.",
-          selector: "main button",
+          title: "Xuất danh sách & Quản trị sĩ số",
+          action: "Theo dõi tổng sĩ số đã ghi danh và bấm nút Xuất danh sách lớp khi cần đối soát.",
+          purpose: "Đồng bộ nhanh danh sách lớp chính quy ra tệp bảng tính.",
+          selector: "[data-tour='roster-ops']",
         },
         {
           title: "Tìm kiếm & Quản lý thành viên",
           action: "Gõ tên/MSSV vào ô tìm kiếm để lọc nhanh sinh viên trong bảng.",
           purpose: "Kiểm tra vai trò và trạng thái ghi danh của từng sinh viên.",
-          selector: "main input, main table",
+          selector: "[data-tour='roster-table']",
         },
       ],
       shortcuts: [
@@ -497,7 +497,7 @@ export function resolveHelpTopic(pathname: string, search = ""): HelpTopic {
     };
   }
 
-  if (tab === "announcements") {
+  if (tab === "announcements" || pathname.includes("/announcements")) {
     return {
       title: "Trợ giúp — Bảng tin & Thông báo Lớp học",
       summary: "Đăng thông báo học vụ gửi tới toàn bộ sinh viên, ghim tin quan trọng và trao đổi bình luận ngay dưới mỗi bài.",
@@ -506,13 +506,13 @@ export function resolveHelpTopic(pathname: string, search = ""): HelpTopic {
           title: "Đăng thông báo mới (Giảng viên)",
           action: "Bấm 'Đăng thông báo', nhập tiêu đề, nội dung, đính kèm tệp (nếu có) và chọn Ghim lên đầu nếu quan trọng.",
           purpose: "Tự động gửi thông báo tới chuông của toàn bộ sinh viên trong lớp.",
-          selector: "main button",
+          selector: "[data-tour='announcements-create'], main h2",
         },
         {
           title: "Xem chi tiết & Bình luận",
           action: "Nhấp vào thẻ thông báo để đọc đầy đủ nội dung và nhập bình luận trao đổi bên dưới.",
           purpose: "Lưu trữ tập trung mọi trao đổi học vụ theo từng thông báo.",
-          selector: "main article, main section",
+          selector: "[data-tour='announcements-list']",
         },
       ],
       shortcuts: [

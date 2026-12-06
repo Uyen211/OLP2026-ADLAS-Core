@@ -114,6 +114,7 @@ export const QuestionBankPage: React.FC = () => {
                   Tạo đề &amp; Phòng thi
                 </Button>
               </Link>
+              <span data-tour="qbank-ai-btn">
               <Button
                 variant="primary"
                 size="sm"
@@ -122,6 +123,7 @@ export const QuestionBankPage: React.FC = () => {
               >
                 Tạo câu hỏi bằng AI…
               </Button>
+              </span>
             </div>
           }
         />
@@ -139,7 +141,7 @@ export const QuestionBankPage: React.FC = () => {
               />
             ) : (
               <div className="grid grid-cols-1 lg:grid-cols-[280px_minmax(0,1fr)] gap-5 items-start">
-                <aside className="lg:sticky lg:top-20">
+                <aside className="lg:sticky lg:top-20" data-tour="qbank-folders">
                   <QuestionFolderTree
                     folders={folders}
                     selectedFolderId={selectedFolderId}
@@ -151,6 +153,7 @@ export const QuestionBankPage: React.FC = () => {
                 </aside>
                 <div className="min-w-0 space-y-4">
                     {/* Filter Bar */}
+                    <div data-tour="qbank-filters">
                     <GlassSurfaceCard variant="glass" padding="sm" className="flex flex-col md:flex-row md:items-center justify-between gap-3">
                       <div className="flex items-center gap-2 text-sm font-bold text-[#0F172A]">
                         <Layers className="w-4 h-4 text-[#0284C7]" />
@@ -197,6 +200,7 @@ export const QuestionBankPage: React.FC = () => {
                         </select>
                       </div>
                     </GlassSurfaceCard>
+                    </div>
 
                     {isLoading ? (
                       <LoadingState label="Đang tải câu hỏi ngân hàng…" rows={3} />

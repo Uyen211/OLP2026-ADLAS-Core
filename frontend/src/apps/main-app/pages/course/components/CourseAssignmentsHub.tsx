@@ -1,4 +1,4 @@
-﻿// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
 // Core Architecture: DX-OS Open-Core
 //
 // SPDX-License-Identifier: MIT
@@ -98,7 +98,7 @@ export const CourseAssignmentsHub: React.FC<CourseAssignmentsHubProps> = ({
             </p>
           </div>
           {canEdit && (
-            <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2.5" data-tour="assignments-create">
               <button
                 type="button"
                 onClick={onOpenCreateAssignment}
@@ -111,7 +111,7 @@ export const CourseAssignmentsHub: React.FC<CourseAssignmentsHubProps> = ({
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2" data-tour="assignments-tabs">
           {(
             [
               { id: "ALL", label: `Tất cả (${assignments.length + quizzes.length})` },
@@ -135,14 +135,14 @@ export const CourseAssignmentsHub: React.FC<CourseAssignmentsHubProps> = ({
         </div>
 
         {assignments.length === 0 && quizzes.length === 0 ? (
-          <div className="py-14 text-center">
+          <div data-tour="assignments-list" className="py-14 text-center">
             <FolderGit2 className="mx-auto h-12 w-12 text-[#7FBBDD] mb-3" />
             <p className="text-base text-[#4A5F75] font-medium">
               Chưa có bài tập hoặc bài kiểm tra nào trong môn học này.
             </p>
           </div>
         ) : (
-          <div className="grid gap-4">
+          <div data-tour="assignments-list" className="grid gap-4">
             {(hubFilter === "ALL" || hubFilter === "ASSIGNMENT") &&
               assignments.map((item) => {
                 const isDraft = item.is_published === false;
@@ -265,7 +265,7 @@ export const CourseAssignmentsHub: React.FC<CourseAssignmentsHubProps> = ({
                       <span className="font-mono font-medium text-[#0F2236]">{quiz.question_count}</span>
                     </p>
                   </div>
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2" data-tour="assignments-tabs">
                     <Link to={`/courses/${courseId}/exams`}>
                       <button
                         type="button"
