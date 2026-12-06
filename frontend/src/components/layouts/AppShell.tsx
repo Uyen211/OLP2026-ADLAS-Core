@@ -305,7 +305,7 @@ export const AppShell: React.FC<AppShellProps> = ({
       )}
 
       {/* Main Content Area */}
-      <div className="relative z-10 flex-1 min-w-0 flex flex-col">
+      <div className="relative flex-1 min-w-0 flex flex-col">
         {/* Floating Rounded Frosted White Sticky TopBar */}
         <div className="sticky top-0 z-30 px-4 sm:px-6 lg:px-8 pt-3">
           <header
@@ -379,7 +379,7 @@ export const AppShell: React.FC<AppShellProps> = ({
         </div>
 
         {/* Page Body */}
-        <main className={`flex-1 p-4 sm:p-6 lg:p-8 w-full mx-auto ${fullWidth ? "max-w-full" : "max-w-[1680px] 2xl:max-w-[1840px]"}`}>
+        <main className={`p-4 sm:p-6 lg:px-8 lg:pt-6 lg:pb-4 w-full mx-auto ${fullWidth ? "max-w-full" : "max-w-[1680px] 2xl:max-w-[1840px]"}`}>
           <SidebarCollapseContext.Provider value={setTemporarilyCollapsed}>
             {children}
           </SidebarCollapseContext.Provider>

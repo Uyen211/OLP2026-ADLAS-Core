@@ -33,9 +33,14 @@ export function TeachingPlanSummary({
       className="scroll-mt-20 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="heatmap-plan-heading" className="font-mm-display text-base font-bold text-[#0F2236]">
-          Kế hoạch giảng dạy bổ khuyết
-        </h2>
+        <div>
+          <h2 id="heatmap-plan-heading" className="font-mm-display text-base font-bold text-[#0F2236]">
+            Kế hoạch ôn tập &amp; củng cố kiến thức
+          </h2>
+          <p className="mt-0.5 text-xs text-slate-500">
+            Tổng hợp nội dung trọng tâm và câu hỏi sinh viên hay sai nhất trong tuần để giảng lại trên lớp.
+          </p>
+        </div>
         <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
           Tuần xem kế hoạch
           <select

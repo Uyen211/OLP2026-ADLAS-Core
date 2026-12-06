@@ -43,7 +43,7 @@ export const StructureStatusBar: React.FC<StructureStatusBarProps> = ({
   const isValid = Math.abs(total - 100) < 0.01;
 
   return (
-    <div className="rounded-[16px] border border-white/85 bg-white/80 px-4 py-2.5 shadow-sm backdrop-blur-md">
+    <div data-tour="gradebook-weights" className="rounded-[16px] border border-white/85 bg-white/80 px-4 py-2.5 shadow-sm backdrop-blur-md">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3 text-xs">
           <span className="font-semibold text-[#475569]">Cơ cấu:</span>

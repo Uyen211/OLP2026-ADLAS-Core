@@ -10,6 +10,7 @@
 // This software is open-source under the MIT License for unrestricted educational reuse.
 
 import { useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import { useExamGuard } from "../../../../stores/examGuard";
 import type { LOResponse } from "../../../../types/course";
 import type { LearningMaterial } from "../../../../types/learning";
@@ -83,15 +84,6 @@ function MaterialViewerDialog({
     handleDownload,
   } = useMaterialViewer({ courseId, material, initialPosition, isCompleted, onCompleted });
 
-  useEffect(() => {
-    const handleKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", handleKey);
-    modalRef.current?.focus();
-    return () => window.removeEventListener("keydown", handleKey);
-  }, [onClose]);
-
   const allBlockingPassed = checkpoints
     .filter((cp) => cp.is_blocking)
     .every((cp) => Boolean(cp.is_passed));
@@ -103,6 +95,101 @@ function MaterialViewerDialog({
     matchingLo && !material.lo_code ? { ...material, lo_code: matchingLo.code } : material;
 
   const triggerDownload = onDownload ? () => onDownload(material) : handleDownload;
+
+  const pagedItems =
+    structuredContent &&
+    (structuredContent.content_kind === "PDF_PAGES" ||
+      structuredContent.content_kind === "SLIDE_DECK" ||
+      structuredContent.content_kind === "DOC_SECTIONS")
+      ? structuredContent.items
+      : [];
+
+  useEffect(() => {
+    modalRef.current?.focus();
+  }, []);
+
+  useEffect(() => {
+    const handleKey = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      const isTyping =
+        Boolean(target) &&
+        (target!.tagName === "INPUT" ||
+          target!.tagName === "TEXTAREA" ||
+          target!.tagName === "SELECT" ||
+          target!.isContentEditable);
+
+      if (event.key === "Escape") {
+        event.preventDefault();
+        onClose();
+        return;
+      }
+      if (isTyping) return;
+
+      if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+        if (isStudent && !completedLocal && canComplete && !completing) {
+          event.preventDefault();
+          void handleCompleteMaterial();
+        }
+        return;
+      }
+
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+
+      if ((event.key === "d" || event.key === "D") && material.file_url) {
+        event.preventDefault();
+        triggerDownload();
+        return;
+      }
+
+      if (pagedItems.length === 0) return;
+
+      const sortedIndices = pagedItems.map((it) => it.index).sort((a, b) => a - b);
+      const minIdx = sortedIndices[0];
+      const maxUnlockedIdx =
+        isStudent && lockedFromIndex != null
+          ? Math.min(sortedIndices[sortedIndices.length - 1], lockedFromIndex)
+          : sortedIndices[sortedIndices.length - 1];
+      const pos = sortedIndices.indexOf(currentPageIndex);
+
+      if (event.key === "ArrowLeft" || event.key === "PageUp" || event.key === "k" || event.key === "K") {
+        event.preventDefault();
+        const prevIdx = pos > 0 ? sortedIndices[pos - 1] : minIdx;
+        setCurrentPageIndex(Math.max(minIdx, prevIdx));
+      } else if (
+        event.key === "ArrowRight" ||
+        event.key === "PageDown" ||
+        event.key === "j" ||
+        event.key === "J" ||
+        (event.key === " " && target?.tagName !== "BUTTON" && target?.tagName !== "A")
+      ) {
+        event.preventDefault();
+        const nextIdx = pos >= 0 && pos < sortedIndices.length - 1 ? sortedIndices[pos + 1] : maxUnlockedIdx;
+        setCurrentPageIndex(Math.min(maxUnlockedIdx, nextIdx));
+      } else if (event.key === "Home") {
+        event.preventDefault();
+        setCurrentPageIndex(minIdx);
+      } else if (event.key === "End") {
+        event.preventDefault();
+        setCurrentPageIndex(maxUnlockedIdx);
+      }
+    };
+
+    window.addEventListener("keydown", handleKey);
+    return () => window.removeEventListener("keydown", handleKey);
+  }, [
+    onClose,
+    pagedItems,
+    currentPageIndex,
+    setCurrentPageIndex,
+    isStudent,
+    lockedFromIndex,
+    completedLocal,
+    canComplete,
+    completing,
+    handleCompleteMaterial,
+    material.file_url,
+    triggerDownload,
+  ]);
 
   const hasSidePanel =
     (material.material_type !== "VIDEO" && checkpoints.length > 0) ||
@@ -251,7 +338,7 @@ export function MaterialViewerModal({
   ...rest
 }: Props) {
   if (!open || !material) return null;
-  return (
+  const dialog = (
     <MaterialViewerDialog
       {...rest}
       material={material}
@@ -260,4 +347,5 @@ export function MaterialViewerModal({
       isCompleted={isCompleted}
     />
   );
+  return typeof document !== "undefined" ? createPortal(dialog, document.body) : dialog;
 }

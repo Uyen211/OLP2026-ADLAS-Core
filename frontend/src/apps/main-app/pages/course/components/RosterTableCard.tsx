@@ -34,6 +34,7 @@ export const RosterTableCard: React.FC<RosterTableCardProps> = ({
   onRemoveStudent,
 }) => {
   return (
+    <div data-tour="roster-table">
     <GlassSurfaceCard variant="solid" padding="none" className="overflow-hidden">
       <div className="flex flex-col justify-between gap-3 border-b border-[rgba(15,23,42,0.08)] px-6 py-4 sm:flex-row sm:items-center bg-white/60">
         <div>
@@ -137,5 +138,6 @@ export const RosterTableCard: React.FC<RosterTableCardProps> = ({
         </div>
       )}
     </GlassSurfaceCard>
+    </div>
   );
 };

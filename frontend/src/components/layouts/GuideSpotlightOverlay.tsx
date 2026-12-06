@@ -104,16 +104,29 @@ export const GuideSpotlightOverlay: React.FC = () => {
         const el = findVisibleTarget(step.selector);
         if (!el) return;
         const r = el.getBoundingClientRect();
+        let top = r.top;
+        let left = r.left;
+        while (
+          nextPins.some((p) => Math.abs(p.top - top) < 18 && Math.abs(p.left - left) < 18)
+        ) {
+          left += 26;
+        }
         const pin: PinRect = {
           stepNumber: idx + 1,
-          top: r.top,
-          left: r.left,
+          top,
+          left,
           width: r.width,
           height: r.height,
         };
         nextPins.push(pin);
         if (idx === safeIdx) {
-          foundActive = pin;
+          foundActive = {
+            stepNumber: idx + 1,
+            top: r.top,
+            left: r.left,
+            width: r.width,
+            height: r.height,
+          };
         }
       });
 
@@ -121,11 +134,13 @@ export const GuideSpotlightOverlay: React.FC = () => {
       setActiveRect(foundActive);
     };
 
-    const timer = window.setTimeout(measure, 180);
+    const timer1 = window.setTimeout(measure, 120);
+    const timer2 = window.setTimeout(measure, 420);
     window.addEventListener("scroll", measure, true);
     window.addEventListener("resize", measure);
     return () => {
-      window.clearTimeout(timer);
+      window.clearTimeout(timer1);
+      window.clearTimeout(timer2);
       window.removeEventListener("scroll", measure, true);
       window.removeEventListener("resize", measure);
     };
@@ -202,6 +217,11 @@ export const GuideSpotlightOverlay: React.FC = () => {
           <p className="text-[#475569]">
             <strong>Công dụng:</strong> {currentStep.purpose}
           </p>
+          {!activeRect && (
+            <p className="text-[11px] font-medium text-[#B45309]">
+              Vùng thao tác này hiện đang ẩn hoặc nằm trong hộp thoại/tab khác.
+            </p>
+          )}
         </div>
 
         <div className="mt-4 flex items-center justify-between gap-2 pt-3 border-t border-[rgba(15,23,42,0.08)]">

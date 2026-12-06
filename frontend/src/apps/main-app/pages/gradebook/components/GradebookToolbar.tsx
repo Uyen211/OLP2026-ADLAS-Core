@@ -75,6 +75,7 @@ export const GradebookToolbar: React.FC<GradebookToolbarProps> = ({
             Cấu hình trọng số
           </Button>
         )}
+        <span className="inline-flex items-center gap-2" data-tour="gradebook-actions">
         <Button
           variant="outline"
           size="sm"
@@ -97,6 +98,8 @@ export const GradebookToolbar: React.FC<GradebookToolbarProps> = ({
             Nhập Excel…
           </Button>
         )}
+        </span>
+        <span data-tour="gradebook-lock">
         {isLocked ? (
           <Button
             variant="secondary"
@@ -122,6 +125,7 @@ export const GradebookToolbar: React.FC<GradebookToolbarProps> = ({
             Khóa niêm phong
           </Button>
         )}
+        </span>
       </div>
     }
   />
