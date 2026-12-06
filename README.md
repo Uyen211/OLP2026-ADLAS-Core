@@ -7,6 +7,8 @@
 
 A learning management and student competency assessment support platform for higher-education courses.
 
+**Live Demo:** [https://ahoc.leducnguyen.id.vn/](https://ahoc.leducnguyen.id.vn/)
+
 A!HOC is an open-source educational platform designed to address academic integrity and authentic competency evaluation in higher education. Built on a decoupled two-tier modular architecture (`DX-OS Open-Core`), the system combines structured course delivery, Socratic tutoring, code and document ingestion, adaptive Viva oral defense, online examinations, and a human-in-the-loop SpeedGrader with Bayesian competency analytics.
 
 ---
@@ -65,69 +67,69 @@ A!HOC is an open-source educational platform designed to address academic integr
 ## Project Structure
 
 ```text
-TLU_TNU/
-â”‚
-â”œâ”€â”€ ðŸ“ backend/                                   # FastAPI core application engine
-â”‚   â”œâ”€â”€ ðŸ“ app/
-â”‚   â”‚   â”œâ”€â”€ ðŸ“ assets/fonts/                      # Bundled DejaVuSans.ttf open font
-â”‚   â”‚   â”œâ”€â”€ ðŸ“ core/                              # Config, database, security, exceptions
-â”‚   â”‚   â”œâ”€â”€ ðŸ“ modules/
-â”‚   â”‚   â”‚   â”œâ”€â”€ ðŸ“ ai_gateway/                    # Gemini REST client & deterministic fallback
-â”‚   â”‚   â”‚   â”œâ”€â”€ ðŸ“ analytics/                     # Bayesian heatmap, student dashboard, PDF/XLSX/CSV reporting
-â”‚   â”‚   â”‚   â”œâ”€â”€ ðŸ“ assessment/                    # Assignments, groups, submissions, Repomix ingestion, Viva
-â”‚   â”‚   â”‚   â”œâ”€â”€ ðŸ“ attendance/                    # QR/code check-in sessions, leave requests, exports
-â”‚   â”‚   â”‚   â”œâ”€â”€ ðŸ“ course/                        # Courses, rosters, learning objectives, lifecycle
-â”‚   â”‚   â”‚   â”œâ”€â”€ ðŸ“ examination/                   # Question banks, quiz sessions, grading sync
-â”‚   â”‚   â”‚   â”œâ”€â”€ ðŸ“ gradebook/                     # Weighted categories, locking, calculation provenance
-â”‚   â”‚   â”‚   â”œâ”€â”€ ðŸ“ identity/                      # Authentication, profiles, activation
-â”‚   â”‚   â”‚   â”œâ”€â”€ ðŸ“ learning/                      # Materials, Socratic tutor, section extractor, checkpoints
-â”‚   â”‚   â”‚   â””â”€â”€ ðŸ“ system/                        # Gateway admin, storage backups, health probes
-â”‚   â”‚   â””â”€â”€ main.py                               # FastAPI application entry point
-â”‚   â”œâ”€â”€ Dockerfile                                # Backend container configuration
-â”‚   â”œâ”€â”€ docker-entrypoint.sh                      # Auto-migration and Uvicorn startup script
-â”‚   â””â”€â”€ requirements.txt                          # Python dependencies
-â”‚
-â”œâ”€â”€ ðŸ“ frontend/                                  # React 18 + TypeScript web client
-â”‚   â”œâ”€â”€ ðŸ“ src/
-â”‚   â”‚   â”œâ”€â”€ ðŸ“ apps/
-â”‚   â”‚   â”‚   â”œâ”€â”€ ðŸ“ admin-console/                 # System administration & monitoring UI
-â”‚   â”‚   â”‚   â””â”€â”€ ðŸ“ main-app/                      # Instructor & student workspace pages
-â”‚   â”‚   â”œâ”€â”€ ðŸ“ components/                        # Shared UI & Tiptap rich-text editor
-â”‚   â”‚   â”œâ”€â”€ ðŸ“ design-system/                     # Theme tokens & reusable primitives
-â”‚   â”‚   â”œâ”€â”€ ðŸ“ services/                          # Typed HTTP API clients
-â”‚   â”‚   â”œâ”€â”€ ðŸ“ stores/                            # Zustand state stores
-â”‚   â”‚   â”œâ”€â”€ index.css                             # Global Tailwind styles
-â”‚   â”‚   â””â”€â”€ main.tsx                              # React entry point with self-hosted @fontsource fonts
-â”‚   â”œâ”€â”€ Dockerfile                                # Multi-stage Vite build + Nginx server
-â”‚   â”œâ”€â”€ index.html                                # HTML shell (100% offline-ready)
-â”‚   â”œâ”€â”€ package.json                              # Frontend dependencies and scripts
-â”‚   â””â”€â”€ pnpm-lock.yaml                            # Pinned frontend lockfile
-â”‚
-â”œâ”€â”€ ðŸ“ infra/                                     # Infrastructure & supporting services
-â”‚   â”œâ”€â”€ ðŸ“ database/
-â”‚   â”‚   â”œâ”€â”€ ðŸ“ init-scripts/                      # Initial PostgreSQL schemas & seed SQL
-â”‚   â”‚   â””â”€â”€ ðŸ“ migrations/                        # Ordered SQL migrations & Python runner
-â”‚   â”œâ”€â”€ ðŸ“ gateway/config/kong.yml                # Kong declarative routing configuration
-â”‚   â””â”€â”€ ðŸ“ repomix-service/                       # Node.js microservice for repository packing
-â”‚       â”œâ”€â”€ Dockerfile
-â”‚       â”œâ”€â”€ package.json
-â”‚       â”œâ”€â”€ pnpm-lock.yaml
-â”‚       â””â”€â”€ server.mjs
-â”‚
-â”œâ”€â”€ ðŸ“ docs/                                      # Architecture diagrams, guides, and third-party notices
-â”‚   â”œâ”€â”€ ðŸ“ architecture/                          # Visual system architecture & layered flow PNGs
-â”‚   â””â”€â”€ THIRD_PARTY_NOTICES.md                    # Complete 5-column dependency & license inventory
-â”‚
-â”œâ”€â”€ ðŸ“ scripts/                                   # Seeders, contract checks, SPDX & release tooling
-â”œâ”€â”€ ðŸ“ tests/                                     # Unit & integration test suites
-â”œâ”€â”€ .env.example                                  # Example environment variables
-â”œâ”€â”€ .mailmap                                      # Contributor attribution map
-â”œâ”€â”€ CHANGELOG.md                                  # Versioned release history
-â”œâ”€â”€ CONTRIBUTING.md                               # Contribution guidelines
-â”œâ”€â”€ COPYRIGHT.txt                                 # Third-party library & data copyright notice
-â”œâ”€â”€ docker-compose.yml                            # Multi-container platform orchestration
-â”œâ”€â”€ LICENSE                                       # MIT License full text
-â””â”€â”€ README.md                                     # Main project documentation
+OLP2026-ADLAS-Core/
+│
+├── 📁 backend/                                   # FastAPI core application engine
+│   ├── 📁 app/
+│   │   ├── 📁 assets/fonts/                      # Bundled DejaVuSans.ttf open font
+│   │   ├── 📁 core/                              # Config, database, security, exceptions
+│   │   ├── 📁 modules/
+│   │   │   ├── 📁 ai_gateway/                    # Gemini REST client & deterministic fallback
+│   │   │   ├── 📁 analytics/                     # Bayesian heatmap, student dashboard, PDF/XLSX/CSV reporting
+│   │   │   ├── 📁 assessment/                    # Assignments, groups, submissions, Repomix ingestion, Viva
+│   │   │   ├── 📁 attendance/                    # QR/code check-in sessions, leave requests, exports
+│   │   │   ├── 📁 course/                        # Courses, rosters, learning objectives, lifecycle
+│   │   │   ├── 📁 examination/                   # Question banks, quiz sessions, grading sync
+│   │   │   ├── 📁 gradebook/                     # Weighted categories, locking, calculation provenance
+│   │   │   ├── 📁 identity/                      # Authentication, profiles, activation
+│   │   │   ├── 📁 learning/                      # Materials, Socratic tutor, section extractor, checkpoints
+│   │   │   └── 📁 system/                        # Gateway admin, storage backups, health probes
+│   │   └── main.py                               # FastAPI application entry point
+│   ├── Dockerfile                                # Backend container configuration
+│   ├── docker-entrypoint.sh                      # Auto-migration and Uvicorn startup script
+│   └── requirements.txt                          # Python dependencies
+│
+├── 📁 frontend/                                  # React 18 + TypeScript web client
+│   ├── 📁 src/
+│   │   ├── 📁 apps/
+│   │   │   ├── 📁 admin-console/                 # System administration & monitoring UI
+│   │   │   └── 📁 main-app/                      # Instructor & student workspace pages
+│   │   ├── 📁 components/                        # Shared UI & Tiptap rich-text editor
+│   │   ├── 📁 design-system/                     # Theme tokens & reusable primitives
+│   │   ├── 📁 services/                          # Typed HTTP API clients
+│   │   ├── 📁 stores/                            # Zustand state stores
+│   │   ├── index.css                             # Global Tailwind styles
+│   │   └── main.tsx                              # React entry point with self-hosted @fontsource fonts
+│   ├── Dockerfile                                # Multi-stage Vite build + Nginx server
+│   ├── index.html                                # HTML shell (100% offline-ready)
+│   ├── package.json                              # Frontend dependencies and scripts
+│   └── pnpm-lock.yaml                            # Pinned frontend lockfile
+│
+├── 📁 infra/                                     # Infrastructure & supporting services
+│   ├── 📁 database/
+│   │   ├── 📁 init-scripts/                      # Initial PostgreSQL schemas & seed SQL
+│   │   └── 📁 migrations/                        # Ordered SQL migrations & Python runner
+│   ├── 📁 gateway/config/kong.yml                # Kong declarative routing configuration
+│   └── 📁 repomix-service/                       # Node.js microservice for repository packing
+│       ├── Dockerfile
+│       ├── package.json
+│       ├── pnpm-lock.yaml
+│       └── server.mjs
+│
+├── 📁 docs/                                      # Architecture diagrams, guides, and third-party notices
+│   ├── 📁 architecture/                          # Visual system architecture & layered flow PNGs
+│   └── THIRD_PARTY_NOTICES.md                    # Complete 5-column dependency & license inventory
+│
+├── 📁 scripts/                                   # Seeders, contract checks, SPDX & release tooling
+├── 📁 tests/                                     # Unit & integration test suites
+├── .env.example                                  # Example environment variables
+├── .mailmap                                      # Contributor attribution map
+├── CHANGELOG.md                                  # Versioned release history
+├── CONTRIBUTING.md                               # Contribution guidelines
+├── COPYRIGHT.txt                                 # Third-party library & data copyright notice
+├── docker-compose.yml                            # Multi-container platform orchestration
+├── LICENSE                                       # MIT License full text
+└── README.md                                     # Main project documentation
 ```
 
 ---
@@ -156,7 +158,7 @@ TLU_TNU/
 git clone https://github.com/Uyen211/TLU_TNU.git
 
 # Move into project directory
-cd TLU_TNU
+cd OLP2026-ADLAS-Core
 ```
 
 ---
@@ -250,7 +252,7 @@ cp .env.example .env   # Edit values if customizing ports, credentials, or GEMIN
 Navigate to the project root and start all services:
 
 ```bash
-cd TLU_TNU
+cd OLP2026-ADLAS-Core
 docker compose up --build -d
 ```
 
@@ -347,41 +349,41 @@ Base URL (via Kong Gateway): **http://localhost:8002/api/v1** (or direct backend
 
 ### 1. System Health & Telemetry (`/health`, `/system`)
 
-- `GET /health` & `GET /api/v1/health` â€” Verify backend service status, active environment, and AI provider mode.
-- `GET /api/v1/system/infrastructure/health` â€” Inspect health status across PostgreSQL, Kong Gateway, Zenko CloudServer storage, and Repomix service.
+- `GET /health` & `GET /api/v1/health` — Verify backend service status, active environment, and AI provider mode.
+- `GET /api/v1/system/infrastructure/health` — Inspect health status across PostgreSQL, Kong Gateway, Zenko CloudServer storage, and Repomix service.
 
 ### 2. Identity & Authentication (`/auth`)
 
-- `POST /api/v1/auth/register` â€” Register a new user account (`email`, `password`, `full_name`, `role`).
-- `POST /api/v1/auth/login` â€” Authenticate and receive JWT access and refresh tokens.
-- `POST /api/v1/auth/refresh` â€” Refresh an expired access token.
-- `GET /api/v1/auth/me` & `PATCH /api/v1/auth/profile` â€” Retrieve or update the authenticated user's profile.
+- `POST /api/v1/auth/register` — Register a new user account (`email`, `password`, `full_name`, `role`).
+- `POST /api/v1/auth/login` — Authenticate and receive JWT access and refresh tokens.
+- `POST /api/v1/auth/refresh` — Refresh an expired access token.
+- `GET /api/v1/auth/me` & `PATCH /api/v1/auth/profile` — Retrieve or update the authenticated user's profile.
 
 ### 3. Courses & Attendance (`/courses`, `/attendance`)
 
-- `GET /api/v1/courses` & `POST /api/v1/courses` â€” List enrolled/taught courses or create a new course.
-- `GET /api/v1/courses/{course_id}` & `PUT /api/v1/courses/{course_id}/syllabus` â€” Retrieve course details or update syllabus and learning objectives.
-- `POST /api/v1/courses/clone` â€” Clone a course from an existing template.
-- `POST /api/v1/attendance/sessions` & `POST /api/v1/attendance/check-in` â€” Create QR/code check-in sessions and record student attendance.
+- `GET /api/v1/courses` & `POST /api/v1/courses` — List enrolled/taught courses or create a new course.
+- `GET /api/v1/courses/{course_id}` & `PUT /api/v1/courses/{course_id}/syllabus` — Retrieve course details or update syllabus and learning objectives.
+- `POST /api/v1/courses/clone` — Clone a course from an existing template.
+- `POST /api/v1/attendance/sessions` & `POST /api/v1/attendance/check-in` — Create QR/code check-in sessions and record student attendance.
 
 ### 4. Learning Materials & Socratic Tutor (`/learning`)
 
-- `GET /api/v1/learning/courses/{course_id}/materials` â€” List structured course learning materials (PDF, PPTX, DOCX, Markdown, video).
-- `POST /api/v1/learning/materials/{material_id}/tutor/dialogue` â€” Conduct a 3-turn grounded Socratic scaffolding dialogue without direct answer spoilers.
+- `GET /api/v1/learning/courses/{course_id}/materials` — List structured course learning materials (PDF, PPTX, DOCX, Markdown, video).
+- `POST /api/v1/learning/materials/{material_id}/tutor/dialogue` — Conduct a 3-turn grounded Socratic scaffolding dialogue without direct answer spoilers.
 
 ### 5. Assessments, Repomix Ingestion & Viva (`/assessments`)
 
-- `GET /api/v1/assessments/courses/{course_id}/assignments` â€” List assignments in a course.
-- `POST /api/v1/assessments/milestones/{milestone_id}/submission-drafts` â€” Create a multi-artifact submission draft (file upload or public Git repository).
-- `POST /api/v1/assessments/submission-drafts/{draft_id}/submit` â€” Finalize submission with AI disclosure declaration and trigger Viva preparation.
+- `GET /api/v1/assessments/courses/{course_id}/assignments` — List assignments in a course.
+- `POST /api/v1/assessments/milestones/{milestone_id}/submission-drafts` — Create a multi-artifact submission draft (file upload or public Git repository).
+- `POST /api/v1/assessments/submission-drafts/{draft_id}/submit` — Finalize submission with AI disclosure declaration and trigger Viva preparation.
 
 ### 6. Examinations, Gradebook & Analytics (`/examinations`, `/gradebook`, `/courses/{course_id}/heatmap`)
 
-- `GET /api/v1/examinations/courses/{course_id}/exams` â€” List online examinations, question banks, and attempt policies.
-- `GET /api/v1/gradebook/courses/{course_id}` â€” Retrieve weighted four-category gradebook, publication lock status, and calculation provenance.
-- `GET /api/v1/courses/{course_id}/heatmap` & `POST /api/v1/courses/{course_id}/heatmap/recompute` â€” Query or recompute Bayesian mastery heatmaps across Learning Objectives.
-- `GET /api/v1/courses/{course_id}/at-risk` â€” List at-risk students flagged by Bayesian competency analytics.
-- `GET /api/v1/courses/{course_id}/analytics/student-dashboard` â€” Retrieve student progress and competency breakdown.
+- `GET /api/v1/examinations/courses/{course_id}/exams` — List online examinations, question banks, and attempt policies.
+- `GET /api/v1/gradebook/courses/{course_id}` — Retrieve weighted four-category gradebook, publication lock status, and calculation provenance.
+- `GET /api/v1/courses/{course_id}/heatmap` & `POST /api/v1/courses/{course_id}/heatmap/recompute` — Query or recompute Bayesian mastery heatmaps across Learning Objectives.
+- `GET /api/v1/courses/{course_id}/at-risk` — List at-risk students flagged by Bayesian competency analytics.
+- `GET /api/v1/courses/{course_id}/analytics/student-dashboard` — Retrieve student progress and competency breakdown.
 
 ---
 
@@ -393,11 +395,11 @@ We welcome contributions from the community. Please read [CONTRIBUTING.md](./CON
 
 ## License
 
-This project is licensed under the **MIT License** â€” see the [LICENSE](./LICENSE) file for details. Third-party library, font, and dataset copyright notices are documented in [COPYRIGHT.txt](./COPYRIGHT.txt) and [docs/THIRD_PARTY_NOTICES.md](./docs/THIRD_PARTY_NOTICES.md).
+This project is licensed under the **MIT License** — see the [LICENSE](./LICENSE) file for details. Third-party library, font, and dataset copyright notices are documented in [COPYRIGHT.txt](./COPYRIGHT.txt) and [docs/THIRD_PARTY_NOTICES.md](./docs/THIRD_PARTY_NOTICES.md).
 
 ---
 
 ## Authors
 
-- **TLU-TNU** (Thuy Loi University) â€“ `Nguyá»…n HÃ  PhÆ°Æ¡ng UyÃªn`, `LÃª Äá»©c NguyÃªn`, `Nguyá»…n Thá»‹ PhÆ°Æ¡ng Tháº£o`
+- **TLU-TNU** (Thuy Loi University) – `Nguyễn Hà Phương Uyên`, `Lê Đức Nguyên`, `Nguyễn Thị Phương Thảo`
 - **Repository:** [https://github.com/Uyen211/TLU_TNU](https://github.com/Uyen211/TLU_TNU)
