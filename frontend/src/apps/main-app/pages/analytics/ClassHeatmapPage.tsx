@@ -90,26 +90,32 @@ export const ClassHeatmapPage: React.FC = () => {
           />
 
           {hm.activeTab === "heatmap" && (
-            <div className="flex gap-1.5">
-              {SOURCE_OPTIONS.map((opt) => (
-                <button
-                  key={opt.value}
-                  type="button"
-                  aria-pressed={hm.sourceFilter === opt.value}
-                  disabled={hm.recomputing}
-                  onClick={() => {
-                    hm.setSourceFilter(opt.value);
-                    hm.setPreferredWeek(null);
-                  }}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold border ${
-                    hm.sourceFilter === opt.value
-                      ? "border-[#0284C7] bg-[#E0F2FE] text-[#0369A1]"
-                      : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              ))}
+            <div className="flex flex-col items-end gap-1">
+              <div className="flex flex-wrap gap-1.5">
+                {SOURCE_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    title={opt.hint}
+                    aria-pressed={hm.sourceFilter === opt.value}
+                    disabled={hm.recomputing}
+                    onClick={() => {
+                      hm.setSourceFilter(opt.value);
+                      hm.setPreferredWeek(null);
+                    }}
+                    className={`rounded-lg px-3 py-1.5 text-xs font-semibold border ${
+                      hm.sourceFilter === opt.value
+                        ? "border-[#0284C7] bg-[#E0F2FE] text-[#0369A1]"
+                        : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+              <p className="text-[11px] text-slate-500">
+                {SOURCE_OPTIONS.find((opt) => opt.value === hm.sourceFilter)?.hint}
+              </p>
             </div>
           )}
         </div>

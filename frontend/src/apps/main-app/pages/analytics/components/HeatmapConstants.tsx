@@ -25,10 +25,22 @@ export const STATUS_LABEL: Record<CellStatus, string> = {
   BLIND_SPOT: "Chưa nắm vững (cần ôn lại)",
 };
 
-export const SOURCE_OPTIONS: { value: SourceFilter; label: string }[] = [
-  { value: "ALL", label: "Tất cả nguồn" },
-  { value: "ASSESSMENT", label: "Chỉ Trắc nghiệm" },
-  { value: "SOCRATIC", label: "Chỉ đối thoại Socratic" },
+export const SOURCE_OPTIONS: { value: SourceFilter; label: string; hint: string }[] = [
+  {
+    value: "ALL",
+    label: "Tất cả nguồn",
+    hint: "Tổng hợp cả bài kiểm tra trắc nghiệm và phiên hỏi đáp Gia sư AI (Socratic).",
+  },
+  {
+    value: "ASSESSMENT",
+    label: "Chỉ Trắc nghiệm",
+    hint: "Chỉ tính kết quả từ các bài kiểm tra và điểm dừng trắc nghiệm.",
+  },
+  {
+    value: "SOCRATIC",
+    label: "Chỉ Hỏi đáp Gia sư AI (Socratic)",
+    hint: "Chỉ tính mức độ hiểu bài qua các phiên đối thoại gợi mở (Socratic) giữa sinh viên và Gia sư AI khi đọc học liệu.",
+  },
 ];
 
 export function QuestionResults({ questions }: { questions: MissedQuestion[] }) {
