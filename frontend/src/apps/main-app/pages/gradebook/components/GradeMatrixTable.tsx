@@ -216,8 +216,8 @@ export const GradeMatrixTable: React.FC<GradeMatrixTableProps> = ({
                     );
                   }
                   return cols.map((col) => (
-                    <th key={col.id} className="sticky top-[38px] z-20 min-w-[84px] border-b border-r border-mm-border bg-[#F8FAFC] px-2.5 py-1.5 text-right font-semibold">
-                      <span className="block truncate max-w-[120px] ml-auto" title={col.title}>{col.title}</span>
+                    <th key={col.id} className="sticky top-[38px] z-20 min-w-[130px] max-w-[200px] border-b border-r border-mm-border bg-[#F8FAFC] px-2.5 py-2 text-right font-semibold leading-snug align-middle">
+                      <span className="block whitespace-normal break-words">{col.title}</span>
                     </th>
                   ));
                 })}
