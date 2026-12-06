@@ -79,5 +79,5 @@ Initial alpha release of A!HOC (`DX-OS Open-Core` 2-tier architecture + `EBAF` f
 - Viva oral defense sandbox enforces server-side timers and requires synchronized system clocks in distributed deployments.
 
 [v1.0.1]: https://github.com/Uyen211/TLU_TNU/releases/tag/v1.0.1
-[v1.0.0]: https://github.com/Uyen211/OLP2026-ADLAS-Core/releases/tag/v1.0.0
-[0.1.0-alpha]: https://github.com/Uyen211/OLP2026-ADLAS-Core/releases/tag/v0.1.0-alpha
+[v1.0.0]: https://github.com/Uyen211/TLU_TNU/releases/tag/v1.0.0
+[0.1.0-alpha]: https://github.com/Uyen211/TLU_TNU/releases/tag/v0.1.0-alpha

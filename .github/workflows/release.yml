@@ -1,0 +1,46 @@
+# A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+# Core Architecture: DX-OS Open-Core
+#
+# SPDX-License-Identifier: MIT
+# @version   1.0.1
+# @author    TLU-TNU (Thuy Loi University - OLP 2026)
+# @copyright (c) 2026 TLU-TNU - OLP 2026 Open Source Software Track
+# @license   MIT License (see LICENSE file in root directory)
+# @see       https://github.com/Uyen211/TLU_TNU
+# This software is open-source under the MIT License for unrestricted educational reuse.
+
+name: Release CD
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Verify SPDX & Copyright Headers
+        run: python scripts/verify_copyright_headers.py
+
+      - name: Build Open-Format Source Archive (.tar.gz)
+        run: |
+          mkdir -p dist-release
+          git archive --format=tar.gz --prefix="ahoc-${GITHUB_REF_NAME}/" -o "dist-release/ahoc-${GITHUB_REF_NAME}-src.tar.gz" "${GITHUB_REF_NAME}"
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist-release/*.tar.gz
+          generate_release_notes: true
