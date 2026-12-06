@@ -46,6 +46,8 @@ export interface AppShellProps {
   hideSidebar?: boolean;
 }
 
+export const SidebarCollapseContext = React.createContext<(collapsed: boolean) => void>(() => {});
+
 export const AppShell: React.FC<AppShellProps> = ({
   children,
   breadcrumbs = [],
@@ -59,13 +61,15 @@ export const AppShell: React.FC<AppShellProps> = ({
   const location = useLocation();
   const navigate = useNavigate();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
+  const [temporarilyCollapsed, setTemporarilyCollapsed] = useState(false);
+  const [preferredCollapse, setSidebarCollapsed] = useState<boolean>(() => {
     try {
       return window.localStorage.getItem("adlas-sidebar-collapsed") === "1";
     } catch {
       return false;
     }
   });
+  const sidebarCollapsed = preferredCollapse || temporarilyCollapsed;
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
 
@@ -183,6 +187,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           type="button"
           className="hidden lg:inline-flex p-1.5 rounded-[10px] text-[#475569] hover:text-[#0284C7] hover:bg-white/75 transition-colors"
           onClick={toggleSidebarCollapse}
+          disabled={temporarilyCollapsed}
           aria-label={collapsed ? "Mở rộng thanh điều hướng" : "Thu gọn thanh điều hướng"}
           title={collapsed ? "Mở rộng thanh điều hướng" : "Thu gọn thanh điều hướng"}
         >
@@ -374,7 +379,9 @@ export const AppShell: React.FC<AppShellProps> = ({
 
         {/* Page Body */}
         <main className={`flex-1 p-4 sm:p-6 lg:p-8 w-full mx-auto ${fullWidth ? "max-w-full" : "max-w-[1680px] 2xl:max-w-[1840px]"}`}>
-          {children}
+          <SidebarCollapseContext.Provider value={setTemporarilyCollapsed}>
+            {children}
+          </SidebarCollapseContext.Provider>
         </main>
       </div>
 

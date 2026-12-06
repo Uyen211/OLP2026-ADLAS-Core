@@ -9,9 +9,10 @@
 // @see       https://github.com/Uyen211/OLP2026-ADLAS-Core
 // This software is open-source under the MIT License for unrestricted educational reuse.
 
-import React, { useState } from "react";
+import React, { useContext, useLayoutEffect, useState } from "react";
 import { AlertCircle, FolderPlus, Plus, Presentation } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
+import { SidebarCollapseContext } from "../../../../components/layouts/AppShell";
 import type { ContextualRole, LOResponse } from "../../../../types/course";
 import type { LearningMaterial, LearningModule } from "../../../../types/learning";
 import { ConfirmModal } from "../../components/ConfirmModal";
@@ -74,6 +75,14 @@ export const CourseMaterialsTab: React.FC<CourseMaterialsTabProps> = ({
     handleDeleteMaterial,
     handleDownloadMaterial,
   } = useCourseMaterials(courseId, canEdit, sourceId);
+
+  const setSidebarTemporarilyCollapsed = useContext(SidebarCollapseContext);
+  const isMaterialWorkspaceOpen = !loading && !loadError && Boolean(viewingMaterial || checkpointMaterial);
+  useLayoutEffect(() => {
+    if (!isMaterialWorkspaceOpen) return;
+    setSidebarTemporarilyCollapsed(true);
+    return () => setSidebarTemporarilyCollapsed(false);
+  }, [isMaterialWorkspaceOpen, setSidebarTemporarilyCollapsed]);
 
   const nextMaterial = !canEdit
     ? modules
