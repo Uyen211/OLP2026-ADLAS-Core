@@ -99,7 +99,8 @@ export const GradeMatrixTable: React.FC<GradeMatrixTableProps> = ({
   };
 
   return (
-    <GlassSurfaceCard variant="glass" padding="none" className="overflow-hidden">
+    <div data-tour="gradebook-search-table">
+      <GlassSurfaceCard variant="glass" padding="none" className="overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[rgba(15,23,42,0.08)] px-5 py-3.5">
         <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-[240px]">
           <label className="relative block w-full sm:max-w-xs">
@@ -178,11 +179,11 @@ export const GradeMatrixTable: React.FC<GradeMatrixTableProps> = ({
         <div className="max-h-[68vh] overflow-auto">
           <table className="w-full min-w-[880px] border-separate border-spacing-0 text-left text-xs">
             <thead>
-              <tr className="sticky top-0 z-20 bg-[#F1F8FE] text-[#0F2236]">
-                <th rowSpan={2} className="sticky left-0 z-30 w-24 min-w-[96px] border-b border-r border-mm-border bg-[#F1F8FE] px-3 py-2.5 font-semibold">
+              <tr className="text-[#0F2236]">
+                <th rowSpan={2} className="sticky left-0 top-0 z-40 w-[104px] min-w-[104px] max-w-[104px] whitespace-nowrap border-b border-r border-mm-border bg-[#F1F8FE] px-3 py-2.5 font-semibold">
                   Mã sinh viên
                 </th>
-                <th rowSpan={2} className="sticky left-[96px] z-30 min-w-[170px] border-b border-r border-mm-border bg-[#F1F8FE] px-3 py-2.5 font-semibold">
+                <th rowSpan={2} className="sticky left-[104px] top-0 z-40 w-[180px] min-w-[180px] border-b border-r border-mm-border bg-[#F1F8FE] px-3 py-2.5 font-semibold shadow-[4px_0_8px_-4px_rgba(15,23,42,0.12)]">
                   Họ và tên
                 </th>
                 {orderedCategories.map((cat) => {
@@ -191,31 +192,31 @@ export const GradeMatrixTable: React.FC<GradeMatrixTableProps> = ({
                     <th
                       key={cat.category_key}
                       colSpan={Math.max(1, cols.length)}
-                      className="border-b border-r border-mm-border px-3 py-2 text-center font-bold"
+                      className="sticky top-0 z-20 h-[38px] border-b border-r border-mm-border bg-[#F1F8FE] px-3 py-2 text-center font-bold"
                     >
                       {CATEGORY_LABELS[cat.category_key]} ({cat.weight_percent}%)
                     </th>
                   );
                 })}
-                <th rowSpan={2} className="min-w-[110px] border-b border-r border-mm-border bg-[#F1F8FE] px-3 py-2.5 text-right font-bold">
+                <th rowSpan={2} className="sticky top-0 z-20 min-w-[110px] border-b border-r border-mm-border bg-[#F1F8FE] px-3 py-2.5 text-right font-bold">
                   Tổng kết
                 </th>
-                <th rowSpan={2} className="min-w-[155px] border-b border-mm-border bg-[#F1F8FE] px-3 py-2.5 text-right font-semibold">
+                <th rowSpan={2} className="sticky top-0 z-20 min-w-[155px] border-b border-mm-border bg-[#F1F8FE] px-3 py-2.5 text-right font-semibold">
                   Thao tác
                 </th>
               </tr>
-              <tr className="sticky top-[33px] z-20 bg-[#F8FAFC] text-[11px] text-[#475569]">
+              <tr className="text-[11px] text-[#475569]">
                 {orderedCategories.map((cat) => {
                   const cols = categoryColumns.get(cat.category_key) ?? [];
                   if (cols.length === 0) {
                     return (
-                      <th key={`${cat.category_key}-empty`} className="border-b border-r border-mm-border px-3 py-1.5 text-center font-normal italic text-[#94A3B8]">
+                      <th key={`${cat.category_key}-empty`} className="sticky top-[38px] z-20 border-b border-r border-mm-border bg-[#F8FAFC] px-3 py-1.5 text-center font-normal italic text-[#94A3B8]">
                         Chưa có cột điểm thành phần
                       </th>
                     );
                   }
                   return cols.map((col) => (
-                    <th key={col.id} className="min-w-[84px] border-b border-r border-mm-border px-2.5 py-1.5 text-right font-semibold">
+                    <th key={col.id} className="sticky top-[38px] z-20 min-w-[84px] border-b border-r border-mm-border bg-[#F8FAFC] px-2.5 py-1.5 text-right font-semibold">
                       <span className="block truncate max-w-[120px] ml-auto" title={col.title}>{col.title}</span>
                     </th>
                   ));
@@ -229,10 +230,10 @@ export const GradeMatrixTable: React.FC<GradeMatrixTableProps> = ({
                   (student.final_score_10 != null && Number(student.final_score_10) < hurdleMinScore);
                 return (
                   <tr key={student.user_id} className="group hover:bg-[#F5FBFD]">
-                    <td className="sticky left-0 z-10 border-b border-r border-mm-border bg-white px-3 py-2 font-mono text-[11px] text-[#475569] group-hover:bg-[#F5FBFD]">
+                    <td className="sticky left-0 z-10 w-[104px] min-w-[104px] max-w-[104px] truncate border-b border-r border-mm-border bg-white px-3 py-2 font-mono text-[11px] text-[#475569] group-hover:bg-[#F5FBFD]">
                       {student.user_code || "—"}
                     </td>
-                    <th scope="row" className="sticky left-[96px] z-10 border-b border-r border-mm-border bg-white px-3 py-2 text-left group-hover:bg-[#F5FBFD]">
+                    <th scope="row" className="sticky left-[104px] z-10 w-[180px] min-w-[180px] border-b border-r border-mm-border bg-white px-3 py-2 text-left shadow-[4px_0_8px_-4px_rgba(15,23,42,0.12)] group-hover:bg-[#F5FBFD]">
                       <button
                         type="button"
                         onClick={() => onShowBreakdown(student)}
@@ -310,5 +311,6 @@ export const GradeMatrixTable: React.FC<GradeMatrixTableProps> = ({
         </div>
       )}
     </GlassSurfaceCard>
+    </div>
   );
 };
