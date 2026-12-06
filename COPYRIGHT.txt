@@ -98,6 +98,6 @@ DATA & FONT ASSETS:
 Name                                Version        License              Description                                                      Url
 
 DejaVuSans.ttf                      2.37           Bitstream Vera / DejaVu  Bundled Unicode font for Vietnamese PDF grade reports        https://dejavu-fonts.github.io
-SQL Seed & Sample Data              1.0.0          CC-BY-4.0            Database seed and sample learning/assessment fixtures            https://github.com/Uyen211/TLU_TNU
+SQL Seed & Sample Data              1.0.0          CC-BY-4.0            Database seed and sample learning/assessment fixtures            https://github.com/Uyen211/OLP2026-ADLAS-Core
 
 .. see copyright information at the header of source code file.
