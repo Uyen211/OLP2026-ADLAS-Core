@@ -4,7 +4,7 @@ Thank you for your interest in contributing to A!HOC. We welcome contributions f
 
 ## Before You Start
 
-Looking for something to work on? Check out our [good first issues](https://github.com/Uyen211/OLP2026-ADLAS-Core/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) to get started.
+Looking for something to work on? Check out our [good first issues](https://github.com/Uyen211/TLU_TNU/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) to get started.
 
 Before submitting a PR, please create an issue to discuss the changes you want to make.
 
@@ -89,7 +89,7 @@ See [README.md](README.md) for detailed local and Docker setup instructions.
 Every newly created source, SQL, or infrastructure file (`.py`, `.ts`, `.tsx`, `.js`, `.mjs`, `.css`, `.sql`, `.sh`, `Dockerfile`, `Makefile`) must include the standardized 10-line copyright and SPDX license header at the top:
 
 ```python
-# A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+# A!HOC â€“ Interactive Learning and Multi-Dimensional Competency Assessment Platform
 # Core Architecture: DX-OS Open-Core | Framework: EBAF
 #
 # SPDX-License-Identifier: MIT
@@ -97,7 +97,7 @@ Every newly created source, SQL, or infrastructure file (`.py`, `.ts`, `.tsx`, `
 # @author    TLU-TNU (Thuy Loi University - OLP 2026)
 # @copyright (c) 2026 TLU-TNU - OLP 2026 Open Source Software Track
 # @license   MIT License (see LICENSE file in root directory)
-# @see       https://github.com/Uyen211/OLP2026-ADLAS-Core
+# @see       https://github.com/Uyen211/TLU_TNU
 # This software is open-source under the MIT License for unrestricted educational reuse.
 ```
 
