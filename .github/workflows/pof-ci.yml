@@ -31,8 +31,9 @@ jobs:
         run: pip install -r backend/requirements.txt
       - name: Run Backend Unit Tests (All 393 Tests)
         env:
-          PYTHONPATH: ${{ github.workspace }}/backend
-        run: pytest tests/unit/ -q
+          PYTHONPATH: ${{ github.workspace }}:${{ github.workspace }}/backend
+          UPLOAD_DIR: ${{ github.workspace }}/uploads
+        run: python -m pytest tests/unit/ -q
 
   frontend-build:
     runs-on: ubuntu-latest
