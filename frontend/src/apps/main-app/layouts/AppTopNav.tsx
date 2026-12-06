@@ -1,0 +1,162 @@
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// Core Architecture: DX-OS Open-Core | Framework: EBAF
+//
+// SPDX-License-Identifier: MIT
+// @version   1.0.0
+// @author    TLU-TNU (Thuy Loi University - OLP 2026)
+// @copyright (c) 2026 TLU-TNU - OLP 2026 Open Source Software Track
+// @license   MIT License (see LICENSE file in root directory)
+// @see       https://github.com/Uyen211/OLP2026-ADLAS-Core
+// This software is open-source under the MIT License for unrestricted educational reuse.
+
+import React, { useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { BookOpen, Flame, LogOut, Menu, Shield, X } from "lucide-react";
+import { authService } from "../../../services/authService";
+import { AdlasLogo } from "../../../components/ui/AdlasLogo";
+import { useAuthStore } from "../../../stores/authStore";
+import { useCourseContextStore } from "../../../stores/courseContextStore";
+import { RoleBadge } from "../components/RoleBadge";
+import { showToast } from "../components/Toast";
+import { CourseContextSwitcher } from "./CourseContextSwitcher";
+import { UserMenuDropdown } from "./UserMenuDropdown";
+import { NotificationsButton } from "./NotificationsButton";
+
+export const AppTopNav: React.FC = () => {
+  const navigate = useNavigate();
+  const { me, clearSession } = useAuthStore();
+  const clearActiveCourse = useCourseContextStore((s) => s.clearActiveCourse);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const handleLogout = async () => {
+    try {
+      await authService.logout();
+    } catch {
+      // Clear local session even if server token already expired
+    } finally {
+      clearActiveCourse();
+      clearSession();
+      showToast("info", "Đã đăng xuất khỏi hệ thống.");
+      navigate("/login", { replace: true });
+    }
+  };
+
+  return (
+    <header className="sticky top-0 z-30 border-b-2 border-[rgba(127,187,221,0.55)] bg-white/95 backdrop-blur-md shadow-sm">
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+        <div className="flex items-center gap-4">
+          <Link
+            to="/courses"
+            onClick={() => clearActiveCourse()}
+            className="btn-tactile inline-flex items-center gap-2 focus:outline-none"
+          >
+            <AdlasLogo size={36} darkText={true} />
+          </Link>
+
+          <nav className="hidden items-center gap-1.5 md:flex">
+            <Link
+              to="/courses"
+              className="btn-tactile inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 font-mm-ui text-sm font-bold text-[#0F2236] bg-[#F5FBFD] border border-[rgba(127,187,221,0.55)] hover:border-[#F58B05] transition-colors"
+            >
+              <BookOpen className="h-4 w-4 text-[#F58B05]" />
+              Môn học của tôi
+            </Link>
+            {me?.system_role === "ADMIN" && (
+              <Link
+                to="/admin"
+                className="btn-tactile inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 font-mm-ui text-sm font-bold text-[#4A5F75] hover:bg-[#F5FBFD] hover:text-[#0F2236] transition-colors"
+              >
+                <Shield className="h-4 w-4 text-[#7FBBDD]" />
+                Quản trị hệ thống
+              </Link>
+            )}
+          </nav>
+
+          <div className="hidden lg:block">
+            <CourseContextSwitcher />
+          </div>
+        </div>
+
+        <div className="hidden items-center gap-3 md:flex">
+          {/* Solar Academy Badge */}
+          <div className="streak-pill-solar cursor-default">
+            <Flame className="h-4 w-4 text-[#F58B05] fill-[#F58B05]" />
+            <span>A!HOC Edu</span>
+          </div>
+
+          <NotificationsButton />
+
+          {/* User Popover Menu */}
+          <UserMenuDropdown />
+        </div>
+
+        <div className="flex items-center gap-2 md:hidden">
+          <NotificationsButton />
+          <button
+            type="button"
+            aria-label="Mở menu điều hướng"
+            onClick={() => setMobileMenuOpen((prev) => !prev)}
+            className="inline-flex items-center justify-center rounded-xl border-2 border-[rgba(127,187,221,0.55)] p-2 text-[#0F2236]"
+          >
+            {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          </button>
+        </div>
+      </div>
+
+      {mobileMenuOpen && (
+        <div className="border-t border-mm-divider bg-mm-bg px-4 py-4 md:hidden">
+          <div className="space-y-3">
+            {me && (
+              <Link
+                to="/profile"
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex items-center justify-between rounded-mm-panel border border-mm-border p-3 transition-colors hover:border-[#F58B05] hover:bg-[#F5FBFD]"
+              >
+                <div>
+                  <p className="font-mm-ui text-sm font-semibold text-mm-heading">
+                    {me.full_name}
+                  </p>
+                  <p className="font-mm-data text-xs text-[#4A5F75]">
+                    {me.user_code ? `MSSV: ${me.user_code}` : me.email} (Cài đặt tài khoản)
+                  </p>
+                </div>
+                {me.system_role === "ADMIN" && <RoleBadge role="ADMIN" />}
+              </Link>
+            )}
+
+            <CourseContextSwitcher />
+
+            <div className="flex flex-col gap-1">
+              <Link
+                to="/courses"
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex items-center gap-2 rounded-mm-btn px-3 py-2 font-mm-ui text-sm font-medium text-mm-heading hover:bg-mm-divider"
+              >
+                <BookOpen className="h-4 w-4" />
+                Môn học của tôi
+              </Link>
+              {me?.system_role === "ADMIN" && (
+                <Link
+                  to="/admin"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex items-center gap-2 rounded-mm-btn px-3 py-2 font-mm-ui text-sm font-medium text-mm-heading hover:bg-mm-divider"
+                >
+                  <Shield className="h-4 w-4" />
+                  Bảng điều khiển quản trị
+                </Link>
+              )}
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="flex items-center gap-2 rounded-mm-btn px-3 py-2 text-left font-mm-ui text-sm font-medium text-mm-danger hover:bg-mm-danger-bg"
+              >
+                <LogOut className="h-4 w-4" />
+                Đăng xuất
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </header>
+  );
+};

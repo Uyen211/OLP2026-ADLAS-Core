@@ -1,0 +1,139 @@
+/*
+ * A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+ * Core Architecture: DX-OS Open-Core | Framework: EBAF
+ *
+ * SPDX-License-Identifier: MIT
+ * @version   1.0.0
+ * @author    TLU-TNU (Thuy Loi University - OLP 2026)
+ * @copyright (c) 2026 TLU-TNU - OLP 2026 Open Source Software Track
+ * @license   MIT License (see LICENSE file in root directory)
+ * @see       https://github.com/Uyen211/OLP2026-ADLAS-Core
+ * This software is open-source under the MIT License for unrestricted educational reuse.
+ */
+
+/* Harmonized Theme tokens for edu-frontend-design (Crisp Sky & Solar Academy) */
+.mm-root {
+  --mm-bg: #ffffff;
+  --mm-btn-secondary: #f5fbfd;
+  --mm-divider: rgba(15, 34, 54, 0.08);
+  --mm-border: rgba(15, 34, 54, 0.12);
+  --mm-success-bg: #ecfdf5;
+  --mm-success: #15803d;
+  --mm-dark: #0f2236;
+
+  --mm-blue-primary: #0f2236;
+  --mm-blue-sky: #7fbbdd;
+  --mm-blue-light: #c4e9f2;
+  --mm-blue-400: #7fbbdd;
+  --mm-blue-500: #0f2236;
+  --mm-blue-hover: #1a334d;
+  --mm-blue-active: #091522;
+  --mm-blue-deep: #091522;
+
+  --mm-text: #0f2236;
+  --mm-heading: #0f2236;
+  --mm-text-secondary: #4a5f75;
+  --mm-text-muted: #7a8b9e;
+  --mm-text-helper: #4a5f75;
+
+  --mm-danger: #b91c1c;
+  --mm-danger-bg: #fef2f2;
+  --mm-warning-bg: #fffbeb;
+  --mm-warning: #f58b05;
+
+  --mm-shadow-standard: 0 1px 3px rgba(15, 34, 54, 0.06);
+  --mm-shadow-ambient: 0 4px 20px -2px rgba(15, 34, 54, 0.08);
+  --mm-shadow-brand: 0 8px 24px rgba(127, 187, 221, 0.2);
+  --mm-shadow-elevated: 0 10px 25px -5px rgba(15, 34, 54, 0.12);
+
+  background-color: var(--mm-bg);
+  color: var(--mm-text);
+  font-family: "DM Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  line-height: 1.5;
+  min-height: 100vh;
+}
+
+.mm-root .mm-logo-dot {
+  background-color: #f58b05;
+}
+
+.mm-root .mm-hero-title {
+  line-height: 1.1;
+}
+
+.mm-root .mm-caption {
+  line-height: 1.7;
+}
+
+/* TipTap rich text editor styling scoped inside .mm-root */
+.mm-root .mm-editor-content .ProseMirror {
+  min-height: 220px;
+  outline: none;
+  padding: 16px;
+  color: var(--mm-text);
+  font-family: "DM Sans", sans-serif;
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.mm-root .mm-editor-content .ProseMirror p {
+  margin-bottom: 0.65rem;
+}
+
+.mm-root .mm-editor-content .ProseMirror ul {
+  list-style-type: disc;
+  padding-left: 1.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.mm-root .mm-editor-content .ProseMirror ol {
+  list-style-type: decimal;
+  padding-left: 1.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.mm-root .mm-editor-content .ProseMirror h2 {
+  font-family: "Poppins", sans-serif;
+  font-size: 1.25rem;
+  font-weight: 500;
+  color: var(--mm-heading);
+  margin: 1rem 0 0.5rem;
+}
+
+.mm-root .mm-editor-content .ProseMirror h3 {
+  font-family: "Poppins", sans-serif;
+  font-size: 1.05rem;
+  font-weight: 500;
+  color: var(--mm-heading);
+  margin: 0.75rem 0 0.4rem;
+}
+
+.mm-root .mm-editor-content .ProseMirror table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 0.75rem 0;
+  table-layout: fixed;
+}
+
+.mm-root .mm-editor-content .ProseMirror th,
+.mm-root .mm-editor-content .ProseMirror td {
+  border: 1px solid var(--mm-border);
+  padding: 8px 10px;
+  vertical-align: top;
+}
+
+.mm-root .mm-editor-content .ProseMirror th {
+  background-color: var(--mm-divider);
+  font-weight: 500;
+  text-align: left;
+}
+
+@keyframes mm-shake {
+  0%, 100% { transform: translateX(0); }
+  20%, 60% { transform: translateX(-6px); }
+  40%, 80% { transform: translateX(6px); }
+}
+
+.mm-root .animate-shake {
+  animation: mm-shake 0.4s ease-in-out;
+}

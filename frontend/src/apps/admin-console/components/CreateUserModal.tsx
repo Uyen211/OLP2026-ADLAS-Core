@@ -1,0 +1,200 @@
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// Core Architecture: DX-OS Open-Core | Framework: EBAF
+//
+// SPDX-License-Identifier: MIT
+// @version   1.0.0
+// @author    TLU-TNU (Thuy Loi University - OLP 2026)
+// @copyright (c) 2026 TLU-TNU - OLP 2026 Open Source Software Track
+// @license   MIT License (see LICENSE file in root directory)
+// @see       https://github.com/Uyen211/OLP2026-ADLAS-Core
+// This software is open-source under the MIT License for unrestricted educational reuse.
+
+import React, { useState } from "react";
+import { AlertCircle, Key, UserPlus } from "lucide-react";
+import { Modal } from "../../../components/ui/Modal";
+import { SystemAuthService } from "../../../services/systemAuthService";
+import { SystemRole, UserCreatePayload } from "../../../types/system";
+
+interface CreateUserModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onSuccess: () => void;
+}
+
+export const CreateUserModal: React.FC<CreateUserModalProps> = ({
+  isOpen,
+  onClose,
+  onSuccess,
+}) => {
+  const [email, setEmail] = useState("");
+  const [userCode, setUserCode] = useState("");
+  const [fullName, setFullName] = useState("");
+  const [systemRole, setSystemRole] = useState<SystemRole>("USER");
+  const [initialPassword, setInitialPassword] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMessage(null);
+
+    // Validation (E-1, E-2)
+    if (!email.trim() || !userCode.trim() || !fullName.trim()) {
+      setErrorMessage("Vui lòng điền đầy đủ các trường bắt buộc (Mã định danh, Họ và tên, Email).");
+      return;
+    }
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email)) {
+      setErrorMessage("Địa chỉ email không đúng định dạng (E-2).");
+      return;
+    }
+
+    if (initialPassword && initialPassword.length < 8) {
+      setErrorMessage("Mật khẩu khởi tạo phải có ít nhất 8 ký tự nếu nhập.");
+      return;
+    }
+
+    const payload: UserCreatePayload = {
+      email: email.trim().toLowerCase(),
+      user_code: userCode.trim().toUpperCase(),
+      full_name: fullName.trim(),
+      system_role: systemRole,
+      ...(initialPassword ? { password: initialPassword } : {}),
+    };
+
+    setIsSubmitting(true);
+    try {
+      await SystemAuthService.createUser(payload);
+      handleClose();
+      onSuccess();
+    } catch (err: unknown) {
+      if (err instanceof Error) {
+        setErrorMessage(err.message);
+      } else {
+        setErrorMessage("Đã xảy ra lỗi khi tạo tài khoản người dùng.");
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleClose = () => {
+    setEmail("");
+    setUserCode("");
+    setFullName("");
+    setSystemRole("USER");
+    setInitialPassword("");
+    setErrorMessage(null);
+    onClose();
+  };
+
+  return (
+    <Modal isOpen={isOpen} onClose={handleClose} title="Tạo tài khoản người dùng" maxWidth="md">
+      <form onSubmit={handleSubmit} className="space-y-4">
+        {errorMessage && (
+          <div className="flex items-start gap-2.5 p-3.5 bg-rose-50 border border-rose-200 rounded-xl text-rose-700 text-sm">
+            <AlertCircle className="w-5 h-5 flex-shrink-0 mt-0.5" />
+            <span>{errorMessage}</span>
+          </div>
+        )}
+
+        <div>
+          <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
+            Mã định danh (MSSV / Mã giảng viên) <span className="text-rose-500">*</span>
+          </label>
+          <input
+            type="text"
+            required
+            value={userCode}
+            onChange={(e) => setUserCode(e.target.value)}
+            placeholder="Ví dụ: ADLAS-ADM-01 hoặc SV2026001"
+            className="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+          />
+        </div>
+
+        <div>
+          <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
+            Họ và tên <span className="text-rose-500">*</span>
+          </label>
+          <input
+            type="text"
+            required
+            value={fullName}
+            onChange={(e) => setFullName(e.target.value)}
+            placeholder="Ví dụ: Nguyễn Văn An"
+            className="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+          />
+        </div>
+
+        <div>
+          <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
+            Email học vụ <span className="text-rose-500">*</span>
+          </label>
+          <input
+            type="email"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="tenban@adlas.edu.vn"
+            className="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+          />
+        </div>
+
+        <div className="grid grid-cols-2 gap-4">
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
+              Vai trò hệ thống
+            </label>
+            <select
+              value={systemRole}
+              onChange={(e) => setSystemRole(e.target.value as SystemRole)}
+              className="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+            >
+              <option value="USER">Người dùng (Giảng viên / Sinh viên)</option>
+              <option value="ADMIN">Quản trị viên (Admin)</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
+              Mật khẩu khởi tạo
+            </label>
+            <div className="relative">
+              <input
+                type="password"
+                value={initialPassword}
+                onChange={(e) => setInitialPassword(e.target.value)}
+                placeholder="Để trống để hệ thống tự sinh"
+                className="w-full pl-9 pr-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+              />
+              <Key className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
+            </div>
+          </div>
+        </div>
+
+        <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 text-xs text-slate-500">
+          Lưu ý: Nếu để trống mật khẩu khởi tạo, hệ thống sẽ tự động sinh mật khẩu bảo mật 10 ký tự (chữ hoa, chữ thường, chữ số và ký tự đặc biệt).
+        </div>
+
+        <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
+          <button
+            type="button"
+            onClick={handleClose}
+            className="px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 rounded-pill transition-colors"
+          >
+            Hủy bỏ
+          </button>
+          <button
+            type="submit"
+            disabled={isSubmitting}
+            className="inline-flex items-center gap-2 px-5 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50 rounded-pill shadow-brand transition-all"
+          >
+            <UserPlus className="w-4 h-4" />
+            {isSubmitting ? "Đang tạo..." : "Tạo tài khoản"}
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+};

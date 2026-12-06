@@ -1,0 +1,350 @@
+﻿# A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+# Core Architecture: DX-OS Open-Core | Framework: EBAF
+#
+# SPDX-License-Identifier: MIT
+# @version   1.0.0
+# @author    TLU-TNU (Thuy Loi University - OLP 2026)
+# @copyright (c) 2026 TLU-TNU - OLP 2026 Open Source Software Track
+# @license   MIT License (see LICENSE file in root directory)
+# @see       https://github.com/Uyen211/OLP2026-ADLAS-Core
+# This software is open-source under the MIT License for unrestricted educational reuse.
+
+import asyncio
+from app.core.config import settings
+import os
+import subprocess
+import tempfile
+import uuid
+from datetime import datetime, timedelta, timezone
+from typing import List, Optional
+from fastapi import HTTPException, status
+import boto3
+from botocore.config import Config
+from sqlalchemy import desc, select, text
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.engine import make_url
+from app.modules.assessment.models import AssignmentMilestone, SubmissionArtifact
+from app.modules.system.models import BackupHistory, SystemAuditLog, SystemQuota, User
+from app.modules.system.services.storage_backup_service import StorageBackupMixin
+from app.modules.system.storage_schemas import (
+    DatabaseSchemaStats,
+    OrphanedCleanupResponse,
+    QuarantinePurgeResponse,
+    OrphanedFileItem,
+    OrphanedFilesScanResponse,
+    StorageBucketStats,
+    VectorIndexStatus,
+)
+
+
+class StorageAdminService(StorageBackupMixin):
+    """
+    Administrative service for PostgreSQL 7-schema statistics,
+    pgvector HNSW maintenance, S3 bucket storage quotas, and backup lifecycles.
+    """
+
+    def __init__(self, db: AsyncSession):
+        self.db = db
+
+    def _s3(self):
+        return boto3.client(
+            "s3", endpoint_url=settings.MINIO_ENDPOINT,
+            aws_access_key_id=settings.MINIO_ROOT_USER,
+            aws_secret_access_key=settings.MINIO_ROOT_PASSWORD,
+            region_name="us-east-1",
+            config=Config(s3={"addressing_style": "path"}, signature_version="s3v4"),
+        )
+
+    async def _referenced_storage_keys(self) -> set[str]:
+        result = await self.db.execute(text("""
+            SELECT storage_key AS key FROM assessment.submission_artifacts WHERE storage_key IS NOT NULL
+            UNION
+            SELECT guide_artifact_key AS key FROM assessment.assignment_milestones WHERE guide_artifact_key IS NOT NULL
+            UNION
+            SELECT file_url AS key FROM learning.learning_materials WHERE file_url IS NOT NULL
+        """))
+        return {str(row.key) for row in result if row.key}
+
+    async def get_database_schemas(self) -> List[DatabaseSchemaStats]:
+        """
+        Collect storage consumption and record counts across all 7 business schemas.
+        """
+        result = await self.db.execute(text("""
+            SELECT n.nspname AS schema_name,
+                   COUNT(c.oid)::int AS table_count,
+                   COALESCE(SUM(GREATEST(s.n_live_tup, 0)), 0)::bigint AS record_count,
+                   COALESCE(SUM(pg_total_relation_size(c.oid)), 0)::bigint AS size_bytes
+              FROM pg_namespace n
+              LEFT JOIN pg_class c ON c.relnamespace = n.oid AND c.relkind IN ('r', 'p')
+              LEFT JOIN pg_stat_user_tables s ON s.relid = c.oid
+             WHERE n.nspname = ANY(:schemas)
+             GROUP BY n.nspname
+        """), {"schemas": ["identity", "system", "course", "learning", "assessment", "examination", "gradebook", "analytics"]})
+        rows = {row.schema_name: row for row in result}
+        descriptions = {
+            "identity": "Accounts, credentials, and session records",
+            "system": "Platform configuration, audit logs, and event queues",
+            "course": "Courses, enrollments, and study groups",
+            "learning": "Learning materials and vector embeddings",
+            "assessment": "Assignments, submissions, and Viva records",
+            "examination": "Question banks, quizzes, and attempt records",
+            "gradebook": "Grade items, source scores, and calculation evidence",
+            "analytics": "Learning analytics and cohort reporting",
+        }
+        return [DatabaseSchemaStats(
+            schema_name=name, description=description,
+            table_count=int(rows[name].table_count) if name in rows else 0,
+            record_count=int(rows[name].record_count) if name in rows else 0,
+            size_mb=round(int(rows[name].size_bytes) / (1024 * 1024), 2) if name in rows else 0,
+            status="HEALTHY" if name in rows else "ATTENTION",
+        ) for name, description in descriptions.items()]
+
+    async def get_vector_index_status(self) -> VectorIndexStatus:
+        """Read the configured vector table/index from PostgreSQL catalogs."""
+        row = (await self.db.execute(text("""
+            SELECT i.indexname, i.indexdef,
+                   COALESCE(s.n_live_tup, 0)::bigint AS vector_count,
+                   EXISTS (SELECT 1 FROM pg_class c WHERE c.oid = to_regclass('learning.document_chunks')) AS table_exists
+              FROM (SELECT schemaname, indexname, indexdef FROM pg_indexes
+                     WHERE schemaname='learning' AND tablename='document_chunks'
+                       AND indexdef ILIKE '%USING hnsw%'
+                     ORDER BY indexname LIMIT 1) i
+              LEFT JOIN pg_stat_user_tables s ON s.schemaname=i.schemaname AND s.relname='document_chunks'
+        """))).first()
+        if row is None:
+            return VectorIndexStatus(
+                table_name="learning.document_chunks", index_name="unavailable", algorithm="HNSW",
+                indexed_vectors_count=0, index_exists=False,
+            )
+        import re
+        options = row.indexdef or ""
+        m_match = re.search(r"m=(\d+)", options)
+        ef_match = re.search(r"ef_construction=(\d+)", options)
+        return VectorIndexStatus(
+            table_name="learning.document_chunks", index_name=row.indexname,
+            algorithm="HNSW", m_parameter=int(m_match.group(1)) if m_match else 16,
+            ef_construction=int(ef_match.group(1)) if ef_match else 64,
+            indexed_vectors_count=int(row.vector_count or 0), index_exists=True,
+        )
+
+    async def reindex_vector_index(
+        self,
+        actor: User,
+        ip_address: Optional[str] = None,
+        user_agent: Optional[str] = None,
+    ) -> VectorIndexStatus:
+        """
+        Execute pgvector HNSW re-index optimization (Rule BR-SYS-06).
+        Parameters: m=16, ef_construction=64, sub-15ms similarity search.
+        """
+        current = await self.get_vector_index_status()
+        if not current.index_exists:
+            raise HTTPException(
+                status_code=409,
+                detail={"code": "E-STORAGE-02", "message": "Chưa có chỉ mục HNSW trên learning.document_chunks; chưa thể lập lại chỉ mục."},
+            )
+        await self.db.execute(text(f"REINDEX INDEX learning.{current.index_name}"))
+
+        audit = SystemAuditLog(
+            actor_id=actor.id,
+            actor_email=actor.email,
+            action="REINDEX_VECTOR_HNSW",
+            module="storage",
+            severity="INFO",
+            details={
+                "index_name": current.index_name,
+                "algorithm": "HNSW",
+                "m": 16,
+                "ef_construction": 64,
+            },
+            ip_address=ip_address,
+            user_agent=user_agent,
+        )
+        self.db.add(audit)
+        await self.db.commit()
+
+        return await self.get_vector_index_status()
+
+    async def get_storage_buckets(self) -> List[StorageBucketStats]:
+        """
+        Query S3 storage consumption across the 3 primary buckets.
+        """
+        client = self._s3()
+        try:
+            listed = await asyncio.to_thread(client.list_buckets)
+        except Exception as exc:
+            raise HTTPException(status_code=503, detail=f"Không thể lấy danh sách bucket S3 ({type(exc).__name__}).") from exc
+        descriptions = {
+            settings.MINIO_BUCKET_MATERIALS: "Course materials",
+            settings.MINIO_BUCKET_SUBMISSIONS: "Student submissions",
+            "adlas-voice-feedback": "Viva voice feedback",
+        }
+        bucket_names = [bucket["Name"] for bucket in listed.get("Buckets", [])]
+        async def inspect_bucket(bucket: str) -> StorageBucketStats:
+            def list_objects():
+                count = size = 0
+                paginator = client.get_paginator("list_objects_v2")
+                for page in paginator.paginate(Bucket=bucket):
+                    objects = page.get("Contents", [])
+                    count += len(objects)
+                    size += sum(int(obj.get("Size", 0)) for obj in objects)
+                return count, size
+            try:
+                count, size = await asyncio.to_thread(list_objects)
+            except Exception as exc:
+                raise HTTPException(status_code=503, detail=f"Không thể đọc bucket S3 '{bucket}': {type(exc).__name__}.") from exc
+            return StorageBucketStats(
+                bucket_name=bucket, description=descriptions.get(bucket, "S3 bucket"), object_count=count,
+                size_mb=round(size / (1024 * 1024), 2), max_quota_mb=None, usage_pct=None, status="NORMAL",
+            )
+        return await asyncio.gather(*(inspect_bucket(bucket) for bucket in bucket_names))
+
+    async def scan_orphaned_files(self) -> OrphanedFilesScanResponse:
+        """
+        Scan S3 buckets for unreferenced files older than 24 hours (Rule BR-SYS-07).
+        """
+        client = self._s3()
+        referenced = await self._referenced_storage_keys()
+        cutoff = datetime.now(timezone.utc) - timedelta(hours=24)
+        try:
+            listed = await asyncio.to_thread(client.list_buckets)
+        except Exception as exc:
+            raise HTTPException(status_code=503, detail=f"Không thể lấy danh sách bucket S3 ({type(exc).__name__}).") from exc
+        bucket_names = [bucket["Name"] for bucket in listed.get("Buckets", [])]
+        items: list[OrphanedFileItem] = []
+        try:
+            for bucket in bucket_names:
+                paginator = client.get_paginator("list_objects_v2")
+                pages = await asyncio.to_thread(lambda b=bucket: list(paginator.paginate(Bucket=b, Prefix="temp/")))
+                for page in pages:
+                    for obj in page.get("Contents", []):
+                        key = str(obj["Key"])
+                        modified = obj["LastModified"]
+                        if modified.tzinfo is None:
+                            modified = modified.replace(tzinfo=timezone.utc)
+                        if modified <= cutoff and key not in referenced:
+                            items.append(OrphanedFileItem(
+                                file_id=f"{bucket}:{key}", bucket_name=bucket, file_path=key,
+                                size_bytes=int(obj.get("Size", 0)), uploaded_at=modified,
+                                age_hours=round((datetime.now(timezone.utc) - modified).total_seconds() / 3600, 1),
+                            ))
+        except Exception as exc:
+            raise HTTPException(status_code=503, detail=f"Không thể quét đối tượng S3: {type(exc).__name__}.") from exc
+        total_size_bytes = sum(item.size_bytes for item in items)
+        total_size_mb = round(total_size_bytes / (1024 * 1024), 2)
+
+        return OrphanedFilesScanResponse(
+            total_orphaned_files=len(items),
+            total_size_mb=total_size_mb,
+            items=items,
+            scanned_at=datetime.utcnow(),
+        )
+
+    async def cleanup_orphaned_files(
+        self,
+        actor: User,
+        ip_address: Optional[str] = None,
+        user_agent: Optional[str] = None,
+    ) -> OrphanedCleanupResponse:
+        """
+        Clean up identified orphaned files.
+        Guarantees student submissions and official gradebooks are never touched (BR-STORAGE-01).
+        """
+        scan = await self.scan_orphaned_files()
+        referenced = await self._referenced_storage_keys()
+        candidates = [item for item in scan.items if item.file_path.startswith("temp/") and item.file_path not in referenced]
+        client = self._s3()
+        quarantine_prefix = f"quarantine/{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}/"
+        quarantined = 0
+        for item in candidates:
+            # First action is reversible quarantine, never permanent deletion.
+            # A later retention worker may purge only after a second reference scan.
+            quarantine_key = f"{quarantine_prefix}{item.file_path.removeprefix('temp/')}"
+            await asyncio.to_thread(
+                client.copy_object,
+                Bucket=item.bucket_name,
+                CopySource={"Bucket": item.bucket_name, "Key": item.file_path},
+                Key=quarantine_key,
+                MetadataDirective="COPY",
+            )
+            await asyncio.to_thread(client.delete_object, Bucket=item.bucket_name, Key=item.file_path)
+            quarantined += 1
+        freed_mb = 0.0
+
+        audit = SystemAuditLog(
+            actor_id=actor.id,
+            actor_email=actor.email,
+            action="CLEANUP_ORPHANED_FILES",
+            module="storage",
+            severity="WARNING",
+            details={
+                "deleted_count": 0,
+                "quarantined_count": quarantined,
+                "freed_mb": freed_mb,
+                "rule": "BR-STORAGE-01",
+            },
+            ip_address=ip_address,
+            user_agent=user_agent,
+        )
+        self.db.add(audit)
+        await self.db.commit()
+
+        return OrphanedCleanupResponse(
+            cleaned_count=0,
+            quarantined_count=quarantined,
+            freed_mb=freed_mb,
+            message=f"Quarantined {quarantined} orphaned objects; permanent deletion requires a second reference scan.",
+            completed_at=datetime.utcnow(),
+        )
+
+    async def purge_quarantined_files(self, actor: User, *, retention_hours: int = 24,
+                                      ip_address: Optional[str] = None,
+                                      user_agent: Optional[str] = None) -> QuarantinePurgeResponse:
+        """Second, explicit destructive phase after a fresh reference recheck.
+
+        Only objects under ``quarantine/`` older than the retention window are
+        considered. Active application references are checked again before each
+        delete; this endpoint is intentionally separate from orphan scanning.
+        """
+        if retention_hours < 1:
+            raise HTTPException(
+                status_code=422,
+                detail={"code": "E-STORAGE-01", "message": "Thời gian cách ly (retention_hours) phải từ 1 giờ trở lên."},
+            )
+        client = self._s3()
+        referenced = await self._referenced_storage_keys()
+        now = datetime.now(timezone.utc)
+        purged = 0
+        freed = 0
+        listed = await asyncio.to_thread(client.list_buckets)
+        for bucket in [item["Name"] for item in listed.get("Buckets", [])]:
+            paginator = client.get_paginator("list_objects_v2")
+            pages = await asyncio.to_thread(lambda b=bucket: list(paginator.paginate(Bucket=b, Prefix="quarantine/")))
+            for page in pages:
+                for obj in page.get("Contents", []):
+                    modified = obj.get("LastModified")
+                    if modified is None:
+                        continue
+                    if modified.tzinfo is None:
+                        modified = modified.replace(tzinfo=timezone.utc)
+                    if (now - modified).total_seconds() < retention_hours * 3600:
+                        continue
+                    key = str(obj["Key"])
+                    original = key.split("/", 2)[-1]
+                    if f"temp/{original}" in referenced or key in referenced:
+                        continue
+                    await asyncio.to_thread(client.delete_object, Bucket=bucket, Key=key)
+                    purged += 1
+                    freed += int(obj.get("Size", 0))
+        self.db.add(SystemAuditLog(
+            actor_id=actor.id, actor_email=actor.email,
+            action="PURGE_QUARANTINED_FILES", module="storage", severity="WARNING",
+            details={"purged_count": purged, "freed_mb": round(freed / (1024 * 1024), 2),
+                     "retention_hours": retention_hours, "second_reference_scan": True},
+            ip_address=ip_address, user_agent=user_agent,
+        ))
+        await self.db.commit()
+        return QuarantinePurgeResponse(
+            purged_count=purged, freed_mb=round(freed / (1024 * 1024), 2),
+            message=f"Đã đối soát lần hai và xóa {purged} tệp quarantine an toàn.",
+        )

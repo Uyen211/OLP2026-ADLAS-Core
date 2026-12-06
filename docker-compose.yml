@@ -1,7 +1,18 @@
+# A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+# Core Architecture: DX-OS Open-Core | Framework: EBAF
+#
+# SPDX-License-Identifier: MIT
+# @version   1.0.0
+# @author    TLU-TNU (Thuy Loi University - OLP 2026)
+# @copyright (c) 2026 TLU-TNU - OLP 2026 Open Source Software Track
+# @license   MIT License (see LICENSE file in root directory)
+# @see       https://github.com/Uyen211/OLP2026-ADLAS-Core
+# This software is open-source under the MIT License for unrestricted educational reuse.
+
 services:
   # Tier 1: Kong API Gateway
   kong:
-    image: kong:3.6-alpine
+    image: kong:3.9
     container_name: adlas-gateway
     restart: unless-stopped
     environment:
@@ -13,15 +24,23 @@ services:
       KONG_ADMIN_ERROR_LOG: /dev/stderr
       KONG_ADMIN_LISTEN: "0.0.0.0:8001"
       KONG_PROXY_LISTEN: "0.0.0.0:8000"
+      KONG_NGINX_WORKER_PROCESSES: "1"
+      KONG_MEM_CACHE_SIZE: "64m"
     volumes:
       - ./infra/gateway/config/kong.yml:/etc/kong/kong.yml:ro
     ports:
-      - "${KONG_HTTP_PORT:-8000}:8000"
+      - "${KONG_HTTP_PORT:-8002}:8000"
     networks:
       - adlas-network
     depends_on:
-      - postgres
-      - backend
+      postgres:
+        condition: service_healthy
+      backend:
+        condition: service_started
+    deploy:
+      resources:
+        limits:
+          memory: 256M
 
   # Tier 1: PostgreSQL 16 with pgvector extension
   postgres:
@@ -39,10 +58,16 @@ services:
       - "${POSTGRES_PORT:-5432}:5432"
     networks:
       - adlas-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-adlas_admin} -d ${POSTGRES_DB:-adlas_db}"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+      start_period: 5s
     deploy:
       resources:
         limits:
-          memory: 1024M
+          memory: 512M
 
   # Tier 1: Supabase GoTrue Auth Service (Identity / JWT / TOTP)
   auth:
@@ -50,14 +75,16 @@ services:
     container_name: adlas-auth
     restart: unless-stopped
     depends_on:
-      - postgres
+      postgres:
+        condition: service_healthy
     environment:
       GOTRUE_API_HOST: "0.0.0.0"
       GOTRUE_API_PORT: 9999
-      API_EXTERNAL_URL: "http://localhost:8000/auth/v1"
+      API_EXTERNAL_URL: "http://localhost:${KONG_HTTP_PORT:-8002}/auth/v1"
       GOTRUE_DB_DRIVER: postgres
-      GOTRUE_DB_DATABASE_URL: "postgres://${POSTGRES_USER:-adlas_admin}:${POSTGRES_PASSWORD:-adlas_secure_password}@postgres:5432/${POSTGRES_DB:-adlas_db}?sslmode=disable"
-      GOTRUE_SITE_URL: "http://localhost:5173"
+      GOTRUE_DB_NAMESPACE: "auth"
+      GOTRUE_DB_DATABASE_URL: "postgres://${POSTGRES_USER:-adlas_admin}:${POSTGRES_PASSWORD:-adlas_secure_password}@postgres:5432/${POSTGRES_DB:-adlas_db}?sslmode=disable&search_path=auth"
+      GOTRUE_SITE_URL: "http://localhost:${FRONTEND_PORT:-5174}"
       GOTRUE_JWT_SECRET: "${JWT_SECRET:-adlas-default-jwt-secret-key-super-secure-32bytes}"
       GOTRUE_JWT_EXP: 3600
       GOTRUE_DISABLE_SIGNUP: "false"
@@ -70,18 +97,19 @@ services:
 
   # Tier 1: Supabase Studio Management Web UI (Port 54323)
   studio:
-    image: supabase/studio:20240729-9e224e9
+    image: supabase/studio:2026.11.30-sha-2135b29
     container_name: adlas-studio
     restart: unless-stopped
     depends_on:
-      - postgres
+      postgres:
+        condition: service_healthy
     environment:
       STUDIO_PG_META_URL: "http://postgres:5432"
       POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-adlas_secure_password}"
-      SUPABASE_URL: "http://kong:8000"
+      SUPABASE_URL: "http://backend:8080"
       SUPABASE_REST_URL: "http://backend:8080/api/v1"
     ports:
-      - "54323:3000"
+      - "${STUDIO_PORT:-54323}:3000"
     networks:
       - adlas-network
     deploy:
@@ -89,20 +117,21 @@ services:
         limits:
           memory: 256M
 
-  # Tier 1: MinIO S3-Compatible Object Storage
-  minio:
-    image: minio/minio:RELEASE.2024-05-10T01-41-38Z
+  # Tier 1: S3-Compatible Object Storage (Zenko CloudServer - Apache-2.0)
+  storage:
+    image: zenko/cloudserver:latest-7.10.19
     container_name: adlas-storage
     restart: unless-stopped
-    command: server /data --console-address ":9001"
+    command: ['sh', '-c', 'sed -i ''s/"clusters": 10/"clusters": 1/'' /usr/src/app/config.json && yarn start']
     environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minio_admin}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minio_secure_password}
+      SCALITY_ACCESS_KEY_ID: ${MINIO_ROOT_USER:-minio_admin}
+      SCALITY_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:-minio_secure_password}
+      S3DATAPATH: /data
+      ENDPOINT: "localhost,storage,adlas-storage"
     volumes:
-      - minio_data:/data
+      - storage_data:/data
     ports:
-      - "9000:9000"
-      - "9001:9001"
+      - "${STORAGE_PORT:-9000}:8000"
     networks:
       - adlas-network
     deploy:
@@ -119,17 +148,41 @@ services:
     restart: unless-stopped
     env_file:
       - .env
+    environment:
+      REPOMIX_SERVICE_URL: "http://repomix:3000"
+      MINIO_ENDPOINT: "http://storage:8000"
+      MINIO_PUBLIC_ENDPOINT: "${MINIO_PUBLIC_ENDPOINT:-http://localhost:9000}"
+    volumes:
+      - uploads_data:/app/uploads
+      - ./infra/database:/app/infra/database:ro
     ports:
       - "${BACKEND_PORT:-8080}:8080"
     networks:
       - adlas-network
     depends_on:
-      - postgres
-      - minio
+      postgres:
+        condition: service_healthy
     deploy:
       resources:
         limits:
-          memory: 768M
+          memory: 512M
+
+  # Tier 4: External Preprocessing Services - Repomix Container Service
+  repomix:
+    build:
+      context: ./infra/repomix-service
+    container_name: adlas-repomix
+    restart: unless-stopped
+    volumes:
+      - uploads_data:/app/uploads
+    ports:
+      - "${REPOMIX_PORT:-3001}:3000"
+    networks:
+      - adlas-network
+    deploy:
+      resources:
+        limits:
+          memory: 256M
 
   # Tier 2: React 18 Application Client (Nginx)
   frontend:
@@ -139,30 +192,15 @@ services:
     container_name: adlas-frontend
     restart: unless-stopped
     ports:
-      - "${FRONTEND_PORT:-5173}:80"
+      - "${FRONTEND_PORT:-5174}:80"
     networks:
       - adlas-network
     depends_on:
-      - backend
-
-  # Optional Offline Profile: Ollama Local Inference Server
-  # Run only when explicitly requested: docker compose --profile offline up
-  ollama:
-    image: ollama/ollama:latest
-    container_name: adlas-ollama
-    restart: unless-stopped
-    profiles:
-      - offline
-    volumes:
-      - ollama_data:/root/.ollama
-    ports:
-      - "11434:11434"
-    networks:
-      - adlas-network
+      - kong
     deploy:
       resources:
         limits:
-          memory: 8192M
+          memory: 64M
 
 networks:
   adlas-network:
@@ -170,5 +208,5 @@ networks:
 
 volumes:
   postgres_data:
-  minio_data:
-  ollama_data:
+  storage_data:
+  uploads_data:

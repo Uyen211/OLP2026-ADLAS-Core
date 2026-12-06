@@ -1,0 +1,159 @@
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// Core Architecture: DX-OS Open-Core | Framework: EBAF
+//
+// SPDX-License-Identifier: MIT
+// @version   1.0.0
+// @author    TLU-TNU (Thuy Loi University - OLP 2026)
+// @copyright (c) 2026 TLU-TNU - OLP 2026 Open Source Software Track
+// @license   MIT License (see LICENSE file in root directory)
+// @see       https://github.com/Uyen211/OLP2026-ADLAS-Core
+// This software is open-source under the MIT License for unrestricted educational reuse.
+
+import React from "react";
+import { AlertCircle, CalendarClock } from "lucide-react";
+import { FormField, mmInputClass } from "../../../components/FormField";
+import { toLocalDatetimeInput } from "../hooks/assignmentFormUtils";
+import type { AssignmentFormState } from "../hooks/useAssignmentForm";
+
+export const AssignmentFormPart3And4: React.FC<{ form: AssignmentFormState }> = ({ form }) => {
+  const {
+    availableFrom, setAvailableFrom, dueDate, setDueDate, untilDate, setUntilDate,
+    dueDateError, setDueDateError, scheduleValidation,
+    submissionScheduleMode, isVivaRequired, setIsVivaRequired,
+    vivaQuestionCount, setVivaQuestionCount, vivaDifficulty, setVivaDifficulty,
+  } = form;
+  return (
+    <>
+        {/* Phần 3: Lịch nộp bài & Phạt nộp trễ */}
+        <section className="space-y-4">
+          <div className="flex items-center gap-2 border-b border-mm-divider pb-2">
+            <CalendarClock className="h-4 w-4 text-mm-blue-hover" />
+            <h3 className="font-mm-display text-base font-semibold text-mm-heading">
+              Lịch mở đề, Hạn nộp (Due Date) &amp; Hạn khóa cổng (Until Date)
+            </h3>
+          </div>
+
+          {scheduleValidation.hasError && (
+            <div
+              role="alert"
+              className="flex items-start gap-2.5 rounded-mm-panel border border-mm-danger/30 bg-mm-danger-bg px-4 py-3 text-mm-danger"
+            >
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+              <div className="space-y-1 font-mm-ui text-xs">
+                {scheduleValidation.availableError && (
+                  <p>{scheduleValidation.availableError}</p>
+                )}
+                {scheduleValidation.untilError && (
+                  <p>{scheduleValidation.untilError}</p>
+                )}
+              </div>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <FormField
+              label="Thời điểm mở nhận bài"
+              htmlFor="assignment-available-from"
+              error={scheduleValidation.availableError}
+              helper="Để trống để mở ngay khi xuất bản"
+            >
+              <input
+                id="assignment-available-from"
+                type="datetime-local"
+                value={availableFrom}
+                onChange={(e) => setAvailableFrom(e.target.value)}
+                className={mmInputClass(Boolean(scheduleValidation.availableError))}
+              />
+            </FormField>
+
+            <FormField
+              label="Hạn nộp chính thức (Due Date)"
+              htmlFor="assignment-due-date"
+              required
+              error={dueDateError}
+              helper="Nộp sau mốc này bị tính nộp trễ"
+            >
+              <input
+                id="assignment-due-date"
+                type="datetime-local"
+                value={dueDate}
+                onChange={(e) => {
+                  const oldAuto = dueDate && untilDate && Math.abs(new Date(untilDate).getTime() - (new Date(dueDate).getTime() + 5 * 86400000)) < 60000;
+                  setDueDate(e.target.value);
+                  if (!untilDate || oldAuto) {
+                    const nextUntil = new Date(new Date(e.target.value).getTime() + 5 * 86400000);
+                    setUntilDate(toLocalDatetimeInput(nextUntil.toISOString()));
+                  }
+                  if (dueDateError) setDueDateError(null);
+                }}
+                className={mmInputClass(
+                  Boolean(dueDateError || scheduleValidation.availableError)
+                )}
+              />
+            </FormField>
+
+            <FormField
+              label="Hạn đóng cổng (Until Date)"
+              htmlFor="assignment-until-date"
+              error={scheduleValidation.untilError}
+              helper="Tự đề xuất sau Due Date 5 ngày; có thể chỉnh riêng. Nộp muộn được nhận tới thời điểm này."
+            >
+              <input
+                id="assignment-until-date"
+                type="datetime-local"
+                value={untilDate}
+                onChange={(e) => setUntilDate(e.target.value)}
+                className={mmInputClass(Boolean(scheduleValidation.untilError))}
+              />
+            </FormField>
+          </div>
+          <p className="text-xs text-mm-text-secondary">
+            Hệ thống không trừ điểm tự động khi nộp trễ; nếu nộp sau hạn chính thức, giảng viên sẽ thấy thời gian nộp trễ ở trang thống kê và buồng chấm bài.
+          </p>
+        </section>
+
+        {submissionScheduleMode === "SINGLE" && (
+          <section className="space-y-4 rounded-xl border border-[#7FBBDD]/60 bg-[#F5FBFD] p-4">
+            <label className="flex cursor-pointer items-center gap-2.5 text-sm font-semibold text-[#0f2236]">
+              <input
+                id="assignment-viva-required"
+                type="checkbox"
+                checked={isVivaRequired}
+                onChange={(e) => setIsVivaRequired(e.target.checked)}
+                className="h-4 w-4 rounded border-slate-300 text-mm-blue-hover"
+              />
+              <span>Bật phỏng vấn vấn đáp trực tuyến sau khi nộp bài</span>
+            </label>
+
+            {isVivaRequired && (
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <FormField label="Số câu hỏi vấn đáp" htmlFor="assignment-viva-count">
+                  <input
+                    id="assignment-viva-count"
+                    type="number"
+                    min={1}
+                    max={10}
+                    value={vivaQuestionCount}
+                    onChange={(e) => setVivaQuestionCount(Number(e.target.value))}
+                    className={mmInputClass(false)}
+                  />
+                </FormField>
+                <FormField label="Độ khó câu hỏi vấn đáp" htmlFor="assignment-viva-difficulty">
+                  <select
+                    id="assignment-viva-difficulty"
+                    value={vivaDifficulty}
+                    onChange={(e) => setVivaDifficulty(e.target.value as "EASY" | "MEDIUM" | "HARD")}
+                    className={mmInputClass(false)}
+                  >
+                    <option value="EASY">Cơ bản (EASY)</option>
+                    <option value="MEDIUM">Trung bình (MEDIUM)</option>
+                    <option value="HARD">Nâng cao (HARD)</option>
+                  </select>
+                </FormField>
+              </div>
+            )}
+          </section>
+        )}
+    </>
+  );
+};

@@ -1,0 +1,30 @@
+# Copyright (c) 2026 TLU-TNU - OLP 2026 Open Source Software Track
+# SPDX-License-Identifier: MIT
+
+ĐỀ THI KHẢO SÁT CHUYÊN ĐỀ: CƠ SỞ DỮ LIỆU & AN TOÀN HỆ THỐNG
+Dạng bài: Trắc nghiệm nhiều đáp án đúng (Multi-Choice)
+Mã đề: MC-202
+
+Câu 1: Những thuộc tính nào sau đây thuộc về bộ tiêu chuẩn ACID trong hệ quản trị cơ sở dữ liệu quan hệ (RDBMS)? (Chọn nhiều đáp án đúng)
+*A. Atomicity (Tính nguyên tử)
+*B. Consistency (Tính nhất quán)
+*C. Isolation (Tính cô lập)
+*D. Durability (Tính bền vững)
+E. Availability (Tính khả dụng)
+Giải thích: Bộ 4 thuộc tính ACID gồm Atomicity, Consistency, Isolation và Durability. Availability thuộc về định lý CAP chứ không nằm trong ACID.
+
+Câu 2: Trong các phương pháp sau, những biện pháp nào có tác dụng phòng chống lỗ hổng SQL Injection một cách hiệu quả? (Chọn nhiều đáp án đúng)
+*A. Sử dụng Parameterized Queries hoặc Prepared Statements
+*B. Áp dụng Object-Relational Mapping (ORM) với binding tham số tự động
+C. Nối chuỗi trực tiếp (String concatenation) đầu vào của người dùng vào câu lệnh SQL
+*D. Xác thực và làm sạch danh sách trắng (Whitelisting & Input Validation)
+E. Tắt toàn bộ tường lửa ứng dụng web (WAF)
+Giải thích: Prepared Statements, ORM parameter binding và Input validation là các chuẩn bảo mật bắt buộc để ngăn chặn mã SQL độc hại được diễn giải như một phần của câu lệnh.
+
+Câu 3: Các thuật toán mã hóa nào sau đây thuộc nhóm mã hóa bất đối xứng (Asymmetric Cryptography)? (Chọn nhiều đáp án đúng)
+*A. RSA
+B. AES-256
+*B. ECC (Elliptic Curve Cryptography)
+C. DES
+*D. Diffie-Hellman
+Giải thích: RSA, ECC và Diffie-Hellman sử dụng cặp khóa công khai / khóa bí mật (asymmetric), trong khi AES và DES là các thuật toán mã hóa đối xứng (symmetric).

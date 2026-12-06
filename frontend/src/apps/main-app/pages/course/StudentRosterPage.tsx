@@ -1,0 +1,284 @@
+// A!HOC – Interactive Learning and Multi-Dimensional Competency Assessment Platform
+// Core Architecture: DX-OS Open-Core | Framework: EBAF
+//
+// SPDX-License-Identifier: MIT
+// @version   1.0.0
+// @author    TLU-TNU (Thuy Loi University - OLP 2026)
+// @copyright (c) 2026 TLU-TNU - OLP 2026 Open Source Software Track
+// @license   MIT License (see LICENSE file in root directory)
+// @see       https://github.com/Uyen211/OLP2026-ADLAS-Core
+// This software is open-source under the MIT License for unrestricted educational reuse.
+
+import React, { useCallback, useEffect, useState } from "react";
+import { useParams } from "react-router-dom";
+import { AlertTriangle, Users } from "lucide-react";
+import { FrostedPageHeader } from "../../../../components/layouts";
+import { Badge, ConfirmDialog } from "../../../../components/ui";
+import { courseService } from "../../../../services/courseService";
+import { ApiError } from "../../../../services/httpClient";
+import { useAuthStore } from "../../../../stores/authStore";
+import type {
+  CourseDetail,
+  RosterItemResponse,
+} from "../../../../types/course";
+import { showToast } from "../../components/Toast";
+import { CourseWorkspaceLayout } from "../../layouts/CourseWorkspaceLayout";
+import { AddStudentModal } from "./AddStudentModal";
+import { RosterTableCard } from "./components/RosterTableCard";
+import { JoinCodeAndOpsGrid } from "./components/JoinCodeAndOpsGrid";
+export interface StudentRosterPageProps {
+  courseIdProp?: string;
+  courseProp?: CourseDetail | null;
+  embedded?: boolean;
+  onCourseUpdated?: (course: CourseDetail) => void;
+}
+export const StudentRosterPage: React.FC<StudentRosterPageProps> = ({
+  courseIdProp,
+  courseProp,
+  embedded = false,
+  onCourseUpdated,
+}) => {
+  const params = useParams<{ courseId: string }>();
+  const courseId = courseIdProp ?? params.courseId ?? "";
+  const me = useAuthStore((s) => s.me);
+  const [course, setCourse] = useState<CourseDetail | null>(courseProp ?? null);
+  const [joinCode, setJoinCode] = useState<string | null>(courseProp?.join_code ?? null);
+  const [enrollmentOpen, setEnrollmentOpen] = useState<boolean>(
+    courseProp?.is_enrollment_open ?? false
+  );
+  const [copied, setCopied] = useState(false);
+  const [rosterItems, setRosterItems] = useState<RosterItemResponse[]>([]);
+  const [totalStudents, setTotalStudents] = useState(0);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState("");
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedSearchQuery(searchQuery.trim()), 300);
+    return () => window.clearTimeout(timer);
+  }, [searchQuery]);
+  const [loadingRoster, setLoadingRoster] = useState(false);
+  const [addStudentOpen, setAddStudentOpen] = useState(false);
+  const [confirmRegenerate, setConfirmRegenerate] = useState(false);
+  const [regenerating, setRegenerating] = useState(false);
+  const [togglingEnrollment, setTogglingEnrollment] = useState(false);
+  const [removingStudent, setRemovingStudent] = useState<RosterItemResponse | null>(null);
+  const [removingLoading, setRemovingLoading] = useState(false);
+  const isInstructor =
+    course?.my_role === "INSTRUCTOR" || me?.system_role === "ADMIN";
+  const isReadOnly = course?.status === "ARCHIVED" || Boolean(course?.is_template);
+  useEffect(() => {
+    if (courseProp) {
+      setCourse(courseProp);
+      setJoinCode(courseProp.join_code ?? null);
+      setEnrollmentOpen(courseProp.is_enrollment_open);
+    }
+  }, [courseProp]);
+  const loadCourseIfNeeded = useCallback(async () => {
+    if (courseProp || !courseId) return;
+    try {
+      const detail = await courseService.getCourseDetail(courseId);
+      setCourse(detail);
+      setJoinCode(detail.join_code ?? null);
+      setEnrollmentOpen(detail.is_enrollment_open);
+    } catch (err) {
+      showToast(
+        "error",
+        err instanceof ApiError ? err.message : "Không thể tải thông tin lớp học."
+      );
+    }
+  }, [courseId, courseProp]);
+  const loadRoster = useCallback(async () => {
+    if (!courseId || !isInstructor) return;
+    setLoadingRoster(true);
+    try {
+      const page = await courseService.listRoster(courseId, {
+        q: debouncedSearchQuery || undefined,
+        page: 1,
+        pageSize: 200,
+      });
+      setRosterItems(page.items);
+      setTotalStudents(page.total);
+    } catch (err) {
+      showToast(
+        "error",
+        err instanceof ApiError ? err.message : "Không thể tải danh sách sinh viên."
+      );
+    } finally {
+      setLoadingRoster(false);
+    }
+  }, [courseId, isInstructor, debouncedSearchQuery]);
+  useEffect(() => {
+    void loadCourseIfNeeded();
+  }, [loadCourseIfNeeded]);
+  useEffect(() => {
+    void loadRoster();
+  }, [loadRoster]);
+  const handleCopyCode = async () => {
+    if (!joinCode) return;
+    try {
+      await navigator.clipboard.writeText(joinCode);
+      setCopied(true);
+      showToast("success", `Đã sao chép mã lớp ${joinCode}!`);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      showToast("warning", "Trình duyệt không cho phép sao chép tự động.");
+    }
+  };
+  const handleRegenerateCode = async () => {
+    setRegenerating(true);
+    try {
+      const res = await courseService.regenerateJoinCode(courseId);
+      setJoinCode(res.join_code ?? null);
+      setEnrollmentOpen(res.is_enrollment_open);
+      if (course) {
+        const updatedCourse: CourseDetail = {
+          ...course,
+          join_code: res.join_code ?? null,
+          is_enrollment_open: res.is_enrollment_open,
+        };
+        setCourse(updatedCourse);
+        onCourseUpdated?.(updatedCourse);
+      }
+      showToast("success", `Đã cấp mã vào lớp mới: ${res.join_code ?? ""}`);
+      setConfirmRegenerate(false);
+    } catch (err) {
+      showToast(
+        "error",
+        err instanceof ApiError ? err.message : "Không thể cấp mã vào lớp mới."
+      );
+    } finally {
+      setRegenerating(false);
+    }
+  };
+  const handleToggleEnrollment = async () => {
+    setTogglingEnrollment(true);
+    try {
+      const updated = await courseService.updateJoinCodeSettings(
+        courseId,
+        !enrollmentOpen
+      );
+      setCourse(updated);
+      setEnrollmentOpen(updated.is_enrollment_open);
+      onCourseUpdated?.(updated);
+      showToast(
+        "success",
+        updated.is_enrollment_open
+          ? "Đã bật cho phép sinh viên tự vào lớp bằng mã."
+          : "Đã tắt tự vào lớp bằng mã."
+      );
+    } catch (err) {
+      showToast(
+        "error",
+        err instanceof ApiError
+          ? err.message
+          : "Không thể thay đổi trạng thái ghi danh."
+      );
+    } finally {
+      setTogglingEnrollment(false);
+    }
+  };
+  const handleRemoveStudent = async () => {
+    if (!removingStudent) return;
+    setRemovingLoading(true);
+    try {
+      await courseService.removeStudent(courseId, removingStudent.user_id);
+      showToast("success", `Đã xóa sinh viên ${removingStudent.full_name} khỏi lớp.`);
+      setRemovingStudent(null);
+      void loadRoster();
+    } catch (err) {
+      showToast(
+        "error",
+        err instanceof ApiError ? err.message : "Không thể xóa sinh viên khỏi lớp."
+      );
+    } finally {
+      setRemovingLoading(false);
+    }
+  };
+  const content = (
+    <div className="space-y-6">
+      <FrostedPageHeader
+        title="Danh sách sinh viên & Mã vào lớp"
+        description="Sinh viên tự nhập mã 6 ký tự để ghi danh và đồng bộ kết quả học vụ."
+        meta={
+          <Badge variant="primary" icon={<Users className="w-3.5 h-3.5" />}>
+            Ghi danh lớp học
+          </Badge>
+        }
+        badge={
+          <Badge variant="neutral" className="font-numeric tabular-nums">
+            Sĩ số: {totalStudents} sinh viên
+          </Badge>
+        }
+      />
+      {isInstructor && course && course.status === "UNPUBLISHED" && (
+        <div
+          role="alert"
+          className="flex items-start gap-3 rounded-[16px] border border-[#FDE68A] bg-[#FFFBEB]/92 backdrop-blur-md px-5 py-4 text-sm text-[#78500F]"
+        >
+          <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-[#C98A2C]" />
+          <div>
+            <p className="font-bold text-[#926114]">Môn học chưa được xuất bản</p>
+            <p className="mt-0.5 text-xs text-[#78500F]">
+              Môn học hiện đang ở trạng thái bản nháp. Sinh viên sẽ chưa thể tham gia lớp học bằng mã cho đến khi bạn xuất bản môn học.
+            </p>
+          </div>
+        </div>
+      )}
+      {isInstructor && (
+        <JoinCodeAndOpsGrid
+          courseId={courseId}
+          courseCode={course?.course_code}
+          joinCode={joinCode ?? ""}
+          copied={copied}
+          isReadOnly={isReadOnly}
+          enrollmentOpen={enrollmentOpen}
+          togglingEnrollment={togglingEnrollment}
+          totalStudents={totalStudents}
+          onCopyCode={() => void handleCopyCode()}
+          onOpenRegenerate={() => setConfirmRegenerate(true)}
+          onToggleEnrollment={() => void handleToggleEnrollment()}
+        />
+      )}
+      {isInstructor && (
+        <RosterTableCard
+          totalStudents={totalStudents}
+          searchQuery={searchQuery}
+          loadingRoster={loadingRoster}
+          rosterItems={rosterItems}
+          isReadOnly={isReadOnly}
+          onSearchChange={setSearchQuery}
+          onRemoveStudent={setRemovingStudent}
+        />
+      )}
+      <AddStudentModal
+        open={addStudentOpen}
+        courseId={courseId}
+        onClose={() => setAddStudentOpen(false)}
+        onAdded={() => {
+          void loadRoster();
+        }}
+      />
+      <ConfirmDialog
+        isOpen={confirmRegenerate}
+        title="Cấp mã vào lớp mới?"
+        description="Mã vào lớp cũ sẽ lập tức hết hiệu lực. Sinh viên chưa ghi danh sẽ cần sử dụng mã mới để tham gia lớp."
+        confirmLabel="Cấp mã mới"
+        variant="primary"
+        loading={regenerating}
+        onConfirm={handleRegenerateCode}
+        onClose={() => setConfirmRegenerate(false)}
+      />
+      <ConfirmDialog
+        isOpen={Boolean(removingStudent)}
+        title="Xóa sinh viên khỏi lớp học?"
+        description={`Bạn có chắc muốn xóa sinh viên ${removingStudent?.full_name ?? ""} khỏi danh sách lớp? Lịch sử học tập sẽ được giữ lại và có thể thêm lại sau.`}
+        confirmLabel="Xóa khỏi lớp"
+        variant="danger"
+        loading={removingLoading}
+        onConfirm={handleRemoveStudent}
+        onClose={() => setRemovingStudent(null)}
+      />
+    </div>
+  );
+  if (embedded) return content;
+  return <CourseWorkspaceLayout course={course} activeSegment="roster">{content}</CourseWorkspaceLayout>;
+};

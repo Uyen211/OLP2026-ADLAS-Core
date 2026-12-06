@@ -47,6 +47,8 @@ yarn-error.log*
 pnpm-debug.log*
 .vite/
 frontend/dist/
+frontend/test-results/
+frontend/playwright-report/
 
 # Operating Systems & IDEs
 .DS_Store
@@ -60,6 +62,8 @@ Thumbs.db
 data/
 minio-data/
 postgres-data/
+uploads/
+backend/uploads/
 *.mp4
 *.mov
 *.zip
