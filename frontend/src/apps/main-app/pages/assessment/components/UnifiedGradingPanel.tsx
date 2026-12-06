@@ -65,6 +65,10 @@ export const UnifiedGradingPanel: React.FC<{
         vivaRequired={detail.is_viva_required}
         vivaStatus={detail.viva_status}
         onOfficialGradeUpdated={onApplyAiGrade}
+        onUseAiFeedback={(text) => {
+          setFeedback(text);
+          setDirty(true);
+        }}
         onApplyMemberScores={
           onUpdateMemberScore
             ? (scoresMap) => {
@@ -174,9 +178,23 @@ export const UnifiedGradingPanel: React.FC<{
         </div>
       </div>
     )}
-    <label className="mt-3 block text-xs font-semibold text-slate-700">
-      Nhận xét giảng viên
+    <div className="mt-3">
+      <div className="flex items-center justify-between gap-2">
+        <label htmlFor="sg-instructor-feedback" className="text-xs font-semibold text-slate-700">
+          Nhận xét giảng viên (gửi cho sinh viên)
+        </label>
+        {feedback && !gradebookLocked && (
+          <button
+            type="button"
+            onClick={() => { setFeedback(""); setDirty(true); }}
+            className="text-[11px] font-medium text-rose-600 hover:underline"
+          >
+            Xóa hoàn toàn
+          </button>
+        )}
+      </div>
       <textarea
+        id="sg-instructor-feedback"
         rows={5}
         disabled={gradebookLocked}
         value={feedback}
@@ -185,11 +203,11 @@ export const UnifiedGradingPanel: React.FC<{
         className="mt-1 w-full resize-y rounded-lg border border-slate-300 px-3 py-2.5 text-xs leading-relaxed text-slate-900 focus:border-blue-500 focus:outline-none"
         placeholder="Nhận xét cụ thể về điểm mạnh và nội dung cần cải thiện…"
       />
-    </label>
+    </div>
     <div className="mt-4 flex flex-wrap justify-end gap-2">
       <MmButton variant="secondary" size="sm" disabled={!dirty || saving || gradebookLocked} onClick={onDiscardDraft}>Bỏ bản nháp</MmButton>
       <MmButton variant="brand" size="sm" loading={saving} disabled={gradebookLocked} onClick={() => onSave(false)}>
-        <Save className="h-3.5 w-3.5" />Lưu điểm
+        <Save className="h-3.5 w-3.5" />Lưu &amp; Gửi cho sinh viên
       </MmButton>
     </div>
   </div>

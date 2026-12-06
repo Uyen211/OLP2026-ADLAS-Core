@@ -28,7 +28,7 @@ class SubmissionEvidenceExtractor:
     """Read exact saved file/Git snapshot evidence; never clone a mutable repository URL."""
 
     def __init__(self, repomix: Optional[RepomixClient] = None, documents: Optional[DocumentSummarizer] = None):
-        self.repomix = repomix or RepomixClient(timeout=45.0)
+        self.repomix = repomix or RepomixClient(timeout=15.0)
         self.documents = documents or DocumentSummarizer()
 
     async def extract(self, path: str) -> Optional[str]:

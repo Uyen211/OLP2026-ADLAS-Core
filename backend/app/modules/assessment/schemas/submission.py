@@ -110,6 +110,7 @@ class SubmissionResponse(BaseModel):
     project_title: Optional[str] = None
     file_url: Optional[str] = None
     git_repo_url: Optional[str] = None
+    repo_audit_data: Optional[Dict[str, Any]] = None
     comments: Optional[str] = None
     ai_disclosure_data: Dict[str, Any]
     self_contribution_pct: int
@@ -271,6 +272,7 @@ class SubmissionReviewSummaryItem(BaseModel):
     project_title: Optional[str] = None
     file_url: Optional[str] = None
     git_repo_url: Optional[str] = None
+    repo_audit_data: Optional[Dict[str, Any]] = None
     self_contribution_pct: int
     submitted_at: datetime
     is_late: bool
@@ -316,6 +318,7 @@ class SubmissionReviewDetailResponse(BaseModel):
     project_title: Optional[str] = None
     file_url: Optional[str] = None
     git_repo_url: Optional[str] = None
+    repo_audit_data: Optional[Dict[str, Any]] = None
     comments: Optional[str] = None
     ai_disclosure_data: Dict[str, Any] = Field(default_factory=dict)
     self_contribution_pct: int

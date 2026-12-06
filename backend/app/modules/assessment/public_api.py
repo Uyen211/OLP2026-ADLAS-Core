@@ -105,6 +105,8 @@ class SubmissionGradingContextDTO:
     rubric: Optional[RubricDTO]
     viva: Optional[VivaEvidenceDTO]
     milestone_id: Optional[uuid.UUID] = None
+    assignment_instructions: Optional[str] = None
+    repo_audit_data: Optional[Dict[str, Any]] = None
 
 
 class AssessmentPublicService:
@@ -352,6 +354,8 @@ class AssessmentPublicService:
             submission_evidence_label=evidence_label,
             rubric=rubric,
             viva=viva,
+            assignment_instructions=assignment.instructions,
+            repo_audit_data=submission.repo_audit_data,
         )
 
 

@@ -54,13 +54,15 @@ export function useQuizAttemptReview(open: boolean, quiz: QuizSummaryResponse | 
   const handleDecision = async (
     attempt: AttemptReviewSummaryResponse,
     decision: "ACCEPTED" | "INVALIDATED",
-    scores: Record<string, number> = {}
+    scores: Record<string, number> = {},
+    essayFeedbacks: Record<string, string> = {}
   ) => {
     setSubmittingId(attempt.id);
     try {
       await examinationService.finalizeAttemptReview(attempt.id, {
         review_decision: decision,
         essay_scores: scores,
+        essay_feedbacks: essayFeedbacks,
         instructor_note: decision === "INVALIDATED"
           ? "Hủy kết quả do vi phạm quy chế phòng thi."
           : "Đã đối soát nhật ký giám sát và chấp nhận kết quả.",

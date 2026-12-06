@@ -27,6 +27,7 @@ from app.modules.assessment.public_api import AssessmentPublicService
 from app.modules.course.models import LearningObjective
 from app.modules.gradebook.models import AIGradingSuggestion, Grade, GradebookColumn
 from app.modules.gradebook.schemas.ai_proposal import AIGradingProposalResponse, CriterionProposal, MemberScoreProposal
+from app.modules.gradebook.services.ai_evidence_formatter import extract_multi_aspect_fields, format_repo_audit_evidence
 from app.modules.gradebook.service import GradebookService
 from app.modules.system.models import User
 
@@ -56,8 +57,16 @@ class AIProposalService:
             sources.append({
                 "source_id": "submission:artifact",
                 "label": context.submission_evidence_label or f"Artifact đã lưu · v{context.submission_version}",
-                "text": context.submission_evidence.strip()[:130000],
+                "text": context.submission_evidence.strip()[:40_000],
             })
+        if getattr(context, "repo_audit_data", None):
+            audit_text = format_repo_audit_evidence(context.repo_audit_data)
+            if audit_text.strip():
+                sources.append({
+                    "source_id": "submission:repo-audit",
+                    "label": "Kiểm tra quy định Repo & Commit",
+                    "text": audit_text[:15_000],
+                })
         if context.viva:
             answers = context.viva.questions_answers.get("answers", {})
             questions = context.viva.questions_answers.get("questions", [])
@@ -70,9 +79,11 @@ class AIProposalService:
                     break
                 question = question_by_id.get(str(answer_id), {})
                 index = question.get("question_index", answer_id)
+                q_txt = str(question.get("question_text") or "").strip()
                 answer_text = str(answer.get("answer_text"))[:min(6000, remaining)]
-                remaining -= len(answer_text)
-                sources.append({"source_id": f"viva:{answer_id}", "label": f"Viva câu {index}", "text": answer_text})
+                combined = f"Câu hỏi: {q_txt}\nTrả lời: {answer_text}" if q_txt else answer_text
+                remaining -= len(combined)
+                sources.append({"source_id": f"viva:{answer_id}", "label": f"Viva câu {index}", "text": combined})
             for index, violation in enumerate(context.viva.violation_logs):
                 sources.append({
                     "source_id": f"viva:log:{index}", "label": "Nhật ký Viva",
@@ -238,6 +249,8 @@ class AIProposalService:
             criteria_payload.append(c_dict)
         rubric_payload = {
             "id": str(context.rubric.id) if using_rubric else f"lo-{context.assignment_id}",
+            "assignment_title": getattr(context, "assignment_title", ""),
+            "assignment_instructions": str(getattr(context, "assignment_instructions", "") or "")[:2000],
             "version": context.rubric.version if using_rubric else 1,
             "total_points": str(context.rubric.total_points) if using_rubric else "10.0",
             "assignment_weight_percent": assignment_weight,
@@ -321,11 +334,13 @@ class AIProposalService:
             except (InvalidOperation, TypeError, ValueError):
                 pass
             conf = str(item.get("confidence") or "LOW").upper()
+            extra = extract_multi_aspect_fields(item, set(scoreable.keys()))
             proposals.append({
                 "criterion_id": str(criterion.id), "title": criterion.title,
                 "max_points": str(criterion.max_points),
                 "suggested_score": None if score is None else str(score),
                 "confidence": conf if conf in {"LOW", "MEDIUM", "HIGH"} else "LOW",
+                **extra,
                 "rationale": rationale if score is not None else (rationale or "Tiêu chí thiếu minh chứng hoặc điểm đề xuất hợp lệ. Vui lòng chấm thủ công."),
                 "evidence_basis": basis if score is not None else [],
                 "action": "PROPOSED" if score is not None else "HUMAN_REVIEW",
@@ -363,6 +378,8 @@ class AIProposalService:
                 "student_id": sid,
                 "student_name": m["student_name"],
                 "suggested_score": None if score is None else str(score),
+                "commit_contribution": str(item.get("commit_contribution") or "").strip()[:400] or None,
+                "viva_performance": str(item.get("viva_performance") or "").strip()[:400] or None,
                 "rationale": raw_rationale[:1000],
             })
         return result

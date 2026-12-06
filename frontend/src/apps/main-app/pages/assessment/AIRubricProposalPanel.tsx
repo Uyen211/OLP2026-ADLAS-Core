@@ -36,6 +36,7 @@ interface Props {
   vivaStatus?: string | null;
   onOfficialGradeUpdated?: (score: number | null, rubricScores: Record<string, number>) => void;
   onApplyMemberScores?: (scores: Record<string, string>) => void;
+  onUseAiFeedback?: (text: string) => void;
 }
 
 export const AIRubricProposalPanel: React.FC<Props> = ({
@@ -44,6 +45,7 @@ export const AIRubricProposalPanel: React.FC<Props> = ({
   vivaStatus,
   onOfficialGradeUpdated,
   onApplyMemberScores,
+  onUseAiFeedback,
 }) => {
   const [proposal, setProposal] = useState<AIRubricProposal | null>(null);
   const [loading, setLoading] = useState(true);
@@ -179,7 +181,37 @@ export const AIRubricProposalPanel: React.FC<Props> = ({
         </details>
         {proposal.evidence_status === "CONFLICTING" && <div className="flex gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs leading-relaxed text-rose-800"><AlertTriangle className="h-4 w-4 shrink-0" />Có dấu hiệu không nhất quán giữa các nguồn. Đây là cảnh báo cần kiểm tra; không phải kết luận vi phạm.</div>}
         {proposal.evidence_status === "HUMAN_REVIEW" && <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700">Chưa có đủ bài nộp/Viva đã lưu để AI đưa ra đề xuất đáng tin cậy. Hãy mở artifact trong cột Bài nộp và chấm thủ công.</div>}
-        {proposal.overall_summary && <p className="rounded-xl bg-slate-50 p-3 text-xs leading-relaxed text-slate-700">{proposal.overall_summary}</p>}
+        {proposal.overall_summary && (
+          <div className="rounded-xl bg-slate-50 p-3 space-y-2">
+            <p className="text-xs leading-relaxed text-slate-700">{proposal.overall_summary}</p>
+            {onUseAiFeedback && (
+              <div className="flex justify-end">
+                <MmButton
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => {
+                    const lines: string[] = [];
+                    if (proposal.overall_summary) lines.push(`Nhận xét chung: ${proposal.overall_summary}`);
+                    for (const c of proposal.criteria) {
+                      const parts = [
+                        c.lo_fulfillment && `Đáp ứng LO: ${c.lo_fulfillment}`,
+                        c.structure_and_convention && `Quy chuẩn/Cấu trúc: ${c.structure_and_convention}`,
+                        c.viva_understanding && `Viva: ${c.viva_understanding}`,
+                        c.project_limitations && `Hạn chế: ${c.project_limitations}`,
+                        c.improvement_suggestions && `Cải thiện: ${c.improvement_suggestions}`,
+                      ].filter(Boolean);
+                      lines.push(`- ${c.title} (${c.suggested_score ?? "—"}/${c.max_points}): ${parts.join(" | ") || c.rationale}`);
+                    }
+                    onUseAiFeedback(lines.join("\n"));
+                    toast.success("Đã đổ nhận xét AI vào khung chỉnh sửa bên dưới.");
+                  }}
+                >
+                  Chỉnh sửa nhận xét AI để gửi SV
+                </MmButton>
+              </div>
+            )}
+          </div>
+        )}
 
         {proposal.member_proposals && proposal.member_proposals.length > 0 && (
           <div className="rounded-xl border border-indigo-200 bg-indigo-50/70 p-3.5 space-y-2.5">
@@ -209,6 +241,12 @@ export const AIRubricProposalPanel: React.FC<Props> = ({
                       {mp.suggested_score != null ? `${mp.suggested_score} điểm` : "Chấm thủ công"}
                     </span>
                   </div>
+                  {mp.commit_contribution && (
+                    <p className="mt-1 text-[11px] text-slate-700"><strong>Đóng góp commit:</strong> {mp.commit_contribution}</p>
+                  )}
+                  {mp.viva_performance && (
+                    <p className="mt-0.5 text-[11px] text-slate-700"><strong>Vấn đáp Viva:</strong> {mp.viva_performance}</p>
+                  )}
                   {mp.rationale && <p className="mt-1 text-[11px] leading-relaxed text-slate-600">{mp.rationale}</p>}
                 </div>
               ))}
@@ -216,7 +254,7 @@ export const AIRubricProposalPanel: React.FC<Props> = ({
           </div>
         )}
 
-        {(!proposal.member_proposals || proposal.member_proposals.length === 0) && (
+        <div className="space-y-3">
           <>
             <div className="space-y-3">
               {proposal.criteria.map((criterion) => (
@@ -241,6 +279,30 @@ export const AIRubricProposalPanel: React.FC<Props> = ({
                     </div>
                   </div>
                   {criterion.rationale && <p className="mt-3 text-xs leading-relaxed text-slate-700">{criterion.rationale}</p>}
+                  {(criterion.lo_fulfillment || criterion.structure_and_convention || criterion.viva_understanding || criterion.project_limitations || criterion.improvement_suggestions) && (
+                    <div className="mt-2.5 space-y-1 rounded-lg bg-slate-50 p-2.5 text-[11px] text-slate-700">
+                      {criterion.lo_fulfillment && <p><strong>Đáp ứng LO:</strong> {criterion.lo_fulfillment}</p>}
+                      {criterion.structure_and_convention && <p><strong>Quy chuẩn &amp; Cấu trúc:</strong> {criterion.structure_and_convention}</p>}
+                      {criterion.viva_understanding && <p><strong>Hiểu bài qua Viva:</strong> {criterion.viva_understanding}</p>}
+                      {criterion.project_limitations && <p><strong>Hạn chế của đề tài / bài làm:</strong> {criterion.project_limitations}</p>}
+                      {criterion.improvement_suggestions && <p><strong>Gợi ý cải thiện:</strong> {criterion.improvement_suggestions}</p>}
+                    </div>
+                  )}
+                  {criterion.citations && criterion.citations.length > 0 && (
+                    <details className="mt-2 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[11px] text-slate-600">
+                      <summary className="cursor-pointer font-semibold text-slate-700">
+                        Trích dẫn minh chứng ({criterion.citations.length})
+                      </summary>
+                      <ul className="mt-1.5 space-y-1">
+                        {criterion.citations.map((ct, idx) => (
+                          <li key={idx} className="rounded bg-slate-50 px-2 py-1">
+                            <span className="font-semibold text-sky-800">[{ct.location || ct.source_id}]</span>{" "}
+                            <span className="italic">"{ct.quote}"</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
+                  )}
                   {criterion.evidence_basis?.length ? (
                     <div className="mt-3 flex flex-wrap items-center gap-2" aria-label="Nguồn bằng chứng đã đối chiếu">
                       {criterion.evidence_basis.map((source) => (
@@ -275,7 +337,7 @@ export const AIRubricProposalPanel: React.FC<Props> = ({
               )}
             </div>
           </>
-        )}
+        </div>
       </>}
     </section>
   );

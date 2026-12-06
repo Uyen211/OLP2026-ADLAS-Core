@@ -108,4 +108,11 @@ export const examinationAttemptService = {
       { method: "POST", body: payload }
     );
   },
+
+  aiProposeEssays(submissionId: string): Promise<{
+    submission_id: string;
+    proposals: Record<string, { suggested_score: number | null; strengths: string; gaps: string; rationale: string }>;
+  }> {
+    return httpRequest(`/examinations/attempts/${submissionId}/ai-propose-essays`, { method: "POST" });
+  },
 };

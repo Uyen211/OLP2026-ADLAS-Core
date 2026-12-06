@@ -100,5 +100,6 @@ export interface ForceStopAttemptResponse {
 export interface FinalizeReviewRequest {
   review_decision: "ACCEPTED" | "INVALIDATED" | string;
   essay_scores?: Record<string, number>;
+  essay_feedbacks?: Record<string, string>;
   instructor_note?: string | null;
 }

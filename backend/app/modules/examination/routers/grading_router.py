@@ -118,6 +118,16 @@ async def finalize_attempt_review(
     )
 
 
+@router.post("/attempts/{submission_id}/ai-propose-essays")
+async def ai_propose_essay_grades(
+    submission_id: uuid.UUID,
+    current: CurrentUser = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    from app.modules.examination.services.essay_ai_service import EssayAIService
+    return await EssayAIService(db).propose_essays(submission_id=submission_id, actor=current.user)
+
+
 @router.post(
     "/attempts/{submission_id}/submit",
     response_model=SubmitAttemptResponse,

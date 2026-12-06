@@ -66,6 +66,7 @@ class AssignmentSubmission(Base):
     is_late = Column(Boolean, nullable=False, default=False)
     late_penalty_applied = Column(Numeric(4, 2), nullable=False, default=0.0)
     status = Column(String(30), nullable=False, default="PENDING_VIVA")  # PENDING_VIVA, IN_VIVA, VIVA_COMPLETED, GRADED
+    repo_audit_data = Column(JSONB, nullable=True)
 
     assignment = relationship("Assignment", back_populates="submissions")
     user = relationship("User")
